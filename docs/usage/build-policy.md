@@ -63,8 +63,7 @@ in every mode. A lenient build still publishes the other targets; a strict or
 fail-fast build stops at the target that failed.
 
 `--strict` and `--fail-fast` are global and exclusive. They apply to
-`grapharch build` and to the `publication` commands (`build-family`,
-`build-site` and `render`).
+`grapharch build` and to the `publication` commands that publish.
 
 ## What happens to the previous output
 
@@ -89,8 +88,8 @@ validation are dropped with an issue, never published.
 
 ## Builds without a network
 
-`grapharch build --offline`, `grapharch serve --offline` and
-`grapharch publication build-site --offline` make no network request at all.
+`grapharch build --offline` and `grapharch serve --offline` make no network
+request at all.
 They use what earlier builds kept of remote images, RDF documents, Git
 repositories, umbrellas, people and forges. Whatever is missing is reported as
 an issue, and the rest is published. Run the build once without `--offline` to

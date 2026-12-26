@@ -71,7 +71,7 @@ fn assert_placement(site: &Path, chapter: &str) -> Result<()> {
 async fn a_configured_site_links_its_chapter_report_in_the_sidebar()
 -> Result<()> {
     let root = tempfile::tempdir()?;
-    write(root.path(), "project.ttl", DEFINITIONS);
+    write(root.path(), "docs/project.ttl", DEFINITIONS);
     write(
         root.path(),
         "docs/index.md",
@@ -85,17 +85,9 @@ async fn a_configured_site_links_its_chapter_report_in_the_sidebar()
          [gone](gone.md).\n",
     );
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "build-site", "--source"])
+        .arg("build")
         .arg(root.path().join("docs"))
-        .arg("--definitions")
-        .arg(root.path().join("project.ttl"))
-        .args([
-            "--project",
-            "urn:quality:project",
-            "--target",
-            "urn:quality:site",
-        ])
-        .arg("--output-root")
+        .arg("--output")
         .arg(root.path().join("out"))
         .arg("--offline")
         .output()

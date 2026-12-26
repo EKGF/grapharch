@@ -90,15 +90,15 @@ fn git(root: &Path, arguments: &[&str]) -> Result<()> {
 const PAGE: &str = "---\ntitle: Home\npermalink: /\n---\n# Home\n\n\
                     ![A crane](https://images.example.org/crane.png)\n";
 
-/// A checkout of a GitHub repository whose definitions, in `definitions`,
-/// name each kind of remote source.
-fn site(definitions: &str) -> Result<(tempfile::TempDir, PathBuf)> {
+/// A checkout of a GitHub repository whose definitions name each kind of
+/// remote source.
+fn site() -> Result<(tempfile::TempDir, PathBuf)> {
     let root = tempfile::tempdir()?;
     let site = root.path().join("site");
     std::fs::create_dir(&site)?;
     std::fs::write(site.join("index.md"), PAGE)?;
     std::fs::write(
-        site.join(definitions),
+        site.join("grapharch.ttl"),
         r#"@prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix ex: <urn:example:> .
@@ -173,36 +173,11 @@ const ISSUES: &[&str] = &[
 
 #[test]
 fn an_offline_build_of_a_project_asks_nobody() -> Result<()> {
-    let (root, site) = site("grapharch.ttl")?;
+    let (root, site) = site()?;
     let output = root.path().join("output");
     asks_nobody(
         &site,
         &["build", ".", "--output", output.to_str().unwrap()],
-        &output,
-        ISSUES,
-    )
-}
-
-#[test]
-fn an_offline_publication_asks_nobody() -> Result<()> {
-    let (root, site) = site("project.ttl")?;
-    let output = root.path().join("output");
-    asks_nobody(
-        &site,
-        &[
-            "publication",
-            "build-site",
-            "--source",
-            ".",
-            "--definitions",
-            "project.ttl",
-            "--project",
-            "urn:example:project",
-            "--target",
-            "urn:example:site",
-            "--output-root",
-            output.to_str().unwrap(),
-        ],
         &output,
         ISSUES,
     )
@@ -307,17 +282,9 @@ ex:versions-page dct:description "Every published version." .
     let output = root.path().join("output");
     let trap = Trap::set()?;
     let built = trap.run(&site, &[
-        "publication",
-        "build-site",
-        "--source",
+        "build",
         ".",
-        "--definitions",
-        "project.ttl",
-        "--project",
-        "urn:example:project",
-        "--target",
-        "urn:example:site",
-        "--output-root",
+        "--output",
         output.to_str().unwrap(),
         "--offline",
     ])?;

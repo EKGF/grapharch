@@ -85,8 +85,8 @@ ex:ontology-scope a ga:Scope ;
 ```
 
 This extends the project's existing definitions; its target still needs the
-publication metadata below. Build the site with its normal
-[`publication build-site` command](self-hosting.md#build-the-site).
+publication metadata below. Build the site as usual, with
+[`grapharch build`](self-hosting.md#build-the-site).
 
 The specification documents the selected terms in **Reused vocabulary**, with
 their original IRIs, native definitions, and definition-source links. References
@@ -268,8 +268,8 @@ without guessing boundaries from filenames or splitting a generated HTML book.
 
 Use this setting **instead of** the target's existing `ga:renderer` value;
 conflicting renderer values are errors. All other scope, profile, authority,
-status, date, and source hints keep their existing meaning. Run the normal
-`publication build-family` command with that target.
+status, date, and source hints keep their existing meaning. Then run
+[`grapharch build`](publication-families.md#build-every-target).
 
 Each ontology page has the familiar specification header, local numbered
 sections, and a local contents list. Family navigation retains the module tree.

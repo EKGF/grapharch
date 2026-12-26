@@ -71,8 +71,8 @@ A later source edit cannot change an earlier publication's findings.
 Review findings are informational quality issues. They appear in the
 publication manifest as well as the KG, and publications with issues are
 recorded as `published-with-warnings` or `published-with-errors`. The same rule
-applies to `grapharch build`, `build-family`, `build-site` and
-`publication render`: each reports every issue on standard error, prints a
+applies to `grapharch build` and to the `publication` commands that publish:
+each reports every issue on standard error, prints a
 one-line summary with the report path, and lets the
 [build policy](build-policy.md) decide the exit status. Review findings never
 fail `--strict` or stop `--fail-fast`. Rendering an exported KG therefore

@@ -25,7 +25,7 @@ impl Project {
     /// A valid use case `/customer` with a part `/customer/identity`.
     fn new() -> Result<Self> {
         let project = Self { directory: tempfile::tempdir()? };
-        project.write("project.ttl", PROJECT)?;
+        project.write("source/project.ttl", PROJECT)?;
         project.write("source/index.md", "# Catalogue\n")?;
         project.case("customer/index", "Customer", "is-part-of: []")?;
         project.case("customer/identity", "Identity", "is-used-in: []")?;
@@ -54,13 +54,9 @@ impl Project {
     async fn build(&self, flag: Option<&str>) -> Result<Output> {
         let root = self.directory.path();
         Ok(Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["publication", "build-site", "--source"])
+            .arg("build")
             .arg(root.join("source"))
-            .arg("--definitions")
-            .arg(root.join("project.ttl"))
-            .args(["--project", "urn:cases:project"])
-            .args(["--target", "urn:cases:site"])
-            .arg("--output-root")
+            .arg("--output")
             .arg(root.join("out"))
             .arg("--offline")
             .args(flag)
