@@ -10,9 +10,9 @@ use {
     crate::{
         namespace::{NAMESPACE, RDF_TYPE, term},
         ontology,
-        rdf_codec::RdfDocument,
     },
     anyhow::{Context, Result, bail},
+    grapharch_rdf_io::rdf::RdfDocument,
     oxrdf::{NamedOrBlankNode, Term},
     std::{collections::HashSet, fmt},
     tokio::sync::OnceCell,

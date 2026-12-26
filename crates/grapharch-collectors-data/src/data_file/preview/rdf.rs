@@ -2,10 +2,8 @@
 use {
     super::TermCounts,
     anyhow::Result,
-    grapharch_core::{
-        declared_terms::Vocabulary,
-        rdf_codec::{QuadReader, RdfSyntax, ReadBounds},
-    },
+    grapharch_core::declared_terms::Vocabulary,
+    grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds},
     oxrdf::{NamedNode, Term},
     std::{collections::HashMap, num::NonZeroUsize},
     tokio::io::AsyncRead,

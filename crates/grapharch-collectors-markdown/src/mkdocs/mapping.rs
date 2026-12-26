@@ -4,10 +4,8 @@
 //! reads it.
 use {
     anyhow::{Context, Result, ensure},
-    grapharch_core::{
-        namespace::{NAMESPACE, RDF_TYPE, term},
-        rdf_codec::RdfDocument,
-    },
+    grapharch_core::namespace::{NAMESPACE, RDF_TYPE, term},
+    grapharch_rdf_io::rdf::RdfDocument,
     oxrdf::{NamedNode, NamedOrBlankNode, Term},
     std::collections::BTreeMap,
 };

@@ -2,7 +2,7 @@
 //! has its own base IRI, so blank nodes of different documents stay apart.
 use {
     anyhow::Result,
-    grapharch_core::rdf_codec::{RdfDocument, RdfSyntax},
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxigraph::store::Store,
     oxrdf::Quad,
 };

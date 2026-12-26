@@ -8,7 +8,7 @@ use {
         output::Output,
     },
     anyhow::{Result, ensure},
-    grapharch_core::rdf_codec::SourceSyntax,
+    grapharch_rdf_io::rdf::SourceSyntax,
     iri_rfc3987::Iri,
     std::path::Path,
 };

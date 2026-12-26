@@ -17,9 +17,9 @@ use {
     },
     crate::app::own_ontology::{OntologySource, OwnOntology},
     anyhow::{Result, bail},
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_core::{
         Collector,
-        class_diagram::ClassDiagrams,
         dataset::{Dataset, identity},
         namespace::term,
         site_issue::SiteIssue,

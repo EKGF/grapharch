@@ -6,11 +6,8 @@ use {
         use_cases::UseCaseDataset,
     },
     anyhow::Result,
-    grapharch_core::{
-        MAX_RDF_BYTES,
-        plain_text::PlainText,
-        source_link::SourceLinks,
-    },
+    grapharch_core::{plain_text::PlainText, source_link::SourceLinks},
+    grapharch_rdf_io::MAX_RDF_BYTES,
     oxrdf::{NamedNode, Term},
     std::{collections::BTreeMap, fmt::Write},
 };

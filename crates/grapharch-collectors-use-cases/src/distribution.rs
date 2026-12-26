@@ -11,10 +11,10 @@ use {
         Collector,
         SourceIdentity,
         namespace::term,
-        rdf_codec::RdfSyntax,
         source_file::SourceFile,
         writer::ContributionStream,
     },
+    grapharch_rdf_io::rdf::RdfSyntax,
     oxrdf::NamedNode,
     std::path::Path,
 };

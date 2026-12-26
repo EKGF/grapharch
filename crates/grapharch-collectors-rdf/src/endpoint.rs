@@ -8,10 +8,10 @@ use {
     grapharch_core::{
         Collector,
         SourceIdentity,
-        rdf_codec::{QuadReader, RdfSyntax, ReadBounds},
         sparql::{HttpPolicy, endpoint, http_error, status},
         writer::ContributionStream,
     },
+    grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds},
     oxrdf::{GraphName, NamedNode},
     serde::Deserialize,
     sha2::{Digest, Sha256},

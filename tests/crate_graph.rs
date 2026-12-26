@@ -1,7 +1,8 @@
 //! The stage fence, as documented in the architecture's code layout, is the
 //! dependency graph of the workspace crates: a foundation crate depends on no
 //! other crate and every crate may use it; `grapharch-core` depends on no
-//! stage; the preview server depends only on core and no stage depends on
+//! stage; a model crate depends only on core and every later crate may use it;
+//! the preview server depends only on core and no stage depends on
 //! it; the planner, support crates and suites depend only on core, their
 //! kind's support crate and the suites listed here; the `grapharch` app
 //! depends on everything. Cargo enforces each edge at compile time; this
@@ -106,6 +107,7 @@ struct Dependency {
 enum Place {
     Foundation,
     Core,
+    Model,
     Planner,
     Preview,
     App,
@@ -116,8 +118,11 @@ enum Place {
 impl Place {
     fn of(name: &str) -> Result<Self> {
         Ok(match name {
-            "grapharch-yaml" => Self::Foundation,
+            "grapharch-rdf-io" | "grapharch-yaml" => Self::Foundation,
             "grapharch-core" => Self::Core,
+            "grapharch-class-diagram" | "grapharch-known-vocabularies" => {
+                Self::Model
+            },
             "grapharch-planner" => Self::Planner,
             "grapharch-preview" => Self::Preview,
             "grapharch" => Self::App,
@@ -155,11 +160,16 @@ impl Place {
         if to == "grapharch-core" || self == Self::App {
             return true;
         }
+        if Self::of(to).is_ok_and(|place| place == Self::Model) {
+            return !matches!(self, Self::Core | Self::Model);
+        }
         let declared = SUITE_EDGES.contains(&(from, to));
         match self {
-            Self::Foundation | Self::Core | Self::Planner | Self::Preview => {
-                false
-            },
+            Self::Foundation |
+            Self::Core |
+            Self::Model |
+            Self::Planner |
+            Self::Preview => false,
             Self::Support(_) => declared,
             Self::Suite(kind) => {
                 declared ||
@@ -215,11 +225,12 @@ fn crate_dependencies_follow_the_stage_fence() -> Result<()> {
         }
         if !matches!(place, Place::Foundation | Place::Core) {
             ensure!(
-                package
-                    .dependencies
-                    .iter()
-                    .any(|d| d.name == "grapharch-core"),
-                "{} must build on grapharch-core",
+                package.dependencies.iter().any(|d| {
+                    d.name == "grapharch-core" ||
+                        Place::of(&d.name)
+                            .is_ok_and(|place| place == Place::Foundation)
+                }),
+                "{} must build on grapharch-core or a foundation crate",
                 package.name
             );
         }
@@ -257,7 +268,7 @@ const FOREIGN_RDF: &[&str] = &[
 
 /// The one module that parses RDF with a third-party crate: N3, which none
 /// of our codecs reads.
-const N3: &str = "crates/grapharch-core/src/rdf_codec/n3.rs";
+const N3: &str = "crates/grapharch-rdf-io/src/rdf/n3.rs";
 
 #[test]
 fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
@@ -271,8 +282,8 @@ fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
     }
     assert_eq!(
         manifests,
-        [("grapharch-core".to_owned(), "oxttl".to_owned())],
-        "read and write RDF through grapharch_core::rdf_codec"
+        [("grapharch-rdf-io".to_owned(), "oxttl".to_owned())],
+        "read and write RDF through grapharch_rdf_io::rdf"
     );
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut pending: Vec<PathBuf> = ["src", "crates", "tests"]
@@ -304,7 +315,7 @@ fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
     assert_eq!(
         uses,
         [Path::new(N3)],
-        "RDF parsed outside rdf_codec"
+        "RDF parsed outside grapharch_rdf_io::rdf"
     );
     Ok(())
 }

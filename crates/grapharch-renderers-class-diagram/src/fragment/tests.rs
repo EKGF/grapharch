@@ -1,12 +1,12 @@
 use {
     super::*,
-    grapharch_core::class_diagram::{Diagram, Edge, Node},
+    grapharch_class_diagram::{Diagram, Edge, Node},
 };
 fn retained(link: &str) -> String {
     let node = Node {
         id:       "urn:test:class".into(),
         label:    "Class".into(),
-        kind:     grapharch_core::class_diagram::NodeKind::Class,
+        kind:     grapharch_class_diagram::NodeKind::Class,
         link:     Some(link.into()),
         imported: false,
         datatype: false,

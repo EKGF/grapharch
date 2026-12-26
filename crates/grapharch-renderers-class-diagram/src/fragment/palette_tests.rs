@@ -1,6 +1,6 @@
 use {
     super::*,
-    grapharch_core::class_diagram::{Diagram, Edge},
+    grapharch_class_diagram::{Diagram, Edge},
 };
 
 fn node(id: &str, kind: NodeKind) -> Node {

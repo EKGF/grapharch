@@ -132,10 +132,7 @@ impl NamespaceTargets {
     /// Add a target unless its namespace is already mapped: a registered
     /// website documenting a namespace takes precedence over a vocabulary
     /// registry's official specification.
-    pub(crate) fn add_unmapped(
-        &mut self,
-        target: NamespaceTarget,
-    ) -> Result<()> {
+    pub fn add_unmapped(&mut self, target: NamespaceTarget) -> Result<()> {
         if self
             .0
             .iter()

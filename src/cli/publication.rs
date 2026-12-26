@@ -14,7 +14,6 @@ use {
         dataset::Dataset,
         declared_terms::Vocabulary,
         pdf_name::Edition,
-        rdf_codec::{RdfDocument, RdfSyntax},
         resolved_plan::ResolvedPlan,
         source_file::SourceFile,
         stage_clock::StageClock,
@@ -27,6 +26,7 @@ use {
         plan::TargetPlanner,
         scope::ScopeResolver,
     },
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxigraph::store::Store,
     oxrdf::{NamedNode, Term},
     std::path::{Path, PathBuf},
@@ -293,7 +293,7 @@ pub async fn run(
 ) -> Result<()> {
     match command {
         PublicationCommand::RefreshKnownVocabularies { registry, output } => {
-            grapharch_core::vendored::refresh(registry, output).await?
+            grapharch_known_vocabularies::refresh(registry, output).await?
         },
         PublicationCommand::PrepareBookWorker {
             root,

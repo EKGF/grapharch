@@ -10,8 +10,6 @@ pub mod badge;
 pub mod build_policy;
 pub mod catalogue;
 pub mod chapter;
-pub mod class_diagram;
-pub mod class_diagram_legend;
 pub mod collection;
 mod collector;
 pub mod collector_kind;
@@ -52,7 +50,6 @@ pub mod namespace;
 pub mod native_html;
 pub mod ontology;
 pub mod orcid;
-pub mod owl_codec;
 pub mod page;
 pub mod pdf_name;
 pub mod pdf_standard;
@@ -61,7 +58,6 @@ pub mod publication_capacity;
 pub mod publication_inventory;
 pub mod publication_url;
 pub mod quality_result;
-pub mod rdf_codec;
 pub mod rdf_list;
 pub mod rdf_target;
 pub mod reference;
@@ -71,7 +67,6 @@ pub mod resolved_plan;
 pub mod rfc3339;
 pub mod rustdoc;
 pub mod scope_inclusion;
-pub(crate) mod shacl_class_view;
 pub mod site_issue;
 pub mod source_discovery;
 pub mod source_file;
@@ -96,7 +91,6 @@ pub mod unresolved_image;
 pub mod use_cases;
 pub mod validated_revision;
 pub mod validation;
-pub mod vendored;
 pub mod view;
 mod vocabulary;
 pub mod writer;
@@ -117,7 +111,6 @@ pub use {
         COLLECTOR_USES,
         FLETCHER_MAX_SOURCE,
         FRAGMENT_BYTES,
-        MAX_RDF_BYTES,
         OBJECT_MAX_PAGES,
         OTHER_MAX_PAGES,
         WEBSITE_MAX_PAGES,

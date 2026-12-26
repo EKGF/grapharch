@@ -5,9 +5,9 @@ use {
     grapharch_core::{
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
-        owl_codec::{ImportEntry, ImportLocation, Unmapped},
         writer::ContributionStream,
     },
+    grapharch_rdf_io::owl::{ImportEntry, ImportLocation, Unmapped},
     oxrdf::NamedNode,
 };
 

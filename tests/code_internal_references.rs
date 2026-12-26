@@ -4,7 +4,7 @@ use {anyhow::Result, std::path::Path, tokio::fs};
 
 const MODULES: &[&str] = &[
     "crates/grapharch-core/src/dataset/backend/remote/quads",
-    "crates/grapharch-core/src/class_diagram/expression/read",
+    "crates/grapharch-class-diagram/src/expression/read",
     "crates/grapharch-documentor-support/src/namespace_bindings",
     "crates/grapharch-documentor-support/src/source_prefixes",
     "crates/grapharch-core/src/markdown_outline",
@@ -13,7 +13,7 @@ const MODULES: &[&str] = &[
     "crates/grapharch-core/src/reference",
     "crates/grapharch-core/src/reference/namespace_target",
     "crates/grapharch-core/src/stable_route",
-    "crates/grapharch-core/src/vendored",
+    "crates/grapharch-known-vocabularies/src/lib",
 ];
 
 /// Use the repository's own module-level documentation. The notes refer to

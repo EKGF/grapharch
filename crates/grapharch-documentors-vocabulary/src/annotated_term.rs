@@ -44,7 +44,7 @@ pub struct AnnotatedTermDocumentor {
     term_anchor:        Option<String>,
     arrangement:        super::skos::Decoration,
     ontology_context:   Option<NamedNode>,
-    class_diagrams:     grapharch_core::class_diagram::ClassDiagrams,
+    class_diagrams:     grapharch_class_diagram::ClassDiagrams,
 }
 impl AnnotatedTermDocumentor {
     pub fn processor_identity(project: &str, language: &str) -> NamedNode {
@@ -76,8 +76,7 @@ impl AnnotatedTermDocumentor {
             term_anchor: None,
             arrangement: super::skos::Decoration::default(),
             ontology_context: None,
-            class_diagrams: grapharch_core::class_diagram::ClassDiagrams::local(
-            ),
+            class_diagrams: grapharch_class_diagram::ClassDiagrams::local(),
         })
     }
 
@@ -91,7 +90,7 @@ impl AnnotatedTermDocumentor {
     /// Share one diagram policy and renderer across a build's documentors.
     pub fn with_class_diagrams(
         mut self,
-        class_diagrams: grapharch_core::class_diagram::ClassDiagrams,
+        class_diagrams: grapharch_class_diagram::ClassDiagrams,
     ) -> Self {
         self.class_diagrams = class_diagrams;
         self
@@ -910,9 +909,9 @@ impl AnnotatedTermDocumentor {
                 self.dataset.clone(),
                 self.diagram_metadata.clone(),
             );
-            grapharch_core::class_diagram::append(
+            grapharch_class_diagram::append(
                 &self.dataset,
-                grapharch_core::class_diagram::Views {
+                grapharch_class_diagram::Views {
                     assertions: &view,
                     metadata:   &metadata,
                     language:   &self.language,

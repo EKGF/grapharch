@@ -61,7 +61,7 @@ impl ShowcaseRunner {
 mod tests {
     use {
         super::ShowcaseRunner,
-        grapharch_core::rdf_codec::RdfDocument,
+        grapharch_rdf_io::rdf::RdfDocument,
         oxrdf::{NamedNode, NamedOrBlankNode, Term},
     };
 

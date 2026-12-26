@@ -4,12 +4,14 @@ use {
     super::names::MediaType,
     crate::{
         dataset::{MAX_CHUNK_BYTES, identity},
-        limits::MAX_RDF_BYTES,
         namespace::{RDF_TYPE, term},
-        rdf_codec::{Prefixes, RdfDocument, RdfSyntax},
         view::RevisionView,
     },
     anyhow::{Result, ensure},
+    grapharch_rdf_io::{
+        MAX_RDF_BYTES,
+        rdf::{Prefixes, RdfDocument, RdfSyntax},
+    },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::collections::HashSet,
 };

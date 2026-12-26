@@ -8,7 +8,6 @@ use {
         namespace::term,
         ontology::{self, OntologyFile},
         source_file::{SourceFile, SourceRoot},
-        vendored,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term, vocab::xsd},
@@ -109,7 +108,9 @@ impl OwnOntology {
             async_fs_io::create_dir(&place).await?;
         }
         let mut files = BTreeMap::new();
-        for file in ontology::FILES.into_iter().chain(vendored::ONTOLOGY_FILES)
+        for file in ontology::FILES
+            .into_iter()
+            .chain(grapharch_known_vocabularies::ONTOLOGY_FILES)
         {
             let path = place.join(file.name());
             async_fs_io::write_bytes(&path, file.text().as_bytes()).await?;

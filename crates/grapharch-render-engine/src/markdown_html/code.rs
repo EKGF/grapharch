@@ -65,8 +65,7 @@ pub(super) fn events<'a>(
             output.push(Event::Html(containers.html(&source)?.into()));
             continue;
         }
-        let code = if language == grapharch_core::class_diagram_legend::LANGUAGE
-        {
+        let code = if language == grapharch_class_diagram::legend::LANGUAGE {
             grapharch_renderers_class_diagram::html(&source)?
         } else {
             super::super::code::html(&source, language)?

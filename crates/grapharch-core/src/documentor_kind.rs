@@ -38,7 +38,7 @@ impl DocumentorKind {
 mod tests {
     use {
         super::DocumentorKind,
-        crate::rdf_codec::RdfDocument,
+        grapharch_rdf_io::rdf::RdfDocument,
         oxrdf::{NamedNode, NamedOrBlankNode, Term},
     };
 

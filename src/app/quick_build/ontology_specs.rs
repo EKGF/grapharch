@@ -380,7 +380,7 @@ pub(super) async fn committed(
 /// A republished vocabulary's local specification takes precedence over its
 /// official specification for links across editions of this website.
 async fn term_targets(ontologies: &[OntologyHome]) -> Result<NamespaceTargets> {
-    let registry = grapharch_core::vendored::Registry::shipped().await?;
+    let registry = grapharch_known_vocabularies::Registry::shipped().await?;
     let mut targets = NamespaceTargets::default();
     for home in ontologies {
         if home.republished.is_none() ||

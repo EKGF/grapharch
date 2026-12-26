@@ -4,9 +4,9 @@ use {
     super::{Download, DownloadFormat, SkipReason, Skipped},
     anyhow::Result,
     async_fs_io::AsyncFile,
-    grapharch_core::{
-        owl_codec::{OwlEvent, OwlWriter},
-        rdf_codec::{RdfWriter, SourceSyntax},
+    grapharch_rdf_io::{
+        owl::{OwlEvent, OwlWriter},
+        rdf::{RdfWriter, SourceSyntax},
     },
     iri_rfc3987::Iri,
     rdf_structural_model as model,

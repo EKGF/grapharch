@@ -22,8 +22,8 @@ use {
             SourcePath,
             TAXONOMIES,
         },
-        vendored::Registry,
     },
+    grapharch_known_vocabularies::Registry,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };

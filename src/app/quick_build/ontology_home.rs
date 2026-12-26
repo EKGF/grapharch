@@ -40,7 +40,7 @@ pub(super) struct OntologyHome {
 #[derive(Clone)]
 pub(super) struct Republished {
     /// Its publisher, version, licence and official specification.
-    pub(super) listing: grapharch_core::vendored::VendoredListing,
+    pub(super) listing: grapharch_known_vocabularies::VendoredListing,
     /// The External notice that opens the copy's page.
     pub(super) notice:  String,
 }
@@ -48,12 +48,12 @@ pub(super) struct Republished {
 impl Republished {
     /// The republication of `provenance`, if it is a vendored copy.
     pub(super) fn of(
-        provenance: &grapharch_core::vendored::Provenance,
+        provenance: &grapharch_known_vocabularies::Provenance,
     ) -> Option<Self> {
         let listing = provenance.listing()?;
         let notice = listing.markdown(
             &provenance.note(),
-            grapharch_core::vendored::VendoredOntologies::Publish,
+            grapharch_known_vocabularies::VendoredOntologies::Publish,
         );
         Some(Self { listing, notice })
     }

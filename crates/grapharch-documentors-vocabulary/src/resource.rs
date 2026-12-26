@@ -169,9 +169,9 @@ impl ResourceDocumentor {
                 self.dataset.clone(),
                 self.snapshot.clone(),
             );
-            grapharch_core::class_diagram::append(
+            grapharch_class_diagram::append(
                 &self.dataset,
-                grapharch_core::class_diagram::Views {
+                grapharch_class_diagram::Views {
                     assertions: &view,
                     metadata:   &view,
                     language:   "en",

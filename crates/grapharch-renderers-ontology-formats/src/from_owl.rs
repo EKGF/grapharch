@@ -4,9 +4,9 @@
 use {
     super::{DownloadFormat, Downloads, SkipReason, source::OntologySource},
     anyhow::Result,
-    grapharch_core::{
-        owl_codec::{Mapped, OwlReadBounds, OwlReader, OwlToRdf, Unmapped},
-        rdf_codec::SourceSyntax,
+    grapharch_rdf_io::{
+        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf, Unmapped},
+        rdf::SourceSyntax,
     },
     iri_rfc3987::Iri,
     rdf_structural_model::{self as model, BlankNodeId, Subject, Term},
