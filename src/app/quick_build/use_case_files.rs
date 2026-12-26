@@ -32,6 +32,7 @@ impl UseCaseFiles {
             .collect();
         let rest = Inventory {
             root: inventory.root.clone(),
+            defined: inventory.defined.clone(),
             names: inventory.names.clone(),
             files,
             mkdocs: inventory.mkdocs.clone(),

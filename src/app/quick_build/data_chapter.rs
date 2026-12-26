@@ -77,6 +77,7 @@ impl DataSources {
         }
         let (use_cases, mut inventory) = UseCaseFiles::split(&Inventory {
             root: root.to_owned(),
+            defined: skip.map(Path::to_owned),
             names: SourceRoot::enclosing(root).await?,
             files,
             mkdocs: None,

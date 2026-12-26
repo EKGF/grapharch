@@ -63,6 +63,13 @@ pub enum SiteIssue {
         second:   String,
         fallback: String,
     },
+    /// A file that is not one of the project's own definitions states a
+    /// GraphArch property wrongly; the value is not used.
+    UnusableHint {
+        file:     String,
+        property: &'static str,
+        reason:   String,
+    },
     /// Two files declare the same `owl:Ontology`; the first declares it.
     DuplicateOntologyDeclaration {
         ontology: NamedNode,
@@ -160,6 +167,7 @@ impl SiteIssue {
     pub fn code(&self) -> &'static str {
         match self {
             Self::CollidingDataRoute { .. } => "colliding-data-route",
+            Self::UnusableHint { .. } => "unusable-grapharch-hint",
             Self::DuplicateOntologyDeclaration { .. } => {
                 "duplicate-ontology-declaration"
             },
@@ -224,6 +232,7 @@ impl SiteIssue {
             Self::MovedPage { kept: file, .. } |
             Self::ReservedPageAddress { path: file, .. } |
             Self::ClaimedTabAddress { path: file, .. } |
+            Self::UnusableHint { file, .. } |
             Self::DuplicateOntologyDeclaration { second: file, .. } |
             Self::DuplicateSpecificationTarget { source: file, .. } |
             Self::TooManyDefiningOntologies { file, .. } |
@@ -258,6 +267,9 @@ impl SiteIssue {
             Self::CollidingDataRoute { .. } => {
                 "Give one file a ga:permalink, or its ontology a ga:slug, in \
                  the site overlay"
+            },
+            Self::UnusableHint { .. } => {
+                "Correct the value, or leave it out: GraphArch works without it"
             },
             Self::DuplicateOntologyDeclaration { .. } => {
                 "Declare each owl:Ontology in one file; let the other files' \
@@ -423,6 +435,12 @@ impl fmt::Display for SiteIssue {
                 .join(", ")
         };
         match self {
+            Self::UnusableHint { file, property, reason } => {
+                write!(
+                    formatter,
+                    "the ga:{property} in {file} is not used: {reason}"
+                )
+            },
             Self::OmittedSubjects { file, limit, shown, omitted } => {
                 write!(
                     formatter,

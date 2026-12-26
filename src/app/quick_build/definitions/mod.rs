@@ -7,6 +7,7 @@ mod build;
 mod detect;
 mod facts;
 mod held;
+mod own;
 mod placement;
 mod project;
 mod publication;
@@ -17,6 +18,7 @@ mod version;
 pub use selection::CompetingDefinitions;
 pub(super) use {
     detect::{DefinitionFiles, PublicationDefinitions},
+    own::{OwnDefinitions, Statement},
     publication::DefinedPublication,
     version::VersionDeclaration,
 };

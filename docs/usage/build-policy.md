@@ -67,6 +67,12 @@ a resource instead of text is shown with the other facts of the term
 it is written (`rdf-unreadable-date`). An ontology's namespace declaration that
 cannot be used is left out (`invalid-namespace-declaration`).
 
+A `ga:slug` or `ga:filePermalink` with a wrong value ends the build when it
+stands in the project's own definitions: the files in `.grapharch/`, those they
+name with `ga:definitions`, and the file named on the command line. In any other
+RDF file, such as a copy of another project's ontology, the value is not used
+and GraphArch reports `unusable-grapharch-hint`.
+
 **Strict** runs the full build first, so the output and report of a failed strict
 build are still available to inspect. `--strict` fails on errors;
 `--strict=warning` also fails on warnings. It prints up to ten examples of each
