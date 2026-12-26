@@ -4,6 +4,7 @@
 
 use {
     super::{
+        earlier_output::EarlierOutput,
         model::PublicationManifest,
         output_claim::{OutputClaim, OutputOwner},
     },
@@ -110,6 +111,9 @@ pub async fn register(
     nested: Vec<String>,
 ) -> Result<bool> {
     let guard = coordination.lock_owned().await;
+    if nested.is_empty() {
+        list_earlier(&destination, &ticket.owner(), &claim).await?;
+    }
     async_fs_io::with_blocking_fs(move |filesystem| {
         let _guard = guard;
         let (lock, request) = paths(&destination)?;
@@ -154,6 +158,56 @@ pub async fn register(
         filesystem.rename(temporary, request)?;
         lease.release(filesystem)?;
         Ok(true)
+    })
+    .await
+}
+
+/// List the files that an earlier version left out of the manifest at
+/// `destination`, as far as the output proves that they are GraphArch's.
+async fn list_earlier(
+    destination: &Path,
+    own: &OutputOwner,
+    claim: &OutputClaim,
+) -> Result<()> {
+    let Some(graph) = claim.graph() else {
+        return Ok(())
+    };
+    let (_, request) = paths(destination)?;
+    let previous = async_fs_io::with_blocking_fs(move |filesystem| {
+        read_optional::<Ticket>(filesystem, &request)
+    })
+    .await?;
+    let source = previous
+        .as_ref()
+        .and_then(|ticket| ticket.source.as_deref());
+    let Some(earlier) =
+        EarlierOutput::find(destination, own, claim, source).await?
+    else {
+        return Ok(());
+    };
+    let proven = earlier.proven(graph).await?;
+    if proven.is_empty() {
+        return Ok(());
+    }
+    let manifest = earlier.owning(proven)?;
+    let destination = destination.to_owned();
+    async_fs_io::with_blocking_fs(move |filesystem| {
+        let (lock, _) = paths(&destination)?;
+        let lease = Lease::acquire(filesystem, lock)?;
+        let path = destination.join("manifest.yaml");
+        // Another build may have replaced the output in the meantime.
+        if read_optional::<PublicationManifest>(filesystem, &path)?
+            .is_some_and(|current| current.job == manifest.job)
+        {
+            let temporary =
+                path.with_file_name(format!("manifest.{}.tmp", Uuid::new_v4()));
+            filesystem.write_new_synced(
+                &temporary,
+                grapharch_yaml::to_string(&manifest)?.as_bytes(),
+            )?;
+            filesystem.rename(temporary, path)?;
+        }
+        lease.release(filesystem)
     })
     .await
 }
