@@ -53,8 +53,12 @@ impl ServeRequest {
         let output =
             BuildOutput::of_preview(&source, self.output.as_deref()).await?;
         BuildOutput::announce(&source, output.path()).await?;
-        let builder =
-            SourceSite::new(source.clone(), self.options.clone(), policy);
+        let builder = SourceSite::new(
+            source.clone(),
+            output.path().to_owned(),
+            self.options.clone(),
+            policy,
+        );
         Preview::new(builder, source, output, PreviewOptions {
             port:  self.port,
             watch: !self.no_watch,
@@ -68,6 +72,8 @@ impl ServeRequest {
 /// The website of one source, built as `grapharch build` does.
 struct SourceSite {
     source:  PathBuf,
+    /// Where complete builds are published.
+    output:  PathBuf,
     options: BuildOptions,
     policy:  BuildPolicy,
     /// The declared targets of the site being served.
@@ -79,11 +85,13 @@ impl SourceSite {
     /// The site of `source`, which keeps what one build can use of the last.
     fn new(
         source: PathBuf,
+        output: PathBuf,
         options: BuildOptions,
         policy: BuildPolicy,
     ) -> Self {
         Self {
             source,
+            output,
             options: BuildOptions {
                 gallery: GalleryMemory::preview(),
                 preview: true,
@@ -105,7 +113,13 @@ impl SiteBuilder for SourceSite {
         let site = Box::pin(request.publish(self.policy)).await?;
         // The build with PDFs repeats the issues the preview build reported.
         if pdfs == Pdfs::Deferred &&
-            let Err(error) = site.conclude()
+            let Err(error) = site.conclude_as(|path| {
+                // The build moves to the output when it is complete.
+                path.strip_prefix(output).map_or_else(
+                    |_| path.to_owned(),
+                    |file| self.output.join(file),
+                )
+            })
         {
             eprintln!("error: {error:#}");
         }

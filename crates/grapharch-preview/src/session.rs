@@ -106,7 +106,7 @@ impl<B: SiteBuilder> Preview<B> {
             compiled: false,
             number: 0,
         };
-        tokio::select! {
+        let result = tokio::select! {
             result = builds.run(&url, pdfs) => {
                 // The builds have ended, which ends the server once the open
                 // pages have heard why. A page that keeps its connection
@@ -119,7 +119,9 @@ impl<B: SiteBuilder> Preview<B> {
             result = tokio::signal::ctrl_c() => {
                 result.context("wait for Ctrl-C")
             },
-        }
+        };
+        self.output.discard_builds().await?;
+        result
     }
 }
 

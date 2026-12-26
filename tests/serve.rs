@@ -3,7 +3,11 @@
 use {
     anyhow::{Context, Result},
     reqwest::{Client, StatusCode},
-    std::{path::Path, process::Stdio, time::Duration},
+    std::{
+        path::{Path, PathBuf},
+        process::Stdio,
+        time::Duration,
+    },
     tokio::{
         io::{AsyncBufReadExt, BufReader, Lines},
         process::{Child, ChildStdout, Command},
@@ -414,6 +418,62 @@ async fn the_site_of_the_last_run_is_served_at_once() -> Result<()> {
     assert!(std::fs::read_to_string(&guide)?.contains("Second edition."));
     let serving = Serving::of(serving.sources).await?;
     assert!(serving.page("guide/").await?.contains("Second edition."));
+    Ok(())
+}
+
+/// Ctrl-C during a build leaves nothing of it.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_interrupted_build_leaves_no_files() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    write(sources.path(), "README.md", "# Harbour\n");
+    let mut serving = Serving::building(sources).await?;
+    serving.interrupt().await?;
+    let own = serving.sources.path().join(".grapharch/output/.preview");
+    for entry in std::fs::read_dir(own)? {
+        let name = entry?.file_name().into_string().unwrap();
+        assert!(!name.starts_with("build-"), "{name}");
+    }
+    Ok(())
+}
+
+/// The summary names the report where it is when the build is complete.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_summary_names_the_published_report() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    write(
+        sources.path(),
+        "README.md",
+        "# Harbour\n\n[Quay](quay.md)\n",
+    );
+    let mut child = Serving::command(sources.path())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut said =
+        BufReader::new(child.stderr.take().context("piped")?).lines();
+    let report = timeout(PATIENCE, async {
+        while let Some(line) = said.next_line().await? {
+            if let Some((_, report)) = line.split_once("; see ") {
+                return Ok(PathBuf::from(report));
+            }
+        }
+        anyhow::bail!("no summary")
+    })
+    .await??;
+    assert_eq!(
+        report,
+        sources
+            .path()
+            .canonicalize()?
+            .join(".grapharch/output/site/quality-issues.html")
+    );
+    timeout(PATIENCE, async {
+        while !report.is_file() {
+            sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await?;
     Ok(())
 }
 

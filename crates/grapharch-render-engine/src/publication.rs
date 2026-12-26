@@ -2,7 +2,7 @@
 use {
     crate::model::PublicationManifest,
     anyhow::{Result, ensure},
-    std::path::PathBuf,
+    std::path::{Path, PathBuf},
 };
 
 /// A successfully promoted artifact generation.
@@ -68,13 +68,17 @@ impl Publication {
     /// Report every issue, print the one-line summary with the report path,
     /// and fail when the build policy says the issues fail the build. Call it
     /// after all output is written.
-    pub fn conclude(&self) -> Result<()> { self.conclude_with(&[]) }
+    pub fn conclude(&self) -> Result<()> {
+        self.conclude_with(&[], Path::to_owned)
+    }
 
     /// [`Self::conclude`], counting the issues of publications built beside
-    /// this one, such as a website's specifications.
+    /// this one, such as a website's specifications. `place` tells where a
+    /// file will be that is still in the directory of the build.
     pub fn conclude_with(
         &self,
         beside: &[grapharch_core::diagnostics::Diagnostic],
+        place: impl Fn(&Path) -> PathBuf,
     ) -> Result<()> {
         for issue in beside {
             eprintln!("{issue}");
@@ -88,7 +92,9 @@ impl Publication {
         }
         eprintln!(
             "{}",
-            verdict.summary(self.quality_report().as_deref())
+            verdict.summary(
+                self.quality_report().map(|path| place(&path)).as_deref()
+            )
         );
         verdict.ensure_passed()
     }

@@ -129,6 +129,15 @@ impl BuiltSite {
     /// Report every issue and every target that was not built; fail when
     /// there is such a target or the build's policy says so.
     pub(crate) fn conclude(&self) -> Result<()> {
+        self.conclude_as(Path::to_owned)
+    }
+
+    /// [`Self::conclude`] for a build whose files move: `place` tells where a
+    /// file of it will be.
+    pub(crate) fn conclude_as(
+        &self,
+        place: impl Fn(&Path) -> PathBuf,
+    ) -> Result<()> {
         let mut verdict = Ok(());
         for published in &self.published {
             if self.published.len() > 1 &&
@@ -140,7 +149,7 @@ impl BuiltSite {
             verdict = verdict.and(
                 published
                     .publication
-                    .conclude_with(&published.specification_issues),
+                    .conclude_with(&published.specification_issues, &place),
             );
         }
         for failed in &self.failed {

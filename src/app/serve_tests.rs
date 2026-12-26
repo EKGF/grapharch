@@ -50,6 +50,7 @@ impl Edited {
     fn site(source: &Path) -> SourceSite {
         SourceSite::new(
             source.to_owned(),
+            source.join("output"),
             BuildOptions::offline(),
             BuildPolicy::default(),
         )
