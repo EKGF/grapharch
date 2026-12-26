@@ -15,6 +15,7 @@ mod publication;
 mod render;
 mod revision;
 mod selection;
+mod site_target;
 
 pub(super) use {
     detect::{
@@ -27,4 +28,5 @@ pub(super) use {
     own::{OwnDefinitions, Statement},
     publication::DefinedPublication,
     revision::RetiredVersions,
+    site_target::SiteTarget,
 };

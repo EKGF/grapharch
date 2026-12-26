@@ -1,6 +1,10 @@
 //! The projects and targets a selected definitions file declares.
 use {
-    super::{detect::DefinitionFile, revision::ContentRevision},
+    super::{
+        detect::DefinitionFile,
+        revision::ContentRevision,
+        site_target::{MAX_TARGETS, SiteTarget},
+    },
     anyhow::{Result, bail, ensure},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
@@ -18,9 +22,6 @@ use {
     std::path::PathBuf,
 };
 
-/// Most targets one defined project may publish.
-const MAX_TARGETS: usize = 16;
-
 /// One target of a defined project.
 #[derive(Clone, Debug)]
 pub(in crate::app::quick_build) struct DefinedTarget {
@@ -31,9 +32,6 @@ pub(in crate::app::quick_build) struct DefinedTarget {
     pub(in crate::app::quick_build) slug:           Option<Slug>,
     /// See [`WebsiteAddress::formerly_stated_by`].
     pub(in crate::app::quick_build) former_address: Option<PublicationUrl>,
-    /// Targets this one declares it contains (`ga:containsTarget`).
-    // bounded: MAX_TARGETS.
-    pub(in crate::app::quick_build) contains: Vec<NamedNode>,
     /// Its own `ga:contentRevision`s, which replace the project's.
     // bounded: the capped revisions of one resource.
     revisions: Vec<ContentRevision>,
@@ -67,6 +65,8 @@ pub(in crate::app::quick_build) struct DefinedProject {
     pub(in crate::app::quick_build) sources: Vec<String>,
     // bounded: MAX_TARGETS, in IRI order.
     pub(in crate::app::quick_build) targets:     Vec<DefinedTarget>,
+    /// See [`Self::site`].
+    site:                                        Option<SiteTarget>,
     /// The `ga:contentRevision`s of every target without its own.
     // bounded: the capped revisions of one resource.
     revisions: Vec<ContentRevision>,
@@ -208,6 +208,7 @@ impl DefinedProject {
             pipeline,
             needs_trust,
             targets,
+            site: SiteTarget::of(view, iri).await?,
             revisions,
         })
     }
@@ -295,24 +296,11 @@ impl DefinedProject {
             .or(self.slug.as_ref())
     }
 
-    /// The website target this project's specifications are published in:
-    /// its one website target when the project is a website only, or the
-    /// website target that declares it contains the others.
+    /// The website target that the generated site stands for, which this
+    /// project's specifications are published in.
     pub(in crate::app::quick_build) fn site(&self) -> Option<&DefinedTarget> {
-        let websites: Vec<&DefinedTarget> = self
-            .targets
-            .iter()
-            .filter(|target| target.renderer == Renderer::Website)
-            .collect(); // bounded: MAX_TARGETS.
-        match websites.as_slice() {
-            [only]
-                if self.specifications().next().is_none() ||
-                    !only.contains.is_empty() =>
-            {
-                Some(only)
-            },
-            _ => None,
-        }
+        let site = self.site.as_ref()?;
+        self.targets.iter().find(|target| target.iri == *site.iri())
     }
 }
 
@@ -326,25 +314,12 @@ impl DefinedTarget {
         } else {
             None
         };
-        let mut contains = Vec::new();
-        let mut rows = view.objects(iri, "containsTarget").await?;
-        while let Some(row) = rows.next().await? {
-            let Term::NamedNode(target) = &row["value"] else {
-                bail!("{iri} ga:containsTarget must name an IRI")
-            };
-            ensure!(
-                contains.len() < MAX_TARGETS,
-                "{iri} contains more than {MAX_TARGETS} targets"
-            );
-            contains.push(target.clone());
-        }
         Ok(Self {
             iri: iri.clone(),
             renderer,
             destination,
             slug,
             former_address,
-            contains,
             revisions: ContentRevision::read_all(view, iri).await?,
         })
     }

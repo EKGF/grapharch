@@ -676,9 +676,10 @@ One build produces the whole site. Each selected project's specification
 targets are built from the **current commit**, with the pipeline the
 definitions are written for: a project that names its collectors
 (`ga:collector`) is built from the commit's Git objects, as an exact-revision
-build would, and needs its website's address, `--site-url` or the
-`ga:publicationUrl` of the project or its website target, to derive each
-target's version; a project without collectors is built from its
+build would, and needs the address of the website it is published in,
+`--site-url` or the `ga:publicationUrl` of the site overlay or
+[that website](site-overlays.md#where-hints-count), to derive each target's
+version; a project without collectors is built from its
 [family hints](ontology-families.md). Uncommitted edits are not part of such a
 specification.
 

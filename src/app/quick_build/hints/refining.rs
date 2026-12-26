@@ -1,6 +1,7 @@
 //! Which resources refine the website.
 use {
     super::{
+        super::definitions::SiteTarget,
         files::HintPlace,
         merge::Merged,
         statement::{HintNode, HintStatement, Places},
@@ -33,15 +34,22 @@ impl Refining {
                 .collect(), // bounded: checked by `declared`.
             ..Self::default()
         };
-        // Projects by place, those with a website target apart.
+        // Projects by place, those that define the site apart: first the
+        // ones that state its address.
         let mut websites = Vec::new(); // bounded: checked by `declared`.
+        let mut unaddressed = Vec::new(); // bounded: as above.
         let mut plain = Vec::new(); // bounded: as above.
         for (file, project) in
             HintNode::declared(view, "Project", places).await?
         {
             let own = places[&file] != HintPlace::Elsewhere;
-            if HintNode::website(view, &project).await?.is_some() {
-                websites.push((own, file, project));
+            if let Some(site) = SiteTarget::of(view, &project).await? {
+                let found = (own, file, project);
+                if site.is_addressed() {
+                    websites.push(found);
+                } else {
+                    unaddressed.push(found);
+                }
             } else if view
                 .objects(&project, "target")
                 .await?
@@ -52,6 +60,7 @@ impl Refining {
                 plain.push((own, file, project));
             }
         }
+        websites.append(&mut unaddressed);
         let is_own = |found: &&(bool, String, NamedNode)| found.0;
         let own_plain: Vec<_> = plain.iter().filter(is_own).collect();
         let own_website = websites.iter().find(is_own);
@@ -69,6 +78,7 @@ impl Refining {
                         .iter()
                         .map(|(_, file, _)| file.clone())
                         .collect();
+                    refining.competing.sort();
                     refining.competing.dedup();
                     Vec::new()
                 } else {
@@ -76,8 +86,7 @@ impl Refining {
                 }
             };
         for (_, _, project) in chosen {
-            refining.targeted |=
-                HintNode::website(view, project).await?.is_some();
+            refining.targeted |= SiteTarget::of(view, project).await?.is_some();
             for node in HintNode::of_project(view, project).await? {
                 if !refining.nodes.contains(&node) {
                     refining.nodes.push(node);

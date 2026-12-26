@@ -73,9 +73,10 @@ impl SpecificationBuild {
                 let address = address.with_context(|| {
                     format!(
                         "{} builds {} from its configured collectors, which \
-                         needs the address the website is published at: \
-                         declare ga:publicationUrl on the project or its \
-                         website target",
+                         needs the address the website is published at: give \
+                         --site-url, or state ga:publicationUrl on the \
+                         ga:SiteOverlay or on the website target it is \
+                         published in",
                         project.relative, project.iri
                     )
                 })?;

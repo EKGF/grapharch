@@ -93,10 +93,10 @@ impl DefinedPublication {
                 projects.push(project);
             }
         }
-        let site = projects.iter().find(|project| project.site().is_some());
-        let former = site
-            .and_then(DefinedProject::site)
-            .and_then(|site| site.former_address.clone());
+        let former = projects
+            .iter()
+            .filter_map(DefinedProject::site)
+            .find_map(|site| site.former_address.clone());
         let address = settled
             .given()
             .or(settings.and_then(SiteOverlay::address))

@@ -102,6 +102,55 @@ fn the_address_given_with_the_build_wins() -> Result<()> {
     Ok(())
 }
 
+/// A website target without an address does not hide the one of the website
+/// that has an address, whether it is in the same project or in another one,
+/// and whichever comes first.
+#[test]
+fn another_website_does_not_hide_the_address() -> Result<()> {
+    let target = |name: &str, statements: &str| {
+        format!(
+            "<urn:{name}> a ga:Target ; ga:scope <urn:s> ; ga:profile <urn:f> \
+             ; ga:renderer ga:WebsiteRenderer ; ga:destination \"{name}\" \
+             {statements} .\n"
+        )
+    };
+    let project = |name: &str, targets: &str| {
+        format!(
+            "{PREFIXES}<urn:{name}> a ga:Project ; dct:title \"Harbour\" ; \
+             ga:scope <urn:s> ; ga:target {targets} .\n<urn:s> a ga:Scope \
+             .\n<urn:f> a ga:Profile .\n"
+        )
+    };
+    let stated = format!("; ga:publicationUrl <{STATED}>");
+    let same = project("p", "<urn:a>, <urn:b>") +
+        &target("a", "") +
+        &target("b", &stated);
+    let first = project("p", "<urn:a>") + &target("a", "");
+    let second = project("q", "<urn:b>") + &target("b", &stated);
+    let empty = format!("{PREFIXES}<urn:i> a ga:SiteOverlay .\n");
+    for (first, second) in [(&*same, &*empty), (&*first, &*second)] {
+        let root = tempfile::tempdir()?;
+        write(root.path(), "README.md", "# Harbour\n");
+        write(
+            root.path(),
+            ".grapharch/project.ttl",
+            &format!(
+                "{PREFIXES}<urn:o> a ga:SiteOverlay ; ga:definitions \
+                 \"sites/a.ttl\", \"sites/b.ttl\" .\n"
+            ),
+        );
+        write(root.path(), "sites/a.ttl", first);
+        write(root.path(), "sites/b.ttl", second);
+        build(root.path(), &[])?;
+        assert_eq!(
+            canonical(root.path()).as_deref(),
+            Some(STATED),
+            "{second}"
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn an_overlay_states_the_address_of_the_inferred_website() -> Result<()> {
     let root = tempfile::tempdir()?;

@@ -1,10 +1,9 @@
 //! The statements of one resource that refines a website.
 use {
-    super::{files::HintPlace, rules::Rule},
+    super::{super::definitions::SiteTarget, files::HintPlace, rules::Rule},
     anyhow::{Result, bail},
     grapharch_core::{
         dataset::{CONTROL, Dataset},
-        definitions::Renderer,
         namespace::term,
         view::RevisionView,
         website_address::WebsiteAddress,
@@ -89,7 +88,7 @@ impl HintNode {
         }
     }
 
-    /// `project` with its profile, and its website target with its profile.
+    /// `project` with its profile, and its site with its profile.
     pub(super) async fn of_project(
         view: &RevisionView,
         project: &NamedNode,
@@ -100,12 +99,12 @@ impl HintNode {
             titled:      true,
         }];
         nodes.extend(Self::profile(view, project, Specificity::Project).await?);
-        if let Some(website) = Self::website(view, project).await? {
+        if let Some(site) = SiteTarget::of(view, project).await? {
             nodes.extend(
-                Self::profile(view, &website, Specificity::Target).await?,
+                Self::profile(view, site.iri(), Specificity::Target).await?,
             );
             nodes.push(Self {
-                node:        website,
+                node:        site.iri().clone(),
                 specificity: Specificity::Target,
                 titled:      false,
             });
@@ -125,28 +124,6 @@ impl HintNode {
             },
             Some(_) => bail!("{owner} ga:profile must name a resource"),
         })
-    }
-
-    /// The first website target of `project`, by IRI.
-    pub(super) async fn website(
-        view: &RevisionView,
-        project: &NamedNode,
-    ) -> Result<Option<NamedNode>> {
-        let mut websites = Vec::new(); // bounded: MAX_NODES.
-        let mut rows = view.objects(project, "target").await?;
-        while let Some(row) = rows.next().await? {
-            let Term::NamedNode(target) = &row["value"] else {
-                bail!("{project} ga:target must name a resource")
-            };
-            if websites.len() < MAX_NODES &&
-                view.optional(target, "renderer").await? ==
-                    Some(Renderer::Website.iri().into())
-            {
-                websites.push(target.clone());
-            }
-        }
-        websites.sort();
-        Ok(websites.into_iter().next())
     }
 
     /// The resources of `class` that the files of `places` declare, with the

@@ -109,7 +109,10 @@ fixtures, hold no hints either.
 
 When two files state different values, the project's own definitions count,
 and then the first file by path. A website target of a project counts before
-the project itself. The other value is reported with both files. Exclusions,
+the project itself. A website target beside specifications is this website only
+when it contains them (`ga:containsTarget`); otherwise it is a separate output.
+Of several websites that remain, one that states its address counts before one
+that doesn't. The other value is reported with both files. Exclusions,
 footer groups and other statements that can be made several times add up.
 When several files outside `.grapharch/` each describe a project, none of them
 is used, and a `competing-grapharch-projects` issue names them. A file there
