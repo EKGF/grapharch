@@ -110,8 +110,14 @@ macro, a member of a trait implementation, or an item of the standard library or
 another dependency. Their label is shown as text too, with an
 `undocumented-item-reference` finding of severity `info`, which fails no build. The names of private items are
 not published otherwise: only those that a source comment links to are recorded.
-In Markdown pages, brackets around one plain word are a link only if the word
-names an item; otherwise they stay ordinary text.
+
+In a Markdown page, brackets without an address, such as `[Name]`, are a link
+only if the name is that of an item; otherwise they stay ordinary text, as
+CommonMark reads them. The address in `[text](name)` is first that of a page, for
+which the extension `.md` or `.mdx` may be left out, and then a name. An address
+with `::` is always a name, and is reported when no item has it. A file that a
+crate includes with `#![doc = include_str!("…")]` is read as Rust documentation
+instead, so there `[`Name`]` is reported too when nothing has the name.
 
 Other source-comment content remains inert. This is lexical resolution, without
 compiler expansion, dependency API downloads, trait implementation selection or

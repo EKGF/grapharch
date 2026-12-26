@@ -6,6 +6,7 @@ use {
     grapharch_core::{
         namespace::term,
         reference::{Classification, ReferenceClassifier},
+        rustdoc::Written,
     },
     oxrdf::Term,
     std::collections::HashMap,
@@ -83,6 +84,13 @@ fn decide(
     else {
         return Ok(None);
     };
+    // Rendering turns these into links to Rust items, and reports them.
+    if catalog.rustdoc.enabled(page) {
+        let written = Written::Destination(original);
+        if written.is_path() && catalog.rustdoc.links(written, page, catalog) {
+            return Ok(None);
+        }
+    }
     let lookup = super::super::reference_lookup::PageLookup { page, catalog };
     // A lookup failure surfaces when the page renders, with the page's own
     // context; record only decisions here.

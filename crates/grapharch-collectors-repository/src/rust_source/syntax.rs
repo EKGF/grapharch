@@ -24,6 +24,8 @@ const MAX_INLINE_DEPTH: usize = 48;
 
 pub(super) struct Syntax {
     pub(super) doc:          String,
+    /// The files included as documentation, as the source names them.
+    pub(super) includes:     Vec<PathBuf>, // bounded by the input file size.
     pub(super) items:        Vec<ItemFact>, // bounded by the input file size.
     pub(super) undocumented: Vec<Undocumented>, /* bounded by the input file
                                              * size. */
@@ -56,6 +58,7 @@ impl Syntax {
         let file = syn::parse_file(text)?;
         Ok(Self {
             doc:          docs(&file.attrs),
+            includes:     includes(&file.attrs),
             items:        read_items(&file.items, 0)?,
             undocumented: Undocumented::read(&file.items),
         })
@@ -281,6 +284,28 @@ fn docs(attrs: &[Attribute]) -> String {
         result.push_str(line.strip_prefix(' ').unwrap_or(&line));
     }
     result
+}
+
+/// The files that `#![doc = include_str!("…")]` attributes name.
+fn includes(attrs: &[Attribute]) -> Vec<PathBuf> {
+    attrs
+        .iter()
+        .filter_map(|attr| {
+            let Meta::NameValue(meta) = &attr.meta else {
+                return None
+            };
+            let Expr::Macro(included) = &meta.value else {
+                return None
+            };
+            if !meta.path.is_ident("doc") ||
+                !included.mac.path.is_ident("include_str")
+            {
+                return None
+            }
+            let path: syn::LitStr = included.mac.parse_body().ok()?;
+            Some(path.value().into())
+        })
+        .collect() // bounded by the input file size.
 }
 
 fn attr_string<'a>(

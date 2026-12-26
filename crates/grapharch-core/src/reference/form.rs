@@ -59,6 +59,9 @@ impl ReferenceForm {
         Self::Relative { path, fragment }
     }
 
+    /// Whether it names something by a scheme that no browser follows.
+    pub fn is_identifier(&self) -> bool { matches!(self, Self::OtherScheme(_)) }
+
     /// The form's local name in the GraphArch vocabulary.
     pub fn term(&self) -> &'static str {
         match self {

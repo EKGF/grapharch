@@ -73,6 +73,15 @@ impl Scan<'_> {
             self.put(&file, "rustDocComment", text(syntax.doc)).await?;
         }
 
+        for include in &syntax.includes {
+            let path = input.file.with_file_name("").join(include);
+            // The compiler rejects a file that cannot be read.
+            if let Ok(Some(path)) = files::candidate(&self.root, path).await {
+                let path = source_path(&self.root, &path)?;
+                self.put(&file, "rustDocInclude", text(path)).await?;
+            }
+        }
+
         if !input.test {
             self.defer_undocumented(&input.namespace, syntax.undocumented);
         }

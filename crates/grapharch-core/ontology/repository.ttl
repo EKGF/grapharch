@@ -1007,6 +1007,13 @@ ga:rustDocScope a owl:DatatypeProperty ;
     dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
     rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .
 
+ga:rustDocInclude a owl:DatatypeProperty ;
+    rdfs:label "Rust documentation include"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The path, within the repository, of a file whose text a Rust source file includes as its documentation. Rustdoc reads links in such a file as it reads those in a source comment."@en ;
+    dct:description "The path, within the repository, of a file whose text a Rust source file includes as its documentation. Rustdoc reads links in such a file as it reads those in a source comment."@en ;
+    rdfs:domain ga:RustSourceFile ; rdfs:range xsd:string .
+
 ga:rustDependency a owl:DatatypeProperty ;
     rdfs:label "Rust dependency"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
