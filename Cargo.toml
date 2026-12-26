@@ -84,7 +84,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "blocking", "rustls-tls-native-roots"] }
-url = "2.5.4"
+url = { version = "2.5.4", features = ["serde"] }
 percent-encoding = "2.3.1"
 roxmltree = "0.21.2"
 xmlparser = "0.13.6"

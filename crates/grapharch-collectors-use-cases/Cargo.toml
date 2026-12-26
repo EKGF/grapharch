@@ -21,7 +21,6 @@ oxrdf.workspace = true
 serde.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
-url.workspace = true
 async-trait.workspace = true
 sha2.workspace = true
 hex.workspace = true

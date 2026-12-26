@@ -4,6 +4,7 @@ mod routes;
 use {
     super::model::{Api, Findings, Operation, SourceBudget, method},
     anyhow::Result,
+    proc_macro2::LineColumn,
     quote::ToTokens,
     routes::{Route, Routes},
     std::collections::BTreeMap,
@@ -357,8 +358,11 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     path: route.path,
                     handler: route.handler,
                     detail,
-                    line: declaration
-                        .map_or(0, |f| f.sig.ident.span().start().line),
+                    line: declaration.map_or(0, |f| {
+                        let LineColumn { line, .. } =
+                            f.sig.ident.span().start();
+                        line
+                    }),
                     ..Operation::default()
                 },
                 &mut budget,

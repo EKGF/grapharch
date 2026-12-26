@@ -19,5 +19,4 @@ async-fs-io.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
-url.workspace = true
 async-trait.workspace = true
