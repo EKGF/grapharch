@@ -15,14 +15,8 @@ use {
 };
 
 impl Area {
-    /// The route of the repository overview page.
-    pub(crate) const ROUTE: &'static str = "repository/";
-
     pub(super) fn overview_id(plan: &Plan) -> NamedNode {
-        grapharch_core::dataset::identity("repository-report", &[
-            plan.target.as_str(),
-            "overview",
-        ])
+        Topic::Overview.report(&plan.target)
     }
 
     pub(super) fn summary(&self, topic: Topic, software: &Software) -> String {
@@ -70,7 +64,7 @@ impl Area {
         for topic in self.topics() {
             rows.push_str(&format!(
                 "<tr><td><a href=\"{prefix}{}\">{}</a></td><td>{}</td></tr>",
-                esc(&topic.route()),
+                esc(self.route.topic(topic)),
                 esc(topic.title()),
                 esc(&self.summary(topic, software))
             ));
@@ -89,7 +83,7 @@ impl Area {
             .route_head(
                 &header.title,
                 title,
-                Self::ROUTE,
+                self.route.overview(),
                 None,
                 stage,
                 files,
@@ -119,8 +113,8 @@ impl Area {
             outline: "",
             hidden: Default::default(),
         })?;
-        let route = format!("{}index.html", Self::ROUTE);
-        async_fs_io::ensure_dir(stage.join(Self::ROUTE)).await?;
+        let route = format!("{}index.html", self.route.overview());
+        async_fs_io::ensure_dir(stage.join(self.route.overview())).await?;
         async_fs_io::write_bytes(stage.join(&route), (html).as_ref()).await?;
         files.push(route);
         Ok(())

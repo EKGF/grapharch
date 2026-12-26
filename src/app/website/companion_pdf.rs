@@ -1,17 +1,19 @@
 //! The fact that says where the website's own PDF is published, so that the
-//! output plan names the file that the renderer writes.
+//! output plan names the file that the renderer writes. It has another name
+//! when an authored page or file has its address.
 use {
-    anyhow::Result,
+    super::page_addresses::TakenAddresses,
+    anyhow::{Context, Result},
     grapharch_core::{
         dataset::{Dataset, Stage},
         definitions::Renderer,
-        namespace::term,
+        placed_address::PlacedAddress,
         view::RevisionView,
         writer::GraphWriter,
     },
-    grapharch_planner::outputs::{PairedPdf, companion_pdf},
+    grapharch_planner::outputs::PairedPdf,
     grapharch_renderers_website::companion_pdf::file_name,
-    oxrdf::{GraphName, Literal, NamedNode, Quad},
+    oxrdf::NamedNode,
 };
 
 const PROCESSOR: &str = "urn:grapharch:website-pdf";
@@ -22,6 +24,7 @@ pub(super) async fn place(
     writer: &GraphWriter,
     project: &str,
     target: &NamedNode,
+    taken: &TakenAddresses,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -30,23 +33,29 @@ pub(super) async fn place(
     {
         return Ok(());
     }
-    let name = file_name(&view, &NamedNode::new(project)?, target).await?;
+    let usual = file_name(&view, &NamedNode::new(project)?, target).await?;
+    let stem = usual.strip_suffix(".pdf").unwrap_or(&usual);
+    // Each address that is taken has one of these names at most, so at least
+    // one of them is free.
+    let published = std::iter::once(usual.clone())
+        .chain(
+            (2..=taken.len() + 2).map(|number| format!("{stem}-{number}.pdf")),
+        )
+        .find(|name| !taken.has_file(name))
+        .with_context(|| format!("no free name beside {usual}"))?;
+    let revision = format!("website-pdf-v2:{usual}:{published}");
+    let address = PlacedAddress::new(usual, published);
     let mut stream = writer
         .begin_stage(
             project,
             PROCESSOR,
             target.as_str(),
-            &format!("website-pdf-v1:{name}"),
+            &revision,
             Stage::Document,
         )
         .await?;
-    stream
-        .write(Quad::new(
-            companion_pdf(target),
-            term("route"),
-            Literal::new_simple_literal(name),
-            GraphName::DefaultGraph,
-        ))
-        .await?;
+    for quad in address.quads(&PlacedAddress::website_pdf(target)) {
+        stream.write(quad).await?;
+    }
     stream.complete().await
 }

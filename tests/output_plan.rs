@@ -96,8 +96,18 @@ impl Repository {
         self.compared()
     }
 
-    /// The plan, which must name what the build wrote.
+    /// The plan, which must name what the build wrote, all of it at the
+    /// address it wanted.
     fn compared(&self) -> Result<BTreeMap<String, Planned>> {
+        let plan = self.written_as_planned()?;
+        for (iri, planned) in &plan {
+            assert_eq!(iri, planned.path(), "nothing moved");
+        }
+        Ok(plan)
+    }
+
+    /// The plan, which must name what the build wrote.
+    fn written_as_planned(&self) -> Result<BTreeMap<String, Planned>> {
         let output = self.output();
         let plan = planned(&output)?;
         let addresses = plan
@@ -110,8 +120,7 @@ impl Repository {
             addresses,
             "written, then planned"
         );
-        for (iri, planned) in &plan {
-            assert_eq!(iri, planned.path(), "nothing moved");
+        for planned in plan.values() {
             assert!(
                 output.join(planned.path()).exists(),
                 "{}",
@@ -168,6 +177,28 @@ fn pages_are_one_website_with_a_pdf() -> Result<()> {
         ("WebsiteOutput", "site/", INFERRED),
         ("PdfOutput", "site/harbour-guide.pdf", INFERRED),
     ])
+}
+
+#[test]
+fn a_pdf_is_planned_where_a_page_leaves_room_for_it() -> Result<()> {
+    let repository = Repository::new(&[
+        ("README.md", "# Harbour guide\n\nWelcome.\n"),
+        ("harbour-guide.pdf.md", "# About the PDF\n"),
+    ])?;
+    let result = repository.run()?;
+    let message = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{message}");
+    let plan = repository.written_as_planned()?;
+    let moved: Vec<_> = plan
+        .iter()
+        .filter(|(iri, output)| *iri != output.path())
+        .map(|(iri, output)| (iri.as_str(), output.path()))
+        .collect();
+    assert_eq!(moved, [(
+        "site/harbour-guide.pdf",
+        "site/harbour-guide-2.pdf"
+    )]);
+    Ok(())
 }
 
 #[test]

@@ -11,6 +11,7 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
         return Ok(())
     };
     let source = home.source.clone();
+    let route = catalog.repository.clone();
     let query = format!(
         "SELECT ?topic ?anchor WHERE {{ {} {} {} }}",
         plan.source.pattern(
@@ -50,7 +51,7 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
                 .relocated_sections
                 .insert(
                     (source.clone(), anchor.value().into()),
-                    topic.route()
+                    route.topic(topic).to_owned()
                 )
                 .is_none(),
             "duplicate relocated repository source anchor"

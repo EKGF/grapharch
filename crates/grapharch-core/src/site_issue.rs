@@ -129,6 +129,16 @@ pub enum SiteIssue {
         moved: String,
         kept:  String,
     },
+    /// The page at `path` is not published, because the website writes `file`
+    /// at its address.
+    ReservedPageAddress { path: String, file: String },
+    /// The tabs of the page at `path` have no addresses of their own, because
+    /// the page `kept`, or a file of the website, has the address `route`.
+    ClaimedTabAddress {
+        path:  String,
+        route: String,
+        kept:  Option<String>,
+    },
     /// A former address of the page at `path` belongs to another page.
     ClaimedPageAlias { alias: String, path: String },
     /// A grouped PDF was not rendered; its ontologies have their own.
@@ -165,9 +175,10 @@ impl SiteIssue {
             Self::OmittedSubjects { limit, .. } => limit.code(),
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
             Self::OmittedPages { .. } => "website-too-many-pages",
-            Self::ClaimedPageAddress { .. } | Self::MovedPage { .. } => {
-                "page-address-claimed"
-            },
+            Self::ClaimedPageAddress { .. } |
+            Self::ReservedPageAddress { .. } |
+            Self::ClaimedTabAddress { .. } |
+            Self::MovedPage { .. } => "page-address-claimed",
             Self::ClaimedPageAlias { .. } => "route-alias-invalid",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
         }
@@ -184,6 +195,7 @@ impl SiteIssue {
             Self::OmittedSubjects { .. } |
             Self::OmittedPages { .. } |
             Self::ClaimedPageAddress { .. } |
+            Self::ReservedPageAddress { .. } |
             Self::UnlinkedSubjects { .. } => Severity::Error,
             _ => Severity::Warning,
         }
@@ -196,6 +208,8 @@ impl SiteIssue {
             Self::ClaimedPageAddress { dropped: file, .. } |
             Self::ClaimedPageAlias { path: file, .. } |
             Self::MovedPage { kept: file, .. } |
+            Self::ReservedPageAddress { path: file, .. } |
+            Self::ClaimedTabAddress { path: file, .. } |
             Self::DuplicateOntologyDeclaration { second: file, .. } |
             Self::DuplicateSpecificationTarget { source: file, .. } |
             Self::TooManyDefiningOntologies { file, .. } |
@@ -284,6 +298,12 @@ impl SiteIssue {
                 "Rename the file, or give its page a permalink, if the \
                  generated page should have the address"
             },
+            Self::ReservedPageAddress { .. } => {
+                "Rename the file, or give its page a permalink"
+            },
+            Self::ClaimedTabAddress { .. } => {
+                "Rename the tab, or the page that has the address"
+            },
             Self::ClaimedPageAlias { .. } => {
                 "Remove the alias, or rename the page that has the address"
             },
@@ -299,7 +319,7 @@ impl SiteIssue {
     }
 
     /// The quality issue, reported against `reference`.
-    pub(crate) fn diagnostic(&self, reference: &NamedNode) -> Diagnostic {
+    pub fn diagnostic(&self, reference: &NamedNode) -> Diagnostic {
         let mut diagnostic = Diagnostic::new(
             self.severity(),
             self.code(),
@@ -406,11 +426,27 @@ impl fmt::Display for SiteIssue {
                      because {kept} has its address: /{route}"
                 )
             },
+            Self::ReservedPageAddress { path, file } => {
+                write!(
+                    formatter,
+                    "{path} is not published, because the website has a file \
+                     of its own at its address: /{file}"
+                )
+            },
+            Self::ClaimedTabAddress { path, route, kept } => {
+                write!(
+                    formatter,
+                    "the tabs of {path} have no addresses of their own, \
+                     because {} has one of them: /{route}",
+                    kept.as_deref().unwrap_or("a file of the website")
+                )
+            },
             Self::ClaimedPageAlias { alias, path } => {
                 write!(
                     formatter,
                     "the address /{alias} does not redirect to {path}, \
-                     because a page has it, or another page redirects from it"
+                     because a page has it, the website has a file there, or \
+                     another page redirects from it"
                 )
             },
             Self::ClaimedPageAddress { dropped, kept, route, same_case } => {

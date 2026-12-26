@@ -1,9 +1,12 @@
 //! What each kind of target publishes, from the facts in the graph alone.
 use {
     super::*,
-    crate::outputs::companion_pdf,
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        placed_address::PlacedAddress,
+        writer::GraphWriter,
+    },
 };
 
 const PREFIXES: &str = "@prefix ga: <https://ekgf.org/ontology/grapharch#> .
@@ -72,7 +75,7 @@ fn website(facts: &str) -> Result<String> {
     Ok(format!(
         "<urn:t> ga:renderer ga:WebsiteRenderer ; ga:profile <urn:profile> \
          .\n{} ga:route \"guide.pdf\" .\n{facts}",
-        companion_pdf(&NamedNode::new("urn:t")?)
+        PlacedAddress::website_pdf(&NamedNode::new("urn:t")?)
     ))
 }
 
@@ -94,7 +97,7 @@ async fn a_website_has_a_pdf() -> Result<()> {
 async fn a_pdf_that_moved_is_published_at_its_new_route() -> Result<()> {
     let moved = format!(
         "{} ga:movedRoute \"guide-2.pdf\" .",
-        companion_pdf(&NamedNode::new("urn:t")?)
+        PlacedAddress::website_pdf(&NamedNode::new("urn:t")?)
     );
     assert_eq!(outputs(&website(&moved)?).await?, [
         "*PdfOutput site/guide.pdf at site/guide-2.pdf",

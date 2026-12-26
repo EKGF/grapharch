@@ -179,8 +179,16 @@ some file systems cannot hold both.
 A page that you write goes before one that GraphArch makes. With a `code.md`, the
 overview of the Code chapter is published at `/code-2/`, or at the next free
 number. The menu and the links to it follow, and a `page-address-claimed` issue
-names both pages. The Repository chapter cannot move yet: a file with the address
-`/repository/`, or that of one of its pages, still ends the build.
+names both pages. With a `repository.md`, the whole Repository chapter moves to
+`/repository-2/`. The website's PDF gets another name if a page has its address.
+
+The website writes some files that cannot move, such as `style.css` and
+`search.js`. A page with such an address, from a file `style.css.md` for example,
+is not published. A `page-address-claimed` issue names it, and `--strict` fails.
+
+A tab of a page has an address beneath that of the page, such as `/setup/linux/`.
+If another page or the Repository chapter has it, the tabs of the first page have
+no addresses of their own and are shown on that page only.
 
 A link to the other file leads to the published page only when both have the same
 title and text. Otherwise it is a link to a file that is not a page. An alias that

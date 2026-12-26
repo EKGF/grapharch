@@ -241,9 +241,13 @@ impl Metadata {
             Self::sitemap_entry(base, &page.route, &mut entries)?;
         }
         if let Some(area) = repository_area {
-            Self::sitemap_entry(base, Area::ROUTE, &mut entries)?;
+            Self::sitemap_entry(base, area.route.overview(), &mut entries)?;
             for topic in area.topics() {
-                Self::sitemap_entry(base, &topic.route(), &mut entries)?;
+                Self::sitemap_entry(
+                    base,
+                    area.route.topic(topic),
+                    &mut entries,
+                )?;
             }
         }
         for route in specifications {

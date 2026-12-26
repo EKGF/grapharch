@@ -22,12 +22,15 @@ use {
 mod authored;
 mod overview;
 mod people;
+mod route;
+pub(crate) use route::RepositoryRoute;
 
 pub(super) struct Area {
+    pub(super) route: RepositoryRoute,
     // bounded: at most 17 conventional documents, each source <=256 KiB.
-    resources: BTreeMap<String, Topic>,
+    resources:        BTreeMap<String, Topic>,
     // bounded: four canonical topics, each at most 1 MiB.
-    bodies:    BTreeMap<Topic, String>,
+    bodies:           BTreeMap<Topic, String>,
 }
 impl Area {
     pub(super) async fn read(
@@ -46,7 +49,11 @@ impl Area {
             resources.len() <= 17,
             "repository documents exceed budget"
         );
-        let mut area = Self { resources, bodies: BTreeMap::new() };
+        let mut area = Self {
+            route: catalog.repository.clone(),
+            resources,
+            bodies: BTreeMap::new(),
+        };
         authored::read(&mut area, plan, catalog).await?;
         for page in catalog.pages.values_mut() {
             if area.resources.contains_key(&page.route) {
@@ -120,7 +127,7 @@ impl Area {
                         anyhow::anyhow!("unsupported repository topic {topic}")
                     })?;
                 let mut page = home.clone();
-                page.route = topic.route();
+                page.route = area.route.topic(topic).to_owned();
                 let html = markdown::render(
                     strip_title(body.value()),
                     &page,
@@ -131,21 +138,7 @@ impl Area {
                 area.append(topic, &html)?;
             }
         }
-        ensure!(
-            !catalog.pages.values().any(|page| page.route == Self::ROUTE),
-            "authored route collides with the repository overview: {}",
-            Self::ROUTE
-        );
-        for topic in Topic::ALL {
-            ensure!(
-                !catalog
-                    .pages
-                    .values()
-                    .any(|page| page.route == topic.route()),
-                "authored route collides with canonical repository page: {}",
-                topic.route()
-            );
-        }
+        area.route.report(catalog, plan)?;
         Ok(area)
     }
 
@@ -160,7 +153,7 @@ impl Area {
             return Ok(())
         };
         let mut canonical = page.clone();
-        canonical.route = topic.route();
+        canonical.route = self.route.topic(topic).to_owned();
         let body =
             markdown::render(strip_title(source), &canonical, catalog, false)?
                 .html;
@@ -223,7 +216,7 @@ impl Area {
             items.push_str(
                 &super::sidebar_tree::SidebarLink {
                     id:      Self::id(plan, item).as_str(),
-                    route:   &item.route(),
+                    route:   self.route.topic(item),
                     label:   item.title(),
                     current: (Some(item) == topic).into(),
                     hint:    None,
@@ -244,16 +237,14 @@ impl Area {
             .find(|topic| Self::id(plan, *topic).as_str() == id)
     }
 
-    fn id(plan: &Plan, topic: Topic) -> NamedNode {
-        grapharch_core::dataset::identity("repository-report", &[
-            plan.target.as_str(),
-            topic.slug(),
-        ])
-    }
+    fn id(plan: &Plan, topic: Topic) -> NamedNode { topic.report(&plan.target) }
 
     pub(super) fn alias(&self, route: &str, prefix: &str) -> Option<String> {
         self.resources.get(route).map(|topic| {
-            format!("{prefix}{}", authored::destination(route, *topic))
+            format!(
+                "{prefix}{}",
+                authored::destination(&self.route, route, *topic)
+            )
         })
     }
 
@@ -303,13 +294,13 @@ impl Area {
             let prefix = "../../";
             let navigation = catalog.report_navigation(&id, prefix);
             let body = self.body(topic, software)?;
-            let route = topic.route();
+            let route = self.route.topic(topic);
             let metadata = header
                 .metadata
                 .route_head(
                     &header.title,
                     topic.title(),
-                    &route,
+                    route,
                     Some(&self.summary(topic, software)),
                     stage,
                     files,

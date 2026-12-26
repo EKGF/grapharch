@@ -12,5 +12,4 @@ pub use {
     plan::OutputPlan,
     planned::{OutputOrigin, PlannedOutput},
     published::PublishedTarget,
-    website::companion_pdf,
 };

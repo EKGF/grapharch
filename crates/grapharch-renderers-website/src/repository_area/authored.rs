@@ -1,7 +1,7 @@
 //! Place retained authored repository pages while preserving their original
 //! URLs.
 use {
-    super::{Area, Catalog, Plan, Topic, term},
+    super::{Area, Catalog, Plan, RepositoryRoute, Topic, term},
     anyhow::{Result, ensure},
     oxrdf::Term,
 };
@@ -61,7 +61,7 @@ pub(super) async fn read(
         );
         catalog.repository_routes.insert(
             id.as_str().into(),
-            destination(&page.route, topic),
+            destination(&area.route, &page.route, topic),
         );
     }
     for id in overviews {
@@ -81,7 +81,7 @@ pub(super) async fn read(
             area.resources.insert(about.route.clone(), Topic::Overview);
             catalog
                 .repository_routes
-                .insert(id.as_str().into(), Area::ROUTE.into());
+                .insert(id.as_str().into(), area.route.overview().into());
         }
     }
     Ok(())
@@ -99,8 +99,12 @@ pub(super) fn biography(route: &str, topic: Topic) -> Option<&str> {
     .then_some(slug)
 }
 
-pub(super) fn destination(route: &str, topic: Topic) -> String {
-    let mut target = topic.route();
+pub(super) fn destination(
+    chapter: &RepositoryRoute,
+    route: &str,
+    topic: Topic,
+) -> String {
+    let mut target = chapter.topic(topic).to_owned();
     if let Some(anchor) = biography(route, topic) {
         target.push('#');
         target.push_str(anchor);

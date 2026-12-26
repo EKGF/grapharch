@@ -66,6 +66,18 @@ impl Chapters {
         })
     }
 
+    /// The chapters with the Repository chapter at `route`.
+    pub(crate) fn with_repository(
+        mut self,
+        route: &crate::repository_area::RepositoryRoute,
+    ) -> Self {
+        self.landings.insert(
+            ChapterIri::repository(),
+            route.overview().to_owned(),
+        );
+        self
+    }
+
     /// The Repository tab alone, for a header whose other tabs are authored.
     pub(crate) fn repository_tab(
         &self,

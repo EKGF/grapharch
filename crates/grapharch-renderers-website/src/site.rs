@@ -18,7 +18,8 @@ use {
         site_chrome,
         theme,
     },
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
+    grapharch_core::placed_address::PlacedAddress,
     grapharch_render_engine::{
         content::Entries,
         model::{Plan, title},
@@ -157,14 +158,16 @@ pub async fn write(
         repository::footer(plan, software.as_ref()).await?;
     let title = title(&plan.source, &plan.project).await?;
     let pdf_file = if plan.companion_pdf {
-        Some(
-            super::companion_pdf::file_name(
-                &plan.source,
-                &plan.project,
-                &plan.target,
-            )
-            .await?,
+        let address = PlacedAddress::read(
+            &plan.source,
+            &PlacedAddress::website_pdf(&plan.target),
         )
+        .await?
+        .with_context(|| {
+            format!("{} has no address for its PDF", plan.target)
+        })?;
+        catalog.report_move(address.usual(), &address, &plan.target)?;
+        Some(address.published().to_owned())
     } else {
         None
     };

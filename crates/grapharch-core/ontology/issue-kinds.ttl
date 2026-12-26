@@ -346,7 +346,7 @@ ga:MdxShownAsWritten a owl:NamedIndividual , ekg-data-quality:IssueKind ;
 
 ga:PageAddressClaimed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Page address claimed"@en ;
-    rdfs:comment "Two files are pages with the same website address, or with addresses that differ only in upper and lower case. One of them is published, the other is not. Or a file has the address of a page that GraphArch makes, which is then published at another address."@en ;
+    rdfs:comment "Two files are pages with the same website address, or with addresses that differ only in upper and lower case. One of them is published, the other is not. Or a file has the address of a page that GraphArch makes, which is then published at another address, or the address of a file that the website needs, and is not published. Or it has the address of a tab, whose page then shows it at its own address only."@en ;
     skos:notation "page-address-claimed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
