@@ -14,7 +14,7 @@ use {
         targets::{DeclaredTargets, FailedTarget, TargetBuild, TargetOptions},
     },
     crate::{
-        app::graph_placement::GraphPlacement,
+        app::{graph_placement::GraphPlacement, site_address::SiteAddress},
         registry::renderers::{Publication, PublishOutcome, Publisher},
     },
     anyhow::{Result, bail, ensure},
@@ -47,6 +47,15 @@ pub(super) enum PlannedPublication {
         /// Its documentation graph, relative to the output root.
         graph:       PathBuf,
     },
+}
+
+impl PlannedPublication {
+    fn is_website(&self) -> bool {
+        match self {
+            Self::Inferred(_) => true,
+            Self::Declared { build, .. } => build.is_website(),
+        }
+    }
 }
 
 impl BuildRequest {
@@ -136,6 +145,15 @@ impl BuildRequest {
         let planned = Box::pin(self.planned(&source)).await?;
         let network = self.options.network();
         let alone = planned.len() == 1;
+        let websites = planned
+            .iter()
+            .filter(|publication| publication.is_website())
+            .count();
+        let address = if websites > 1 {
+            SiteAddress::Several
+        } else {
+            self.options.site_address()
+        };
         // bounded: the planned publications' targets.
         let mut published = Vec::new();
         let mut failed: Vec<FailedTarget> = Vec::new(); // bounded: as above.
@@ -166,6 +184,7 @@ impl BuildRequest {
                             root: &source,
                             definitions: &definitions,
                             options: &self.options,
+                            address,
                             policy,
                             network: &network,
                         },

@@ -78,6 +78,31 @@ the default `.grapharch/output/`:
 Every mode exposes `version`, `revision` and `binary-path`. `revision` is the
 verified release source commit. Deployment is a separate choice.
 
+### The address of the website
+
+With `mode: build` or `mode: install`, the action finds the
+[public address](project-websites.md#the-public-address) of the repository's
+website. It sets `GRAPHARCH_SITE_URL` for its own build and for the steps that
+follow. The website then gets its social cards, canonical links and sitemap, also
+from a build with `--offline`.
+
+A job that builds several websites must state the address of each: this one
+address is that of the whole GitHub Pages site. Give each `grapharch build` its
+own `--site-url`. For `mode: build`, declare the address in the sources, or set
+`GRAPHARCH_SITE_URL` in the `env` of each step.
+
+For a private repository on GitHub Pages, give the job that builds the website
+the permission to read the address:
+
+```yaml
+permissions:
+  contents: read
+  pages: read
+```
+
+For a website on another host, state the address yourself with `--site-url`, or
+set `GRAPHARCH_SITE_URL` for the whole job. The action then leaves it alone.
+
 ## Regenerate unchanged repositories
 
 The action implementation and published binary advance independently. The

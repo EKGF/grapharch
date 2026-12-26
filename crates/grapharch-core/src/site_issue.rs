@@ -31,6 +31,8 @@ pub enum IssueRecorder {
     WebsitePages,
     /// The grouped ontology PDFs.
     GroupedPdfs,
+    /// The public address of an inferred website.
+    SiteAddress,
 }
 
 impl IssueRecorder {
@@ -42,6 +44,7 @@ impl IssueRecorder {
             Self::Specifications => "urn:grapharch:site-issues:specifications",
             Self::WebsitePages => "urn:grapharch:site-issues:website-pages",
             Self::GroupedPdfs => "urn:grapharch:site-issues:grouped-pdfs",
+            Self::SiteAddress => "urn:grapharch:site-issues:site-address",
         }
     }
 }
@@ -143,6 +146,8 @@ pub enum SiteIssue {
     ClaimedPageAlias { alias: String, path: String },
     /// A grouped PDF was not rendered; its ontologies have their own.
     GroupedPdfFailed { group: String, reason: String },
+    /// The public address of the website is not known.
+    UnknownSiteAddress { reason: String },
 }
 
 impl SiteIssue {
@@ -181,11 +186,13 @@ impl SiteIssue {
             Self::MovedPage { .. } => "page-address-claimed",
             Self::ClaimedPageAlias { .. } => "route-alias-invalid",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
+            Self::UnknownSiteAddress { .. } => "site-address-unknown",
         }
     }
 
     /// An issue that drops content is an error; one rendered with a
-    /// fallback is a warning.
+    /// fallback is a warning. A website without an address is complete: it
+    /// may be meant for this computer only.
     fn severity(&self) -> Severity {
         match self {
             Self::DuplicateOntologyDeclaration { .. } |
@@ -197,6 +204,7 @@ impl SiteIssue {
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
             Self::UnlinkedSubjects { .. } => Severity::Error,
+            Self::UnknownSiteAddress { .. } => Severity::Info,
             _ => Severity::Warning,
         }
     }
@@ -223,7 +231,8 @@ impl SiteIssue {
             Self::MissingSiteTitle { .. } |
             Self::UnlinkedSubjects { .. } |
             Self::OmittedPages { .. } |
-            Self::GroupedPdfFailed { .. } => None,
+            Self::GroupedPdfFailed { .. } |
+            Self::UnknownSiteAddress { .. } => None,
         }
     }
 
@@ -315,6 +324,10 @@ impl SiteIssue {
                 "Group fewer ontologies with ga:pdfGranularity or \
                  ga:pdfTermBound"
             },
+            Self::UnknownSiteAddress { .. } => {
+                "State the address with --site-url or with ga:thisVersion on \
+                 the website's target"
+            },
         }
     }
 
@@ -337,7 +350,11 @@ impl SiteIssue {
     /// Log the issue and keep its facts for the quality report.
     fn quads(&self, reference: &NamedNode) -> Result<Vec<Quad>> {
         let diagnostic = self.diagnostic(reference);
-        tracing::warn!(code = self.code(), "{self}");
+        if self.severity() == Severity::Info {
+            tracing::info!(code = self.code(), "{self}");
+        } else {
+            tracing::warn!(code = self.code(), "{self}");
+        }
         let id = identity("site-issue", &[
             reference.as_str(),
             self.code(),
@@ -466,6 +483,14 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "the grouped PDF {group} is not published, because \
                      {reason}; its ontologies have PDFs of their own"
+                )
+            },
+            Self::UnknownSiteAddress { reason } => {
+                write!(
+                    formatter,
+                    "the website has no social cards, canonical links or \
+                     sitemap, because its public address is not known: \
+                     {reason}"
                 )
             },
             Self::CollidingDataRoute { route, first, second, fallback } => {

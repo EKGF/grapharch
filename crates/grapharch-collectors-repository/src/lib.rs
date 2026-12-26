@@ -21,6 +21,7 @@ mod release_tags;
 mod repository_state;
 
 mod rust_source;
+mod site_address;
 
 #[cfg(test)]
 use facts::DiagnosticCode;
@@ -31,6 +32,7 @@ pub use {
     record::RepositoryRecord,
     repository_state::RepositoryState,
     rust_source::RustSource,
+    site_address::{SiteAddressFinder, UnknownSiteAddress},
 };
 
 pub mod repository_publications;

@@ -15,7 +15,7 @@ use {
 };
 
 /// Serve `routes` (path and query → JSON) and count requests.
-pub(super) async fn serve<T>(
+pub(crate) async fn serve<T>(
     routes: HashMap<T, T>,
 ) -> (String, Arc<AtomicUsize>)
 where T: AsRef<str> + Borrow<str> + Eq + Hash + Send + Sync + 'static {

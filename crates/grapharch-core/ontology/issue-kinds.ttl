@@ -572,6 +572,12 @@ ga:ShowcaseUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "showcase-unavailable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:SiteAddressUnknown a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Public address of the website unknown"@en ;
+    rdfs:comment "Nothing states the public address of the website, and neither its hosting platform nor GitHub Pages gives one. The website has no social cards, canonical links or sitemap."@en ;
+    skos:notation "site-address-unknown" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:SkosHierarchyCycle a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Cycle in a concept hierarchy"@en ;
     rdfs:comment "The broader and narrower relations of a concept scheme form a cycle. The repeated concepts are linked, without inventing a tree."@en ;
@@ -993,6 +999,7 @@ ga:Publishing a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:OntologyFormatSkipped ,
         ga:OntologyOriginalNotRetained ,
         ga:PdfGroupFailed ,
+        ga:SiteAddressUnknown ,
         ga:PdfTooLarge ,
         ga:PublicationFailed ,
         ga:ShowcaseBuildFailed ,

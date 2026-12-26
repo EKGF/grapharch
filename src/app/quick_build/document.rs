@@ -125,13 +125,6 @@ pub(super) async fn defaults(
     ]
     .into_iter()
     .chain(brand.quads(project, &profile, title))
-    .chain(repository.site_url.map(|url| {
-        quad(
-            target,
-            "thisVersion",
-            NamedNode::new_unchecked(url.as_str()),
-        )
-    }))
     .chain(repository.web.as_ref().map(|url| {
         quad(
             project,

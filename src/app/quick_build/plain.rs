@@ -19,6 +19,7 @@ use {
         mdx::SiteNames,
         repository::resources::Document,
         resolved_plan::ResolvedPlan,
+        site_issue::{IssueRecorder, SiteIssue},
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -29,15 +30,15 @@ use {
 
 /// What the zero-configuration defaults take from the repository facts.
 pub(super) struct Repository<'a> {
-    pub(super) site_url:
-        Option<&'a grapharch_core::publication_url::PublicationUrl>,
-    pub(super) name:     Option<String>,
-    pub(super) package:  bool,
-    pub(super) web:      Option<url::Url>,
+    /// The public address of the website.
+    pub(super) address: crate::app::site_address::SiteAddress<'a>,
+    pub(super) name:    Option<String>,
+    pub(super) package: bool,
+    pub(super) web:     Option<url::Url>,
     /// The network access of the build.
-    pub(super) network:  grapharch_core::network::Network,
+    pub(super) network: grapharch_core::network::Network,
     /// Whether PDFs are compiled now.
-    pub(super) pdfs:     grapharch_preview::Pdfs,
+    pub(super) pdfs:    grapharch_preview::Pdfs,
 }
 
 /// What the selected publication definitions contribute to the site: the
@@ -236,6 +237,20 @@ pub(super) async fn plain(
             &brand,
         )
         .await?;
+        if let Some(issue) = repository
+            .address
+            .settle(&inventory.root, &repository.network, &view, &writer, &project, &target)
+            .await?
+        {
+            SiteIssue::record(
+                IssueRecorder::SiteAddress,
+                &[(issue, target.clone())],
+                &dataset,
+                &writer,
+                project.as_str(),
+            )
+            .await?;
+        }
         let has_code = grapharch_documentors_pages::code::available(&view).await?;
         let revisions = grapharch_collectors_repository::page_revisions::collectors(
             &dataset,

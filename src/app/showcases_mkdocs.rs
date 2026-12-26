@@ -136,7 +136,7 @@ pub async fn configured(
             pdfs: grapharch_preview::Pdfs::Compiled,
             omitted: &[],
             gallery: Default::default(),
-            site_url: None,
+            address: super::site_address::SiteAddress::Unneeded,
             collector: Arc::new(importer),
             data_root: crate::app::website::DataRoot::ContentRoot,
             mkdocs_metadata: true,
