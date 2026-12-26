@@ -22,6 +22,8 @@ fn write(root: &Path, path: &str, body: &str) {
 
 #[path = "support/harbour.rs"]
 mod harbour;
+#[path = "support/site_fixture.rs"]
+mod site_fixture;
 
 struct Serving {
     sources: tempfile::TempDir,
@@ -500,5 +502,84 @@ async fn without_watching_a_failed_build_ends_the_run() -> Result<()> {
     )
     .await??;
     assert!(!status.success());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_site_with_specifications_is_rebuilt_over_an_existing_output()
+-> Result<()> {
+    const ROUTE: &str = "spec/finance/";
+    let build = async |sources: &Path| -> Result<()> {
+        let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+            .args(["build", "--offline"])
+            .arg(sources)
+            .output()
+            .await?;
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        Ok(())
+    };
+    let sources = tempfile::tempdir()?;
+    site_fixture::copy(
+        Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/chapters/specs-single"
+        )),
+        sources.path(),
+    );
+    let page = sources
+        .path()
+        .join(".grapharch/output/site/spec/finance/index.html");
+    let model =
+        std::fs::read_to_string(sources.path().join("model/finance.ttl"))?;
+    let define = |definition: &str| {
+        model.replace("A record of money held for a party.", definition)
+    };
+
+    // Over the output of a build.
+    build(sources.path()).await?;
+    write(
+        sources.path(),
+        "model/finance.ttl",
+        &define("Changed before the preview."),
+    );
+    let mut serving = Serving::of(sources).await?;
+    serving
+        .until_page_shows(ROUTE, "Changed before the preview.")
+        .await?;
+    write(
+        serving.sources.path(),
+        "model/finance.ttl",
+        &define("Changed during the preview."),
+    );
+    serving
+        .until_page_shows(ROUTE, "Changed during the preview.")
+        .await?;
+    serving.interrupt().await?;
+
+    // Over the output of a preview, by the next one and by a build.
+    write(
+        serving.sources.path(),
+        "model/finance.ttl",
+        &define("Changed between previews."),
+    );
+    let mut serving = Serving::of(serving.sources).await?;
+    serving
+        .until_page_shows(ROUTE, "Changed between previews.")
+        .await?;
+    serving.interrupt().await?;
+    write(
+        serving.sources.path(),
+        "model/finance.ttl",
+        &define("Changed after the preview."),
+    );
+    build(serving.sources.path()).await?;
+    assert!(
+        std::fs::read_to_string(page)?.contains("Changed after the preview.")
+    );
     Ok(())
 }
