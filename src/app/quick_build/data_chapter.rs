@@ -15,6 +15,7 @@ use {
         rdf_page_limits::RdfPageLimits,
         use_case_files::UseCaseFiles,
     },
+    crate::app::own_ontology::{OntologySource, OwnOntology},
     anyhow::{Result, bail},
     grapharch_core::{
         Collector,
@@ -59,6 +60,7 @@ impl DataSources {
         discovered: Vec<PathBuf>,
         skip: Option<&Path>,
         configured: &ConfiguredSpecifications,
+        ontology: Option<Arc<OwnOntology>>,
     ) -> Result<Self> {
         let mut files = Vec::new(); // bounded: the discovery source budget.
         let mut collected = Vec::new(); // bounded: the discovery source budget.
@@ -82,11 +84,22 @@ impl DataSources {
             python: false,
             claimed: Vec::new(),
             left_out: None,
+            ontology: None,
         })
         .await?;
         inventory.files.extend(collected);
+        if let Some(ontology) = ontology {
+            inventory.files.extend(ontology.paths().cloned());
+            inventory.ontology = Some(ontology);
+        }
         inventory.files.retain(|path| discover::rdf(path));
-        inventory.files.sort();
+        let mut files = inventory
+            .files
+            .iter()
+            .map(|path| Ok((inventory.relative(path)?, path.clone())))
+            .collect::<Result<Vec<_>>>()?; // bounded: the inventory.
+        files.sort();
+        inventory.files = files.into_iter().map(|(_, path)| path).collect();
         Ok(Self { inventory, use_cases })
     }
 
@@ -120,14 +133,13 @@ impl DataSources {
             if let Some(data) =
                 grapharch_collectors_data::data_file::DataFile::new(
                     project,
-                    &self.inventory.root,
-                    self.inventory.names.file(path),
+                    self.inventory.root_of(path),
+                    self.inventory.file(path),
                 )?
             {
                 work.push(Arc::new(data));
             }
-            let relative =
-                grapharch_core::page::source_path(&self.inventory.root, path)?;
+            let relative = self.inventory.relative(path)?;
             if configured.collected.contains(&relative) {
                 continue;
             }
@@ -137,7 +149,7 @@ impl DataSources {
                 GraphSource::new(
                     project.as_str(),
                     collector.as_str(),
-                    self.inventory.names.file(path),
+                    self.inventory.file(path),
                 )
                 .await?
                 .retaining_text(),
@@ -292,12 +304,10 @@ impl ConfiguredSpecifications {
         let mut found = BTreeMap::new(); // bounded: four specification targets.
         let mut issues = Vec::new(); // bounded: four specification targets.
         while let Some(row) = rows.next().await? {
-            let (Term::Literal(source), Term::Literal(destination)) =
-                (&row["source"], &row["destination"])
-            else {
-                bail!("ontologySource and destination must be literals")
+            let Term::Literal(destination) = &row["destination"] else {
+                bail!("destination must be a literal")
             };
-            let source = source.value().trim_start_matches("./").to_owned();
+            let source = OntologySource::parse(&row["source"])?.relative();
             let destination = destination.value().trim_matches('/').to_owned();
             match found.get(&source) {
                 // The first target documents the file; a second one is

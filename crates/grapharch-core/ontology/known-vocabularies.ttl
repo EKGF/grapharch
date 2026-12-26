@@ -10,6 +10,8 @@
 @prefix vann: <http://purl.org/vocab/vann/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
+<https://ekgf.org/ontology/grapharch/known-vocabularies> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 kv:w3c rdfs:label "World Wide Web Consortium (W3C)" .
 kv:dcmi rdfs:label "Dublin Core Metadata Initiative (DCMI)" .
 kv:schema-org rdfs:label "Schema.org" .

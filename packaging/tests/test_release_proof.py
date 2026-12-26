@@ -38,12 +38,10 @@ class ReleaseProof(unittest.TestCase):
             f'[[package]]\nname = "grapharch-core"\nversion = "{self.old}"\n')
         Path('npm').mkdir()
         Path('npm/package.json').write_text(json.dumps({'version': self.old, 'optionalDependencies': {'grapharch-test': self.old}}))
-        Path('docs/other/ontology').mkdir(parents=True)
         Path('crates/grapharch-core/ontology').mkdir(parents=True)
-        for ontology in ('docs/other/ontology', 'crates/grapharch-core/ontology'):
-            Path(ontology, 'publication.ttl').write_text(
-                f'<urn:ontology> owl:versionIRI <https://ekgf.org/ontology/grapharch/{self.old}> ;\n'
-                f'owl:versionInfo "{self.old} draft" .\n')
+        Path('crates/grapharch-core/ontology/publication.ttl').write_text(
+            f'<urn:ontology> owl:versionIRI <https://ekgf.org/ontology/grapharch/{self.old}> ;\n'
+            f'owl:versionInfo "{self.old} draft" .\n')
         self.command('add', '.')
         self.command('commit', '-qm', 'test(source): reviewed candidate')
         self.source = self.command('rev-parse', 'HEAD')

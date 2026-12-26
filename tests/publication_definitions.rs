@@ -74,8 +74,8 @@ async fn target_domain_interface_preserves_independent_scope_and_profile()
 #[tokio::test]
 async fn vocabulary_and_shapes_are_valid_rdf() -> anyhow::Result<()> {
     for source in [
-        include_str!("../docs/other/ontology/publication.ttl"),
-        include_str!("../docs/other/ontology/publication.shacl.ttl"),
+        include_str!("../crates/grapharch-core/ontology/publication.ttl"),
+        include_str!("../crates/grapharch-core/ontology/publication.shacl.ttl"),
     ] {
         turtle::load(&Store::new()?, source).await?;
     }

@@ -36,7 +36,7 @@ This publishes `rdf/vocabulary.ttl` and `rdf/vocabulary-all.ttl`, `.nt`, `.nq`,
 
 ## Formats
 
-Format IRIs are defined in the [RDF format catalogue](../other/ontology/rdf-formats.ttl).
+Format IRIs are defined in the [RDF format catalogue](https://ekgf.org/grapharch/data/datasets/other/ontology/rdf-formats.ttl/).
 Each declares its media type and file extension in RDF; the renderer reads both
 from the knowledge graph and selects the serializer that the media type names.
 

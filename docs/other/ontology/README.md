@@ -20,17 +20,17 @@ and recorded build results.
 
 The namespace is `https://ekgf.org/ontology/grapharch#`. The preferred prefix is
 `ga`. The ontology version is aligned with the GraphArch application release;
-its canonical [Turtle source](publication.ttl) declares the current version IRI
+its canonical [Turtle source](https://ekgf.org/grapharch/data/ontologies/ga/) declares the current version IRI
 and development status.
 
-- [Ontology in Turtle](publication.ttl): classes and properties with English
+- [Ontology in Turtle](https://ekgf.org/grapharch/data/ontologies/ga/): classes and properties with English
   definitions, ontology membership, domains, ranges, scope notes, and RDF examples.
-- [Reasoning provenance module](reasoning.ttl): execution identities and retained
+- [Reasoning provenance module](https://ekgf.org/grapharch/data/ontologies/grapharch-reasoning/): execution identities and retained
   statement evidence, imported by the publication ontology.
-- [Kinds of quality issue](issue-kinds.ttl): every kind of issue GraphArch
+- [Kinds of quality issue](https://ekgf.org/grapharch/data/ontologies/grapharch-issue-kinds/): every kind of issue GraphArch
   reports, with its label, explanation and code, imported by the publication
   ontology.
-- [Companion SHACL constraints](publication.shacl.ttl): structural constraints for
+- [Companion SHACL constraints](https://ekgf.org/grapharch/data/ontologies/grapharch-shapes/): structural constraints for
   project definitions and selected derived records.
 - [Pipeline contract](../architecture/deliverables.md): stage boundaries and
   required publication behavior.
@@ -65,7 +65,7 @@ definitions, such as required properties and allowed values.
 
 For example, a configured collector use must supply exactly one
 `ga:collectorType` IRI and one `ga:source`. These requirements are expressed in
-`ga:CollectorUseShape` in the [SHACL file](publication.shacl.ttl).
+`ga:CollectorUseShape` in the [SHACL file](https://ekgf.org/grapharch/data/ontologies/grapharch-shapes/).
 
 Domains and ranges stay broad where a property is deliberately shared. For
 example, `ga:subject` can identify any domain resource. A narrow domain would
@@ -131,7 +131,7 @@ The [ontology specification](../../spec/develop/index.html) is generated from th
 Turtle vocabulary itself. This companion page introduces the model and links to
 the specification and vocabulary downloads.
 
-The earlier [documentation vocabulary](documentation.ttl) and
-[component categories](doc-component-categories.ttl) are prototype artifacts;
+The earlier [documentation vocabulary](https://ekgf.org/grapharch/data/ontologies/other/ontology/documentation.ttl/) and
+[component categories](https://ekgf.org/grapharch/data/taxonomies/taxonomy-graph-arch-doc-component-categories/) are prototype artifacts;
 they are not imported into this ontology and do not define the publication
 pipeline contract.

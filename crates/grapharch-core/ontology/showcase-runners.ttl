@@ -2,6 +2,8 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
+<https://ekgf.org/ontology/grapharch/showcase-runners> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 # Runner definitions are shared; each ga:Showcase supplies its own source.
 
 ga:AuthoredShowcaseRunner a ga:ShowcaseRunner ;

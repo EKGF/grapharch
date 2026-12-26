@@ -333,7 +333,6 @@ async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()
 {
     use grapharch::app::website;
     let source = tempfile::tempdir()?;
-    std::fs::create_dir_all(source.path().join("other/ontology"))?;
     let definition = definitions_fixture::edit_definitions(
         include_str!("../docs/grapharch.ttl"),
         &[
@@ -346,7 +345,20 @@ async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()
         None,
     )
     .await?;
-    std::fs::write(source.path().join("grapharch.ttl"), definition)?;
+    // An ontology of the project's own, with every annotation that a
+    // specification needs.
+    let own = |text: &str| {
+        text.replace(
+            "https://ekgf.org/ontology/grapharch",
+            "https://example.org/harbour",
+        )
+    };
+    let named = "\"https://ekgf.org/ontology/grapharch\"^^<http://www.w3.org/2001/XMLSchema#anyURI>";
+    assert!(definition.contains(named), "{definition}");
+    std::fs::write(
+        source.path().join("grapharch.ttl"),
+        definition.replace(named, "\"harbour.ttl\""),
+    )?;
     let annotation = Literal::new_language_tagged_literal(
         "## Ontology narrative\n\nA **rich ontology explanation**.",
         "en",
@@ -355,7 +367,7 @@ async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()
         "## Project narrative\n\nA **rich class explanation**.",
         "en",
     )?;
-    std::fs::write(source.path().join("other/ontology/publication.ttl"), format!("{}\n<https://ekgf.org/ontology/grapharch> <https://ekgf.org/ontology/annotation#markdownDescription> {annotation} .\n<https://ekgf.org/ontology/grapharch#Project> <https://ekgf.org/ontology/annotation#markdownDescription> {class} .\n", include_str!("../docs/other/ontology/publication.ttl")))?;
+    std::fs::write(source.path().join("harbour.ttl"), format!("{}\n<https://example.org/harbour> <https://ekgf.org/ontology/annotation#markdownDescription> {annotation} .\n<https://example.org/harbour#Project> <https://ekgf.org/ontology/annotation#markdownDescription> {class} .\n", own(include_str!("../crates/grapharch-core/ontology/publication.ttl"))))?;
     std::fs::write(
         source.path().join("index.md"),
         "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \

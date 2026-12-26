@@ -17,7 +17,7 @@ class OntologyVersionTests(unittest.TestCase):
         for name in ["packaging/distribute.py", "packaging/workspace_manifest.py",
                      "packaging/platforms.json",
                      "npm/package.json", "pyproject.toml",
-                     "docs/other/ontology/publication.ttl"]:
+                     "crates/grapharch-core/ontology/publication.ttl"]:
             destination = root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, destination)
@@ -29,7 +29,7 @@ class OntologyVersionTests(unittest.TestCase):
         manifest["version"] = "0.2.7"
         manifest["optionalDependencies"] = dict.fromkeys(manifest["optionalDependencies"], "0.2.7")
         path.write_text(json.dumps(manifest))
-        ontology = root / "docs/other/ontology/publication.ttl"
+        ontology = root / "crates/grapharch-core/ontology/publication.ttl"
         text = ontology.read_text()
         text = re.sub(r'owl:versionIRI <[^>]+>', 'owl:versionIRI <https://ekgf.org/ontology/grapharch/0.0.1>', text)
         text = re.sub(r'owl:versionInfo "[^"]+"', 'owl:versionInfo "0.0.1 — development draft"', text)

@@ -8,6 +8,8 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix dcat: <http://www.w3.org/ns/dcat#> .
 
+<https://ekgf.org/ontology/grapharch/use-cases> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 ga:UseCaseDataset a owl:Class ;
     rdfs:label "Use case dataset"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

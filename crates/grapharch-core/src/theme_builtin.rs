@@ -1,4 +1,4 @@
-//! The engine-owned theme catalogue in `docs/other/ontology/themes.ttl`.
+//! The engine-owned theme catalogue in `ontology/themes.ttl`.
 use {crate::namespace::term, oxrdf::NamedNode};
 
 /// A catalogue theme. Its identity also selects the bundled HTML and website

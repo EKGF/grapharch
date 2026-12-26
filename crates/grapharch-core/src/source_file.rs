@@ -60,6 +60,16 @@ impl SourceRoot {
         Self(Arc::new(Directories { canonical, spelled }))
     }
 
+    /// The file at `path` beneath this directory, which a publication calls
+    /// `name`: the path of the original that it was written from.
+    pub fn copy_of(&self, name: &str, path: impl Into<PathBuf>) -> SourceFile {
+        SourceFile {
+            path: path.into(),
+            name: SourceName(name.to_owned()),
+            root: Some(self.clone()),
+        }
+    }
+
     /// The part of `spelled` that names `root`, when the rest of it is the
     /// same as in the canonical path of the same directory.
     fn ancestor(

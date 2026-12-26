@@ -25,7 +25,7 @@ data-quality tools do: each publication job generates one SHACL
 `sh:sourceConstraintComponent`. GraphArch adds `ga:sourceFile`,
 `ga:sourceLine` and `ga:suggestedFix` to the result. Every kind is an
 `ekg-data-quality:IssueKind` defined in
-[`issue-kinds.ttl`](../other/ontology/issue-kinds.ttl), with a label, an
+[`issue-kinds.ttl`](https://ekgf.org/grapharch/data/ontologies/grapharch-issue-kinds/), with a label, an
 explanation and its code as `skos:notation`: the code
 `use-case-unknown-parent`, for example, is the kind `ga:UseCaseUnknownParent`.
 Each kind is a member of one `ekg-data-quality:IssueGroup`, such as

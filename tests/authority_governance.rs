@@ -115,7 +115,7 @@ async fn publication_imports_authority_without_redeclaring_an_alias()
     let store = Store::new()?;
     turtle::load(
         &store,
-        include_bytes!("../docs/other/ontology/publication.ttl"),
+        include_bytes!("../crates/grapharch-core/ontology/publication.ttl"),
     )
     .await?;
     let QueryResults::Boolean(imported) = oxigraph::sparql::SparqlEvaluator::new().parse_query("ASK { ?ontology <http://www.w3.org/2002/07/owl#imports> <https://ekgf.org/ontology/artifact-governance#> FILTER NOT EXISTS { <https://ekgf.org/ontology/grapharch#Authority> ?predicate ?object } }")?.on_store(&store).execute()? else { panic!("ASK required") };

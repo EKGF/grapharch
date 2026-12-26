@@ -48,7 +48,7 @@ Bootswatch theme name produces an explicit presentation-substitution warning;
 it does not cause GraphArch to execute or copy that theme.
 
 The GraphArch theme follows a mapping table in RDF,
-[`mkdocs-import.ttl`](../other/ontology/mkdocs-import.ttl): each
+[`mkdocs-import.ttl`](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/mkdocs-import.ttl/): each
 `ga:MkDocsMapping` names an MkDocs theme (`ga:mkdocsTheme`) or plugin
 (`ga:mkdocsPlugin`), the theme that presents it (`ga:mappedTheme`) and screen
 tokens such as `ga:contentWidth`. A listed plugin's mapping wins over the theme's.

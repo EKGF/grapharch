@@ -16,7 +16,6 @@ REQUIRED_JOBS = {
     'pages-deploy',
 }
 FILES = ('Cargo.toml', 'Cargo.lock', 'npm/package.json',
-         'docs/other/ontology/publication.ttl',
          'crates/grapharch-core/ontology/publication.ttl')
 
 

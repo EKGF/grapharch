@@ -45,7 +45,7 @@ class ThemeGuidesTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('theme_gallery', ROOT / 'examples/theme-guide/build.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        catalogue = (ROOT / 'docs/other/ontology/themes.ttl').read_text()
+        catalogue = (ROOT / 'crates/grapharch-core/ontology/themes.ttl').read_text()
         names = set(re.findall(r'^ga:(\w+) a ga:Theme\s*;', catalogue, re.M))
         self.assertEqual(names, {theme for _, theme in module.THEMES})
         guide = (ROOT / 'docs/usage/theme-style-guide.md').read_text()

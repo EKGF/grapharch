@@ -2,6 +2,8 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
+<https://ekgf.org/ontology/grapharch/catalogue/renderers> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 ga:HtmlRenderer a ga:Renderer, ga:PublicationRenderer ; rdfs:label "Single-document HTML"@en ; dct:description "One HTML document and stylesheet."@en .
 ga:WebsiteRenderer a ga:Renderer, ga:PublicationRenderer ; rdfs:label "Website"@en ; dct:description "A multipage static documentation website."@en .
 ga:SpecificationRenderer a ga:Renderer, ga:PublicationRenderer ; rdfs:label "Specification"@en ; dct:description "Standards-style HTML with a paired PDF."@en .

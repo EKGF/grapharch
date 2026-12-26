@@ -65,7 +65,7 @@ A profile selects its house style with `ga:theme`. Themes are RDF resources
 identified by IRIs. GraphArch ships `ga:ReaderTheme` (the default for PDF and
 websites), `ga:SpecificationTheme` (the default for specifications; it follows
 the publisher's accent colour), `ga:OverviewTheme`, `ga:EkgfTheme` and
-`ga:EkgfProjectTheme` in its [theme catalogue](../../other/ontology/themes.ttl).
+`ga:EkgfProjectTheme` in its [theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/).
 The EKGF themes select the EKGF website identity; for PDF they use the reader
 tokens.
 
@@ -131,7 +131,7 @@ underlining; the footer text
 edge; front and body page numbering; the contents title, alignment and depth;
 and annex labels, a normativity line from the placement's `ga:normativity`, and
 recto starts (the body then also starts on an odd page); and `ga:normativeKeywordStyle`, the small-caps or bold-italic
-style of BCP 14 keywords in a target that declares `ga:conformanceLanguage`. [The vocabulary](../../other/ontology/publication.ttl) defines each
+style of BCP 14 keywords in a target that declares `ga:conformanceLanguage`. [The vocabulary](https://ekgf.org/grapharch/data/ontologies/ga/) defines each
 token and its value syntax. GraphArch validates every value and maps it to a
 Typst value; no supplied text is evaluated. An invalid value, an unknown token,
 a missing token or a theme that does not refine a catalogue theme fails the

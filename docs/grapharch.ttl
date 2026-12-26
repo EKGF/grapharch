@@ -45,7 +45,7 @@ doc:profile a ga:Profile ; ga:theme ga:EkgfTheme .
 doc:ontology-spec a ga:Target ;
     dct:title "GraphArch Documentation and Publication Ontology" ;
     ga:subtitle "Vocabulary reference, model, and publication contract" ;
-    ga:ontologySource "other/ontology/publication.ttl" ;
+    ga:ontologySource "https://ekgf.org/ontology/grapharch"^^<http://www.w3.org/2001/XMLSchema#anyURI> ;
     ga:scope doc:ontology-scope ; ga:profile doc:ontology-profile ;
     ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "grapharch" ; ga:destination "spec/develop" ;
     ga:publisher <urn:uuid:6c1408aa-039c-42f9-8dee-9c3f0009d61a> ; ga:publicationStatus "Editor's Draft" ;

@@ -8,6 +8,8 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix dcat: <http://www.w3.org/ns/dcat#> .
 
+<https://ekgf.org/ontology/grapharch/data> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 ga:distributionPath a owl:DatatypeProperty ;
     rdfs:label "Distribution path"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

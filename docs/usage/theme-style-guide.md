@@ -38,7 +38,7 @@ from Reader; `EkgfProjectTheme` inherits from EKGF. The documentation variant
 and the EKGF site theme inherit Reader and declare their own EKGF branding. Consumer themes use
 `ga:baseTheme` to inherit a built-in style and override selected tokens.
 The authoritative values and lineage are in the
-[theme catalogue](../other/ontology/themes.ttl).
+[theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/).
 
 ## Identity and Alignment
 

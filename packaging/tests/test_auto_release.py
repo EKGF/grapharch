@@ -85,7 +85,7 @@ class AutomaticRelease(unittest.TestCase):
     def test_release_metadata_is_decoded_as_utf8_on_every_platform(self):
         # The ontology file carries non-ASCII text; Windows' locale codec cannot decode it.
         with patch('auto_release.subprocess.check_output', return_value='{}') as run:
-            git('show', 'HEAD:docs/other/ontology/publication.ttl')
+            git('show', 'HEAD:crates/grapharch-core/ontology/publication.ttl')
             api('repos/EKGF/grapharch')
         for call in run.call_args_list:
             self.assertEqual(call.kwargs.get('encoding'), 'utf-8')

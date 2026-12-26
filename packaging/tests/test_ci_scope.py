@@ -14,7 +14,7 @@ class ScopeTests(unittest.TestCase):
                              {'desktop': True, 'docs': True, 'sparql': True, 'suite': 'full'})
 
     def test_embedded_ontology_and_mixed_edits_require_three_operating_systems(self):
-        for paths in (['docs/other/ontology/publication.ttl'], ['docs/a.md', 'src/main.rs'], None):
+        for paths in (['crates/grapharch-core/ontology/publication.ttl'], ['docs/a.md', 'src/main.rs'], None):
             self.assertTrue(scope.select('candidate', 'push', 'refs/heads/main', paths)['desktop'])
 
     def test_feature_branch_does_not_implicitly_publish_docs(self):

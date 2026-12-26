@@ -2,6 +2,8 @@
 # from the distributions known-vocabularies.ttl lists. Do not edit.
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 
+<https://ekgf.org/ontology/grapharch/known-vocabulary-digests> <http://purl.org/dc/terms/isPartOf> <https://ekgf.org/ontology/grapharch> .
+
 <https://ekgf.org/ontology/grapharch/known-vocabulary/cmns-annotationvocabulary-20250801-rdf> ga:canonicalHash "sha256:019568ab3e8ccf18c30e111712d57a72a588c97f4d7f192d6e0eb7bf298f1f6c" ;
     ga:termDigests "abbreviation=532838cec4d621f9 acronym=bd594fa2fe93f700 adaptedFrom=54bdf487ceb69323 copyright=c2dd6bf9c1d75c1d directSource=859bdc81ed8aeda3 explanatoryNote=cb2adf63096b306b logicalDefinition=0da23a45e1caa7cd symbol=c31141e855d667fd synonym=d8cf9a5f56af7428 usageNote=644b37d4619ed469" .
 
