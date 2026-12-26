@@ -143,7 +143,7 @@ doc:sections ga:navigationEntry
     doc:usage-spec-specification-renderer, doc:usage-spec-publication-families, doc:usage-spec-ontology-families,
     doc:usage-spec-shacl-class-views, doc:usage-spec-migrate-from-lode, doc:usage-spec-reasoning,
     doc:usage-spec-maturity-models, doc:usage-integrate, doc:usage-integrate-mkdocs,
-    doc:usage-integrate-mdbook, doc:usage-integrate-repositories, doc:usage-integrate-sparql-endpoints,
+    doc:usage-integrate-mdbook, doc:usage-integrate-repositories, doc:usage-integrate-sparql-endpoints, doc:usage-integrate-inspect-the-graph,
     doc:usage-integrate-api-discovery, doc:usage-integrate-code-reference, doc:usage-integrate-bookshelves .
 
 doc:usage-publish a ga:NavigationEntry ; dct:title "Publishing and deployment" ;
@@ -223,3 +223,5 @@ doc:usage-integrate-code-reference a ga:NavigationEntry ; ga:parentEntry doc:usa
     ga:order 6 ; ga:page <urn:grapharch:docs:usage:code-reference> .
 doc:usage-integrate-bookshelves a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
     ga:order 7 ; ga:page <urn:grapharch:docs:topic:usage:bookshelves> .
+doc:usage-integrate-inspect-the-graph a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 8 ; ga:page <urn:grapharch:docs:topic:usage:inspect-the-graph> .
