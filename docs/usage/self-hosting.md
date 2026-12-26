@@ -18,12 +18,12 @@ website renderer. There is no separate documentation-site generator.
 From the repository root:
 
 ```sh
-cargo run -- build docs --output output/docs
+cargo run -- build docs
 ```
 
-The build creates a static site in `output/docs/site` and exports its complete
-KG to `output/docs/documentation.nq`. To preview the site while you write, serve
-it:
+The build creates a static site in `docs/.grapharch/output/site` and exports its
+complete KG to `docs/.grapharch/output/documentation.nq`. To preview the site while
+you write, serve it:
 
 ```sh
 cargo run -- serve docs
@@ -151,7 +151,7 @@ Import the exported dataset into an empty store:
 ```sh
 cargo run -- publication import \
   --store output/docs-store \
-  --input output/docs/documentation.nq
+  --input docs/.grapharch/output/documentation.nq
 ```
 
 Save a query such as this to a `.rq` file, then pass it to

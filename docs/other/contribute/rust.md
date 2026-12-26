@@ -65,11 +65,11 @@ On Windows, the executable is `target\release\grapharch.exe`. To generate this
 repository's documentation with the built executable:
 
 ```sh
-./target/release/grapharch build docs --output output/docs
+./target/release/grapharch build docs
 ```
 
-Open `output/docs/site/index.html`, or serve that directory with your preferred
-local web server. The [examples guide](../../usage/examples.md) contains contributor commands
+Open `docs/.grapharch/output/site/index.html`, or serve that directory with your
+preferred local web server. The [examples guide](../../usage/examples.md) contains contributor commands
 for running individual fixtures and their tests.
 
 For separate collection, planning, rendering, and inspection commands, see the
