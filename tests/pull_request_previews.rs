@@ -48,7 +48,10 @@ struct Repository {
 }
 
 impl Repository {
-    async fn new() -> Result<Self> {
+    async fn new() -> Result<Self> { Self::publishing("\"main\"").await }
+
+    /// The repository that publishes `versions` beside the previews.
+    async fn publishing(versions: &str) -> Result<Self> {
         let (root, source) = prepare("specs-versions")?;
         let definitions = source.join("publication/draft.ttl");
         let declared = std::fs::read_to_string(&definitions)?;
@@ -58,8 +61,8 @@ impl Repository {
         std::fs::write(
             &definitions,
             format!(
-                "{kept}<urn:test:spec> ga:contentRevision \"main\", \
-                 ga:OpenPullRequests .\n"
+                "{kept}<urn:test:spec> ga:contentRevision \
+                 ga:OpenPullRequests, {versions} .\n"
             ),
         )?;
         git(&source, &["init", "-q", "-b", "main"]).await?;
@@ -228,6 +231,33 @@ async fn open_pull_requests_are_previews_beside_the_versions() -> Result<()> {
             })
             .unwrap_or_else(|| panic!("#{number} is not reported: {log}"));
         assert!(line.contains(reason), "{line}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_preview_is_beside_a_version_that_states_its_address() -> Result<()> {
+    let repository = Repository::publishing(
+        "<urn:test:main> .\n<urn:test:main> a ga:ContentRevision ; ga:gitRef \
+         \"main\" ; ga:thisVersion <https://example.org/finance/spec/main/>",
+    )
+    .await?;
+    let api = github(Some(format!(
+        "[{}]",
+        repository.request(3, "good", &repository.good)
+    )))
+    .await?;
+    let output = repository.build(&api, &[]).await?;
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{log}");
+    for version in ["main", "pr-3"] {
+        let page = repository.site().join(format!("spec/{version}/index.html"));
+        assert!(
+            std::fs::read_to_string(page)?.contains(&format!(
+                "https://example.org/finance/spec/{version}/"
+            )),
+            "{version}"
+        );
     }
     Ok(())
 }

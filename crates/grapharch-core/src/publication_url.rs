@@ -65,6 +65,18 @@ impl PublicationUrl {
             .map_err(|()| anyhow!("publication URL cannot have a path"))?
             .pop_if_empty()
             .extend(destination.split('/'))
+            .push("");
+        Self(url).entry(document)
+    }
+
+    /// What a target publishes in this very directory: the directory of an
+    /// HTML entry point, or `document`, the named file a PDF-only target
+    /// owns there.
+    pub fn entry(&self, document: Option<&str>) -> Result<NamedNode> {
+        let mut url = self.0.clone();
+        url.path_segments_mut()
+            .map_err(|()| anyhow!("publication URL cannot have a path"))?
+            .pop_if_empty()
             .push(document.unwrap_or_default());
         Ok(NamedNode::new(url.as_str())?)
     }

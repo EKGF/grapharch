@@ -50,6 +50,11 @@ pub struct RevisionInputs {
     /// Deployed URL of the build output; each selected target's version
     /// derives from it.
     pub publication_url: PublicationUrl,
+    /// The deployed directory of each target that is not published at its
+    /// destination beneath `publication_url`. Such a target may state its
+    /// `ga:thisVersion`, which then stays.
+    // bounded: the project's targets.
+    pub places: Vec<(NamedNode, PublicationUrl)>,
     /// Edition of this build, naming its PDF editions; required when a
     /// selected target renders a PDF.
     pub edition:         Option<grapharch_core::pdf_name::Edition>,
@@ -145,7 +150,7 @@ impl Build<'_> {
             &definitions,
             project,
             &targets,
-            &self.inputs.publication_url,
+            (&self.inputs.publication_url, &self.inputs.places),
             self.inputs.edition.as_ref(),
             self.writer,
         )
