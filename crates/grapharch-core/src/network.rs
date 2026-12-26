@@ -25,7 +25,7 @@ use {
 
 /// Whether and how one build may use the network. Clones share what the
 /// build has learned about the hosts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Network(Arc<State>);
 
 #[derive(Debug, Default)]
@@ -103,7 +103,7 @@ impl From<reqwest::Error> for NetworkError {
 
 impl Network {
     /// A build that may use the network.
-    pub fn online() -> Self { Self::default() }
+    pub fn online() -> Self { Self(Arc::default()) }
 
     /// A build that sends nothing and reads only what earlier builds kept.
     pub fn offline() -> Self {

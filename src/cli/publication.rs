@@ -14,6 +14,7 @@ use {
         dataset::Dataset,
         declared_terms::Vocabulary,
         issue_listing::IssueListing,
+        network::Network,
         pdf_name::Edition,
         resolved_plan::ResolvedPlan,
         source_file::SourceFile,
@@ -47,8 +48,10 @@ pub struct StoreOptions {
     sparql_store: Option<PathBuf>,
 }
 impl StoreOptions {
+    /// The store, for a command that may use the network: these commands
+    /// have no `--offline`.
     async fn open(&self) -> Result<Dataset> {
-        if let Some(path) = &self.sparql_store {
+        let dataset = if let Some(path) = &self.sparql_store {
             let bytes = bounded_file(path, 64 * 1024).await?;
             Dataset::sparql(grapharch_yaml::from_slice(&bytes)?).await
         } else {
@@ -58,7 +61,8 @@ impl StoreOptions {
                     .ok_or_else(|| anyhow::anyhow!("a store is required"))?,
             )
             .await
-        }
+        }?;
+        Ok(dataset.with_network(Network::online()))
     }
 }
 
@@ -70,8 +74,9 @@ pub struct BuildStoreOptions {
     sparql_store: Option<PathBuf>,
 }
 impl BuildStoreOptions {
+    /// As [`StoreOptions::open`].
     async fn open(&self) -> Result<Dataset> {
-        match (&self.store, &self.sparql_store) {
+        let dataset = match (&self.store, &self.sparql_store) {
             (Some(path), None) => Dataset::open(path.clone()).await,
             (None, Some(path)) => {
                 Dataset::sparql(grapharch_yaml::from_slice(
@@ -81,7 +86,8 @@ impl BuildStoreOptions {
             },
             (None, None) => Dataset::memory(),
             _ => anyhow::bail!("choose one KG backend"),
-        }
+        }?;
+        Ok(dataset.with_network(Network::online()))
     }
 }
 

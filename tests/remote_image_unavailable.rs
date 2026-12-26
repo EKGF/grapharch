@@ -6,6 +6,7 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        network::Network,
         remote_image::RemoteImageCache,
         writer::GraphWriter,
     },
@@ -50,7 +51,7 @@ async fn host_fails_differently(cache: Option<RemoteImageCache>) -> Result<()> {
         None => image,
     };
     let processor = image.identity()?.processor.to_owned();
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     image.collect(&writer).await?;
     let first = causes(&dataset, &processor).await?;

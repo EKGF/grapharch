@@ -6,7 +6,7 @@ use {
     super::plan::PdfGroup,
     crate::{
         app::{
-            ontology_family,
+            ontology_family::{self, FamilySource},
             quick_build::{
                 ontology_home::{OntologyHome, SpecificationMetadata},
                 ontology_specs::HostSite,
@@ -22,6 +22,7 @@ use {
     grapharch_core::{
         Collector,
         collect_all,
+        dataset::Dataset,
         pdf_name::Edition,
         writer::GraphWriter,
     },
@@ -105,8 +106,9 @@ impl GroupEdition<'_> {
         let definitions = stage.path().join("definitions.ttl");
         async_fs_io::write_bytes(&definitions, self.definitions()?.as_bytes())
             .await?;
-        let built = Box::pin(ontology_family::collect(
-            &source,
+        let built = Box::pin(ontology_family::collect_from(
+            Dataset::memory()?.with_network(writer.network().clone()),
+            FamilySource::Directory(&source),
             &definitions,
             PROJECT,
             TARGET,

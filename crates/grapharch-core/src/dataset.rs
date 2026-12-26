@@ -80,7 +80,8 @@ pub struct Dataset {
 }
 
 impl Dataset {
-    /// Give the build that this dataset belongs to its network access.
+    /// Give the build that this dataset belongs to its network access. A
+    /// dataset without one is offline.
     pub fn with_network(mut self, network: crate::network::Network) -> Self {
         self.network = network;
         self
@@ -100,7 +101,7 @@ impl Dataset {
             point_reads: lookup::PointReads::Memory,
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
-            network: crate::network::Network::default(),
+            network: crate::network::Network::offline(),
         })
     }
 
@@ -115,7 +116,7 @@ impl Dataset {
             point_reads: lookup::PointReads::Disk,
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
-            network: crate::network::Network::default(),
+            network: crate::network::Network::offline(),
             store: Arc::new(
                 tokio::task::spawn_blocking(move || BackendStore::open(path))
                     .await??,
@@ -138,7 +139,7 @@ impl Dataset {
             point_reads: lookup::PointReads::Query,
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
-            network: crate::network::Network::default(),
+            network: crate::network::Network::offline(),
             #[cfg(any(test, feature = "select-counter"))]
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         })

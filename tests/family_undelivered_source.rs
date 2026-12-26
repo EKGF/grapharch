@@ -12,7 +12,7 @@ use {
         collect,
         collect_from,
     },
-    grapharch_core::dataset::Dataset,
+    grapharch_core::{dataset::Dataset, network::Network},
     std::path::Path,
     tokio::{io::AsyncWriteExt, net::TcpListener},
 };
@@ -79,7 +79,7 @@ async fn failure_with(crane: String) -> Result<String> {
         }
     });
     let error = collect_from(
-        Dataset::memory()?,
+        Dataset::memory()?.with_network(Network::online()),
         FamilySource::RdfUrls(&documents),
         &definitions(directory.path()).await?,
         PROJECT,

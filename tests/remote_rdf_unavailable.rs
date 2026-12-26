@@ -16,6 +16,7 @@ use {
         Collector,
         build_policy::BuildPolicy,
         dataset::Dataset,
+        network::Network,
         writer::GraphWriter,
     },
     tokio::{io::AsyncWriteExt, net::TcpListener},
@@ -169,7 +170,7 @@ async fn a_host_failing_differently_replaces_the_recorded_cause() -> Result<()>
 {
     let (url, server) =
         refusing(&["502 Bad Gateway", "503 Service Unavailable"]).await?;
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     let document = RdfUrl::new(
         "urn:deps:project",

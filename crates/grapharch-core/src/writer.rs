@@ -96,6 +96,9 @@ impl GraphWriter {
         self
     }
 
+    /// The network access of the build this writer belongs to.
+    pub fn network(&self) -> &Network { &self.network }
+
     /// `text` with every path beneath the root of this writer relative to it.
     pub(crate) fn relative(&self, text: &str) -> String {
         match &self.root {
@@ -414,7 +417,7 @@ mod tests {
             bytes: Arc::new(Semaphore::new(size)),
             byte_limit: size,
             root: None,
-            network: Network::default(),
+            network: Network::offline(),
         };
         let mut first = ContributionStream {
             writer:         writer.clone(),
