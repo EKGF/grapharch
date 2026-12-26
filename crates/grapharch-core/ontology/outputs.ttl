@@ -131,3 +131,14 @@ ga:specificationReady a owl:ObjectProperty ;
     skos:scopeNote "An ontology that lacks something has a ga:specificationGap instead. An ontology whose specification a target declares has neither."@en ;
     rdfs:domain ga:Page ;
     rdfs:range owl:Ontology .
+
+ga:edition a owl:DatatypeProperty ;
+    rdfs:label "Edition"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the edition that a build makes, such as pr-23 for a pull request, the slug of a branch or 1-2-0 for a version."@en ;
+    dct:description "Names the edition that a build makes, such as pr-23 for a pull request, the slug of a branch or 1-2-0 for a version."@en ;
+    skos:scopeNote "On a ga:SiteOverlay it sets the edition of the build instead of the one that GraphArch finds from the CI run and Git; default asks for the default edition. A build states it on each ga:Output it plans, except for the default edition, which has no name. The name is part of the file names of PDFs that targets publish. It is a name for a whole build, unlike a ga:SpecificationEdition, which is a version of a specification that a website lists beside others."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:edition \"draft\" ."@en ;
+    rdfs:seeAlso ga:SpecificationEdition ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:SiteOverlay ga:Output ) ] ;
+    rdfs:range xsd:string .

@@ -60,6 +60,62 @@ impl OwnedFile {
         })
     }
 
+    /// The other files that `target` published in this file's `destination`,
+    /// such as an earlier edition of its PDF.
+    pub fn others(
+        &self,
+        filesystem: &async_fs_io::BlockingFs,
+        coordination: &Path,
+        destination: &Path,
+        root: &Path,
+        project: &str,
+        target: &str,
+    ) -> Result<Vec<Self>> {
+        // bounded: the single files that the output's targets publish.
+        let mut others = Vec::new();
+        for entry in filesystem.read_dir(coordination.join("files"))? {
+            let record = entry?.path().to_owned();
+            let bytes = match filesystem.read_bounded(
+                record.join("manifest.yaml"),
+                super::files::METADATA_LIMIT as usize,
+            ) {
+                Ok(bytes) => bytes,
+                // A lock file, or a record that is just being replaced.
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        Some(
+                            std::io::ErrorKind::NotFound |
+                                std::io::ErrorKind::NotADirectory
+                        )
+                    ) =>
+                {
+                    continue
+                },
+                Err(error) => return Err(error.into()),
+            };
+            let owner: PublicationManifest =
+                grapharch_yaml::from_slice(&bytes)?;
+            if owner.project != project || owner.target != target {
+                continue
+            }
+            for name in owner.files.iter().filter(|name| **name != self.name) {
+                let other = Self::new(
+                    filesystem,
+                    coordination,
+                    destination,
+                    name,
+                    root,
+                )?;
+                // The key tells a file of the same name elsewhere apart.
+                if other.directory.file_name() == record.file_name() {
+                    others.push(other);
+                }
+            }
+        }
+        Ok(others)
+    }
+
     /// Take the record's exclusive lease without waiting.
     pub fn lease(&self, filesystem: &async_fs_io::BlockingFs) -> Result<Lease> {
         let lock = filesystem.acquire_exclusive_lock(&self.lock).with_context(

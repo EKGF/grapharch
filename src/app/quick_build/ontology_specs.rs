@@ -28,7 +28,7 @@ use {
         dataset::{Dataset, Stage, identity},
         disabled_renderers::DisabledRenderers,
         namespace::{RDF_TYPE, term},
-        pdf_name::Slug,
+        pdf_name::{Edition, Slug},
         reference::{
             NamespaceTarget,
             NamespaceTargets,
@@ -494,6 +494,8 @@ impl DiscoveredSpecification<'_> {
                     policy:       SourcePolicy::Discovered { status: &status },
                     pdf_link:     Some(self.pdf_href()),
                     pdfs:         self.site.pdfs,
+                    // The website gives the PDF a name of its own.
+                    edition:      &Edition::Default,
                     term_targets: Some(self.term_targets),
                 }
                 .render(),

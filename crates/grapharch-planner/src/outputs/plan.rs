@@ -1,7 +1,7 @@
 //! The outputs of one build, each with an IRI of its own.
 use {
     super::planned::PlannedOutput,
-    grapharch_core::output::OutputIri,
+    grapharch_core::{output::OutputIri, pdf_name::Edition},
     std::collections::HashSet,
 };
 
@@ -11,8 +11,10 @@ use {
 /// do so after [`Self::new`] and never make a new plan from the outputs that
 /// remain: when two outputs want one address, the second would then get the
 /// IRI of the first, and a statement that omits the first would omit both.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct OutputPlan {
+    /// The edition that the build makes of every output.
+    edition: Edition,
     // bounded: the declared targets, and for a website two per ontology.
     outputs: Vec<(OutputIri, PlannedOutput)>,
 }
@@ -22,10 +24,10 @@ impl OutputPlan {
     /// want the same address: the first in the order of
     /// [`PlannedOutput::precedence`] keeps that IRI, and any other gets one
     /// made from the address it is published at.
-    pub fn new(mut outputs: Vec<PlannedOutput>) -> Self {
+    pub fn new(edition: Edition, mut outputs: Vec<PlannedOutput>) -> Self {
         outputs.sort_by(|a, b| a.precedence().cmp(&b.precedence()));
         let mut taken = HashSet::new(); // bounded: one per output.
-        let mut plan = Self::default();
+        let mut plan = Self { edition, outputs: Vec::new() };
         for output in outputs {
             let free = [&output.wanted, &output.published]
                 .into_iter()
@@ -46,6 +48,8 @@ impl OutputPlan {
         }
         plan
     }
+
+    pub fn edition(&self) -> &Edition { &self.edition }
 
     pub fn outputs(
         &self,
@@ -90,7 +94,7 @@ mod tests {
     fn an_output_that_moves_keeps_its_iri() -> Result<()> {
         let moved = pdf("site/guide.pdf", "urn:a")?
             .moved_to(OutputAddress::file("site/guide-2.pdf")?);
-        let plan = OutputPlan::new(vec![moved]);
+        let plan = OutputPlan::new(Edition::Default, vec![moved]);
         assert_eq!(named(&plan), [(
             "urn:grapharch:output:site/guide.pdf".to_owned(),
             "urn:a"
@@ -118,7 +122,10 @@ mod tests {
         for outputs in
             [vec![first.clone(), second.clone()], vec![second, first]]
         {
-            assert_eq!(named(&OutputPlan::new(outputs)), expected);
+            assert_eq!(
+                named(&OutputPlan::new(Edition::Default, outputs)),
+                expected
+            );
         }
         Ok(())
     }
@@ -129,7 +136,7 @@ mod tests {
             .moved_to(OutputAddress::file("site/guide-2.pdf")?);
         let mut declared = pdf("site/guide.pdf", "urn:b")?;
         declared.origin = OutputOrigin::Declared { target: node("urn:target") };
-        let plan = OutputPlan::new(vec![inferred, declared]);
+        let plan = OutputPlan::new(Edition::Default, vec![inferred, declared]);
         assert_eq!(named(&plan), [
             (
                 "urn:grapharch:output:site/guide.pdf".to_owned(),

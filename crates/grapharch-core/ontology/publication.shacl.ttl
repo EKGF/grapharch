@@ -29,6 +29,7 @@ ga:OutputShape a sh:NodeShape ;
         sh:qualifiedValueShape [ sh:in ( ga:WebsiteOutput ga:SpecificationOutput ga:FamilyOutput ga:PdfOutput ga:RdfOutput ) ] ;
         sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
     sh:property [ sh:path ga:outputSubject ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:edition ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 64 ; sh:maxCount 1 ] ;
     sh:xone (
         [ sh:property [ sh:path ga:outputTarget ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
           sh:property [ sh:path ga:outputEvidence ; sh:maxCount 0 ] ;
@@ -162,6 +163,7 @@ ga:SiteOverlayShape a sh:NodeShape ;
     sh:name "Site overlay shape"@en ; sh:targetClass ga:SiteOverlay ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path ga:excludeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
     sh:property [ sh:path ga:excludeSourcePattern ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:edition ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 64 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:maxReferenceSubjects ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxCount 1 ] .
 
 ga:ProfileShape a sh:NodeShape ;

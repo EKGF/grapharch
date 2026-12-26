@@ -33,6 +33,8 @@ pub enum IssueRecorder {
     GroupedPdfs,
     /// The public address of an inferred website.
     SiteAddress,
+    /// The statements of the site overlay.
+    SiteOverlay,
 }
 
 impl IssueRecorder {
@@ -45,6 +47,7 @@ impl IssueRecorder {
             Self::WebsitePages => "urn:grapharch:site-issues:website-pages",
             Self::GroupedPdfs => "urn:grapharch:site-issues:grouped-pdfs",
             Self::SiteAddress => "urn:grapharch:site-issues:site-address",
+            Self::SiteOverlay => "urn:grapharch:site-issues:site-overlay",
         }
     }
 }
@@ -148,6 +151,8 @@ pub enum SiteIssue {
     GroupedPdfFailed { group: String, reason: String },
     /// The public address of the website is not known.
     UnknownSiteAddress { reason: String },
+    /// The overlay in `file` states an edition that no file name can have.
+    InvalidEdition { file: String, value: String },
 }
 
 impl SiteIssue {
@@ -187,6 +192,7 @@ impl SiteIssue {
             Self::ClaimedPageAlias { .. } => "route-alias-invalid",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
             Self::UnknownSiteAddress { .. } => "site-address-unknown",
+            Self::InvalidEdition { .. } => "invalid-edition",
         }
     }
 
@@ -223,6 +229,7 @@ impl SiteIssue {
             Self::TooManyDefiningOntologies { file, .. } |
             Self::UndeclaredOntology { file, .. } |
             Self::AmbiguousOntologyMembership { file, .. } |
+            Self::InvalidEdition { file, .. } |
             Self::OmittedSubjects { file, .. } => Some(file),
             Self::DuplicateSpecificationRoute { .. } |
             Self::InvalidOmittedChapter { .. } |
@@ -319,6 +326,10 @@ impl SiteIssue {
             Self::ClaimedPageAddress { .. } => {
                 "Rename or remove one of the two files, or give one of them a \
                  permalink of its own"
+            },
+            Self::InvalidEdition { .. } => {
+                "State one ga:edition of lowercase letters and digits in \
+                 hyphen-separated words, or default"
             },
             Self::GroupedPdfFailed { .. } => {
                 "Group fewer ontologies with ga:pdfGranularity or \
@@ -476,6 +487,13 @@ impl fmt::Display for SiteIssue {
                     } else {
                         ", apart from upper and lower case"
                     }
+                )
+            },
+            Self::InvalidEdition { file, value } => {
+                write!(
+                    formatter,
+                    "the ga:edition {value} in {file} is not used, because it \
+                     cannot be part of a file name"
                 )
             },
             Self::GroupedPdfFailed { group, reason } => {

@@ -40,8 +40,13 @@ struct Edits {
 
 impl Changes {
     /// Watch `source`, a directory with everything beneath it, or a file.
-    /// What a build writes to `output` is no change.
-    pub(crate) fn watch(source: &Path, output: &Path) -> Result<Self> {
+    /// What a build writes to `output` is no change. `beside` is a directory
+    /// whose own files matter too.
+    pub(crate) fn watch(
+        source: &Path,
+        output: &Path,
+        beside: Option<&Path>,
+    ) -> Result<Self> {
         let (sender, pending) = mpsc::channel(1);
         let output = output.to_owned();
         let mut watcher = RecommendedWatcher::new(
@@ -83,6 +88,13 @@ impl Changes {
                 path.display()
             )
         })?;
+        if let Some(beside) = beside &&
+            !(mode == RecursiveMode::Recursive && beside.starts_with(path)) &&
+            let Err(error) =
+                watcher.watch(beside, RecursiveMode::NonRecursive)
+        {
+            tracing::warn!("watch {}: {error}", beside.display());
+        }
         Ok(Self {
             edits:    Edits { pending, due_by: None },
             _watcher: watcher,

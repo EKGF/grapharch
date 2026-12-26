@@ -19,6 +19,7 @@ use {
 pub(super) struct BuildOutputs {
     project: NamedNode,
     policy:  BuildPolicy,
+    edition: Edition,
     // bounded: each target's outputs.
     outputs: Vec<PlannedOutput>,
 }
@@ -31,9 +32,10 @@ impl BuildOutputs {
         plan: &ResolvedPlan,
         specifications: Option<&DefinedPublication>,
         policy: BuildPolicy,
+        edition: &Edition,
     ) -> Result<Self> {
         let site = PublishedTarget::of_plan(dataset, plan).await?.inferred();
-        let mut outputs = Self::of(&site, policy);
+        let mut outputs = Self::of(&site, policy, edition);
         outputs.add(&site).await?;
         for placed in specifications
             .iter()
@@ -51,6 +53,7 @@ impl BuildOutputs {
     pub(super) async fn declared(
         collected: &CollectedTargets,
         policy: BuildPolicy,
+        edition: &Edition,
     ) -> Result<Option<Self>> {
         let mut outputs: Option<Self> = None;
         // Only a website, which is published alone, hosts specifications.
@@ -58,8 +61,8 @@ impl BuildOutputs {
             let target =
                 PublishedTarget::of_plan(&collected.dataset, plan).await?;
             let first = outputs.is_none();
-            let outputs =
-                outputs.get_or_insert_with(|| Self::of(&target, policy));
+            let outputs = outputs
+                .get_or_insert_with(|| Self::of(&target, policy, edition));
             outputs.add(&target).await?;
             if first {
                 for hosted in &collected.hosted {
@@ -71,10 +74,15 @@ impl BuildOutputs {
     }
 
     /// No outputs yet, of the project of `first`.
-    fn of(first: &PublishedTarget, policy: BuildPolicy) -> Self {
+    fn of(
+        first: &PublishedTarget,
+        policy: BuildPolicy,
+        edition: &Edition,
+    ) -> Self {
         Self {
             project: first.project().clone(),
             policy,
+            edition: edition.clone(),
             outputs: Vec::new(),
         }
     }
@@ -83,7 +91,7 @@ impl BuildOutputs {
     /// cannot be planned: rendering fails for the same reason, reports it,
     /// and still publishes the other targets.
     async fn add(&mut self, target: &PublishedTarget) -> Result<()> {
-        match target.outputs(&Edition::Default).await {
+        match target.outputs(&self.edition).await {
             Ok(planned) => self.outputs.extend(planned),
             Err(error) if self.policy == BuildPolicy::Lenient => {
                 tracing::warn!(
@@ -101,7 +109,7 @@ impl BuildOutputs {
     pub(super) async fn record(self, dataset: &Dataset) -> Result<()> {
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
-        let result = OutputPlan::new(self.outputs)
+        let result = OutputPlan::new(self.edition, self.outputs)
             .record(&self.project, &writer)
             .await;
         drop(writer);

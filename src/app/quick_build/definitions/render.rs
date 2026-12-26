@@ -4,11 +4,7 @@ use {
     super::placement::{PlacedBuild, SPECS_FOLDER},
     crate::registry::renderers::{Publication, PublishOutcome, Publisher},
     anyhow::{Context, Result, bail, ensure},
-    grapharch_core::{
-        pdf_name::Edition,
-        specs::EditionRoute,
-        stable_route::PdfRoute,
-    },
+    grapharch_core::{specs::EditionRoute, stable_route::PdfRoute},
     grapharch_planner::outputs::PublishedTarget,
     grapharch_render_engine::{SiteBar, SiteBarSkin, SiteBarVersion},
 };
@@ -44,7 +40,8 @@ impl PlacedBuild {
     /// each target's output to its website folder. Specification pages carry
     /// the website's bar in its `skin`: its `title`, and a link back to the
     /// Specs landing page when the section has one, else to the home page. The
-    /// policy and the PDF rendering are those of the website's `build`.
+    /// policy, the edition and the PDF rendering are those of the website's
+    /// `build`.
     pub(in crate::app::quick_build) async fn render(
         &self,
         website: &mut Publication,
@@ -69,7 +66,7 @@ impl PlacedBuild {
             let up = "../".repeat(placed.route.as_str().matches('/').count());
             let edition = Some(&placed.route) == own.as_ref();
             let publisher = Publisher::new(dataset.clone())
-                .with_edition(Edition::Default)
+                .with_edition_input(build.edition.clone())
                 .with_policy(build.policy)
                 .with_pdfs(build.pdfs)
                 .with_site_bar(SiteBar {

@@ -78,6 +78,7 @@ impl Publisher {
             let (project, target) =
                 (manifest.project.clone(), manifest.target.clone());
             let (coordination, root) = (coordination.clone(), root.to_owned());
+            let replaces_editions = self.replaces_editions;
             let source = async_fs_io::with_blocking_fs(
                 move |filesystem| -> Result<PathBuf> {
                     let record = OwnedFile::new(
@@ -100,6 +101,23 @@ impl Publisher {
                         &files,
                     )?;
                     lease.release(filesystem)?;
+                    if replaces_editions {
+                        for other in record.others(
+                            filesystem,
+                            &coordination,
+                            &to,
+                            &root,
+                            &project,
+                            &target,
+                        )? {
+                            let lease = other.lease(filesystem)?;
+                            other.check_owner(
+                                filesystem, &lease, &to, &project, &target,
+                            )?;
+                            other.withdraw(filesystem, &lease, &to)?;
+                            lease.release(filesystem)?;
+                        }
+                    }
                     Ok(record.directory)
                 },
             )

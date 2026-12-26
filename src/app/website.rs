@@ -35,6 +35,7 @@ use {
         collect_all,
         dataset::Dataset,
         network::Network,
+        pdf_name::Edition,
         resolved_plan::ResolvedPlan,
         site_issue::SiteIssue,
         source_file::SourceRoot,
@@ -110,6 +111,7 @@ pub async fn collect_from_forge(
             address:      SiteAddress::Unneeded,
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
+            edition:      &Edition::Default,
             omitted:      &[],
             gallery:      GalleryMemory::default(),
         },
@@ -141,6 +143,7 @@ pub async fn collect_with_asset_factory(
             address:      SiteAddress::Unneeded,
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
+            edition:      &Edition::Default,
             omitted:      &[],
             gallery:      GalleryMemory::default(),
         },
@@ -159,6 +162,8 @@ pub(crate) struct WebsiteBuildOptions<'a> {
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Whether the PDFs of its ontology specifications are compiled now.
     pub pdfs:         Pdfs,
+    /// The edition that names those PDFs.
+    pub edition:      &'a Edition,
     /// Ontology specification targets left out of the website.
     pub omitted:      &'a [NamedNode],
     /// The showcases that a preview kept from its last build.
@@ -199,6 +204,7 @@ pub(crate) async fn collect_with_access(
             address:          options.address,
             max_prefixes:     options.max_prefixes,
             pdfs:             options.pdfs,
+            edition:          options.edition,
             omitted:          options.omitted,
             gallery:          options.gallery,
         },
@@ -225,6 +231,8 @@ pub(crate) struct SourceConfiguration<'a> {
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Whether the PDFs of its ontology specifications are compiled now.
     pub pdfs:             Pdfs,
+    /// The edition that names those PDFs.
+    pub edition:          &'a Edition,
     /// Ontology specification targets left out of the website.
     pub omitted:          &'a [NamedNode],
     /// The showcases that a preview kept from its last build.
@@ -510,6 +518,7 @@ pub(crate) async fn collect_with_configuration(
             &writer,
             project,
             configuration.pdfs,
+            configuration.edition,
             configuration.omitted,
         )
         .await?;

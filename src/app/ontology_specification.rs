@@ -11,6 +11,7 @@ use {
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,
+        pdf_name::Edition,
         source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
@@ -50,14 +51,15 @@ pub(crate) struct SpecificationSources<'a> {
 }
 
 /// Build every configured specification. `pdfs` says whether their PDF
-/// editions are compiled now. Targets in `omitted` are left out. A failure is
-/// a [`SpecificationFailure`] that names its target.
+/// editions are compiled now, and `edition` names them. Targets in `omitted`
+/// are left out. A failure is a [`SpecificationFailure`] that names its target.
 pub(crate) async fn collect(
     sources: SpecificationSources<'_>,
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
     pdfs: Pdfs,
+    edition: &Edition,
     omitted: &[NamedNode],
 ) -> Result<()> {
     let SpecificationSources { root, members, ontology } = sources;
@@ -100,6 +102,7 @@ pub(crate) async fn collect(
                 ontology,
             },
             pdfs,
+            edition,
         )
         .await
         .with_context(|| SpecificationFailure(target.clone()))?;
@@ -133,6 +136,7 @@ async fn build(
     project: &str,
     source: ConfiguredSource<'_>,
     pdfs: Pdfs,
+    edition: &Edition,
 ) -> Result<()> {
     let ConfiguredSource { target, source, members, ontology } = source;
     let names = SourceRoot::enclosing(root).await?;
@@ -171,6 +175,7 @@ async fn build(
         policy: SourcePolicy::Configured,
         pdf_link: None,
         pdfs,
+        edition,
         term_targets: None,
     }
     .render()
@@ -206,17 +211,19 @@ pub(crate) struct SpecificationBuild<'a> {
     pub(crate) pdf_link:     Option<String>,
     /// Whether the PDF edition is compiled now.
     pub(crate) pdfs:         Pdfs,
+    /// The edition that names the PDF, unless the website moves it.
+    pub(crate) edition:      &'a Edition,
     /// Term destinations provided by the website that publishes this edition.
     pub(crate) term_targets:
         Option<&'a Arc<grapharch_core::reference::NamespaceTargets>>,
 }
 
 impl SpecificationBuild<'_> {
-    /// The publisher of the default edition, linking the PDF edition where
+    /// The publisher of the specification, linking the PDF edition where
     /// the embedding website moves it.
     fn publisher(&self) -> Publisher {
         let publisher = Publisher::new(self.dataset.clone())
-            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .with_edition(self.edition.clone())
             .with_pdfs(self.pdfs);
         let publisher = match self.term_targets {
             Some(targets) => publisher.with_term_targets(targets.clone()),
@@ -240,6 +247,7 @@ impl SpecificationBuild<'_> {
             policy,
             pdf_link: _,
             pdfs: _,
+            edition: _,
             term_targets,
         } = *self;
         let snapshot = dataset.snapshot_for(project).await?;

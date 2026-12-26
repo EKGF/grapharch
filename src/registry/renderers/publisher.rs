@@ -43,30 +43,32 @@ use {
 /// assets.
 #[derive(Clone)]
 pub struct Publisher {
-    pub book_executable: Option<PathBuf>,
-    pub book_jobs:       usize,
-    pub policy:          grapharch_core::build_policy::BuildPolicy,
+    pub book_executable:          Option<PathBuf>,
+    pub book_jobs:                usize,
+    pub policy:                   grapharch_core::build_policy::BuildPolicy,
     /// Whether PDFs are compiled now or when a preview opens them.
-    pub pdfs:            grapharch_preview::Pdfs,
-    pub dataset:         Dataset,
-    pub session:         String,
-    pub sequence:        Arc<AtomicU64>,
-    pub coordination:    Arc<Mutex<()>>,
-    pub workers:         Arc<Semaphore>,
-    pub compile_slots:   Arc<Semaphore>,
-    pub assets:          Arc<OnceCell<Arc<engine::Assets>>>,
-    pub edition:         Option<grapharch_core::pdf_name::Edition>,
+    pub pdfs:                     grapharch_preview::Pdfs,
+    pub dataset:                  Dataset,
+    pub session:                  String,
+    pub sequence:                 Arc<AtomicU64>,
+    pub coordination:             Arc<Mutex<()>>,
+    pub workers:                  Arc<Semaphore>,
+    pub compile_slots:            Arc<Semaphore>,
+    pub assets:                   Arc<OnceCell<Arc<engine::Assets>>>,
+    pub edition:                  Option<grapharch_core::pdf_name::Edition>,
+    /// Whether a PDF target's file replaces those of its other editions.
+    pub(super) replaces_editions: bool,
     /// The website bar atop specification pages embedded in a website.
-    pub site_bar:        Option<site_bar::SiteBar>,
+    pub site_bar:                 Option<site_bar::SiteBar>,
     /// Where an embedding website moves the PDF edition, as linked from the
     /// edition's pages.
-    pub pdf_link:        Option<String>,
+    pub pdf_link:                 Option<String>,
     pub term_targets: Option<Arc<grapharch_core::reference::NamespaceTargets>>,
     /// What one publication may hold.
     pub(super) capacity:
         grapharch_core::publication_capacity::PublicationCapacity,
     /// Which earlier output may be replaced.
-    pub(super) claim:    OutputClaim,
+    pub(super) claim:             OutputClaim,
 }
 
 impl Publisher {
@@ -85,6 +87,7 @@ impl Publisher {
             compile_slots: Arc::new(Semaphore::new(1)),
             assets: Arc::new(OnceCell::new()),
             edition: None,
+            replaces_editions: false,
             site_bar: None,
             pdf_link: None,
             term_targets: None,
@@ -131,6 +134,14 @@ impl Publisher {
         edition: grapharch_core::pdf_name::Edition,
     ) -> Self {
         self.edition = Some(edition);
+        self
+    }
+
+    /// Remove the PDFs of a target's other editions when it is published,
+    /// because the output directory describes one build. By default they stay
+    /// beside each other.
+    pub(crate) fn replacing_editions(mut self) -> Self {
+        self.replaces_editions = true;
         self
     }
 

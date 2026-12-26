@@ -8,6 +8,7 @@ mod data_chapter;
 mod definitions;
 mod discover;
 mod document;
+mod edition;
 mod file_placement;
 mod folder_groups;
 mod graph_source;

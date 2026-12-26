@@ -287,6 +287,20 @@ pub(super) async fn plain(
             "no named typed RDF resources, Markdown pages or Rust source \
              found; select supported documentation sources"
         );
+        if let Some(overlay) = overlay &&
+            let Some(issue) = overlay
+                .edition()
+                .issue(inventory.names.file(overlay.file()).name())
+        {
+            SiteIssue::record(
+                IssueRecorder::SiteOverlay,
+                &[(issue, overlay.profile().clone())],
+                &dataset,
+                &writer,
+                project.as_str(),
+            )
+            .await?;
+        }
         document::home(&dataset, &writer, &project, &title).await?;
         super::folder_groups::bind(&dataset, &writer, &project).await?;
         if let Some(home) = &home {

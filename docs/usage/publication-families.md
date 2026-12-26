@@ -186,17 +186,57 @@ download: `<authority>-<document-type>-<document-name>[-<edition>].pdf`, such as
 | authority | `ga:slug` of the target's `ga:publisher` |
 | document type | `ga:slug` of the target's `ga:documentType`: `ga:SpecificationDocument` (`spec`), `ga:OverviewDocument` (`overview`), `ga:SubmissionDocument` (`submission`) or `ga:ReviewDocument` (`review`) |
 | document name | the target's `ga:slug`, else the `ga:slug` of the family its profile publishes |
-| edition | the build input `--edition` |
+| edition | [the build](#how-a-build-finds-its-edition), or the input `--edition` of the `publication` commands |
 
 Slugs are lowercase ASCII letters and digits in hyphen-separated words. A missing
 declaration is an error; nothing is derived from titles.
 
-`grapharch build` publishes the unsuffixed name. `--edition` is required for
-every PDF that a `publication` command renders. Pass `default` only for the build of
-the declared default branch, which publishes the unsuffixed name. Every other
-build passes its branch slug, `pr-<number>` for a pull-request preview, or the
-release version, so builds of different branches never overwrite each other's
-PDFs. A PDF build without `--edition` fails.
+### How a build finds its edition
+
+`grapharch build` and `grapharch serve` find the edition themselves:
+
+| What is built | Edition | Example |
+| --- | --- | --- |
+| the default branch of the repository | none | `ekgf-spec-core.pdf` |
+| another branch | the slug of its name | `feature/new-terms` gives `ekgf-spec-core-feature-new-terms.pdf` |
+| a pull request, or a merge request on GitLab, in CI | `pr-<number>` | `ekgf-spec-core-pr-23.pdf` |
+| a tag | its name as a slug, without the `v` of a version | `v1.2.0` gives `ekgf-spec-core-1-2-0.pdf` |
+| no Git repository, or a case that is not certain | none | `ekgf-spec-core.pdf` |
+
+On GitHub Actions and GitLab CI/CD, the build first uses what the CI run says
+about its own repository. Elsewhere, and for another repository that a run
+clones, it uses Git only. It makes no network request for this.
+
+- Git knows the default branch from `origin/HEAD`, which `git clone` records.
+  Without it, a build outside those CI systems has no edition. The command
+  `git remote set-head origin --auto` adds it.
+- A commit of the default branch can also have a tag. It gets the edition of
+  the tag only when the CI run is for the tag, or when you check out the tag and
+  the default branch has newer commits. If the commit has several tags, the
+  checkout does not say which one you mean, and there is no edition.
+- Two names can give the same slug: `feature/quay` and `feature-quay` do, and
+  so does every pair of names that only differ after 64 characters. A branch
+  called `pr-23` has the edition of pull request 23. If you publish such builds
+  in one place, the last one replaces the others. Give the branches other
+  names, or state the edition.
+
+A [site overlay](site-overlays.md) can state the edition itself with
+`ga:edition "draft"`. The value `default` asks for the names without an edition.
+
+The edition changes the names of the PDFs of PDF targets and specification
+targets, and the links to them. It does not change the addresses of pages, or of
+the PDFs that GraphArch makes for a website. A build in a directory with an
+earlier edition replaces it: the PDFs of the earlier edition are removed, and
+other files that GraphArch did not write stay. The build plan in
+`documentation.nq` gives the edition of each output with `ga:edition`.
+
+### The `publication` commands
+
+`--edition` is required for every PDF that a `publication` command renders. Pass
+`default` only for the build of the declared default branch, which publishes the
+unsuffixed name. Every other build passes its branch slug, `pr-<number>` for a
+pull-request preview, or the release version, so builds of different branches
+never overwrite each other's PDFs. A PDF build without `--edition` fails.
 
 A `ga:TypstRenderer` target owns exactly its one PDF file, not its destination
 directory, so several PDF targets can share one directory such as `pdf/`. A

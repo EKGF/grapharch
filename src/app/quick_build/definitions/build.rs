@@ -49,6 +49,7 @@ impl SpecificationBuild {
         project: DefinedProject,
         version: Option<VersionDeclaration>,
         address: Option<&url::Url>,
+        edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<Option<Self>> {
         let site = project.site().map(|site| site.iri.clone());
@@ -81,6 +82,7 @@ impl SpecificationBuild {
                     version.as_ref(),
                     targets,
                     address,
+                    edition,
                     network,
                 )
                 .await?
@@ -126,6 +128,7 @@ impl SpecificationBuild {
         version: Option<&VersionDeclaration>,
         targets: Vec<oxrdf::NamedNode>,
         address: &url::Url,
+        edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
         let current = || git::current_commit(root, project.iri.as_str());
@@ -172,7 +175,7 @@ impl SpecificationBuild {
             project: project.iri.clone(),
             targets: revision_build::TargetSelection::targets(targets)?,
             publication_url: PublicationUrl::try_new(address.as_str())?,
-            edition: Some(Edition::Default),
+            edition: Some(edition.clone()),
             network: network.clone(),
         }))
         .await

@@ -664,3 +664,52 @@ async fn a_site_with_specifications_is_rebuilt_over_an_existing_output()
     );
     Ok(())
 }
+
+/// Both branches have the same files, and Git keeps its own elsewhere, so
+/// nothing beneath the sources changes.
+#[tokio::test]
+async fn another_branch_is_another_edition() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    let elsewhere = tempfile::tempdir()?;
+    harbour::write(sources.path(), &harbour::separate())?;
+    let directory = sources.path().to_owned();
+    let git = |arguments: &[&str]| -> Result<()> {
+        let done = std::process::Command::new("git")
+            .current_dir(&directory)
+            .args(["-c", "user.name=A", "-c", "user.email=a@example.org"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .output()?;
+        anyhow::ensure!(done.status.success(), "{done:?}");
+        Ok(())
+    };
+    let separate = elsewhere.path().join("git");
+    git(&[
+        "init",
+        "--quiet",
+        "-b",
+        "trunk",
+        "--separate-git-dir",
+        separate.to_str().context("a UTF-8 path")?,
+    ])?;
+    git(&["add", "."])?;
+    git(&["commit", "--quiet", "-m", "one"])?;
+    git(&["update-ref", "refs/remotes/origin/trunk", "HEAD"])?;
+    git(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/trunk",
+    ])?;
+    let serving = Serving::of(sources).await?;
+    serving
+        .until_page_shows("", "pdf/example-spec-pdf.pdf")
+        .await?;
+    git(&["checkout", "--quiet", "-b", "quay"])?;
+    serving
+        .until_page_shows("", "pdf/example-spec-pdf-quay.pdf")
+        .await?;
+    git(&["checkout", "--quiet", "trunk"])?;
+    serving
+        .until_page_shows("", "pdf/example-spec-pdf.pdf")
+        .await
+}

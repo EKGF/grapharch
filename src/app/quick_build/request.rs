@@ -29,6 +29,7 @@ use {
         dataset::Dataset,
         issue_listing::IssueListing,
         network::Network,
+        pdf_name::Edition,
         publication_url::PublicationUrl,
         repository::project::ProjectIri,
         resolved_plan::ResolvedPlan,
@@ -173,7 +174,9 @@ impl BuildRequest {
     /// several targets needs a selected one.
     pub async fn collect(&self) -> Result<(Dataset, ResolvedPlan)> {
         let source = async_fs_io::canonicalize(&self.source).await?;
-        let mut planned = self.planned(&source).await?.into_iter();
+        let planned = self.planned(&source).await?;
+        let edition = PlannedPublication::edition(&planned, &source).await;
+        let mut planned = planned.into_iter();
         let network = self.options.network();
         let first = planned.next().context("a build publishes something")?;
         ensure!(
@@ -182,8 +185,9 @@ impl BuildRequest {
         );
         match first {
             PlannedPublication::Inferred(overlay) => {
-                let (dataset, plan, _) =
-                    self.collect_inferred(source, overlay, &network).await?;
+                let (dataset, plan, _) = self
+                    .collect_inferred(source, overlay, &edition, &network)
+                    .await?;
                 Ok((dataset, plan))
             },
             PlannedPublication::Declared { build, definitions, .. } => {
@@ -194,6 +198,7 @@ impl BuildRequest {
                         options:     &self.options,
                         address:     self.options.site_address(),
                         policy:      BuildPolicy::default(),
+                        edition:     &edition,
                         network:     &network,
                     })
                     .await?
@@ -207,6 +212,7 @@ impl BuildRequest {
         &self,
         source: PathBuf,
         overlay: Option<overlay::SiteOverlay>,
+        edition: &Edition,
         network: &Network,
     ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
         let budget = self
@@ -242,19 +248,19 @@ impl BuildRequest {
                     4,
                     &grapharch_collectors_image::default_http_image_factory,
                     crate::app::website::SourceConfiguration {
-                        collector:        Arc::new(configuration),
-                        data_root:
-                            crate::app::website::DataRoot::ContentRoot,
-                        mkdocs_metadata:  true,
-                        repository:       None,
+                        collector: Arc::new(configuration),
+                        data_root: crate::app::website::DataRoot::ContentRoot,
+                        mkdocs_metadata: true,
+                        repository: None,
                         extra_collectors: Vec::new(),
-                        network:          network.clone(),
-                        forge:            ForgeAccess::Allowed,
-                        address:          self.options.site_address(),
-                        max_prefixes:     self.options.max_prefixes,
-                        pdfs:             self.options.pdfs,
-                        omitted:          &[],
-                        gallery:          self.options.gallery.clone(),
+                        network: network.clone(),
+                        forge: ForgeAccess::Allowed,
+                        address: self.options.site_address(),
+                        max_prefixes: self.options.max_prefixes,
+                        pdfs: self.options.pdfs,
+                        edition,
+                        omitted: &[],
+                        gallery: self.options.gallery.clone(),
                     },
                 ))
                 .await?;
@@ -279,19 +285,19 @@ impl BuildRequest {
                     4,
                     &grapharch_collectors_image::default_http_image_factory,
                     crate::app::website::SourceConfiguration {
-                        collector:        Arc::new(configuration),
-                        data_root:
-                            crate::app::website::DataRoot::ContentRoot,
-                        mkdocs_metadata:  false,
-                        repository:       None,
+                        collector: Arc::new(configuration),
+                        data_root: crate::app::website::DataRoot::ContentRoot,
+                        mkdocs_metadata: false,
+                        repository: None,
                         extra_collectors: Vec::new(),
-                        network:          network.clone(),
-                        forge:            ForgeAccess::Allowed,
-                        address:          self.options.site_address(),
-                        max_prefixes:     self.options.max_prefixes,
-                        pdfs:             self.options.pdfs,
-                        omitted:          &[],
-                        gallery:          self.options.gallery.clone(),
+                        network: network.clone(),
+                        forge: ForgeAccess::Allowed,
+                        address: self.options.site_address(),
+                        max_prefixes: self.options.max_prefixes,
+                        pdfs: self.options.pdfs,
+                        edition,
+                        omitted: &[],
+                        gallery: self.options.gallery.clone(),
                     },
                 ))
                 .await?;
@@ -337,6 +343,7 @@ impl BuildRequest {
                 .as_ref()
                 .map_or(&[][..], overlay::SiteOverlay::versions),
             facts.name().as_deref(),
+            edition,
             network,
         ))
         .await?;

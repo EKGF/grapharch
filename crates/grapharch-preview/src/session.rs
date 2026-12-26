@@ -9,7 +9,7 @@ use {
         status::{Progress, Status},
     },
     anyhow::{Context, Result},
-    grapharch_core::source_walk::SourceFingerprint,
+    grapharch_core::{pdf_name::Edition, source_walk::SourceFingerprint},
     std::{
         future::Future,
         net::Ipv4Addr,
@@ -44,6 +44,22 @@ pub struct CompleteBuild<R> {
     pub report: R,
 }
 
+/// What a build learns about its sources besides their files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Surroundings {
+    /// The edition that a build makes; it changes with the branch.
+    pub edition:   Edition,
+    /// The directory that changes when the edition may have.
+    pub directory: Option<PathBuf>,
+}
+
+/// Everything that asks for another build when it changes.
+#[derive(PartialEq, Eq)]
+struct Seen {
+    files:        SourceFingerprint,
+    surroundings: Surroundings,
+}
+
 /// Builds the website that a preview shows.
 pub trait SiteBuilder {
     /// What the builder reports about a build.
@@ -60,6 +76,9 @@ pub trait SiteBuilder {
     /// The files of the build that gave `report` are in the output directory
     /// now.
     fn published(&self, report: Self::Report);
+
+    /// What the next build learns besides the files of the source.
+    fn surroundings(&self) -> impl Future<Output = Surroundings>;
 }
 
 /// How a preview is served.
@@ -160,9 +179,20 @@ impl<B: SiteBuilder> Builds<'_, B> {
         let source = &self.preview.source;
         let output = self.preview.output.path();
         // Watch before the first build, so an edit during it is not missed.
-        let mut changes =
-            watch.then(|| Changes::watch(source, output)).transpose()?;
-        let mut seen = SourceFingerprint::read(source).await?;
+        let surroundings = self.preview.builder.surroundings().await;
+        let mut changes = watch
+            .then(|| {
+                Changes::watch(
+                    source,
+                    output,
+                    surroundings.directory.as_deref(),
+                )
+            })
+            .transpose()?;
+        let mut seen = Seen {
+            files: SourceFingerprint::read(source).await?,
+            surroundings,
+        };
         println!(
             "Serving {url}{} Press Ctrl-C to stop.",
             if watch {
@@ -188,7 +218,11 @@ impl<B: SiteBuilder> Builds<'_, B> {
             tokio::select! {
                 result = changed => {
                     result?;
-                    let now = SourceFingerprint::read(source).await?;
+                    let now = Seen {
+                        files: SourceFingerprint::read(source).await?,
+                        surroundings:
+                            self.preview.builder.surroundings().await,
+                    };
                     if now != seen {
                         seen = now;
                         // The failure is shown; the next change tries again.
@@ -303,6 +337,10 @@ mod tests {
         }
 
         fn published(&self, _: ()) {}
+
+        async fn surroundings(&self) -> Surroundings {
+            Surroundings { edition: Edition::Default, directory: None }
+        }
     }
 
     #[tokio::test]
