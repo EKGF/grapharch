@@ -21,11 +21,11 @@ use {
         collect_all,
         dataset::Dataset,
         namespace::{NAMESPACE, RDF_TYPE, term},
-        rdf_codec::{RdfDocument, RdfSyntax},
         source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxrdf::{GraphName, NamedNode, NamedOrBlankNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::{

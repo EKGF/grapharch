@@ -8,11 +8,11 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
-        rdf_codec::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
         view::RevisionView,
         writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
+    grapharch_rdf_io::rdf::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
     oxrdf::{BlankNode, GraphName, NamedNode, NamedOrBlankNode, Term, Triple},
     std::{
         collections::{BTreeMap, HashMap, HashSet},

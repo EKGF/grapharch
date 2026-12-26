@@ -12,9 +12,9 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
-        rdf_codec::{Head, QuadReader, ReadBounds, SourceSyntax},
         writer::ContributionStream,
     },
+    grapharch_rdf_io::rdf::{Head, QuadReader, ReadBounds, SourceSyntax},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
         path::{Path, PathBuf},
@@ -335,7 +335,7 @@ async fn discover(
 /// Whether `path` names an RDF file that source discovery collects.
 pub fn rdf_source(path: &Path) -> bool { supported(path) }
 pub fn supported(path: &Path) -> bool {
-    grapharch_core::rdf_codec::RdfSyntax::discovered(path)
+    grapharch_rdf_io::rdf::RdfSyntax::discovered(path)
 }
 fn public_repository_url(repository: &str) -> Result<url::Url> {
     let path = Path::new(repository);

@@ -12,6 +12,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
+grapharch-rdf-io.workspace = true
 grapharch-collector-support.workspace = true
 grapharch-core.workspace = true
 async-fs-io.workspace = true

@@ -1,11 +1,6 @@
 use {
     anyhow::Result,
-    grapharch_core::rdf_codec::{
-        DatasetWriter,
-        Prefixes,
-        RdfDocument,
-        RdfSyntax,
-    },
+    grapharch_rdf_io::rdf::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
     std::path::Path,
 };
 

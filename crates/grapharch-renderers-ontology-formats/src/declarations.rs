@@ -4,9 +4,9 @@
 use {
     super::source::OntologySource,
     anyhow::Result,
-    grapharch_core::{
-        owl_codec::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
-        rdf_codec::{SourceSyntax, TermBridge},
+    grapharch_rdf_io::{
+        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        rdf::{SourceSyntax, TermBridge},
     },
     owl_rdf_mapping::vocabulary::VocabularyTable,
     std::{num::NonZeroUsize, sync::Arc},

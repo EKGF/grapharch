@@ -22,9 +22,12 @@ use {
     grapharch_core::{
         Collector,
         collect_all,
-        limits::MAX_RDF_BYTES,
         pdf_name::Edition,
-        rdf_codec::{
+        writer::GraphWriter,
+    },
+    grapharch_rdf_io::{
+        MAX_RDF_BYTES,
+        rdf::{
             DatasetWriter,
             Head,
             Prefixes,
@@ -32,7 +35,6 @@ use {
             RdfSyntax,
             SourceSyntax,
         },
-        writer::GraphWriter,
     },
     oxrdf::{
         BlankNode,

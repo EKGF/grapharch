@@ -1,8 +1,8 @@
 use {
     super::*,
-    grapharch_core::{
-        owl_codec::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
-        rdf_codec::{
+    grapharch_rdf_io::{
+        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        rdf::{
             OwlSyntax,
             QuadReader,
             RdfSyntax,

@@ -1,7 +1,7 @@
 //! OWL/JSON through `owl-json-codec`, as the events of the other syntaxes.
 use {
     super::{OwlCodecError, OwlEvent, OwlReadBounds, writer::PREDECLARED},
-    crate::rdf_codec::OwlSyntax,
+    crate::rdf::OwlSyntax,
     iri_rfc3987::Iri,
     owl_json_codec::{
         DocumentForm,

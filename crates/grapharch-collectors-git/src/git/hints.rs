@@ -8,10 +8,8 @@ use {
         selection::{FamilyTargets, TARGETS, TargetSelection},
     },
     anyhow::{Context, Result, bail, ensure},
-    grapharch_core::{
-        rdf_codec::{Head, RdfDocument, SourceSyntax},
-        source_file::SourceRoot,
-    },
+    grapharch_core::source_file::SourceRoot,
+    grapharch_rdf_io::rdf::{Head, RdfDocument, SourceSyntax},
     oxrdf::{NamedNode, Quad, Term},
     std::{
         collections::{BTreeMap, BTreeSet},

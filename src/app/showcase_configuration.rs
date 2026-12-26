@@ -7,9 +7,9 @@ use {
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::{
         namespace::{NAMESPACE, RDF_TYPE, term},
-        rdf_codec::{RdfDocument, RdfSyntax},
         source_file::SourceFile,
     },
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxigraph::store::Store,
     oxrdf::{
         GraphNameRef,

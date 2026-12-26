@@ -12,10 +12,10 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
-        rdf_codec::TermBridge,
         source_file::SourceFile,
         writer::ContributionStream,
     },
+    grapharch_rdf_io::rdf::TermBridge,
     rdf_structural_model::Term,
     triplify::{
         emit::QuadBatch,

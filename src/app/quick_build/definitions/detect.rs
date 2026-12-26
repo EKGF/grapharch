@@ -4,11 +4,13 @@ use {
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
-        MAX_RDF_BYTES,
         namespace::{RDF_TYPE, term},
-        rdf_codec::{Head, QuadReader, ReadBounds, SourceSyntax},
         source_file::{SourceFile, SourceRoot},
         source_walk::SiteDefinitions,
+    },
+    grapharch_rdf_io::{
+        MAX_RDF_BYTES,
+        rdf::{Head, QuadReader, ReadBounds, SourceSyntax},
     },
     oxrdf::{NamedNode, Term},
     std::{

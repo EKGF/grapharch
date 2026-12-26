@@ -10,7 +10,7 @@ mod revision_fixture;
 use {
     anyhow::{Context, Result, ensure},
     grapharch::app::hosting,
-    grapharch_core::rdf_codec::{RdfDocument, RdfSyntax},
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxrdf::Quad,
     rdf_targets::{TARGETS, build},
     revision_fixture::RevisionFixture,

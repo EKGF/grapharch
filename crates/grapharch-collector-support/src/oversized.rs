@@ -4,12 +4,12 @@
 use {
     anyhow::Result,
     grapharch_core::{
-        MAX_RDF_BYTES,
         SourceIdentity,
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
         writer::ContributionStream,
     },
+    grapharch_rdf_io::MAX_RDF_BYTES,
     oxrdf::NamedNode,
     std::path::Path,
 };

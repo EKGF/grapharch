@@ -33,7 +33,7 @@ fn invalid(error: impl std::fmt::Display) -> io::Error {
 
 /// The statements of an N-Quads stream, one line at a time. The first
 /// failure ends the stream.
-pub(crate) struct NQuadLines<R> {
+pub struct NQuadLines<R> {
     input:  R,
     syntax: LineSyntax,
     // bounded: LINE_BYTES.
@@ -42,7 +42,7 @@ pub(crate) struct NQuadLines<R> {
 }
 
 impl<R: BufRead> NQuadLines<R> {
-    pub(crate) fn new(input: R) -> io::Result<Self> {
+    pub fn new(input: R) -> io::Result<Self> {
         Ok(Self {
             input,
             syntax: LineSyntax::new(scope()?, RdfVersion::V12, DEPTH),
@@ -94,7 +94,7 @@ impl<R: BufRead> Iterator for NQuadLines<R> {
 }
 
 /// Writes dataset statements as N-Quads, one `write_all` for each.
-pub(crate) struct NQuadLineWriter<W> {
+pub struct NQuadLineWriter<W> {
     output:  W,
     encoder: LineEncoder,
     scope:   Iri<String>,
@@ -103,7 +103,7 @@ pub(crate) struct NQuadLineWriter<W> {
 }
 
 impl<W: Write> NQuadLineWriter<W> {
-    pub(crate) fn new(output: W) -> io::Result<Self> {
+    pub fn new(output: W) -> io::Result<Self> {
         let scope = scope()?;
         Ok(Self {
             output,
@@ -118,7 +118,7 @@ impl<W: Write> NQuadLineWriter<W> {
         })
     }
 
-    pub(crate) fn write(&mut self, quad: &Quad) -> io::Result<()> {
+    pub fn write(&mut self, quad: &Quad) -> io::Result<()> {
         self.line.clear();
         let view =
             TermBridge::view(&self.scope, quad).map_err(io::Error::other)?;
@@ -129,7 +129,7 @@ impl<W: Write> NQuadLineWriter<W> {
     }
 
     /// The output, not yet flushed.
-    pub(crate) fn into_inner(self) -> W { self.output }
+    pub fn into_inner(self) -> W { self.output }
 }
 
 #[cfg(test)]

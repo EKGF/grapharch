@@ -212,7 +212,7 @@ fn values(names: &[&str]) -> String {
 mod tests {
     use {
         super::{CLASSES, DECLARED, PREDICATES},
-        grapharch_core::rdf_codec::RdfDocument,
+        grapharch_rdf_io::rdf::RdfDocument,
         oxigraph::{sparql::QueryResults, store::Store},
     };
 

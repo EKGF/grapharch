@@ -9,10 +9,10 @@ use {
     crate::{
         namespace::{RDF_TYPE, term},
         pdf_name::Slug,
-        rdf_codec::RdfDocument,
         repository::forge::ForgeRepository,
     },
     anyhow::{Context, Result, bail},
+    grapharch_rdf_io::rdf::RdfDocument,
     oxrdf::{Graph, NamedNode, NamedOrBlankNodeRef, Term, TermRef},
 };
 

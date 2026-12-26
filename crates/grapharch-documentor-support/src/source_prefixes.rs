@@ -7,10 +7,8 @@
 use {
     crate::{prefix_declarations::Declarations, prefix_limit::PrefixLimit},
     anyhow::Result,
-    grapharch_core::{
-        diagnostics::{Diagnostic, Severity},
-        rdf_codec::{RdfDocument, RdfSyntax},
-    },
+    grapharch_core::diagnostics::{Diagnostic, Severity},
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     std::{
         collections::{BTreeMap, BTreeSet},
         fmt,
@@ -153,13 +151,13 @@ impl SourcePrefixes {
             // A file above the limit contributes no statements that a prefix
             // could shorten; its collector reports it.
             if async_fs_io::metadata(path).await?.len() >
-                grapharch_core::MAX_RDF_BYTES
+                grapharch_rdf_io::MAX_RDF_BYTES
             {
                 continue;
             }
             let text = async_fs_io::read_bounded(
                 path,
-                grapharch_core::MAX_RDF_BYTES.try_into()?,
+                grapharch_rdf_io::MAX_RDF_BYTES.try_into()?,
             )
             .await?;
             let mut statements =
@@ -232,7 +230,7 @@ impl From<Declarations> for SourcePrefixes {
 mod tests {
     use {
         super::{PrefixLimit, SourcePrefixes},
-        grapharch_core::MAX_RDF_BYTES,
+        grapharch_rdf_io::MAX_RDF_BYTES,
     };
 
     #[tokio::test]

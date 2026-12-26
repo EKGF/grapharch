@@ -1,5 +1,5 @@
 //! Which repository files are data, and their media types.
-use {grapharch_core::rdf_codec::RdfSyntax, std::path::Path};
+use {grapharch_rdf_io::rdf::RdfSyntax, std::path::Path};
 
 /// The data formats recorded as distributions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2,8 +2,8 @@
 //! serialized once per declared format.
 use {
     super::{format::Serialization, source_text::SourceText},
-    crate::rdf_codec::{DatasetWriter, Prefixes},
     anyhow::{Result, ensure},
+    grapharch_rdf_io::rdf::{DatasetWriter, Prefixes},
     oxrdf::Quad,
     std::collections::HashSet,
     tokio::io::AsyncWrite,
@@ -58,10 +58,8 @@ impl MergedSources {
 mod tests {
     use {
         super::*,
-        crate::{
-            rdf_codec::{RdfDocument, RdfSyntax},
-            rdf_target::names::{FileExtension, MediaType},
-        },
+        crate::rdf_target::names::{FileExtension, MediaType},
+        grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
         oxrdf::NamedNode,
     };
 

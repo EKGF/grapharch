@@ -1,7 +1,7 @@
 //! Common stage operations. Remote transactions never mirror data into a local
 //! store.
 use {
-    crate::rdf_codec::NQuadLineWriter,
+    grapharch_rdf_io::rdf::NQuadLineWriter,
     oxigraph::{
         sparql::{QueryResults, SparqlEvaluator},
         store::{StorageError, Store, Transaction as EmbeddedTransaction},

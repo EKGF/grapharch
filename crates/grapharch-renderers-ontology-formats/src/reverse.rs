@@ -1,6 +1,6 @@
 //! The whole-document reverse mapping, pulled one outcome at a time.
 use {
-    grapharch_core::owl_codec::{ImportEntry, OwlEvent},
+    grapharch_rdf_io::owl::{ImportEntry, OwlEvent},
     owl_rdf_mapping::{DocumentItem, HeaderItem},
 };
 
