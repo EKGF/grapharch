@@ -9,5 +9,5 @@ mod order;
 
 pub use {
     limit::ExpressionLimit,
-    order::{AnonymousOrder, MAX_FACTS},
+    order::{AnonymousOrder, MAX_DEPTH, MAX_FACTS},
 };

@@ -115,33 +115,25 @@ impl Label {
 
 #[derive(Default)]
 struct Selection {
-    count: usize,
-    best:  Option<(u8, String)>,
+    best: Option<(u8, String)>,
 }
 impl Selection {
     fn accept(&mut self, value: &Term, language: &str) -> Result<()> {
-        self.count += 1;
-        ensure!(
-            self.count <= 64,
-            "class diagram resource exceeds 64 label budget"
-        );
         ensure!(
             !language.is_empty() && language.len() <= 64,
             "invalid diagram label language"
         );
+        // What is not a short text labels nothing: the name is shown.
         let Term::Literal(literal) = value else {
-            anyhow::bail!("rdfs:label must be a literal");
+            return Ok(())
         };
-        ensure!(
-            literal.language().is_some() ||
-                literal.datatype().as_str() ==
-                    "http://www.w3.org/2001/XMLSchema#string",
-            "rdfs:label must be text"
-        );
-        ensure!(
-            !literal.value().trim().is_empty() && literal.value().len() <= 512,
-            "diagram label must be nonempty and at most 512 bytes"
-        );
+        if (literal.language().is_none() &&
+            literal.datatype() != oxrdf::vocab::xsd::STRING) ||
+            literal.value().trim().is_empty() ||
+            literal.value().len() > 512
+        {
+            return Ok(())
+        }
         let priority = match literal.language() {
             Some(tag) if tag.eq_ignore_ascii_case(language) => 0,
             Some(tag)
@@ -292,20 +284,21 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn malformed_labels_and_source_budgets_fail() -> Result<()> {
+    fn what_is_not_a_short_text_labels_nothing() -> Result<()> {
         for value in [
             Term::NamedNode(NamedNode::new_unchecked("urn:not-a-literal")),
             text("  ", None),
             text(&"x".repeat(513), None),
             Literal::from(42).into(),
         ] {
-            assert!(Selection::default().accept(&value, "en").is_err());
+            let mut selection = Selection::default();
+            selection.accept(&value, "en")?;
+            assert!(selection.best.is_none());
+            // A usable label beside it is still found.
+            selection.accept(&text("Usable", None), "en")?;
+            selection.accept(&value, "en")?;
+            assert_eq!(selection.best.unwrap().1, "Usable");
         }
-        let mut selection = Selection::default();
-        for _ in 0..64 {
-            selection.accept(&text("Allowed", None), "en")?;
-        }
-        assert!(selection.accept(&text("Excess", None), "en").is_err());
         Ok(())
     }
     fn label(iri: &str, qname: &str, text: &str) -> Label {

@@ -77,7 +77,9 @@ impl Topics<'_> {
             let refused = match limits.exhausted(&page) {
                 Some(limit) => Some(limit),
                 None => {
-                    let documentor = self.documentor(&entry, &anchors)?;
+                    let documentor = self
+                        .documentor(&entry, &anchors)?
+                        .with_source_file(&source.relative);
                     let topic = documentor.topic().await?;
                     let shown = ShownSubject {
                         subject:  entry.subject.clone(),

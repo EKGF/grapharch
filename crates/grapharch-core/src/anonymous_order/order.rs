@@ -18,6 +18,8 @@ const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 /// Most direct facts of one anonymous resource: as many as an RDF collection
 /// may have cells, since either form can list a value's parts.
 pub const MAX_FACTS: usize = 4096;
+/// The deepest nesting of one anonymous value.
+pub const MAX_DEPTH: usize = 24;
 /// Most facts read to describe one anonymous tree.
 const MAX_TREE_FACTS: usize = 16 * 1024;
 
@@ -133,8 +135,9 @@ impl<'a> AnonymousOrder<'a> {
                 more = true;
                 break;
             }
+            // A literal where a resource belongs groups nothing.
             let Term::NamedNode(group) = &row["group"] else {
-                anyhow::bail!("selected group must be a resource")
+                continue;
             };
             let key = self.term_key(&row["group"]).await?;
             groups.push((key, group.clone()));
@@ -227,8 +230,10 @@ impl<'a> AnonymousOrder<'a> {
     ) -> BoxFuture<'b, Result<String>> {
         Box::pin(async move {
             ensure!(
-                depth <= 24,
-                "anonymous RDF expression exceeds depth budget"
+                depth <= MAX_DEPTH,
+                ExpressionLimit::new(
+                    "anonymous RDF expression exceeds depth budget"
+                )
             );
             let mut cells = Vec::new(); // bounded: MAX_FACTS list cells.
             let entry = path.len();

@@ -69,12 +69,16 @@ impl fmt::Display for PrefixConflict {
     }
 }
 
-/// The prefix conflicts found while binding namespaces, by prefix.
+/// The prefix conflicts and the refused declarations found while binding
+/// namespaces.
 #[derive(Debug, Clone, Default)]
-pub struct PrefixConflicts(
+pub struct PrefixConflicts {
     // bounded: the source prefix limit.
-    BTreeMap<String, PrefixConflict>,
-);
+    prefixes: BTreeMap<String, PrefixConflict>,
+    /// Why declarations are not applied.
+    // bounded: the declarations read for one publication.
+    refused: BTreeSet<String>,
+}
 
 impl PrefixConflicts {
     /// Record that `prefix` is bound to `namespace` at `origin` in a
@@ -85,7 +89,7 @@ impl PrefixConflicts {
         namespace: &str,
         origin: &str,
     ) {
-        self.0
+        self.prefixes
             .entry(prefix.to_owned())
             .or_insert_with(|| {
                 PrefixConflict {
@@ -101,12 +105,13 @@ impl PrefixConflicts {
 
     /// Whether `prefix` is withdrawn by a conflict.
     pub(crate) fn withdraws(&self, prefix: &str) -> bool {
-        self.0.contains_key(prefix)
+        self.prefixes.contains_key(prefix)
     }
 
     /// Add `other`'s conflicts.
     pub(crate) fn merge(&mut self, other: &Self) {
-        for conflict in other.0.values() {
+        self.refused.extend(other.refused.iter().cloned());
+        for conflict in other.prefixes.values() {
             for (namespace, origins) in &conflict.bindings {
                 for origin in origins {
                     self.record(&conflict.prefix, namespace, origin);
@@ -115,9 +120,29 @@ impl PrefixConflicts {
         }
     }
 
-    /// One quality issue per conflicting prefix.
+    /// Record a declaration that binds nothing, and why.
+    pub(crate) fn refuse(&mut self, declaration: String) {
+        self.refused.insert(declaration);
+    }
+
+    /// One quality issue per conflicting prefix and refused declaration.
     pub fn issues(&self) -> Vec<Diagnostic> {
-        self.0.values().map(PrefixConflict::issue).collect()
+        self.prefixes
+            .values()
+            .map(PrefixConflict::issue)
+            .chain(self.refused.iter().map(|declaration| {
+                Diagnostic::new(
+                    Severity::Error,
+                    "invalid-namespace-declaration",
+                    format!("{declaration}; the declaration is not used"),
+                    "namespaces",
+                )
+                .suggest(
+                    "State the prefix as text without spaces, and the \
+                     namespace as the text of an absolute IRI",
+                )
+            }))
+            .collect()
     }
 }
 

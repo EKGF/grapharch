@@ -2,7 +2,6 @@
 //! it: its `sh:message`, else its `sh:description`, else its `rdfs:comment`.
 use {
     super::annotated_term::escape,
-    anyhow::Result,
     oxrdf::{NamedNode, NamedNodeRef, Term},
 };
 
@@ -48,29 +47,26 @@ pub struct QueryCaption {
 
 impl QueryCaption {
     /// Gather the caption from an anonymous resource's retained facts.
-    pub fn from_facts(
-        facts: &[(NamedNode, Term)],
-        language: &str,
-    ) -> Result<Self> {
+    pub fn from_facts(facts: &[(NamedNode, Term)], language: &str) -> Self {
         let mut caption = Self::default();
         for (predicate, value) in facts {
-            caption.observe(predicate, value, language)?;
+            caption.observe(predicate, value, language);
         }
-        Ok(caption)
+        caption
     }
 
-    /// Record one fact of the owner when it is a caption annotation.
+    /// Record one fact of the owner when it is a caption annotation. A
+    /// resource instead of text captions nothing.
     pub fn observe(
         &mut self,
         predicate: &NamedNode,
         value: &Term,
         language: &str,
-    ) -> Result<()> {
-        let Some(source) = CaptionSource::of(predicate) else {
-            return Ok(())
-        };
-        let Term::Literal(literal) = value else {
-            anyhow::bail!("SHACL query caption {predicate} must be a literal")
+    ) {
+        let (Some(source), Term::Literal(literal)) =
+            (CaptionSource::of(predicate), value)
+        else {
+            return
         };
         // An empty caption is absent; selection skips it.
         if grapharch_documentor_support::description::selected(
@@ -81,7 +77,6 @@ impl QueryCaption {
                 values.push(literal.value().to_owned());
             }
         }
-        Ok(())
     }
 
     /// Markdown caption, or `None` when the owner carries no caption text.

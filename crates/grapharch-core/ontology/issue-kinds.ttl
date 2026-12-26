@@ -380,6 +380,42 @@ ga:RdfPagesTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "rdf-pages-too-large" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:RdfCyclicValue a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Anonymous value that contains itself"@en ;
+    rdfs:comment "Following the blank nodes of a value leads back to the value. It is shown once, with a mark where it would repeat."@en ;
+    skos:notation "rdf-cyclic-value" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfMalformedList a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Malformed RDF list"@en ;
+    rdfs:comment "A cell of an RDF list does not have exactly one first item and one rest. The items before it are shown as a list, and then the statements of the cell."@en ;
+    skos:notation "rdf-malformed-list" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfUnreadableDate a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Unreadable date"@en ;
+    rdfs:comment "A value is typed as a date or a date and time, and its text is not one that can be read. It is shown as it is written."@en ;
+    skos:notation "rdf-unreadable-date" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfValueNotText a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Resource instead of text"@en ;
+    rdfs:comment "A label, comment, title, SHACL message or query is a resource instead of text. It is shown with the other facts of the term and not used as text."@en ;
+    skos:notation "rdf-value-not-text" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ClassDiagramOmitted a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Class diagram not drawn"@en ;
+    rdfs:comment "The class diagram of a class cannot be drawn from its facts. The class is documented without it."@en ;
+    skos:notation "class-diagram-omitted" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InvalidNamespaceDeclaration a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Unusable namespace declaration"@en ;
+    rdfs:comment "An ontology declares a namespace or prefix that cannot be used. The declaration is left out, and the names are shown with another prefix or in full."@en ;
+    skos:notation "invalid-namespace-declaration" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RdfSubjectTooManyFacts a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Too many facts for one subject"@en ;
     rdfs:comment "A subject states more facts than its documentation can show. Some facts or sections are not shown."@en ;
@@ -832,8 +868,13 @@ ga:TermDescriptions a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:CompetingSourceAnnotations ,
         ga:ConflictingNamespacePrefix ,
         ga:DuplicateOntologyDeclaration ,
+        ga:InvalidNamespaceDeclaration ,
         ga:MissingSourceDefinition ,
         ga:MissingSourceLabel ,
+        ga:RdfCyclicValue ,
+        ga:RdfMalformedList ,
+        ga:RdfUnreadableDate ,
+        ga:RdfValueNotText ,
         ga:SkosHierarchyCycle ,
         ga:SkosHierarchyDepth ,
         ga:TooManyDefiningOntologies ,
@@ -948,6 +989,7 @@ ga:Publishing a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:comment "Pages, PDFs, downloads and showcase projects that could not be produced."@en ;
     skos:member
         ga:BookRenderFailed ,
+        ga:ClassDiagramOmitted ,
         ga:OntologyFormatSkipped ,
         ga:OntologyOriginalNotRetained ,
         ga:PdfGroupFailed ,
