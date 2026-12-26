@@ -1,7 +1,8 @@
-"""Run the pinned CLI with explicit arguments and consume its publication report."""
+"""Run the pinned CLI with explicit arguments and say what it published."""
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -21,8 +22,10 @@ def configuration():
     mode = required("GRAPHARCH_MODE")
     if mode == "install":
         return None
+    if mode == "build":
+        return build_configuration()
     if mode != "build-family":
-        raise ValueError("mode must be build-family or install")
+        raise ValueError("mode must be build, build-family or install")
     kind = required("GRAPHARCH_SOURCE_KIND")
     if kind not in {"directory", "checkout"}:
         raise ValueError("source-kind must be directory or checkout")
@@ -54,16 +57,97 @@ def configuration():
     return arguments
 
 
+def build_configuration():
+    """The arguments of `grapharch build`, which finds everything else."""
+    for name, reason in [
+        ("DEFINITIONS", "it finds the definitions in the source directory"),
+        ("PROJECT", "it finds the project in the definitions"),
+        ("EDITION", "it names the PDFs itself"),
+    ]:
+        if os.environ.get(f"GRAPHARCH_{name}", ""):
+            raise ValueError(f"mode build takes no {name.lower()}: {reason}")
+    arguments = ["build", required("GRAPHARCH_SOURCE")]
+    if os.environ.get("GRAPHARCH_TARGET", ""):
+        arguments.extend(["--target", required("GRAPHARCH_TARGET")])
+    arguments.extend(["--output", required("GRAPHARCH_OUTPUT")])
+    return arguments
+
+
+# One statement about an output that a build planned. GraphArch writes these
+# IRIs in full, and no path of an output holds a quotation mark.
+OUTPUT = re.compile(
+    r"<(urn:grapharch:output:[^>]*)> "
+    r"<https://ekgf\.org/ontology/grapharch#(outputKind|outputPath)> "
+    r'(?:<https://ekgf\.org/ontology/grapharch#([A-Za-z]+)>|"([^"]*)") '
+)
+
+
+def planned_outputs(graph):
+    """The path of each output that `graph` plans, by kind."""
+    kinds, paths = {}, {}  # bounded: the outputs of one build.
+    with graph.open(encoding="utf-8") as lines:
+        for line in lines:
+            if match := OUTPUT.match(line):
+                output, _, kind, path = match.groups()
+                if kind is None:
+                    paths[output] = path
+                else:
+                    kinds.setdefault(kind, []).append(output)
+    return {
+        kind: [paths[output] for output in outputs if output in paths]
+        for kind, outputs in kinds.items()
+    }
+
+
+def build_report(output_root):
+    """What `grapharch build` published: its website, the PDF of the website
+    and the documentation graph. Without a website, its only specification."""
+    found = {"WebsiteOutput": [], "SpecificationOutput": [], "FamilyOutput": []}
+    for graph in sorted(output_root.glob("documentation*.nq")):
+        outputs = planned_outputs(graph)
+        for kind in found:
+            found[kind].extend(
+                (path, graph, outputs) for path in outputs.get(kind, [])
+            )
+    pages = found["WebsiteOutput"] or [
+        *found["SpecificationOutput"],
+        *found["FamilyOutput"],
+    ]
+    if len(pages) != 1:
+        raise ValueError(
+            f"the build published {len(pages)} websites or specifications; "
+            "select one with target"
+        )
+    path, graph, outputs = pages[0]
+    pdfs = [
+        pdf
+        for pdf in outputs.get("PdfOutput", [])
+        if pdf.startswith(path) and "/" not in pdf[len(path):]
+    ]
+    return {
+        "schema_version": 1,
+        "publication_path": str(output_root / path),
+        "pdf_path": str(output_root / pdfs[0]) if len(pdfs) == 1 else None,
+        "kg_path": str(graph),
+    }
+
+
 def main():
     arguments = configuration()
     if arguments is None or sys.argv[1:] == ["validate"]:
         return 0
     command = [required("GRAPHARCH_BINARY"), *arguments]
-    command.append("--json")
-    result = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False)
+    if arguments[0] == "build":
+        result = subprocess.run(command, check=False)
+    else:
+        command.append("--json")
+        result = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False)
     if result.returncode != 0:
         return result.returncode
-    report = json.loads(result.stdout)
+    if arguments[0] == "build":
+        report = build_report(Path(required("GRAPHARCH_OUTPUT")).resolve())
+    else:
+        report = json.loads(result.stdout)
     if (
         not isinstance(report, dict)
         or type(report.get("schema_version")) is not int
