@@ -2,7 +2,7 @@
 use {
     super::{Context, Resolution, Symbols, Target, kinds::Namespace},
     crate::rustdoc::Path,
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, bail},
     std::collections::BTreeSet,
 };
 
@@ -76,6 +76,9 @@ const PRELUDE: [&str; 63] = [
 ];
 
 impl Symbols {
+    /// Most bindings that are followed for one reference.
+    pub const EXPANSIONS: usize = 256;
+
     pub fn resolve(
         &self,
         reference: &str,
@@ -98,6 +101,12 @@ impl Symbols {
         search.found.sort_by(|one, other| one.name.cmp(&other.name));
         let mut found = search.found.into_iter();
         let Some(first) = found.next() else {
+            if search.exhausted &&
+                search.undocumented.is_none() &&
+                search.external.is_none()
+            {
+                return Ok(Resolution::Unsettled)
+            }
             return Ok(match (search.undocumented, search.external) {
                 (Some(name), _) => Resolution::Undocumented(name),
                 (None, Some(name)) => Resolution::External(name),
@@ -145,10 +154,10 @@ impl Symbols {
         if search.visited.contains(&state) {
             return Ok(())
         }
-        ensure!(
-            search.visited.len() < 256,
-            "Rustdoc alias expansion exceeds 256 bindings"
-        );
+        if search.visited.len() >= Self::EXPANSIONS {
+            search.exhausted = true;
+            return Ok(())
+        }
         search.visited.insert(state);
         let Some(crate_root) = self.roots.get(root) else {
             bail!("Rustdoc crate root is absent")
@@ -238,11 +247,25 @@ impl Symbols {
             self.lookup(root, base, &target, None, kind, search)?;
         }
 
+        // No glob import brings the first name of a path to another crate.
+        let external = base == scope &&
+            !rest.is_empty() &&
+            !path.starts_with("crate::") &&
+            self.is_external(root, scope, first);
         for alias in [first, "*"] {
+            if external && alias == "*" {
+                continue
+            }
             if let Some(paths) =
                 self.imports.get(&(root.into(), base.into(), alias.into()))
             {
                 for imported in paths {
+                    // The path of an import is not found through itself.
+                    let glob =
+                        (root.to_owned(), base.to_owned(), imported.clone());
+                    if alias == "*" && !search.open.insert(glob.clone()) {
+                        continue
+                    }
                     let suffix = if alias == "*" { tail } else { rest };
                     let target = if suffix.is_empty() {
                         imported.clone()
@@ -252,6 +275,9 @@ impl Symbols {
                     search.globs += usize::from(alias == "*");
                     self.lookup(root, base, &target, None, kind, search)?;
                     search.globs -= usize::from(alias == "*");
+                    if alias == "*" {
+                        search.open.remove(&glob);
+                    }
                     // The crate compiles, so what it imports by name exists,
                     // even when a macro makes it.
                     if alias == first && rest.is_empty() && search.is_empty() {
@@ -278,7 +304,7 @@ impl Symbols {
             }) {
                 self.lookup(id, &other.name, rest, None, kind, search)?;
             }
-            if self.is_external(root, scope, first) {
+            if external {
                 search.external.get_or_insert(first.to_owned());
             }
         }
@@ -351,7 +377,11 @@ struct Search {
     undocumented: Option<String>,
     /// Where the first match can be, in code that a module includes.
     included:     Option<String>,
-    /// The glob imports that are being followed.
+    /// Whether more bindings lead on than are followed.
+    exhausted:    bool,
+    /// The glob imports that are being followed: crate, module and path.
+    open:         BTreeSet<(String, String, String)>, /* bounded: EXPANSIONS. */
+    /// How many of them are being followed.
     globs:        usize,
     /// The first other crate a path leads to.
     external:     Option<String>,

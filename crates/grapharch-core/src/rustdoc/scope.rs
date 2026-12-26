@@ -54,6 +54,8 @@ pub enum Resolution {
     /// Both a type and a value of one name, which rustdoc tells apart only by
     /// a disambiguator such as `fn@`.
     Ambiguous(Vec<Target>),
+    /// Unknown, because more imports lead on than are followed.
+    Unsettled,
     /// Nothing that is known.
     Missing,
 }

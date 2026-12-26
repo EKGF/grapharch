@@ -215,6 +215,14 @@ impl Index {
             Ok(Resolution::Ambiguous(targets)) => {
                 nearby::ambiguous(reference, &context.scope, &targets)
             },
+            Ok(Resolution::Unsettled) => {
+                Classification::undocumented(format!(
+                    "{reference} in {} is not looked up completely: it leads \
+                     to more than {} imports",
+                    context.scope,
+                    grapharch_core::rustdoc::scope::Symbols::EXPANSIONS
+                ))
+            },
             Ok(Resolution::Missing) => {
                 self.missing(reference, &context, page, catalog)
             },

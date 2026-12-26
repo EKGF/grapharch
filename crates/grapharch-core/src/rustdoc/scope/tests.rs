@@ -386,3 +386,31 @@ fn what_a_module_includes_may_exist() -> Result<()> {
     assert!(!resolve("DEPTHS", "harbour")?);
     Ok(())
 }
+
+#[test]
+fn a_glob_import_does_not_lead_to_itself() -> Result<()> {
+    let (mut symbols, context) = harbour()?;
+    // From a dependency, and from items that no source shows.
+    for path in ["sea::wave", "sea::wind", "Knot", "Sail", "Mast", "Hull"] {
+        symbols.import(
+            "root".into(),
+            "harbour".into(),
+            "*".into(),
+            path.into(),
+        )?;
+    }
+    for reference in ["std::sync::Arc", "sea::Tide", "Tide"] {
+        assert!(
+            matches!(
+                symbols.resolve(reference, &context)?,
+                Resolution::External(_)
+            ),
+            "{reference}"
+        );
+    }
+    assert!(matches!(
+        symbols.resolve("Berth", &context)?,
+        Resolution::Undocumented(_)
+    ));
+    Ok(())
+}
