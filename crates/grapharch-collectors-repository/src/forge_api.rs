@@ -4,13 +4,17 @@ pub(super) mod client;
 mod github;
 mod gitlab;
 mod metadata;
+mod pull_requests;
 
-pub use client::ForgeAccess;
 pub(crate) use {
     cache::ForgeCache,
     client::ForgeApi,
     github::github_settings,
     metadata::{ForgeMetadata, ForgeRelease, Visibility},
+};
+pub use {
+    client::ForgeAccess,
+    pull_requests::{OpenPullRequest, OpenPullRequests, SkipReason},
 };
 
 #[cfg(test)]

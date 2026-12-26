@@ -3,7 +3,9 @@ use {
     super::{ForgeCache, Visibility, client::fetch},
     grapharch_core::{network::Network, repository::forge::ForgeRepository},
     std::{
+        borrow::Borrow,
         collections::HashMap,
+        hash::Hash,
         sync::{
             Arc,
             atomic::{AtomicUsize, Ordering},
@@ -13,9 +15,10 @@ use {
 };
 
 /// Serve `routes` (path and query → JSON) and count requests.
-async fn serve(
-    routes: HashMap<&'static str, &'static str>,
-) -> (String, Arc<AtomicUsize>) {
+pub(super) async fn serve<T>(
+    routes: HashMap<T, T>,
+) -> (String, Arc<AtomicUsize>)
+where T: AsRef<str> + Borrow<str> + Eq + Hash + Send + Sync + 'static {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let count = Arc::new(AtomicUsize::new(0));
@@ -32,7 +35,7 @@ async fn serve(
             let target =
                 request.split_whitespace().nth(1).unwrap_or("").to_owned();
             let (status, body) = match routes.get(target.as_str()) {
-                Some(body) => ("200 OK", *body),
+                Some(body) => ("200 OK", body.as_ref()),
                 None => ("404 Not Found", "{}"),
             };
             let response = format!(

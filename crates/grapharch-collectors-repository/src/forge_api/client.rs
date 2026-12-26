@@ -69,6 +69,16 @@ impl Client {
         url: url::Url,
         headers: &[(&str, &str)],
     ) -> Result<Option<Vec<u8>>> {
+        self.get_up_to(url, headers, MAX_RESPONSE_BYTES).await
+    }
+
+    /// [`Self::get`] with a response of at most `limit` bytes.
+    pub(super) async fn get_up_to(
+        &self,
+        url: url::Url,
+        headers: &[(&str, &str)],
+        limit: usize,
+    ) -> Result<Option<Vec<u8>>> {
         let mut request = self.http.get(url.clone());
         for (name, value) in headers {
             request = request.header(*name, *value);
@@ -92,13 +102,13 @@ impl Client {
             "GET {url}: unexpected status {}",
             response.status()
         );
-        let mut body = Vec::new(); // bounded: MAX_RESPONSE_BYTES.
+        let mut body = Vec::new(); // bounded: `limit`.
         let mut stream = response.bytes_stream();
         while let Some(chunk) = stream.next().await {
             let chunk = chunk?;
             ensure!(
-                body.len() + chunk.len() <= MAX_RESPONSE_BYTES,
-                "forge response {url} exceeds {MAX_RESPONSE_BYTES} bytes"
+                body.len() + chunk.len() <= limit,
+                "forge response {url} exceeds {limit} bytes"
             );
             body.extend_from_slice(&chunk);
         }
