@@ -1,14 +1,10 @@
 //! Normalized page hints for one Markdown source, independent of rendering.
-mod claimed;
 mod format;
+pub use format::PageFormat;
 use {
     anyhow::{Result, ensure},
     serde::Deserialize,
     std::path::{Component, Path},
-};
-pub use {
-    claimed::{ClaimedAddress, ClaimedAddressReport},
-    format::PageFormat,
 };
 
 #[derive(Default, Deserialize)]

@@ -111,6 +111,18 @@ pub enum SiteIssue {
         omitted:   usize,
         first:     String,
     },
+    /// Two files have one website address, and `kept` is published.
+    ClaimedPageAddress {
+        dropped:   String,
+        kept:      String,
+        /// The address of the page that is published.
+        route:     String,
+        /// Whether the addresses are equal, and not only when upper and
+        /// lower case are the same.
+        same_case: bool,
+    },
+    /// A former address of the page at `path` belongs to another page.
+    ClaimedPageAlias { alias: String, path: String },
     /// A grouped PDF was not rendered; its ontologies have their own.
     GroupedPdfFailed { group: String, reason: String },
 }
@@ -145,6 +157,8 @@ impl SiteIssue {
             Self::OmittedSubjects { limit, .. } => limit.code(),
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
             Self::OmittedPages { .. } => "website-too-many-pages",
+            Self::ClaimedPageAddress { .. } => "page-address-claimed",
+            Self::ClaimedPageAlias { .. } => "route-alias-invalid",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
         }
     }
@@ -159,6 +173,7 @@ impl SiteIssue {
             Self::EmptyChapter { .. } |
             Self::OmittedSubjects { .. } |
             Self::OmittedPages { .. } |
+            Self::ClaimedPageAddress { .. } |
             Self::UnlinkedSubjects { .. } => Severity::Error,
             _ => Severity::Warning,
         }
@@ -168,6 +183,8 @@ impl SiteIssue {
     pub fn file(&self) -> Option<&str> {
         match self {
             Self::CollidingDataRoute { second: file, .. } |
+            Self::ClaimedPageAddress { dropped: file, .. } |
+            Self::ClaimedPageAlias { path: file, .. } |
             Self::DuplicateOntologyDeclaration { second: file, .. } |
             Self::DuplicateSpecificationTarget { source: file, .. } |
             Self::TooManyDefiningOntologies { file, .. } |
@@ -251,6 +268,13 @@ impl SiteIssue {
                 "Leave pages out with a .grapharchignore file, \
                  ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
                  parts of the repository as websites of their own"
+            },
+            Self::ClaimedPageAlias { .. } => {
+                "Remove the alias, or rename the page that has the address"
+            },
+            Self::ClaimedPageAddress { .. } => {
+                "Rename or remove one of the two files, or give one of them a \
+                 permalink of its own"
             },
             Self::GroupedPdfFailed { .. } => {
                 "Group fewer ontologies with ga:pdfGranularity or \
@@ -358,6 +382,25 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "the website has room for {published} pages; {omitted} \
                      pages are not published, the first of them {first}"
+                )
+            },
+            Self::ClaimedPageAlias { alias, path } => {
+                write!(
+                    formatter,
+                    "the address /{alias} does not redirect to {path}, \
+                     because a page has it, or another page redirects from it"
+                )
+            },
+            Self::ClaimedPageAddress { dropped, kept, route, same_case } => {
+                write!(
+                    formatter,
+                    "{dropped} is not published, because {kept} has the same \
+                     address{}: /{route}",
+                    if *same_case {
+                        ""
+                    } else {
+                        ", apart from upper and lower case"
+                    }
                 )
             },
             Self::GroupedPdfFailed { group, reason } => {

@@ -161,6 +161,27 @@ For repository selection and caching, see the
 [Repository Publication Collector](repository-publications.md). All modes retain
 content in the KG; renderers do not reopen Markdown files to reconstruct it.
 
+## Two files with one address
+
+Files such as `quay.md` and `quay/index.md`, or two pages with the same
+`permalink`, have the same website address. One of them is published. A
+`page-address-claimed` issue names both files, and `--strict` fails. The address
+goes to the first of these:
+
+1. a page that states it, with a `permalink` for example
+2. a Markdown page, before an MDX page
+3. another page, before a `README`
+4. the first in path order
+
+Addresses that differ only in upper and lower case count as the same, because
+some file systems cannot hold both. A page that GraphArch makes, such as the
+overview of the Code chapter, keeps its address.
+
+A link to the other file leads to the published page only when both have the same
+title and text. Otherwise it is a link to a file that is not a page. An alias that
+is the address of another page does not redirect, and a `route-alias-invalid`
+issue reports it.
+
 ## MDX pages
 
 A page may have the extension `.mdx` wherever it may have `.md`. GraphArch reads
@@ -196,8 +217,8 @@ MDX tools write the address of a heading in different ways. When an MDX page has
 no heading with exactly the address in a link, the link leads to the only heading
 with the same letters and digits.
 
-If `quay.md` and `quay.mdx` have the same address, the Markdown page is published
-and a `page-address-claimed` issue names the other.
+If `quay.md` and `quay.mdx` are both there, the Markdown page is published: see
+[Two files with one address](#two-files-with-one-address).
 
 The content of an imported `.mdx` page is not shown where it is imported.
 

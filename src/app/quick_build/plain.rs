@@ -194,9 +194,6 @@ pub(super) async fn plain(
         if let Some(report) = names.report(&project) {
             inputs.push(Arc::new(report));
         }
-        for claim in &inventory.claimed {
-            inputs.push(Arc::new(claim.clone().report(&project)));
-        }
         if let Some(left_out) = &inventory.left_out {
             inputs.push(Arc::new(left_out.clone().report(&project)));
         }

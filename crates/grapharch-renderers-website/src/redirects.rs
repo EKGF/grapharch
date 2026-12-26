@@ -67,6 +67,14 @@ pub(super) async fn write(
     files: &mut Vec<String>,
 ) -> Result<()> {
     let mut aliases = BTreeMap::new(); // bounded: at most 2048 explicit publication aliases.
+    // A page keeps its address on every file system: some hold no two names
+    // that differ only in upper and lower case.
+    let mut taken: HashSet<_> = catalog
+        .routes
+        .keys()
+        .map(|r| r.to_ascii_lowercase())
+        .collect(); // bounded: the website's pages and assets.
+    let mut former = Vec::new(); // bounded: 2048 aliases, as `aliases`.
     let mut seen = HashSet::new(); // bounded: selected pages and fragments, same link-index budget.
     let mut entries = plan.entries().await?;
     while let Some(row) = entries.next().await? {
@@ -97,29 +105,33 @@ pub(super) async fn write(
                     Some(value.value()),
                 )?;
                 ensure!(
+                    aliases.len() + former.len() < super::budget::ALIASES,
+                    "website exceeds 2048 route aliases"
+                );
+                if resource == &owner {
+                    former.push((
+                        catalog.page(&owner)?.source.as_str(),
+                        route,
+                        owner.clone(),
+                    ));
+                    continue;
+                }
+                ensure!(
                     !catalog.routes.contains_key(&route),
                     "route alias collides with a published page or asset: \
                      {route}"
                 );
-                let anchor = if resource == &owner {
-                    None
-                } else {
-                    Some(
-                        catalog
-                            .fragment_anchors
-                            .get(resource.as_str())
-                            .ok_or_else(|| {
-                                anyhow::anyhow!(
-                                    "aliased fragment has no selected \
-                                     heading: {resource}"
-                                )
-                            })?
-                            .clone(),
-                    )
-                };
-                ensure!(
-                    aliases.len() < super::budget::ALIASES,
-                    "website exceeds 2048 route aliases"
+                let anchor = Some(
+                    catalog
+                        .fragment_anchors
+                        .get(resource.as_str())
+                        .ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "aliased fragment has no selected heading: \
+                                 {resource}"
+                            )
+                        })?
+                        .clone(),
                 );
                 ensure!(
                     aliases
@@ -131,6 +143,14 @@ pub(super) async fn write(
                     "duplicate route alias: {route}"
                 );
             }
+        }
+    }
+    taken.extend(aliases.keys().map(|route| route.to_ascii_lowercase()));
+    former.sort_by_key(|(source, route, _)| (*source, route.clone()));
+    for (_, route, owner) in former {
+        // The website reports the others when it places its pages.
+        if taken.insert(route.to_ascii_lowercase()) {
+            aliases.insert(route, Destination { owner, anchor: None });
         }
     }
     for (route, destination) in aliases {

@@ -2,7 +2,7 @@
 use {
     super::{
         super::catalog::Catalog,
-        entry::{Entry, label},
+        entry::{Entry, Shown, label},
         region::{EmptyNavigationRegion, NavigationRegion},
     },
     anyhow::{Result, ensure},
@@ -30,6 +30,8 @@ impl Tree {
             .await?
             .ok_or_else(|| anyhow::anyhow!("navigation requires a title"))?;
         let mut entries = BTreeMap::new(); // bounded: 512 entries per navigation.
+        let mut copies = Vec::new(); // bounded: the same 512 entries.
+        let mut left_out = BTreeSet::new(); // bounded: the same 512 entries.
         let mut rows = plan.source.objects(id, "navigationEntry").await?;
         while let Some(row) = rows.next().await? {
             ensure!(
@@ -37,13 +39,42 @@ impl Tree {
                 "navigation exceeds 512 entries"
             );
             let entry = node(&row["value"])?;
-            entries.insert(
-                entry.as_str().to_owned(),
-                Entry::read(plan, catalog, entry).await?,
-            );
+            let id = entry.as_str().to_owned();
+            let entry = match Entry::read(plan, catalog, entry).await? {
+                Shown::Declared(entry) => entry,
+                Shown::Copy(entry) => {
+                    copies.push(id.clone());
+                    entry
+                },
+                Shown::LeftOut(entry) => {
+                    left_out.insert(id.clone());
+                    entry
+                },
+            };
+            entries.insert(id, entry);
         }
-        if !catalog.repository_routes.is_empty() {
-            Self::remove_relocated(&mut entries, catalog)?;
+        copies.sort();
+        for copy in copies {
+            if entries.iter().any(|(id, entry)| {
+                *id != copy &&
+                    !left_out.contains(id) &&
+                    entry.page == entries[&copy].page
+            }) {
+                left_out.insert(copy);
+            }
+        }
+        left_out.extend(
+            entries
+                .iter()
+                .filter(|(_, entry)| {
+                    entry.page.as_ref().is_some_and(|page| {
+                        catalog.repository_routes.contains_key(page)
+                    })
+                })
+                .map(|(id, _)| id.clone()),
+        );
+        if !left_out.is_empty() {
+            Self::remove(&mut entries, &left_out)?;
         }
         if entries.is_empty() {
             return Err(EmptyNavigationRegion {
@@ -93,17 +124,16 @@ impl Tree {
         Ok(Self { title, entries, children })
     }
 
-    fn remove_relocated(
+    /// Take the entries `left_out` out of the tree. One with other entries
+    /// beneath it stays, without a destination.
+    fn remove(
         entries: &mut BTreeMap<String, Entry>,
-        catalog: &Catalog,
+        left_out: &BTreeSet<String>,
     ) -> Result<()> {
-        let relocated = |entry: &Entry| {
-            entry.page.as_ref().is_some_and(|page| {
-                catalog.repository_routes.contains_key(page)
-            })
-        };
         let mut ancestors = BTreeSet::new(); // bounded: the same 512 navigation entries.
-        for entry in entries.values().filter(|entry| !relocated(entry)) {
+        for (_, entry) in
+            entries.iter().filter(|(id, _)| !left_out.contains(*id))
+        {
             let mut parent = entry.parent.as_ref();
             let mut depth = 0;
             while let Some(id) = parent {
@@ -117,7 +147,7 @@ impl Tree {
             }
         }
         entries.retain(|id, entry| {
-            if !relocated(entry) {
+            if !left_out.contains(id) {
                 return true;
             }
             if ancestors.contains(id) {

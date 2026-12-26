@@ -1139,6 +1139,14 @@ ga:sourcePath a owl:DatatypeProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .
 
+ga:copySourcePath a owl:DatatypeProperty ;
+    rdfs:label "Source path of a copy"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names another file that has the same website address and the same content as a page. Only the page is published, and a link to the file leads to it."@en ;
+    dct:description "Names another file that has the same website address and the same content as a page. Only the page is published, and a link to the file leads to it."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .
+
 ga:route a owl:DatatypeProperty ;
     rdfs:label "Website-relative route"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
