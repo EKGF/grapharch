@@ -34,6 +34,39 @@ impl HeadingRule {
     }
 }
 
+/// The letters and digits of an anchor, in lower case. Tools that build pages
+/// from MDX agree on these for one heading. They differ in whether an
+/// underscore is kept, and in the hyphens that spaces and signs leave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnchorLetters(String);
+
+impl AnchorLetters {
+    pub fn of(anchor: &str) -> Self {
+        Self(
+            anchor
+                .chars()
+                .filter(|letter| letter.is_alphanumeric())
+                .flat_map(char::to_lowercase)
+                .collect(),
+        )
+    }
+
+    /// The only one of `anchors` with these letters and digits.
+    pub fn only<'a>(
+        &self,
+        anchors: impl IntoIterator<Item = &'a String>,
+    ) -> Option<&'a str> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let mut found = anchors
+            .into_iter()
+            .filter(|anchor| Self::of(anchor) == *self);
+        let first = found.next()?;
+        found.next().is_none().then_some(first)
+    }
+}
+
 #[derive(Default)]
 pub struct HeadingIds {
     // bounded: one entry per heading of a capped website page.
@@ -59,7 +92,25 @@ impl HeadingIds {
 
 #[cfg(test)]
 mod tests {
-    use super::{HeadingIds, HeadingRule};
+    use super::{AnchorLetters, HeadingIds, HeadingRule};
+
+    #[test]
+    fn an_anchor_is_found_by_its_letters_when_only_one_has_them() {
+        let anchors =
+            ["b-1--berth_plan", "b-2--quay-️", "tide-1", "tide1", "b-1"]
+                .map(str::to_owned);
+        let found = |asked: &str| AnchorLetters::of(asked).only(&anchors);
+        assert_eq!(found("b-1--berthplan"), Some("b-1--berth_plan"));
+        assert_eq!(found("b-1-berth-plan-"), Some("b-1--berth_plan"));
+        assert_eq!(found("B-2----Quay-"), Some("b-2--quay-️"));
+        assert_eq!(
+            found("tide--1"),
+            None,
+            "two anchors have these letters"
+        );
+        assert_eq!(found("b-1--berth"), None);
+        assert_eq!(found("---"), None);
+    }
 
     #[test]
     fn a_heading_badge_is_not_part_of_its_anchor() {

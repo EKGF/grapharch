@@ -33,7 +33,9 @@ impl ReferenceLookup for Site {
         Some(LookupPage {
             route: route.into(),
             asset,
-            has_heading: anchor.is_none_or(|anchor| anchor == "install"),
+            anchor: anchor
+                .filter(|anchor| *anchor == "install")
+                .map(str::to_owned),
         })
     }
 

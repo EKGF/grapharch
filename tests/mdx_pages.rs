@@ -4,7 +4,8 @@ use {anyhow::Result, std::path::Path};
 const FILES: [(&str, &str); 6] = [
     (
         "README.md",
-        "# Harbour\n\nSee the [quay](docs/quay.mdx#north-side).\n",
+        "# Harbour\n\nSee the [quay](docs/quay.mdx#north-side) and its \
+         [berth](docs/quay.mdx#b-7----berth7-).\n",
     ),
     (
         "docs/quay.mdx",
@@ -94,6 +95,12 @@ async fn mdx_pages_are_published_and_what_they_lose_is_reported() -> Result<()>
     let read = async |path: &str| {
         tokio::fs::read_to_string(site.join(path).join("index.html")).await
     };
+    // The link has the form that another tool gives the heading's anchor.
+    let home = read("").await?;
+    assert!(
+        home.contains("href=\"docs/quay/#b-7--berth-7\""),
+        "{home}"
+    );
     let quay = read("docs/quay").await?;
     for shown in [
         "<strong>Berth 7</strong>",

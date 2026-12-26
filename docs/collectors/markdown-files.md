@@ -192,6 +192,10 @@ its uses and pages, and the attributes that are not shown. A tag without its
 partner is shown as text, and costs the page nothing else. Code, whether in a
 fence or within a line, is never read as MDX.
 
+MDX tools write the address of a heading in different ways. When an MDX page has
+no heading with exactly the address in a link, the link leads to the only heading
+with the same letters and digits.
+
 If `quay.md` and `quay.mdx` have the same address, the Markdown page is published
 and a `page-address-claimed` issue names the other.
 
