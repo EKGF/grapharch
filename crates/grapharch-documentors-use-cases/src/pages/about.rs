@@ -91,7 +91,8 @@ impl Part {
                  the files that say so."
             },
             (Self::Profiles, _) => {
-                "Profiles and standards this use case conforms to."
+                "The application profiles that the data of this use case is \
+                 held to: its own, and those of the use cases above it."
             },
             (Self::Dependencies, Kind::Story) => {
                 "Who or what this story relies on, and the stories and use \

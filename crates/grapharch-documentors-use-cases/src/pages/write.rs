@@ -6,7 +6,7 @@ use {
         contents::Contents,
         evidence,
         facts::{Facts, MAX_FACTS},
-        fit::PageText,
+        fit::{LeftOut, PageText},
         issues::{Issues, Problem},
         kind::{Kind, Part},
         layout::{Layout, Size},
@@ -260,6 +260,9 @@ struct Page<'a> {
     /// Whether the page is on the website only.
     web:     bool,
     facts:   Vec<(NamedNode, Term)>, // bounded: a handful of facts.
+    /// Its parts, as they are when there is no room for them.
+    // bounded: Kind::parts.
+    parts: Vec<LeftOut>,
 }
 
 struct Output<'a> {
@@ -335,6 +338,7 @@ impl Output<'_> {
                         Literal::new_simple_literal(evidence::printed(site)?)
                             .into(),
                     )],
+                    parts:   Vec::new(),
                 },
                 issues,
             )
@@ -390,12 +394,14 @@ impl Output<'_> {
                                 }
                                 .markdown(),
                                 LIST,
+                                &[],
                             )?
                             .text,
                         )
                         .into(),
                     ),
                 ],
+                parts:   Vec::new(),
             },
             issues,
         )
@@ -507,6 +513,12 @@ impl Output<'_> {
                     parent: Some(parent),
                     web: true,
                     facts,
+                    parts: rail
+                        .entries
+                        .iter()
+                        .filter(|entry| parts.contains(&entry.part))
+                        .map(LeftOut::of)
+                        .collect(),
                 },
                 issues,
             )
@@ -589,7 +601,7 @@ impl Output<'_> {
         } else {
             FRAGMENT_BYTES
         };
-        let body = PageText::within(page.body, most)?;
+        let body = PageText::within(page.body, most, &page.parts)?;
         self.bytes.fetch_add(body.text.len(), Ordering::Relaxed);
         if body.cut {
             issues.add(

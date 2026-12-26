@@ -2,7 +2,9 @@
 //! stories, outcomes, personas and data elements: one page for each thing,
 //! with one beneath it for each of its parts.
 mod about;
+mod address;
 mod aims;
+mod applied;
 mod authored;
 mod beneath;
 mod body;
@@ -14,9 +16,12 @@ mod english;
 mod evidence;
 mod facts;
 mod fit;
+mod inherited;
 mod issues;
 mod kind;
+mod landmarks;
 mod layout;
+mod levels;
 mod lifecycle;
 mod list;
 mod listed;
@@ -30,6 +35,7 @@ mod outline;
 mod overview;
 mod phrase;
 mod printed;
+mod profiles;
 mod prose;
 mod quality;
 mod rail;

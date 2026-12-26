@@ -9,6 +9,8 @@ use grapharch_core::family_limits::LINK_INDEX_ENTRIES;
 
 /// Links of the lists of what is beneath each use case.
 pub(super) const BENEATH: usize = LINK_INDEX_ENTRIES / 4;
+/// Links to the use cases above each one whose profiles it inherits.
+pub(super) const INHERITED: usize = LINK_INDEX_ENTRIES / 8;
 /// Links to what does not meet the checks of each use case.
 pub(super) const MISSING: usize = LINK_INDEX_ENTRIES / 8;
 

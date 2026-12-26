@@ -67,6 +67,9 @@ terms! {
     PHASE = "https://ekgf.org/ontology/lifecycle#" "phase";
     ORDER = "https://ekgf.org/ontology/lifecycle#" "order";
     IN_LIFECYCLE = "https://ekgf.org/ontology/lifecycle#" "inLifecycle";
+    APPLICATION_PROFILE =
+        "https://ekgf.org/ontology/artifact-governance#" "applicationProfile";
+    PROFILE_OF = "http://www.w3.org/ns/dx/prof/" "isProfileOf";
     CONFORMS_TO = "http://purl.org/dc/terms/" "conformsTo";
     COMPANION = "https://ekgf.org/ontology/grapharch#" "companionFile";
     FILE_PATH = "https://ekgf.org/ontology/grapharch#" "distributionPath";

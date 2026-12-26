@@ -131,7 +131,7 @@ pub(super) trait ObjectBody {
             parts.contains(&Part::Overview),
         );
         for part in parts {
-            writeln!(body, "## {}\n", part.label())?;
+            writeln!(body, "{}\n", part.heading())?;
             if let Some(about) = part.about(kind) {
                 writeln!(body, "{about}\n")?;
             }

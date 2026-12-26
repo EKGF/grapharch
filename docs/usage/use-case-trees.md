@@ -90,6 +90,9 @@ The pages read the terms the EKGF ontologies have now:
 | outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or of a story `story:outcomeContribution` or `story:contributesTo` |
 | inputs and outputs of a story | `story:input` and `story:output`, each a usage that names its data element with `data-element:dataElement`; an input is optional unless it states `story:isMandatory true` |
 | a data element a use case uses | `data-element:usedInUseCase` |
+| an application profile of a use case and of all beneath it | `artifact-governance#applicationProfile` on the use case |
+| what a profile is a profile of | `prof:isProfileOf` on the profile |
+| a standard that a use case itself conforms to | `dcterms:conformsTo` on the use case |
 | who or what provides a story | `story:providedBy` on the story |
 | the state of a use case or story | `lifecycle:inState`, with a `lifecycle:StateTransition` whose `lifecycle:currentState` is the state |
 | the phase of a state | `lifecycle:phase` on the state |
@@ -326,6 +329,60 @@ none when all rows have the same value. A row that names only some of its
 personas or states is found by the others too. They need JavaScript; without it, the
 whole table shows.
 
+#### Application profiles
+
+An application profile applies to the use case that states it and to every use
+case beneath it, at any depth. State it once, on the highest use case it is true
+for:
+
+```turtle
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+@prefix prof: <http://www.w3.org/ns/dx/prof/> .
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <https://example.org/> .
+
+ex:banking a uc:UseCase ; rdfs:label "Banking" ;
+    artgov:applicationProfile ex:catalog-profile .
+ex:lending a uc:UseCase ; rdfs:label "Lending" ;
+    uc:partOf ex:banking ;
+    artgov:applicationProfile ex:credit-profile .
+ex:loan-approval a uc:UseCase ; rdfs:label "Loan Approval" ;
+    uc:partOf ex:lending .
+
+ex:catalog-profile a prof:Profile ; rdfs:label "Data Catalog Profile" ;
+    prof:isProfileOf <https://www.w3.org/TR/vocab-dcat-3/> .
+ex:credit-profile a prof:Profile ; rdfs:label "Credit Data Profile" .
+```
+
+**Profiles** of Loan Approval then has both:
+
+| Profile | Stated by | Profile of |
+| --- | --- | --- |
+| Credit Data Profile | Inherited from Lending | Not stated |
+| Data Catalog Profile | Inherited from Banking | vocab-dcat-3 |
+
+- Each has its description beneath its name.
+- The profiles that a use case states itself come first, with "Stated here". One
+  that several use cases state is there once, with all of them.
+- The number in the rail counts each profile once, inherited ones too. The row
+  **Follows** of the overview has the same profiles in the same order.
+- A use case with several parents inherits from all of them, also from those that
+  the tree does not show it beneath. In a cycle, each use case inherits from all
+  the others.
+- `uc:usedIn` passes no profile on.
+- A page lists the profiles that the use case states, as far as it has room, and
+  at most 500 that it inherits. It says how many it leaves out.
+- All these lists of a website, with those of the overviews, have at most 32,768
+  links to the use cases above, counting each use case once for a list. When that
+  is too few, a page still lists the profiles that the use case states and three
+  that it inherits, and names the other use cases without a link.
+- A profile or a standard that is a text is not shown, and is reported.
+
+The page has the standards that the use case itself conforms to beneath, as
+**Conforms to**. They are not inherited, and the number in the rail does not
+count them.
+
 #### Dependencies
 
 A diagram has the use case in the middle. On the left is what it is part of and
@@ -431,8 +488,10 @@ None of these stops the build.
 | `story-unclear-contribution` | a contribution of the story does not name one outcome, or its phrase is empty, starts with "so that", starts an ordinary word with a capital, ends in a full stop, is very long, or is one of several in one language |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
 | `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case, an outcome or a story, so its name is made from its IRI |
+| `use-case-unknown-profile` | no collected file describes an application profile of a use case, so its name is made from its IRI |
+| `use-case-profile-as-text` | an application profile or a standard of a use case is a text and not an IRI, so no page shows it |
 | `use-case-parts-on-one-page` | the website has no room for a page for each part of this kind of thing |
-| `use-case-page-too-long` | the end of a page is left out, because the page is longer than 256 KiB of Markdown, or a list of everything than 1 MiB |
+| `use-case-page-too-long` | the end of a page is left out, because the page is longer than 256 KiB of Markdown, or a list of everything than 1 MiB. Each part that is left out keeps its heading, and says so |
 | `use-case-pages-left-out` | the website has no room for a page for each thing of this kind, or for more facts; the message counts what is left out |
 | `use-case-address-taken` | a page you wrote has the address of this thing or of one of its parts, so the thing has another one |
 | `data-elements-left-out` | the website has no room for every data element, or for a long value |

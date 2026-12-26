@@ -1,6 +1,7 @@
 //! What every use case page is written from.
 use {
     super::{
+        address::destination,
         authored::Authored,
         beneath::Beneath,
         contents::{Contents, implementations},
@@ -11,6 +12,7 @@ use {
         model::Model,
         object::Object,
         order::Order,
+        profiles::Profiles,
         reach::Reach,
         routes::{ROOT, relative},
         sentence::Sentence,
@@ -75,6 +77,8 @@ pub(super) struct Site<'a> {
     pub(super) beneath:        Beneath<'a>,
     /// Each use case followed by those beneath it.
     pub(super) order:          Order<'a>,
+    /// The application profiles of each use case.
+    pub(super) profiles:       Profiles<'a>,
     /// How complete each use case and everything beneath it is.
     pub(super) standing:       Standing<'a>,
     /// What each story is.
@@ -144,6 +148,7 @@ impl<'a> Site<'a> {
             root: list(ROOT),
             elements: list(evidence::INDEX_ROUTE),
             beneath,
+            profiles: Profiles::new(facts, model),
             reach_outcomes: Reach::of(&order, contents, |contents| {
                 &contents.outcomes
             }),
@@ -297,7 +302,7 @@ impl<'a> Site<'a> {
             .nodes(iri, DEFINED_IN)
             .find_map(|file| self.href(file))
         {
-            Some(href) => format!("[{title}]({href})"),
+            Some(href) => format!("[{title}]({})", destination(&href)),
             None => title,
         }
     }
@@ -379,7 +384,7 @@ impl<'a> Site<'a> {
     pub(super) fn file(&self, distribution: &NamedNode) -> Option<String> {
         let path = self.facts.text(distribution, FILE_PATH)?;
         Some(match self.href(distribution) {
-            Some(href) => format!("[{}]({href})", cell(path)),
+            Some(href) => format!("[{}]({})", cell(path), destination(&href)),
             None => super::text::code(path),
         })
     }

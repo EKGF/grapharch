@@ -1,6 +1,6 @@
 //! Markdown written from the graph's texts.
 use {
-    super::{prose::Prose, routes::relative},
+    super::{address, prose::Prose, routes::relative},
     anyhow::Result,
     grapharch_core::{
         markdown::options,
@@ -189,7 +189,12 @@ impl LinkTargets<'_> {
                             .to_owned();
                         let edit =
                             match self.resolve(&destination, source, route) {
-                                Some(target) => format!("[{label}]({target})"),
+                                Some(target) => {
+                                    format!(
+                                        "[{label}]({})",
+                                        address::destination(&target)
+                                    )
+                                },
                                 None => {
                                     lost.push(destination);
                                     label
