@@ -96,6 +96,90 @@ async fn contained_targets_are_published_beneath_the_website() -> Result<()> {
     Ok(())
 }
 
+async fn git(directory: &Path, arguments: &[&str]) -> Result<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(directory)
+        .args(["-c", "user.name=Test"])
+        .args(["-c", "user.email=test@example.org"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(["-c", "protocol.file.allow=always"])
+        .args(arguments)
+        .output()
+        .await?;
+    passed(&output);
+    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+}
+
+/// The documented folder need not be the root of its repository. In a linked
+/// worktree and in a submodule, the `.git` of that root is a file.
+#[tokio::test]
+async fn a_folder_of_a_repository_publishes_its_targets() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = |name: &str| root.path().join(name);
+    let text = |name: &str| path(name).display().to_string();
+    harbour::write(
+        &path("harbour/documentation"),
+        &harbour::separate(),
+    )?;
+    std::fs::write(
+        path("harbour/elsewhere.ttl"),
+        "<urn:test:elsewhere> a <http://www.w3.org/2002/07/owl#Ontology> .\n",
+    )?;
+    git(root.path(), &["init", "-q", "harbour"]).await?;
+    let harbour = path("harbour");
+    git(&harbour, &["add", "."]).await?;
+    git(&harbour, &["commit", "-q", "-m", "describe it"]).await?;
+    let commit = git(&harbour, &["rev-parse", "HEAD"]).await?;
+    git(&harbour, &[
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        &text("worktree"),
+    ])
+    .await?;
+    git(root.path(), &["init", "-q", "port"]).await?;
+    git(&path("port"), &[
+        "submodule",
+        "--quiet",
+        "add",
+        &text("harbour"),
+        "parts/harbour",
+    ])
+    .await?;
+
+    for checkout in ["harbour", "worktree", "port/parts/harbour"] {
+        let output = path("output").join(checkout);
+        let built = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+            .args(["build", "--offline"])
+            .arg(path(checkout).join("documentation"))
+            .arg("--output")
+            .arg(&output)
+            .output()
+            .await?;
+        assert!(
+            built.status.success(),
+            "{checkout}: {}",
+            stderr(&built)
+        );
+        assert!(output.join("specification/index.html").is_file());
+        assert!(output.join("pdf/example-spec-pdf.pdf").is_file());
+        let graph = std::fs::read_to_string(
+            output.join("documentation.specification.nq"),
+        )?;
+        assert!(
+            graph.contains(&commit),
+            "{checkout}: the graph names the commit"
+        );
+        assert!(
+            !graph.contains("urn:test:elsewhere"),
+            "{checkout}: only the folder is read"
+        );
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn separate_targets_are_listed_on_an_overview() -> Result<()> {
     let project = Project::new(&harbour::separate())?;

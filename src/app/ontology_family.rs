@@ -1,7 +1,7 @@
 //! A registry-selected family is collected once and published from one pinned
 //! KG.
 use {
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     futures::{StreamExt, TryStreamExt},
     grapharch_class_diagram::ClassDiagrams,
     grapharch_collectors_git::git::{FamilyTargets, TargetSelection},
@@ -70,6 +70,7 @@ struct Member {
 pub enum FamilySource<'a> {
     Directory(&'a Path),
     PreparedRepository(grapharch_collectors_git::git::RepositoryScan),
+    /// A checkout, or a folder in one.
     LocalRepository(&'a Path),
     RemoteRepository {
         url:       &'a str,
@@ -292,15 +293,18 @@ async fn collect_from_optional(
                 inputs
             },
             FamilySource::LocalRepository(path) => {
-                let scan = grapharch_collectors_git::git::local_repository(
-                    path, project,
+                let root = async_fs_io::canonicalize(path).await?;
+                let scan = grapharch_collectors_git::git::enclosing_repository(
+                    &root, project,
                 )
-                .await?;
+                .await?
+                .with_context(|| {
+                    format!("{} is not in a Git repository", path.display())
+                })?;
                 let mut inputs =
-                    file_collectors(&scan.root, definitions.file(), project)
-                        .await?;
+                    file_collectors(&root, definitions.file(), project).await?;
                 inputs.push(scan.provenance);
-                site = Some(site::SiteSource::Directory(scan.root));
+                site = Some(site::SiteSource::Directory(root));
                 inputs
             },
             FamilySource::RemoteRepository { url, reference, cache } => {
