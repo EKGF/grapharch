@@ -46,8 +46,10 @@ impl RdfRenderer {
         let destination =
             files::prepare(&root, &plan.subject.destination, &plan.targets)
                 .await?;
-        record::begin(&plan.subject, &job, self.policy).await?;
-        let result = self.publish(&plan, &root, destination, &job).await;
+        let published =
+            plan.subject.published_name(&[&self.policy.to_string()]);
+        record::begin(&plan.subject, &job, &published, self.policy).await?;
+        let result = self.publish(&plan, &root, destination, &published).await;
         record::conclude(&plan.subject, &root, &job, result).await
     }
 

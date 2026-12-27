@@ -300,8 +300,15 @@ impl Publisher {
             target: plan.target.as_str().to_owned(),
             source: None,
             replaces: None,
+            successor: None,
         };
-        record::begin(&plan.job_subject(), &job, self.policy).await?;
+        let subject = plan.job_subject();
+        let published = subject.published_name(&[
+            &self.policy.to_string(),
+            &format!("{:?}", self.edition),
+            &format!("{:?}", self.pdfs),
+        ]);
+        record::begin(&subject, &job, &published, self.policy).await?;
         let result = async {
             // Collection, documentation and planning recorded their issues in
             // the plan; a fail-fast build stops at the first before rendering,
@@ -309,13 +316,15 @@ impl Publisher {
             self.policy.admit_all(&plan.quality)?;
             plan.images = collected_images::Images::read(&plan).await?;
             if RendererSuite::of(plan.renderer) == RendererSuite::PdfFile {
-                self.publish_pdf_file(&plan, &root, destination, &job).await
+                self.publish_pdf_file(&plan, &root, destination, &published)
+                    .await
             } else {
-                self.publish(&mut plan, destination, ticket, &job).await
+                self.publish(&mut plan, destination, ticket, &published)
+                    .await
             }
         }
         .await;
-        record::conclude(&plan.job_subject(), &root, &job, result).await
+        record::conclude(&subject, &root, &job, result).await
     }
 }
 

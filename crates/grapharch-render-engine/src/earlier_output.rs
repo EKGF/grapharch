@@ -189,6 +189,11 @@ impl EarlierOutput {
                 if node.as_str() == iri)
     }
 
+    /// The manifest that the website has now, as it is written.
+    pub(crate) fn listed(&self) -> Result<String> {
+        Ok(grapharch_yaml::to_string(&self.manifest)?)
+    }
+
     /// The manifest of the website with `proven` in its list.
     pub(crate) fn owning(
         self,

@@ -215,8 +215,7 @@ source directory that cannot be written to.
 ### The same sources make the same website
 
 Two builds of one commit with the same GraphArch write the same pages, byte for
-byte, in any directory. `documentation.nq` lists its statements in a fixed order.
-Only the random name of the publishing job differs there and in `manifest.yaml`.
+byte, in any directory. The same holds for `documentation.nq` and `manifest.yaml`.
 
 A build without a `ga:Project` calls the project
 `urn:grapharch:project:<owner>/<name>`, after the Git remote `origin`. It does not

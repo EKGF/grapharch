@@ -320,19 +320,34 @@ pub async fn record(
     };
     let &SourceContext { project, processor, source, stage, input_revision } =
         source_context;
-    let job = uuid::Uuid::new_v4().to_string();
     let graph = NamedNode::new_unchecked("urn:grapharch:diagnostics");
+    let revision = match input_revision {
+        Some(revision) => (*revision).clone(),
+        None => dataset.snapshot_for(project).await?,
+    };
+    // The same issue of the same content always has the same name.
+    let id = identity("operation", &[
+        project,
+        processor,
+        source,
+        stage,
+        revision.as_str(),
+        &format!("{diagnostic:?}"),
+    ]);
+    let job = id
+        .as_str()
+        .rsplit(':')
+        .next()
+        .unwrap_or_default()
+        .to_owned();
     let context = Context {
-        graph:     graph.clone(),
-        id:        NamedNode::new(format!("urn:grapharch:operation:{job}"))?,
-        project:   NamedNode::new(project)?,
+        graph: graph.clone(),
+        id,
+        project: NamedNode::new(project)?,
         processor: NamedNode::new(processor)?,
-        source:    source.into(),
-        about:     identity("source-artifact", &[project, processor, source]),
-        revision:  match input_revision {
-            Some(revision) => (*revision).clone(),
-            None => dataset.snapshot_for(project).await?,
-        },
+        source: source.into(),
+        about: identity("source-artifact", &[project, processor, source]),
+        revision,
     };
     let status = if matches!(diagnostic.severity, Severity::Error) {
         "failed"

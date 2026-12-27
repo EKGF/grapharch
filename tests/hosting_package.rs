@@ -294,6 +294,29 @@ async fn github_pages_package_is_a_plain_static_tree_without_vercel_paths()
 }
 
 #[tokio::test]
+async fn a_package_leaves_out_the_records_of_the_build() -> Result<()> {
+    let (input, config) = pages_input(PAGES).await?;
+    for record in [".grapharch-guide.lock", ".grapharch-guide.request.yaml"] {
+        async_fs_io::write_bytes(
+            input.path().join("site").join(record),
+            b"job: private",
+        )
+        .await?;
+    }
+    let output = tempfile::tempdir()?;
+    let package = hosting::package(&config, output.path(), None).await?;
+    let names = std::fs::read_dir(package.join("dprod"))?
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<std::collections::BTreeSet<_>>>()?;
+    assert!(names.contains("guide"), "{names:?}");
+    assert!(
+        !names.iter().any(|name| name.starts_with(".grapharch-")),
+        "{names:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn github_pages_rejects_routing_it_cannot_serve() -> Result<()> {
     for (extra, expected) in [
         (
