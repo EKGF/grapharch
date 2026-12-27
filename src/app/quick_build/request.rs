@@ -5,6 +5,7 @@ use {
         definitions::{ContentRepository, DefinedPublication, FailedPreviews},
         discover,
         hints::SiteHints,
+        imported::WebsiteImport,
         overlay,
         plain::{Repository, plain},
         planned::PlannedPublication,
@@ -248,75 +249,36 @@ impl BuildRequest {
         )
         .await?;
         let origin = RepositoryOrigin::enclosing(&inventory.root).await?;
-        if let Some(path) = &inventory.mkdocs {
-            let configuration =
-                grapharch_collectors_markdown::mkdocs::MkDocs::new(
-                    &inventory.root,
-                    path,
-                    origin.file(inventory.names.file(path).name()),
-                )
-                .await?;
-            let project = configuration.project.clone();
-            let target = configuration.target.clone();
+        if let Some(import) =
+            WebsiteImport::of(&inventory, &origin, hints).await?
+        {
             let built =
                 Box::pin(crate::app::website::collect_with_configuration(
                     &inventory.root,
-                    path,
-                    project.as_str(),
-                    target.as_str(),
+                    &import.path,
+                    import.project.as_str(),
+                    import.target.as_str(),
                     4,
                     &grapharch_collectors_image::default_http_image_factory,
                     crate::app::website::SourceConfiguration {
-                        collector: Arc::new(configuration),
+                        collector: import.collector.clone(),
                         data_root: crate::app::website::DataRoot::ContentRoot,
-                        mkdocs_metadata: true,
+                        mkdocs_metadata: import.mkdocs_metadata,
                         repository: None,
                         extra_collectors: Vec::new(),
                         network: network.clone(),
                         forge: ForgeAccess::Allowed,
                         address: self.options.site_address(),
-                        max_prefixes: self.options.max_prefixes,
+                        max_prefixes: self.options.max_prefixes.or_else(|| {
+                            hints
+                                .settings()
+                                .and_then(overlay::SiteOverlay::prefixes)
+                        }),
                         pdfs: self.options.pdfs,
                         edition,
                         omitted: &[],
                         gallery: self.options.gallery.clone(),
-                    },
-                ))
-                .await?;
-            return Ok((built.dataset, built.plan, None));
-        }
-        if let Some(path) = &inventory.mdbook {
-            let configuration =
-                grapharch_collectors_markdown::mdbook::MdBook::new(
-                    &inventory.root,
-                    path,
-                    origin.file(inventory.names.file(path).name()),
-                )
-                .await?;
-            let project = configuration.project.clone();
-            let target = configuration.target.clone();
-            let built =
-                Box::pin(crate::app::website::collect_with_configuration(
-                    &inventory.root,
-                    path,
-                    project.as_str(),
-                    target.as_str(),
-                    4,
-                    &grapharch_collectors_image::default_http_image_factory,
-                    crate::app::website::SourceConfiguration {
-                        collector: Arc::new(configuration),
-                        data_root: crate::app::website::DataRoot::ContentRoot,
-                        mkdocs_metadata: false,
-                        repository: None,
-                        extra_collectors: Vec::new(),
-                        network: network.clone(),
-                        forge: ForgeAccess::Allowed,
-                        address: self.options.site_address(),
-                        max_prefixes: self.options.max_prefixes,
-                        pdfs: self.options.pdfs,
-                        edition,
-                        omitted: &[],
-                        gallery: self.options.gallery.clone(),
+                        hints: Some(import.hints(hints)),
                     },
                 ))
                 .await?;

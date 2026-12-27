@@ -4,12 +4,9 @@
 //! social links and copyright.
 use {
     super::{config::Config, lit, mapping::Mappings, material::Feature, q},
+    crate::import_refinement::ImportStream,
     anyhow::Result,
-    grapharch_core::{
-        dataset::identity,
-        namespace::term,
-        writer::ContributionStream,
-    },
+    grapharch_core::{dataset::identity, namespace::term},
     oxrdf::{GraphName, Literal, NamedNode, Quad},
 };
 
@@ -25,7 +22,7 @@ pub(super) struct SitePresentation<'a> {
 impl SitePresentation<'_> {
     pub(super) async fn write(
         &self,
-        stream: &mut ContributionStream,
+        stream: &mut ImportStream<'_>,
     ) -> Result<()> {
         // bounded: a few dozen presentation statements.
         let mut quads = self.theme().await?;
@@ -55,7 +52,7 @@ impl SitePresentation<'_> {
         {
             return Ok(Vec::new());
         }
-        let theme = identity("mkdocs-theme", &[project.as_str()]);
+        let theme = super::MkDocs::theme(project);
         let base = selection.theme.unwrap_or_else(|| {
             grapharch_core::theme_builtin::Builtin::Reader.iri()
         });

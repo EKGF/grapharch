@@ -224,7 +224,7 @@ pub(super) async fn plain(
                 project: &project,
                 target:  &target,
                 profile: &profile,
-            }, &inventory.files)
+            }, &inventory.files, None)
             .await?;
         if hints.collects() {
             crate::registry::collectors::configured::collect(
@@ -233,6 +233,7 @@ pub(super) async fn plain(
                 &writer,
                 project.as_str(),
                 4,
+                &Default::default(),
             )
             .await?;
             super::unusable_resources::CollectedData::new(

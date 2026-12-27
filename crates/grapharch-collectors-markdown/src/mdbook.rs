@@ -5,4 +5,4 @@ mod navigation;
 mod summary;
 mod warning;
 
-pub use collector::MdBook;
+pub use collector::{BookContent, MdBook};

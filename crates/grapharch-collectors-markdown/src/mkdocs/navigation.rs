@@ -1,18 +1,51 @@
 use {
     super::{lit, q, title},
+    crate::import_refinement::{ImportRefinement, ImportStream},
     anyhow::{Result, ensure},
-    grapharch_core::{
-        dataset::identity,
-        namespace::term,
-        writer::ContributionStream,
-    },
-    grapharch_yaml::Value,
+    grapharch_core::{dataset::identity, namespace::term},
+    grapharch_yaml::{Mapping, Value},
     oxrdf::NamedNode,
     std::path::{Component, Path},
 };
 
+/// `nav` without the pages beneath `root` that a hint leaves out, and without
+/// the sections that become empty; nothing when no entry remains.
+pub(super) fn without_excluded(
+    nav: Value,
+    root: &Path,
+    refinement: &ImportRefinement,
+) -> Option<Value> {
+    match nav {
+        Value::Sequence(items) if !items.is_empty() => {
+            // bounded: the YAML node limit.
+            let kept: Vec<Value> = items
+                .into_iter()
+                .filter_map(|item| without_excluded(item, root, refinement))
+                .collect();
+            (!kept.is_empty()).then_some(Value::Sequence(kept))
+        },
+        Value::Mapping(entry) if entry.len() == 1 => {
+            let (label, value) = entry.iter().next()?;
+            let mut kept = Mapping::new();
+            kept.insert(
+                label.clone(),
+                without_excluded(value.clone(), root, refinement)?,
+            );
+            Some(Value::Mapping(kept))
+        },
+        Value::String(path) => {
+            let file =
+                path.split_once('#').map_or(path.as_str(), |(file, _)| file);
+            (!refinement.excludes(&root.join(file)))
+                .then_some(Value::String(path))
+        },
+        // Anything else is no navigation, which `write` reports.
+        other => Some(other),
+    }
+}
+
 pub(super) async fn write(
-    stream: &mut ContributionStream,
+    stream: &mut ImportStream<'_>,
     profile: &NamedNode,
     root: &Path,
     nav: &Value,

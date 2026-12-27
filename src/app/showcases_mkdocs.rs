@@ -137,6 +137,7 @@ pub async fn configured(
             edition: &grapharch_core::pdf_name::Edition::Default,
             omitted: &[],
             gallery: Default::default(),
+            hints: None,
             address: super::site_address::SiteAddress::Unneeded,
             collector: Arc::new(importer),
             data_root: crate::app::website::DataRoot::ContentRoot,

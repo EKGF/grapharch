@@ -46,12 +46,14 @@ pub(super) struct SitePages {
 }
 
 impl SitePages {
-    /// The pages of `source` that a build publishes.
+    /// The pages of `source` that a build publishes, of which `home` is the
+    /// home page when another tool names it.
     pub(super) async fn read(
         source: &Path,
         names: &SourceRoot,
         exclusions: SourceExclusions,
         output: PathBuf,
+        home: Option<&str>,
     ) -> Result<Self> {
         let mut found = Self::default();
         let mut repositories =
@@ -72,9 +74,14 @@ impl SitePages {
             let file = names.file(&path);
             let relative = page::source_path(source, &path)?;
             // A permalink that is no address is the collector's to report.
-            let home = page::route(&relative, head.permalink())
-                .is_ok_and(|route| route.is_empty());
-            if !home {
+            let is_home = match home {
+                Some(home) => relative == home,
+                None => {
+                    page::route(&relative, head.permalink())
+                        .is_ok_and(|route| route.is_empty())
+                },
+            };
+            if !is_home {
                 found.issues.push(SiteIssue::UnusableHint {
                     file:     file.name().to_owned(),
                     property: SITE.to_owned(),

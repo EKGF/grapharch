@@ -134,6 +134,33 @@ would publish another website than the one you asked for.
 `ga:collector` in the project's own definitions adds sources to those that the
 build finds.
 
+## Refine a site of another tool
+
+Hints refine an imported [MkDocs](mkdocs.md) site, [mdBook](mdbook.md) or
+Docusaurus site in the same way. The configuration of the tool is what the
+website has where no hint says otherwise:
+
+- **A hint replaces a value of the tool**, such as its title, address,
+  repository or navigation, without an issue. A `ga:navigation` replaces the
+  tool's navigation as a whole. Exclusions and other statements that can be made
+  several times add to those of the tool.
+- **A theme refines the imported theme**, property by property. One that names a
+  `ga:baseTheme` starts from that theme instead, without the imported colours.
+- **Exclusions start in the source directory** here too, such as `docs/drafts`
+  and not `drafts`. An excluded page also leaves the tool's navigation, together
+  with a section that becomes empty. An exclusion that matches no file of the
+  website is an `unusable-grapharch-hint` issue.
+- **The home page** is the `index.md` or `README.md` in the directory of the
+  tool's pages. For an mdBook without a `README.md` it is the first chapter.
+- **The tool decides which files are pages**, so `ga:contentSource`,
+  `ga:homeSourcePath` and `ga:includeRoot` don't count. Change them in the
+  configuration of the tool.
+
+GraphArch never runs a Docusaurus configuration, so it can't read the title and
+the address there. State them as hints: `dct:title` and `ga:publicationUrl`.
+
+A `ga:Project` with a `ga:target` replaces the import altogether.
+
 ## Replace one region
 
 A hint can also replace a single generated region with a `ga:navigation` tree for that `ga:navigationRegion`.

@@ -109,7 +109,15 @@ ex:fletcher-reference a ga:ExternalReference; dct:identifier "{route}"; ga:url "
     let bindings =
         diagram_bindings::bindings(&view, project, &root, &root).await?;
     assert_eq!(bindings[route], asset);
-    configured::collect(&root, &dataset, &writer, project, 1).await?;
+    configured::collect(
+        &root,
+        &dataset,
+        &writer,
+        project,
+        1,
+        &Default::default(),
+    )
+    .await?;
     async_fs_io::remove_dir_all(source.path()).await?;
     let view = RevisionView::new(
         dataset.clone(),

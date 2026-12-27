@@ -100,6 +100,7 @@ impl Refining {
         &self,
         view: &RevisionView,
         places: &Places,
+        content_rule: Option<&str>,
     ) -> Result<Merged> {
         let mut statements: Vec<HintStatement> = Vec::new();
         for node in &self.nodes {
@@ -124,6 +125,10 @@ impl Refining {
             statements
                 .retain(|statement| statement.property != term("collector"));
         }
-        Ok(Merged::decide(statements, self.targeted))
+        Ok(Merged::decide(
+            statements,
+            self.targeted,
+            content_rule,
+        ))
     }
 }

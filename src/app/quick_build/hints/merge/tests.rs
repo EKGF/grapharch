@@ -47,6 +47,7 @@ fn a_conflict_names_both_files_and_both_values() {
             ),
         ],
         false,
+        None,
     );
     assert_eq!(values(&merged), ["\"Mine\""]);
     let [SiteIssue::UnusableHint { file, property, reason }] =
@@ -79,6 +80,7 @@ fn equal_values_are_no_conflict_and_lists_add_up() {
             stated("excludeSourcePath", "old", "b.ttl", Own, Project),
         ],
         false,
+        None,
     );
     assert_eq!(merged.issues, []);
     assert_eq!(values(&merged), [
@@ -102,6 +104,7 @@ fn a_target_replaces_what_its_project_states() {
             stated("excludeSourcePath", "old", "a.ttl", Own, Target),
         ],
         true,
+        None,
     );
     assert_eq!(merged.issues, []);
     assert_eq!(values(&merged), ["\"old\""]);
@@ -112,6 +115,7 @@ fn a_file_elsewhere_cannot_configure_collectors() {
     let merged = Merged::decide(
         vec![stated("collector", "x", "a/copy.ttl", Elsewhere, Project)],
         false,
+        None,
     );
     assert_eq!(values(&merged), Vec::<String>::new());
     assert_eq!(merged.issues.len(), 1);

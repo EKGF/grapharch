@@ -5,9 +5,9 @@
 use {
     super::{
         definitions::{DefinedPublication, FailedPreview, FailedPreviews},
-        discover,
         edition::StatedEdition,
         hints::{Requested, SiteHints},
+        imported::ImportedSite,
         outputs::BuildOutputs,
         overlay::SiteOverlay,
         published::{BuiltSite, PublishedTarget},
@@ -84,7 +84,7 @@ impl BuildRequest {
         let requested = Requested::read(
             source,
             std::path::absolute(self.destination())?,
-            discover::is_imported(source).await?,
+            ImportedSite::of(source).await?,
         )
         .await?;
         let hints = match requested {

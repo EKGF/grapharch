@@ -16,7 +16,7 @@ use {
     super::{
         gallery::GalleryMemory,
         own_ontology::OwnOntology,
-        quick_build::{DataSources, is_python},
+        quick_build::{DataSources, ImportedHints, is_python},
         site_address::SiteAddress,
     },
     crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
@@ -213,6 +213,7 @@ pub(crate) async fn collect_with_access(
             edition:          options.edition,
             omitted:          options.omitted,
             gallery:          options.gallery,
+            hints:            None,
         },
     )
     .await
@@ -243,6 +244,8 @@ pub(crate) struct SourceConfiguration<'a> {
     pub omitted:          &'a [NamedNode],
     /// The showcases that a preview kept from its last build.
     pub gallery:          GalleryMemory,
+    /// The hints that refine the website of another tool.
+    pub hints:            Option<ImportedHints<'a>>,
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
@@ -274,6 +277,20 @@ pub(crate) async fn collect_with_configuration(
     let mut clock = grapharch_core::stage_clock::StageClock::start();
     let result = async {
         configuration.collector.collect(&writer).await?;
+        if let Some(hints) = &configuration.hints {
+            hints
+                .state(
+                    &dataset,
+                    &writer,
+                    &NamedNode::new(project)?,
+                    &NamedNode::new(target)?,
+                )
+                .await?;
+        }
+        let excluded = configuration
+            .hints
+            .map(|hints| hints.exclusions())
+            .unwrap_or_default();
         let view = RevisionView::new(
             dataset.clone(),
             dataset.snapshot_collected_for(project).await?,
@@ -321,6 +338,7 @@ pub(crate) async fn collect_with_configuration(
                 skip:            Some(&definitions),
                 data:            None,
                 configured:      None,
+                hints:           configuration.hints,
             }
             .data_sources(
                 &view,
@@ -348,6 +366,7 @@ pub(crate) async fn collect_with_configuration(
             skip:            Some(&definitions),
             data:            data.as_ref(),
             configured:      None,
+            hints:           configuration.hints,
         }
         .collectors(&view, project)
         .await?;
@@ -409,6 +428,7 @@ pub(crate) async fn collect_with_configuration(
         )
         .configured(&view, &project_id)
         .await?
+        .excluding(excluded.clone())
         .select()
         .await?;
         left_out
@@ -435,6 +455,7 @@ pub(crate) async fn collect_with_configuration(
             &writer,
             project,
             concurrency,
+            &excluded,
         )
         .await?;
         let no_files;

@@ -18,10 +18,14 @@ grapharch build /path/to/repository/book --output output/book
 ```
 
 GraphArch reads `book.toml` and `SUMMARY.md` as data. It never runs mdBook,
-its preprocessors, its renderers, or any script the book configures. An
-explicit [GraphArch configuration](getting-started.md#where-the-files-go) such
-as `.grapharch/grapharch.ttl`, or an MkDocs configuration, in the same directory
-takes precedence.
+its preprocessors, its renderers, or any script the book configures. An MkDocs
+configuration in the same directory takes precedence.
+
+A GraphArch configuration such as `.grapharch/grapharch.ttl`
+[refines the imported book](site-overlays.md#refine-a-site-of-another-tool): its
+title, theme, navigation, exclusions and more. A `ga:Project` with a `ga:target`
+replaces the import. State hints for a book in RDF: mdBook itself would show the
+frontmatter of a page as text.
 
 ## What is translated
 

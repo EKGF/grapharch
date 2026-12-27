@@ -130,7 +130,7 @@ impl Inventory {
         let names = SourceRoot::enclosing(source).await?;
         let settings = hints.settings();
         let mut mkdocs = None;
-        for name in ["mkdocs.yml", "mkdocs.yaml"] {
+        for name in MKDOCS {
             let path = source.join(name);
             if async_fs_io::try_exists(&path).await? {
                 ensure!(
@@ -145,12 +145,6 @@ impl Inventory {
                 mkdocs = Some(path);
             }
         }
-        ensure!(
-            settings.is_none() || mkdocs.is_none(),
-            "hints refine the website that GraphArch makes of Markdown and \
-             RDF sources; this directory is an MkDocs site, so remove them or \
-             give the ga:Project its targets"
-        );
         if mkdocs.is_some() {
             return Ok(Self {
                 defined: None,
@@ -164,15 +158,8 @@ impl Inventory {
                 ontology: None,
             });
         }
-        let book = source.join("book.toml");
+        let book = source.join(MDBOOK[0]);
         match async_fs_io::symlink_metadata(&book).await {
-            Ok(_) if settings.is_some() => {
-                anyhow::bail!(
-                    "hints refine the website that GraphArch makes of \
-                     Markdown and RDF sources; this directory is an mdBook, \
-                     so remove them or give the ga:Project its targets"
-                )
-            },
             Ok(metadata) => {
                 ensure!(
                     metadata.is_file(),
@@ -200,23 +187,17 @@ impl Inventory {
             std::env::current_dir()?.join(output)
         };
         if let Some(docs) = docusaurus_docs(source).await? {
-            ensure!(
-                settings.is_none(),
-                "hints refine the website that GraphArch makes of Markdown \
-                 and RDF sources; this directory is a Docusaurus site, so \
-                 remove them or give the ga:Project its targets"
-            );
             let SourceSelection { files, left_out } =
-                SourceWalk::new(&docs, |path| {
-                    PageFormat::of(path).is_some() ||
-                        grapharch_collectors_image::LocalImageFile::supported(
-                            path,
-                        )
-                })
-                .skipping(excluded)
-                .with_budget(budget)
-                .select()
-                .await?;
+                SourceWalk::new(&docs, docusaurus_source)
+                    .skipping(excluded)
+                    .with_exclusions(
+                        settings
+                            .map(SiteOverlay::exclusions)
+                            .unwrap_or_default(),
+                    )
+                    .with_budget(budget)
+                    .select()
+                    .await?;
             return Ok(Self {
                 defined: None,
                 root: source.to_owned(),
@@ -276,7 +257,7 @@ pub(crate) async fn is_python(source: &Path) -> Result<bool> {
 }
 
 /// The configuration files of a Docusaurus site.
-const DOCUSAURUS: [&str; 6] = [
+pub(super) const DOCUSAURUS: [&str; 6] = [
     "docusaurus.config.js",
     "docusaurus.config.ts",
     "docusaurus.config.mts",
@@ -284,6 +265,11 @@ const DOCUSAURUS: [&str; 6] = [
     "docusaurus.config.mjs",
     "docusaurus.config.cjs",
 ];
+/// Whether the website of a Docusaurus site uses the file at `path` in docs/.
+pub(super) fn docusaurus_source(path: &Path) -> bool {
+    PageFormat::of(path).is_some() ||
+        grapharch_collectors_image::LocalImageFile::supported(path)
+}
 async fn docusaurus_docs(source: &Path) -> Result<Option<PathBuf>> {
     let mut found = None;
     for name in DOCUSAURUS {
@@ -327,28 +313,15 @@ pub(super) const CONFIGURATION: [&str; 4] = [
     "project.ttl",
 ];
 
-/// The configuration files of the other sites that GraphArch imports, which
-/// take no site overlay.
-const IMPORTED: [&str; 3] = ["mkdocs.yml", "mkdocs.yaml", "book.toml"];
-
-/// Whether another tool configures the website of `source`.
-pub(super) async fn is_imported(source: &Path) -> Result<bool> {
-    if !async_fs_io::metadata(source).await?.is_dir() {
-        return Ok(false);
-    }
-    for name in IMPORTED.iter().chain(&DOCUSAURUS) {
-        if async_fs_io::try_exists(source.join(name)).await? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
+/// The configuration files of an MkDocs site.
+pub(super) const MKDOCS: [&str; 2] = ["mkdocs.yml", "mkdocs.yaml"];
+/// The configuration file of an mdBook.
+pub(super) const MDBOOK: [&str; 1] = ["book.toml"];
 
 /// Whether `source` or the repository around it has a GraphArch
-/// configuration, or `source` is a site that another tool configures and that
-/// takes none.
+/// configuration.
 pub(crate) async fn is_configured(source: &Path) -> Result<bool> {
-    for name in CONFIGURATION.iter().chain(&IMPORTED).chain(&DOCUSAURUS) {
+    for name in CONFIGURATION {
         if async_fs_io::try_exists(source.join(name)).await? {
             return Ok(true);
         }

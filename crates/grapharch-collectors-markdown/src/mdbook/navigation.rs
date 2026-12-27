@@ -5,12 +5,9 @@ use {
         collector::{q, title},
         summary::Summary,
     },
+    crate::import_refinement::ImportStream,
     anyhow::{Result, ensure},
-    grapharch_core::{
-        dataset::identity,
-        namespace::term,
-        writer::ContributionStream,
-    },
+    grapharch_core::{dataset::identity, namespace::term},
     oxrdf::{Literal, NamedNode},
     std::path::Path,
 };
@@ -19,7 +16,7 @@ impl Summary {
     /// Write the sidebar and primary navigation trees of `profile`.
     pub(super) async fn write(
         &self,
-        stream: &mut ContributionStream,
+        stream: &mut ImportStream<'_>,
         profile: &NamedNode,
         root: &Path,
     ) -> Result<()> {

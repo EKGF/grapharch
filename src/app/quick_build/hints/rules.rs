@@ -1,5 +1,8 @@
 //! Which statements refine a website, and what each of them is about.
-use {grapharch_core::namespace::NAMESPACE, oxrdf::NamedNode};
+use {
+    grapharch_core::{namespace::NAMESPACE, website_address::WebsiteAddress},
+    oxrdf::NamedNode,
+};
 
 const DCT_TITLE: &str = "http://purl.org/dc/terms/title";
 const DCT_DESCRIPTION: &str = "http://purl.org/dc/terms/description";
@@ -159,6 +162,13 @@ const DESCRIBING: [&str; 52] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Rule<'a>(&'a str);
 
+/// How a statement names the sources that it leaves out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ExclusionForm {
+    Path,
+    Pattern,
+}
+
 /// The resources of the inferred publication that a statement is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app::quick_build) struct Subjects {
@@ -197,6 +207,20 @@ impl<'a> Rule<'a> {
     /// Whether the build takes the value itself, and does not repeat the
     /// statement about the inferred publication.
     pub(super) fn is_defining(self) -> bool { self.is_in(&DEFINING) }
+
+    /// Whether the statement is the address of the website.
+    pub(super) fn is_address(self) -> bool {
+        self.is_in(&[WebsiteAddress::STATED])
+    }
+
+    /// How the statement leaves out sources, when it does.
+    pub(super) fn exclusion(self) -> Option<ExclusionForm> {
+        match self.local() {
+            Some("excludeSourcePath") => Some(ExclusionForm::Path),
+            Some("excludeSourcePattern") => Some(ExclusionForm::Pattern),
+            _ => None,
+        }
+    }
 
     /// Whether the statement needs a project with a website target.
     pub(super) fn needs_a_target(self) -> bool { self.is_in(&CONFIGURED_ONLY) }

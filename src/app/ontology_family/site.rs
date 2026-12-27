@@ -102,6 +102,7 @@ impl FamilySite {
                     skip:            None,
                     data:            None,
                     configured:      Some(configured),
+                    hints:           None,
                 };
                 (pages.collectors(view, project).await?, None)
             },
@@ -154,6 +155,7 @@ impl FamilySite {
             skip:            None,
             data:            None,
             configured:      Some(configured),
+            hints:           None,
         }
         .collectors(view, project)
         .await

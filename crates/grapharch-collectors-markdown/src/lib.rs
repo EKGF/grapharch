@@ -7,6 +7,7 @@ pub(crate) mod anchors;
 pub(crate) mod authored;
 pub(crate) mod badges;
 pub(crate) mod figures;
+mod import_refinement;
 pub(crate) mod includes;
 pub(crate) mod inline_icons;
 pub(crate) mod markdown_structure;
@@ -28,5 +29,6 @@ pub use {
         RepositoryInput,
         SparqlFile,
     },
+    import_refinement::ImportRefinement,
     page_head::{Exclusion, PageHead, SiteFrontmatter},
 };
