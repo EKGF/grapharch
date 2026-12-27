@@ -3,6 +3,7 @@
 //! and `rdf-rdfa-codec`): syntax detection, one streaming quad reader, and the
 //! single translation between the codecs' structural model and the
 //! dataset's Oxigraph terms.
+mod content_type;
 mod dataset_writer;
 mod document;
 mod error;
@@ -19,6 +20,7 @@ mod views;
 mod writer;
 
 pub use {
+    content_type::ContentType,
     dataset_writer::DatasetWriter,
     document::RdfDocument,
     error::RdfCodecError,

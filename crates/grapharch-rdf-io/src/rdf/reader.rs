@@ -6,6 +6,7 @@ use {
     iri_rfc3987::Iri,
     oxrdf::Quad,
     rdf_structural_model::{self as model, DatasetItem},
+    rdf_xml_codec::CharacterEncoding,
     std::num::NonZeroUsize,
     tokio::io::AsyncRead,
 };
@@ -76,6 +77,18 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
         base: &str,
         bounds: ReadBounds,
     ) -> Result<Self, RdfCodecError> {
+        Self::encoded(input, syntax, None, base, bounds)
+    }
+
+    /// Like [`Self::new`], for a document that is known from outside it to
+    /// be in `encoding`. Only RDF/XML can be in another one than UTF-8.
+    pub(super) fn encoded(
+        input: R,
+        syntax: RdfSyntax,
+        encoding: Option<CharacterEncoding>,
+        base: &str,
+        bounds: ReadBounds,
+    ) -> Result<Self, RdfCodecError> {
         let base_iri = Iri::parse_owned(base.to_owned()).map_err(|_| {
             RdfCodecError::invalid(syntax, format!("invalid base IRI {base}"))
         })?;
@@ -116,14 +129,17 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                 ))
             },
             RdfSyntax::RdfXml => {
+                let mut config = rdf_xml_codec::Config::new(
+                    scope,
+                    base_iri,
+                    bounds.document_bytes,
+                )
+                .with_max_depth(bounds.depth);
+                if let Some(encoding) = encoding {
+                    config = config.with_encoding(encoding);
+                }
                 Codec::RdfXml(Box::new(rdf_xml_codec::RdfXmlReader::new(
-                    input,
-                    rdf_xml_codec::Config::new(
-                        scope,
-                        base_iri,
-                        bounds.document_bytes,
-                    )
-                    .with_max_depth(bounds.depth),
+                    input, config,
                 )))
             },
             RdfSyntax::JsonLd => {

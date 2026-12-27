@@ -44,6 +44,9 @@ graphs with `FROM` or `GRAPH` in the query.
 
 - The endpoint must be public. Definitions cannot hold credentials, nor name the
   environment variables that do.
+- An RDF/XML answer is read in the `charset` of its `Content-Type`, or else in
+  the encoding of its XML declaration. A byte order mark comes before both. The
+  other RDF syntaxes are always UTF-8.
 - An endpoint that does not answer, or a build with `--offline`, does not end the
   build: the source is left out and reported as a quality issue. With `--strict`,
   the build fails.
