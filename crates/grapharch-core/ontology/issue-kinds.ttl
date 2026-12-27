@@ -1081,7 +1081,7 @@ ga:ProjectConfiguration a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
 
 ga:Publishing a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:label "Publishing"@en ;
-    rdfs:comment "Pages, PDFs, downloads and showcase projects that could not be produced."@en ;
+    rdfs:comment "Pages, PDFs, downloads and showcase projects that could not be produced, and pages whose parts have no certain order."@en ;
     skos:member
         ga:BookRenderFailed ,
         ga:ClassDiagramOmitted ,
@@ -1092,7 +1092,8 @@ ga:Publishing a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:PdfTooLarge ,
         ga:PublicationFailed ,
         ga:ShowcaseBuildFailed ,
-        ga:ShowcaseUnavailable ;
+        ga:ShowcaseUnavailable ,
+        ga:UndecidedOrder ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
