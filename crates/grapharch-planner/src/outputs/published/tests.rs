@@ -45,6 +45,7 @@ async fn outputs(facts: &str) -> Result<Vec<String>> {
         target:    NamedNode::new("urn:t")?,
         directory: OutputAddress::directory("site")?,
         pdf:       None,
+        aliases:   Vec::new(),
         inferred:  false,
     };
     let mut found: Vec<_> = target

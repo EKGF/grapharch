@@ -40,7 +40,19 @@ impl PlacedBuild {
         for placed in &self.targets {
             let target = PublishedTarget::of_plan(&dataset, &placed.plan)
                 .await?
-                .at(site.directory().within(placed.route.as_str())?);
+                .at(site.directory().within(placed.route.as_str())?)
+                .with_aliases(
+                    self.alias_folders(placed)
+                        .iter()
+                        .map(|folder| {
+                            if folder.is_empty() {
+                                Ok(site.directory().clone())
+                            } else {
+                                site.directory().within(folder)
+                            }
+                        })
+                        .collect::<Result<_>>()?, // bounded: the aliases.
+                );
             targets.push(
                 if Some(&placed.route) == own {
                     target.with_pdf_at(

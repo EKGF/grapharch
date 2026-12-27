@@ -25,6 +25,7 @@ ga:OutputShape a sh:NodeShape ;
     sh:name "Output shape"@en ; sh:targetClass ga:Output ; sh:nodeKind sh:IRI ;
     sh:pattern "^urn:grapharch:output:" ;
     sh:property [ sh:path ga:outputPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:furtherPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 128 ] ;
     sh:property [ sh:path ga:outputKind ; sh:maxCount 2 ;
         sh:in ( ga:WebsiteOutput ga:SpecificationOutput ga:FamilyOutput ga:PdfOutput ga:RdfOutput ga:InferredOutput ) ] ;
     sh:property [ sh:path ga:outputKind ;

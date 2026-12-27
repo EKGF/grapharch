@@ -353,3 +353,60 @@ async fn a_website_with_aliases_can_be_built_again() -> Result<()> {
     ]);
     Ok(())
 }
+
+/// Aliases are written after the pages, so the website's links to its own
+/// address know them by the plan of the outputs.
+#[tokio::test]
+async fn links_to_further_addresses_are_no_issues() -> Result<()> {
+    let (root, source) = repository(
+        "<urn:test:main> ga:routeAlias \"/newest/\" \
+         .\n<urn:test:spec:specification> ga:routeAlias \"document/\" \
+         .\n<urn:test:rdf> ga:routeAlias \"/\" ; ga:contentRevision \
+         <urn:test:main> .",
+    )
+    .await?;
+    let known = [
+        "newest/",
+        "newest/index.html",
+        "newest/document/",
+        "newest/rdf/finance.ttl",
+        "finance.ttl",
+    ];
+    let links: String = known
+        .iter()
+        .chain(&["unknown/", "unknown.ttl"])
+        .map(|link| format!("- [to](https://example.org/quay/{link})\n"))
+        .collect();
+    std::fs::write(
+        source.join("README.md"),
+        format!("# Finance\n\n{links}"),
+    )?;
+    let output = root.path().join("output");
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["--verbose", "build", "--offline"])
+        .args(["--site-url", "https://example.org/quay/"])
+        .arg(&source)
+        .arg("--output")
+        .arg(&output)
+        .output()
+        .await?;
+    let log = String::from_utf8_lossy(&result.stderr);
+    anyhow::ensure!(result.status.success(), "{log}");
+    for link in known {
+        let file = output.join("site").join(link);
+        assert!(file.exists(), "{link} is published");
+    }
+    let report =
+        std::fs::read_to_string(output.join("site/quality-issues.html"))?;
+    let reported: Vec<_> =
+        ["newest/", "finance.ttl", "unknown/", "unknown.ttl"]
+            .into_iter()
+            .filter(|path| {
+                report.contains(&format!(
+                    "https://example.org/quay/{path}, which"
+                ))
+            })
+            .collect();
+    assert_eq!(reported, ["unknown/", "unknown.ttl"], "{log}");
+    Ok(())
+}

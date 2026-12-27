@@ -40,6 +40,21 @@ impl OutputAddress {
         }
     }
 
+    /// The address in the directory `to` that this one has in `from`; none
+    /// when it is not in `from`.
+    pub fn moved(&self, from: &Self, to: &Self) -> Option<Result<Self>> {
+        self.0
+            .strip_prefix(from.as_str())
+            .filter(|_| from.is_directory())
+            .map(|rest| {
+                if rest.is_empty() {
+                    Ok(to.clone())
+                } else {
+                    to.within(rest)
+                }
+            })
+    }
+
     fn segments(path: &str) -> Result<String> {
         let mut segments = Vec::new(); // bounded: the segments of one path.
         for component in Path::new(path).components() {
@@ -89,6 +104,32 @@ mod tests {
         assert_eq!(pdf.as_str(), "site/pdf/core.pdf");
         assert!(site.is_directory() && !pdf.is_directory());
         assert!(pdf.within("page/").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_further_address_is_the_same_place_in_another_directory() -> Result<()>
+    {
+        let main = OutputAddress::directory("site/spec/main")?;
+        let site = OutputAddress::directory("site")?;
+        for (path, moved) in [
+            ("site/spec/main/", Some("site/")),
+            ("site/spec/main/rdf/", Some("site/rdf/")),
+            ("site/spec/main/a.ttl", Some("site/a.ttl")),
+            ("site/pdf/main.pdf", None),
+        ] {
+            let address = if path.ends_with('/') {
+                OutputAddress::directory(path)?
+            } else {
+                OutputAddress::file(path)?
+            };
+            let found = address.moved(&main, &site).transpose()?;
+            assert_eq!(
+                found.as_ref().map(OutputAddress::as_str),
+                moved,
+                "{path}"
+            );
+        }
         Ok(())
     }
 

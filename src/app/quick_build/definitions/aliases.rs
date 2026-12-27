@@ -3,7 +3,7 @@
 //! since they do not follow a page's redirect.
 use {
     super::{
-        placement::PlacedBuild,
+        placement::{PlacedBuild, PlacedTarget},
         render::PublishedFile,
         revision::ContentRevision,
     },
@@ -97,6 +97,53 @@ impl RouteAlias {
     }
 }
 
+impl PlacedBuild {
+    fn version_aliases(&self) -> &[RouteAlias] {
+        self.build
+            .version
+            .as_ref()
+            .map_or(&[][..], |version| &version.aliases)
+    }
+
+    /// The aliases that this build gives `target`. A website address is one
+    /// of a declared version: a preview has the same targets and would claim
+    /// it too.
+    fn target_aliases<'a>(
+        &self,
+        target: &'a PlacedTarget,
+    ) -> impl Iterator<Item = &'a RouteAlias> + use<'a> {
+        let preview = self
+            .build
+            .version
+            .as_ref()
+            .is_some_and(ContentRevision::is_preview);
+        target
+            .target
+            .aliases
+            .iter()
+            .filter(move |alias| !preview || alias.website().is_none())
+    }
+
+    /// The further website folders of `target`, before anything is rendered:
+    /// its own aliases and, for the edition, those of the version.
+    // bounded: twice MAX_ALIASES.
+    pub(super) fn alias_folders(&self, target: &PlacedTarget) -> Vec<String> {
+        // Rendering reports aliases without an edition.
+        let Some(edition) = self.edition() else {
+            return Vec::new()
+        };
+        let versions = if edition.target.iri == target.target.iri {
+            self.version_aliases()
+        } else {
+            &[]
+        };
+        self.target_aliases(target)
+            .chain(versions)
+            .map(|alias| alias.folder(&edition.route))
+            .collect()
+    }
+}
+
 /// What an alias leads to.
 #[derive(Debug, PartialEq, Eq)]
 struct Destination {
@@ -119,11 +166,7 @@ impl EditionAliases {
         placed: &PlacedBuild,
         targets: &[Vec<PublishedFile>],
     ) -> Result<()> {
-        let versions = placed
-            .build
-            .version
-            .as_ref()
-            .map_or(&[][..], |version| &version.aliases);
+        let versions = placed.version_aliases();
         if versions.is_empty() &&
             placed
                 .targets
@@ -139,11 +182,6 @@ impl EditionAliases {
                 placed.project()
             )
         })?;
-        let preview = placed
-            .build
-            .version
-            .as_ref()
-            .is_some_and(ContentRevision::is_preview);
         let title = placed
             .outline
             .as_ref()
@@ -157,12 +195,7 @@ impl EditionAliases {
             }
         }
         for (target, files) in placed.targets.iter().zip(targets) {
-            for alias in &target.target.aliases {
-                // A website address is one of a declared version: a preview
-                // has the same targets and would claim it too.
-                if preview && alias.website().is_some() {
-                    continue;
-                }
+            for alias in placed.target_aliases(target) {
                 let folder = alias.folder(&edition.route);
                 for file in files {
                     let address = format!("{folder}{}", file.path);
