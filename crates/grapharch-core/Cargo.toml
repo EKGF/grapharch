@@ -45,8 +45,6 @@ base64.workspace = true
 image.workspace = true
 scraper.workspace = true
 flate2.workspace = true
-
-[dev-dependencies]
 tempfile.workspace = true
 
 [features]

@@ -177,19 +177,24 @@ impl BackendStore {
         }
     }
 
-    /// Write every statement as N-Quads, in the store's own order.
-    pub fn dump_to_writer<W: Write>(&self, writer: W) -> io::Result<W> {
+    /// Write every statement as `rename` gives it, as N-Quads in the store's
+    /// own order.
+    pub fn dump_to_writer<W: Write>(
+        &self,
+        writer: W,
+        rename: impl Fn(Quad) -> Quad,
+    ) -> io::Result<W> {
         let mut output = NQuadLineWriter::new(writer)?;
         match self {
             Self::Embedded(s) => {
                 for quad in s.iter() {
-                    output.write(&quad.map_err(error)?)?;
+                    output.write(&rename(quad.map_err(error)?))?;
                 }
             },
             Self::Remote(s) => {
                 let session = s.session()?;
                 for quad in session.quads_for_pattern(None, None, None, None) {
-                    output.write(&quad?)?;
+                    output.write(&rename(quad?))?;
                 }
                 session.rollback()?;
             },
