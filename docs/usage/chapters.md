@@ -807,7 +807,8 @@ A Markdown page that claims the site root with `permalink: /`, other than the
 root README, is the home page; it is found by content, wherever it lives. The
 Markdown pages in its folder are the project's pages: they lead the header in
 `nav_order`, before Documentation, Code, Data, Spec and Repository, and they
-belong to the Project chapter, which has no tab of its own. The README moves
+belong to the Project chapter, which has no tab of its own. The header lists up
+to 512 of them; a `project-pages-not-in-header` warning says when there are more. The README moves
 to `readme/`, which the Documentation tab then opens. When the selected
 definitions include a project whose only target is a website, or whose
 website contains its other targets, its `dct:title` titles the site and

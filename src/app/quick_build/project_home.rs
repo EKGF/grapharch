@@ -5,30 +5,34 @@
 //! becomes the Documentation chapter's landing page.
 use {
     super::quads::quad,
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_collectors_markdown::PageHead,
     grapharch_core::{
         chapter::ChapterIri,
         dataset::{Dataset, Stage},
+        diagnostic_graph::Observer,
+        diagnostics::{Diagnostic, Severity, SourceLocation},
+        limits::NAVIGATION_ENTRIES,
         namespace::term,
         page::PageFormat,
         view::RevisionView,
         writer::GraphWriter,
     },
     oxrdf::{Literal, NamedNode, Term},
-    std::path::{Path, PathBuf},
+    std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+    },
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-project-home";
 /// Where the README is published when a project page is the home page.
 pub(super) const README_ROUTE: &str = "readme/";
-/// Most project pages in the header.
-const MAX_PAGES: usize = 16;
 
 /// The project home page and its folder's pages, source-relative.
 pub(super) struct ProjectHome {
-    // bounded: MAX_PAGES.
-    pages: Vec<String>,
+    // bounded: the discovery source budget.
+    pages: BTreeSet<String>,
 }
 
 impl ProjectHome {
@@ -59,19 +63,14 @@ impl ProjectHome {
             .rsplit_once('/')
             .map_or("", |(folder, _)| folder)
             .to_owned();
-        let mut pages = Vec::new();
+        let mut pages = BTreeSet::new(); // bounded: as the type.
         for path in files {
             let relative = grapharch_core::page::source_path(root, path)?;
             if grapharch_core::page::PageFormat::stem(&relative).is_some() &&
                 relative.rsplit_once('/').map_or("", |(parent, _)| parent) ==
                     folder
             {
-                ensure!(
-                    pages.len() < MAX_PAGES,
-                    "the project home folder {folder} has more than \
-                     {MAX_PAGES} pages"
-                );
-                pages.push(relative);
+                pages.insert(relative);
             }
         }
         Ok(Some(Self { pages }))
@@ -106,7 +105,7 @@ impl ProjectHome {
                 view.pattern(&format!("?page {} ?order", term("navigationOrder")), 1),
             ))
             .await?;
-        let mut entries = Vec::new(); // bounded: MAX_PAGES.
+        let mut entries = Vec::new(); // bounded: the pages of one folder.
         let mut readme = false;
         while let Some(row) = rows.next().await? {
             let (
@@ -124,7 +123,7 @@ impl ProjectHome {
                 continue;
             };
             readme |= route.value() == README_ROUTE;
-            if !self.pages.iter().any(|candidate| candidate == path.value()) {
+            if !self.pages.contains(path.value()) {
                 continue;
             }
             let order = match row.get("order") {
@@ -176,7 +175,7 @@ impl ProjectHome {
                 Stage::Document,
             )
             .await?;
-        let mut facts = Vec::new(); // bounded: MAX_PAGES entries.
+        let mut facts = Vec::new(); // bounded: the pages of one folder.
         if !authored {
             facts.extend([
                 quad(profile, "navigation", navigation.clone()),
@@ -195,7 +194,7 @@ impl ProjectHome {
                 "chapter",
                 ChapterIri::project().as_named_node().clone(),
             ));
-            if authored {
+            if authored || index >= NAVIGATION_ENTRIES {
                 continue;
             }
             let entry = grapharch_core::dataset::identity(
@@ -234,6 +233,15 @@ impl ProjectHome {
             for fact in facts {
                 stream.write(fact).await?;
             }
+            if !authored && entries.len() > NAVIGATION_ENTRIES {
+                Observer {
+                    project:   project.as_str(),
+                    processor: PROCESSOR,
+                    source:    project.as_str(),
+                }
+                .contribute(&mut stream, project, self.left_out(entries.len()))
+                .await?;
+            }
             Ok(())
         }
         .await;
@@ -242,6 +250,30 @@ impl ProjectHome {
             return Err(error);
         }
         stream.complete().await
+    }
+
+    /// The issue of a header without room for all `pages` of the folder.
+    fn left_out(&self, pages: usize) -> Diagnostic {
+        let folder = self
+            .pages
+            .first()
+            .and_then(|page| page.rsplit_once('/'))
+            .map_or("", |(folder, _)| folder);
+        Diagnostic::new(
+            Severity::Warning,
+            "project-pages-not-in-header",
+            format!(
+                "the header lists the first {NAVIGATION_ENTRIES} of the \
+                 {pages} pages in the folder of the project home page; the \
+                 others are published without a place in it"
+            ),
+            folder,
+        )
+        .at(SourceLocation::file(folder))
+        .suggest(
+            "Move pages to a folder of their own, or give those that belong \
+             in the header a lower nav_order",
+        )
     }
 
     /// Whether `relative` is the root README, which moves to

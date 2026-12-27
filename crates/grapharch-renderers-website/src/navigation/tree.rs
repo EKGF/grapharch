@@ -6,6 +6,7 @@ use {
         region::{EmptyNavigationRegion, NavigationRegion},
     },
     anyhow::{Result, ensure},
+    grapharch_core::limits::NAVIGATION_ENTRIES,
     grapharch_render_engine::{
         markup::html_escape as esc,
         model::{Plan, node},
@@ -35,8 +36,8 @@ impl Tree {
         let mut rows = plan.source.objects(id, "navigationEntry").await?;
         while let Some(row) = rows.next().await? {
             ensure!(
-                entries.len() < 512,
-                "navigation exceeds 512 entries"
+                entries.len() < NAVIGATION_ENTRIES,
+                "navigation exceeds {NAVIGATION_ENTRIES} entries"
             );
             let entry = node(&row["value"])?;
             let id = entry.as_str().to_owned();
