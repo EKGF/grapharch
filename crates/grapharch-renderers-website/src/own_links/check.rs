@@ -83,15 +83,23 @@ impl<'a> OwnLinks<'a> {
                     )
                 },
                 Place::Missing(missing) => {
-                    let problem =
-                        if let Some(target) = self.catalog.unbuilt.at(&path) {
-                            Problem::Unbuilt(target.clone())
-                        } else if self.beside.has(&path, &missing) {
-                            continue;
-                        } else {
-                            Problem::Missing(missing.clone())
-                        };
-                    (&mut dead, missing.clone(), missing, problem)
+                    if let Some(target) = self.catalog.unbuilt.at(&path) {
+                        (
+                            &mut dead,
+                            target.as_str().to_owned(),
+                            path.into_owned(),
+                            Problem::Unbuilt(target.clone()),
+                        )
+                    } else if self.beside.has(&path, &missing) {
+                        continue;
+                    } else {
+                        (
+                            &mut dead,
+                            missing.clone(),
+                            missing.clone(),
+                            Problem::Missing(missing),
+                        )
+                    }
                 },
             };
             group
