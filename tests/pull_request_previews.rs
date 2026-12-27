@@ -263,6 +263,29 @@ async fn a_preview_is_beside_a_version_that_states_its_address() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_preview_leaves_a_website_address_to_the_version() -> Result<()> {
+    let repository = Repository::publishing(
+        "\"main\" .\n<urn:test:spec:specification> ga:routeAlias \"/finance/\"",
+    )
+    .await?;
+    let api = github(Some(format!(
+        "[{}]",
+        repository.request(3, "good", &repository.good)
+    )))
+    .await?;
+    let output = repository.build(&api, &[]).await?;
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{log}");
+    let site = repository.site();
+    assert!(site.join("spec/finance/pr-3/index.html").is_file());
+    assert!(
+        std::fs::read_to_string(site.join("finance/index.html"))?
+            .contains("spec/finance/main/")
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_unreadable_list_fails_the_build_after_the_rest_is_written()
 -> Result<()> {
     let api = github(None).await?;

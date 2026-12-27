@@ -309,7 +309,7 @@ async fn collector_budget_is_enforced_before_any_source_is_read() -> Result<()>
         Ok(_) => bail!("budget not enforced"),
         Err(error) => format!("{error:#}"),
     };
-    assert!(error.contains("64-collector budget"), "{error}");
+    assert!(error.contains("256-collector budget"), "{error}");
     Ok(())
 }
 

@@ -7,7 +7,7 @@ pub const PAGE_ANCHORS: usize = 1024;
 /// Maximum Markdown of one term's topic.
 pub const FRAGMENT_BYTES: usize = 256 * 1024;
 /// Maximum collector uses one project may configure.
-pub const COLLECTOR_USES: usize = 64;
+pub const COLLECTOR_USES: usize = 256;
 /// Maximum size of one Fletcher diagram source.
 pub const FLETCHER_MAX_SOURCE: usize = 128 * 1024;
 /// Maximum authored pages of one website: as many as discovery selects by

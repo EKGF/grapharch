@@ -242,7 +242,7 @@ impl BuildRequest {
             Publisher::new(restored).with_edition_input(self.edition.clone());
         let publications =
             showcases::publish(&publisher, &plans, staging).await?;
-        // bounded: a revision build selects at most 16 targets.
+        // bounded: a revision build selects at most TARGETS targets.
         let mut built = Vec::with_capacity(publications.len());
         for publication in publications {
             built.push(BuiltTarget {

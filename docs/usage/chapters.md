@@ -770,6 +770,47 @@ stated addresses do not share one folder, state the address of every version;
 otherwise the build fails. An address outside the website has no effect on the
 place.
 
+#### Further addresses
+
+A `ga:routeAlias` keeps an earlier address of a version working:
+
+```turtle
+<urn:example:develop> a ga:ContentRevision ;
+    ga:gitRef "develop" ; ga:routeAlias "/spec/" .
+<urn:example:specification> ga:routeAlias "specification/" .
+<urn:example:ontology-files> ga:routeAlias "./" .
+```
+
+On a `ga:ContentRevision` it is a folder of the website: here `/spec/` leads to
+`develop`, and `/spec/shapes/` to its page `shapes/`. On a target it is a folder
+of each version that has the target, previews included: `specification/` leads
+to the version's own pages, and `./` puts the files of an RDF target beside
+them. A value of a target that starts with `/` is a folder of the website, and
+`/` puts the files of an RDF target beside its home page. Only one version can
+have such an address, so state a `ga:contentRevision` on the target when several
+declared versions have it. Previews never get one.
+
+Each page there redirects to the published page, with a canonical link, and
+keeps the query and the fragment, such as `#term`. Data files, documents and
+images are copies, since the programs that read them do not follow the redirect
+of a page. An alias of something else that the website publishes fails the
+build.
+
+A specification publishes an image under a name made from its content. Give the
+image a name that stays the same when others show it or link to it:
+
+```turtle
+<urn:example:model-image> a ga:CollectorUse ;
+    ga:collectorType ga:ImageCollector ;
+    ga:sourcePath "assets/model.svg" ; ga:source "assets/model.svg" ;
+    ga:asset <urn:example:model-svg> .
+<urn:example:model-svg> ga:routeAlias "assets/model.svg" .
+```
+
+The unchanged file is then at `assets/model.svg` in each version.
+
+When `/spec/` leads to a version, the list of versions is at `/spec-versions/`.
+
 #### Pull request previews
 
 Add `ga:OpenPullRequests` to publish every open pull request as a preview

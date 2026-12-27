@@ -8,9 +8,6 @@ use {
     anyhow::Result,
 };
 
-/// The website route of the Specs landing page.
-pub(super) const LANDING: &str = grapharch_core::stable_route::SPECIFICATIONS;
-
 /// The Specs pages of one website.
 pub(super) enum Layout {
     /// No specification: no Specs tab.
@@ -30,6 +27,7 @@ impl Layout {
         specifications: &Specifications,
         label: &str,
     ) -> Result<Self> {
+        let landing = specifications.landing();
         Ok(match specifications.as_slice() {
             [] => Self::Absent,
             [only] => {
@@ -38,7 +36,7 @@ impl Layout {
                     _ => {
                         Self::Pages {
                             landing:  page::editions(
-                                LANDING.to_owned(),
+                                landing.to_owned(),
                                 &only.title,
                                 only,
                             )?,
@@ -50,7 +48,7 @@ impl Layout {
             several => {
                 Self::Pages {
                     landing:  page::specifications(
-                        LANDING.to_owned(),
+                        landing.to_owned(),
                         label,
                         several,
                         specifications.ontology_family(),
@@ -60,16 +58,21 @@ impl Layout {
                         .filter(|specification| {
                             specification.editions.len() > 1
                         })
-                        .map(Self::versions)
+                        .map(|specification| {
+                            Self::versions(landing, specification)
+                        })
                         .collect::<Result<_>>()?,
                 }
             },
         })
     }
 
-    fn versions(specification: &Specification) -> Result<CardPage> {
+    fn versions(
+        landing: &str,
+        specification: &Specification,
+    ) -> Result<CardPage> {
         page::editions(
-            format!("{LANDING}{}/", specification.slug),
+            format!("{landing}{}/", specification.slug),
             &specification.title,
             specification,
         )

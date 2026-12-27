@@ -7,7 +7,7 @@ use {
     serde::{Serialize, Serializer},
 };
 
-const TARGETS: usize = 16;
+const TARGETS: usize = 64;
 
 /// The targets a revision build resolves.
 #[derive(Clone, Debug, PartialEq, Eq)]

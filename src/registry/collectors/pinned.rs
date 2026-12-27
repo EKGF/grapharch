@@ -31,7 +31,7 @@ pub async fn collect(
     concurrency: usize,
 ) -> Result<()> {
     let uses = CollectorUse::configured(definitions, project).await?;
-    let mut work = Vec::<Arc<dyn Collector>>::new(); // bounded: 64 uses and 256 images.
+    let mut work = Vec::<Arc<dyn Collector>>::new(); // bounded: COLLECTOR_USES and AUTHORED_ASSETS.
     let mut fragments = HashSet::new(); // bounded: one fragment per use.
     let mut images = HashSet::new(); // bounded: AUTHORED_ASSETS sources.
     for CollectorUse { processor, kind } in &uses {

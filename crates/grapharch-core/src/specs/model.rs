@@ -6,7 +6,7 @@ use {
     crate::{
         namespace::term,
         site_issue::SiteIssue,
-        stable_route::SPECIFICATIONS,
+        stable_route::{SPECIFICATION_VERSIONS, SPECIFICATIONS},
         view::RevisionView,
     },
     anyhow::{Context, Result, bail, ensure},
@@ -103,13 +103,15 @@ impl Specification {
 }
 
 /// Every published specification of a website, in display order.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Specifications(
     // bounded: MAX_SPECIFICATIONS.
     Vec<Specification>,
     /// Specifications skipped because an earlier one has their slug.
     // bounded: MAX_SPECIFICATIONS.
     Vec<SiteIssue>,
+    /// The folder of the landing page.
+    &'static str,
 );
 
 impl Specifications {
@@ -236,8 +238,38 @@ impl Specifications {
                 },
             }
         });
-        Ok(Self(list, issues))
+        let taken = view
+            .dataset()
+            .select(format!(
+                "SELECT ?e WHERE {{ {} {} }} LIMIT 1",
+                view.pattern(
+                    &format!("?e a {}", term("SpecificationEdition")),
+                    0
+                ),
+                view.pattern(
+                    &format!("?e {} \"{SPECIFICATIONS}\"", term("routeAlias")),
+                    1
+                ),
+            ))
+            .await?
+            .next()
+            .await?
+            .is_some();
+        Ok(Self(list, issues, Self::landing_beside(taken)))
     }
+
+    /// The folder of the Specs landing page: [`SPECIFICATIONS`], unless it
+    /// is `taken` as the address of a version.
+    pub fn landing_beside(taken: bool) -> &'static str {
+        if taken {
+            SPECIFICATION_VERSIONS
+        } else {
+            SPECIFICATIONS
+        }
+    }
+
+    /// The folder of the Specs landing page.
+    pub fn landing(&self) -> &'static str { self.2 }
 
     async fn editions(
         view: &RevisionView,

@@ -10,7 +10,8 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
-        specs::EditionRoute,
+        specs::{EditionRoute, Specifications},
+        stable_route::SPECIFICATIONS,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -98,12 +99,13 @@ impl SpecificationFacts {
                                 ..EditionLabel::default()
                             },
                             route,
+                            Vec::new(),
                         )],
                     );
                 }
                 continue;
             }
-            let editions: Vec<(EditionLabel, EditionRoute)> = versions
+            let editions: Vec<_> = versions
                 .iter()
                 .filter_map(|version| {
                     let label = version.build.version.as_ref().map_or_else(
@@ -115,7 +117,15 @@ impl SpecificationFacts {
                         },
                         |declared| declared.label.clone(),
                     );
-                    Some((label, version.edition()?.route.clone()))
+                    // The website's own addresses of the version.
+                    let aliases = version
+                        .build
+                        .version
+                        .iter()
+                        .flat_map(|declared| &declared.aliases)
+                        .filter_map(|alias| Some(alias.website()?.to_owned()))
+                        .collect(); // bounded: a version's aliases.
+                    Some((label, version.edition()?.route.clone(), aliases))
                 })
                 .collect(); // bounded: the placed builds.
             Self::specification(
@@ -136,7 +146,7 @@ impl SpecificationFacts {
         title: &str,
         order: u32,
         subject: Option<&NamedNode>,
-        editions: &[(EditionLabel, EditionRoute)],
+        editions: &[(EditionLabel, EditionRoute, Vec<String>)],
     ) {
         let specification =
             identity("published-specification", &[owner.as_str(), slug]);
@@ -163,7 +173,7 @@ impl SpecificationFacts {
                 Literal::from(order).into(),
             ),
         ];
-        for (label, route) in editions {
+        for (label, route, aliases) in editions {
             let edition = identity("specification-edition", &[
                 owner.as_str(),
                 slug,
@@ -191,6 +201,13 @@ impl SpecificationFacts {
                     Literal::new_simple_literal(route.as_str()).into(),
                 ),
             ]);
+            statements.extend(aliases.iter().map(|alias| {
+                (
+                    edition.clone(),
+                    term("routeAlias"),
+                    Literal::new_simple_literal(alias).into(),
+                )
+            }));
             let optional = [
                 label.description.as_ref().map(|value| {
                     (
@@ -246,17 +263,24 @@ impl SpecificationFacts {
         self.quads.is_empty()
     }
 
-    /// Whether the Specs chapter has a landing page: it lists several
-    /// specifications or editions, so the tab does not open one directly.
-    pub(in crate::app::quick_build) fn has_landing(&self) -> bool {
+    /// The folder of the Specs chapter's landing page, if it has one: it
+    /// lists several specifications or editions, so the tab does not open
+    /// one directly.
+    pub(super) fn landing(&self) -> Option<&'static str> {
         let class: Term = term("SpecificationEdition").into();
-        self.quads
+        let editions = self
+            .quads
             .iter()
             .filter(|quad| {
                 quad.predicate.as_str() == RDF_TYPE && quad.object == class
             })
-            .count() >
-            1
+            .count();
+        let alias = term("routeAlias");
+        let taken = self.quads.iter().any(|quad| {
+            quad.predicate == alias &&
+                matches!(&quad.object, Term::Literal(value) if value.value() == SPECIFICATIONS)
+        });
+        (editions > 1).then(|| Specifications::landing_beside(taken))
     }
 }
 

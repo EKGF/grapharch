@@ -99,6 +99,16 @@ ga:outputPath a owl:DatatypeProperty ;
     rdfs:domain ga:Output ;
     rdfs:range xsd:string .
 
+ga:furtherPath a owl:DatatypeProperty ;
+    rdfs:label "Further path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives another path that leads to an output, relative to the output directory. The path of a directory ends in a slash."@en ;
+    dct:description "Gives another path that leads to an output, relative to the output directory. The path of a directory ends in a slash."@en ;
+    skos:scopeNote "A build makes it from a ga:routeAlias of the target or of the version that it publishes. A page there redirects to the page of the output, and a file that programs read is a copy."@en ;
+    rdfs:seeAlso ga:routeAlias ;
+    rdfs:domain ga:Output ;
+    rdfs:range xsd:string .
+
 ga:outputSubject a owl:ObjectProperty ;
     rdfs:label "Output subject"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

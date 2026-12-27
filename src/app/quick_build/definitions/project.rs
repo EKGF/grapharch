@@ -1,6 +1,7 @@
 //! The projects and targets a selected definitions file declares.
 use {
     super::{
+        aliases::RouteAlias,
         detect::DefinitionFile,
         revision::{ContentRevision, ContentRevisions},
         site_target::{MAX_TARGETS, SiteTarget},
@@ -35,6 +36,8 @@ pub(in crate::app::quick_build) struct DefinedTarget {
     /// Where this very version of a specification is published,
     /// `ga:thisVersion`.
     pub(super) this_version:                        Option<url::Url>,
+    /// Further addresses of its output (`ga:routeAlias`).
+    pub(super) aliases:                             Vec<RouteAlias>,
     /// Its own `ga:contentRevision`s, which replace the project's.
     revisions:                                      ContentRevisions,
 }
@@ -334,6 +337,7 @@ impl DefinedTarget {
             slug,
             former_address,
             this_version,
+            aliases: RouteAlias::read(view, iri).await?,
             revisions: ContentRevisions::read(view, iri).await?,
         })
     }

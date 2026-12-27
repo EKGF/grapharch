@@ -44,7 +44,7 @@ impl OutputPlan {
 }
 
 impl PlannedOutput {
-    // bounded: at most nine statements.
+    // bounded: at most nine statements, and one per further address.
     fn quads(
         &self,
         project: &NamedNode,
@@ -63,6 +63,12 @@ impl PlannedOutput {
                 Literal::new_simple_literal(self.published.as_str()).into(),
             ),
         ];
+        statements.extend(self.further.iter().map(|address| {
+            (
+                term("furtherPath"),
+                Literal::new_simple_literal(address.as_str()).into(),
+            )
+        }));
         if let Some(subject) = &self.subject {
             statements.push((term("outputSubject"), subject.clone().into()));
         }

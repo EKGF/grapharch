@@ -25,6 +25,9 @@ pub struct PlannedOutput {
     /// The address it gets. It differs from `wanted` only when something else
     /// is published there.
     pub published: OutputAddress,
+    /// Further addresses that lead to it.
+    // bounded: the aliases that its definitions state.
+    pub further: Vec<OutputAddress>,
     /// What it documents, when the graph says so.
     pub subject:   Option<NamedNode>,
     pub origin:    OutputOrigin,
@@ -44,6 +47,7 @@ impl PlannedOutput {
             kind,
             wanted: address.clone(),
             published: address,
+            further: Vec::new(),
             subject,
             origin,
             edition: None,
@@ -53,6 +57,13 @@ impl PlannedOutput {
     /// The output, published at `address` instead of where it wants to be.
     pub fn moved_to(mut self, address: OutputAddress) -> Self {
         self.published = address;
+        self
+    }
+
+    /// The output, also reached at `addresses`.
+    // bounded: as `addresses`, the stated aliases.
+    pub fn also_at(mut self, addresses: Vec<OutputAddress>) -> Self {
+        self.further = addresses;
         self
     }
 

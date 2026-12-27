@@ -31,6 +31,9 @@ pub struct PublishedTarget {
     directory: OutputAddress,
     /// Where its PDF goes instead of beside its other files.
     pdf:       Option<OutputAddress>,
+    /// Further directories that lead to its files.
+    // bounded: the aliases that its definitions state.
+    aliases: Vec<OutputAddress>,
     /// GraphArch made the target; no author declares it.
     inferred:  bool,
 }
@@ -51,6 +54,7 @@ impl PublishedTarget {
                 &planned.text(&plan.id, "destination").await?,
             )?,
             pdf:       None,
+            aliases:   Vec::new(),
             inferred:  false,
         })
     }
@@ -65,6 +69,7 @@ impl PublishedTarget {
                 .directory
                 .within(&format!("{}/", destination.trim_end_matches('/')))?,
             pdf: None,
+            aliases: Vec::new(),
             inferred: false,
             ..self.clone()
         })
@@ -88,6 +93,13 @@ impl PublishedTarget {
         self
     }
 
+    /// This target, whose files are also reached in `directories`.
+    // bounded: as `directories`, the stated aliases.
+    pub fn with_aliases(mut self, directories: Vec<OutputAddress>) -> Self {
+        self.aliases = directories;
+        self
+    }
+
     pub fn directory(&self) -> &OutputAddress { &self.directory }
 
     pub fn project(&self) -> &NamedNode { &self.project }
@@ -95,6 +107,27 @@ impl PublishedTarget {
     /// Everything the target publishes. `edition` names its PDFs.
     // bounded: the target's files, and for a website two per ontology.
     pub async fn outputs(
+        &self,
+        edition: &Edition,
+    ) -> Result<Vec<PlannedOutput>> {
+        self.own_outputs(edition)
+            .await?
+            .into_iter()
+            .map(|output| {
+                let further = self
+                    .aliases
+                    .iter()
+                    .filter_map(|alias| {
+                        output.published.moved(&self.directory, alias)
+                    })
+                    .collect::<Result<_>>()?; // bounded: the aliases.
+                Ok(output.also_at(further))
+            })
+            .collect() // bounded: as the outputs.
+    }
+
+    /// The outputs, each at its own address only.
+    async fn own_outputs(
         &self,
         edition: &Edition,
     ) -> Result<Vec<PlannedOutput>> {

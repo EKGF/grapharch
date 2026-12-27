@@ -61,6 +61,7 @@ mod website_file;
 
 pub use {
     catalog::Catalog,
+    redirects::page_html as redirect_page,
     site::write,
     site_bar_skin::WebsiteSiteBarSkin,
     website_file::WebsiteFile,
