@@ -19,6 +19,7 @@ use {
     },
     anyhow::{Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
         namespace::term,
@@ -154,11 +155,13 @@ pub(super) async fn rdf_pages(
     for relative in &vendored {
         homes.rehome(relative, ModelKind::VendoredOntology.section())?;
     }
+    let files = Checkouts::of(project, &inventory.root).await?;
     homes
         .write(
-            writer,
+            &writer.clone().identifying(Arc::new(files)),
             project,
-            &format!("file-homes-v1:{snapshot}"),
+            &inventory.root,
+            &format!("file-homes-v2:{snapshot}"),
         )
         .await?;
     // bounded: one decision per discovered ontology.

@@ -152,8 +152,9 @@ repository. A file in `src/` or `docs/` is placed by what it contains, not
 by its folder. Authored Markdown is Documentation, source code is Code, and
 data and RDF artefacts are Data. A zero-configuration build decides each
 file's home once, before any of its pages is written, and records it as a
-`ga:SourceFile` with `ga:filePath`, `ga:homePage`, `ga:homeChapter` and,
-in Data, `ga:homeSection`. Website binding fails the build when a file
+[`ga:SourceFile`](../collectors/repositories.md#one-identifier-per-file)
+with `ga:filePath`, `ga:homePage`, `ga:homeChapter` and, in Data,
+`ga:homeSection`. Website binding fails the build when a file
 has a page besides its home page, or when that page is in another
 section.
 
