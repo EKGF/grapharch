@@ -109,7 +109,16 @@ revision = "d4c97f5caa59d66f6e523945ebf60aee9beb09bf"
 branch = "master"
 depth = 1
 
-# MkDocs.
+# MkDocs, imported from its own configuration.
+[[repository]]
+name = "starlette"
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]
+[[repository.checkout]]
+url = "https://github.com/encode/starlette"
+revision = "a82d6354056b4a4e6454d95868677077b7fbb60d"
+depth = 1
+
+# Python code, and documentation for Sphinx.
 [[repository]]
 name = "pipx"
 commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]

@@ -120,6 +120,31 @@ class Trees(unittest.TestCase):
         self.assertEqual((result.changed, result.derived), ([], ['index.html']))
         self.assertFalse(result.differs())
 
+    def named_job(self, digit, source='5'):
+        """What a publication writes with a job name computed from content."""
+        job, manifest = digit * 64, chr(ord(digit) + 1) * 64
+        return {
+            '.site.request.yaml': f'job: {JOBS[0]}\nsuccessor:\n'
+                                  f'  job: {job}\n  manifest: {manifest}\n',
+            'site/manifest.yaml': f'job: {job}\nsource: {source}\n',
+            'build-provenance.json': f'{{\n  "job": "{job}",\n  "files": 1\n}}\n',
+            'g.nq': f'<urn:grapharch:diagnostics:{job}> <{GA}revision> "{job}" <urn:x:g> .\n'
+                    f'<urn:grapharch:publication:{job}> '
+                    f'<http://purl.org/dc/terms/identifier> "{job}" <urn:x:g> .\n'
+                    f'<urn:x:a> <{GA}revision> "{source * 64}" <urn:x:g> .\n'}
+
+    def test_a_job_name_computed_from_content_is_listed_separately(self):
+        result = self.compare(self.named_job('1'), self.named_job('3'))
+        self.assertEqual(result.changed, [])
+        self.assertEqual(sorted(result.derived),
+                         ['.site.request.yaml', 'build-provenance.json', 'g.nq',
+                          'site/manifest.yaml'])
+
+    def test_another_source_is_a_difference_whatever_the_job_is_named(self):
+        result = self.compare(self.named_job('1'), self.named_job('3', source='6'))
+        self.assertEqual([change['file'] for change in result.changed],
+                         ['g.nq', 'site/manifest.yaml'])
+
     def test_changed_statements_are_counted_by_predicate(self):
         result = self.compare({'documentation.nq': graph(ATTEMPTS[0], 'a')},
                               {'documentation.nq': graph(ATTEMPTS[1], 'b', title='Two')})

@@ -66,7 +66,7 @@ them, so that their version numbers do not count as a difference.
 
 The report lists what it replaced, and in how many files:
 
-- the random identifiers of build jobs, and of the collection attempts and
+- the random identifiers of builds and sessions, and of the collection attempts and
   named graphs in a documentation graph;
 - the name of the temporary directory in which a specification was built;
 - the time at which a remote image was fetched or a repository profile was
@@ -75,7 +75,8 @@ The report lists what it replaced, and in how many files:
 - the version, build, commit and workflow run of GraphArch itself.
 
 GraphArch computes many other identifiers from content, so one changed source
-or definition changes them all. A file that differs only in those is listed
+or definition changes them all. The name of a publishing job also depends on
+the version of GraphArch. A file that differs only in those is listed
 separately, as is a PDF whose text is the same but which differs otherwise.
 
 First compare a binary with itself. Anything it reports is output that

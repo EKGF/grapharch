@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import re
 
 RULES = {
-    'job': 'the random identifiers of build jobs and sessions, and the names made from them',
+    'job': 'the random identifiers of builds and sessions, and the names made from them',
     'temporary': 'the name of a temporary directory that a graph gives as the place of an output',
     'attempt': 'the random identifiers of collection attempts and of the named graphs that hold '
                'their data (graphs only)',
@@ -17,7 +17,8 @@ RULES = {
     'order': 'the order of the statements in an N-Quads file, which has no meaning',
     'generator': 'the version, build number, commit and workflow run of GraphArch itself',
 }
-DERIVED = ('identifiers computed from content (urn:grapharch:<kind>:<hash> and the anchors of notes), which all change '
+DERIVED = ('identifiers computed from content (urn:grapharch:<kind>:<hash>, the names of publishing '
+           'jobs and the anchors of notes), which all change '
            'when any source, version number or definition does, and the copies of published files '
            'that a graph holds, which are compared as files')
 
@@ -30,6 +31,12 @@ JOB_REVISION = re.compile(rb'(<urn:grapharch:diagnostics:)(' + UUID.encode() +
 HASHED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:|\bga-note-)[0-9a-f]{64}')
 # In the text of a PDF an identifier may continue on the next line.
 WRAPPED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:)[0-9a-f]+\n\s+[0-9a-f]+\b')
+# Since 0.3.50 the name of a publishing job is a hash of its sources, plan,
+# target and options, and of the version of GraphArch.
+JOB_HASH = re.compile(rb'^( *(?:(?:job|manifest): |"job": "))[0-9a-f]{64}(?=$|",?$)', re.M)
+JOB_VALUE = re.compile(rb'(<urn:grapharch:(?:diagnostics|publication):)([0-9a-f]{64})'
+                       rb'(> <(?:https://ekgf\.org/ontology/grapharch#revision|'
+                       rb'http://purl\.org/dc/terms/identifier)> ")\2(?=")')
 TEMPORARY = re.compile(rb'(#artifactDirectory> <file://[^>]*/)\.tmp[A-Za-z0-9]{6}(?=/)')
 COPIED = re.compile(rb'(<urn:grapharch:published-artifact(?:-chunk)?:[^>]*> '
                     rb'<https://ekgf\.org/ontology/grapharch#'
@@ -130,6 +137,7 @@ class Normaliser:
 
 
 def without_derived(content):
+    content = JOB_VALUE.sub(rb'\1\2\3(derived)', JOB_HASH.sub(rb'\1(derived)', content))
     content = COPY.sub(rb'\1(copy)', COPIED.sub(rb'\1 "(copy)"', content))
     content = HASHED.sub(rb'\1(derived)', content)
     return WRAPPED.sub(rb'\1(derived)', content)
