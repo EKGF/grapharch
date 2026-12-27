@@ -6,6 +6,7 @@ use {
         files::HintPlace,
         rules::{Rule, Subjects},
         statement::{HintStatement, Specificity},
+        uncollected::Uncollected,
     },
     grapharch_core::site_issue::SiteIssue,
     oxrdf::{NamedNode, Quad, Term},
@@ -173,6 +174,13 @@ impl Merged {
         self.file(property).is_some()
     }
 
+    /// Whether a statement in use gives `property` the value `value`.
+    pub(super) fn has(&self, property: &NamedNode, value: &Term) -> bool {
+        self.statements.iter().any(|statement| {
+            statement.property == *property && statement.value == *value
+        })
+    }
+
     /// Every statement in use, about the one resource `node`.
     pub(super) fn about(&self, node: &NamedNode) -> Vec<Quad> {
         self.statements
@@ -183,11 +191,18 @@ impl Merged {
 
     /// The statements in use, each about the resource of `publication` that
     /// a renderer reads it from.
-    pub(super) fn refining(&self, publication: Publication<'_>) -> Vec<Quad> {
+    pub(super) fn refining(
+        &self,
+        publication: Publication<'_>,
+        uncollected: &Uncollected,
+    ) -> Vec<Quad> {
         let mut quads = Vec::new(); // bounded: two for each statement.
         for statement in &self.statements {
             let rule = Rule::of(&statement.property);
-            if rule.is_defining() || rule.is_title() {
+            if rule.is_defining() ||
+                rule.is_title() ||
+                uncollected.contains(&statement.value)
+            {
                 continue;
             }
             let Subjects { project, target, profile } = rule.subjects();

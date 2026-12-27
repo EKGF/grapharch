@@ -217,7 +217,7 @@ pub(super) async fn plain(
                 project: &project,
                 target:  &target,
                 profile: &profile,
-            })
+            }, &inventory.files)
             .await?;
         if hints.collects() {
             crate::registry::collectors::configured::collect(

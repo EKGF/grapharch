@@ -7,6 +7,7 @@ use {
         merge::{Merged, Publication},
         page::SitePages,
         refining::Refining,
+        uncollected::Uncollected,
     },
     anyhow::Result,
     grapharch_core::{
@@ -239,17 +240,21 @@ impl SiteHints {
         project: &NamedNode,
         content: &[PathBuf],
     ) -> Result<Vec<Arc<dyn Collector>>> {
-        let mut collectors: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: `self.files`.
-        for file in &self.files {
+        self.collected(content)
+            .map(|file| file.collector(project.as_str(), PROCESSOR, None))
+            .collect() // bounded: `self.files`.
+    }
+
+    fn collected<'a>(
+        &'a self,
+        content: &'a [PathBuf],
+    ) -> impl Iterator<Item = &'a HintFile> {
+        self.files.iter().filter(move |file| {
             // The page itself is content, and its frontmatter is not.
-            if file.place == HintPlace::Page ||
+            file.place == HintPlace::Page ||
                 file.part.is_some() ||
                 !content.iter().any(|path| path == file.file.path())
-            {
-                collectors.push(file.collector(project.as_str(), PROCESSOR)?);
-            }
-        }
-        Ok(collectors)
+        })
     }
 
     /// Whether the project's own definitions name collectors, which add to
@@ -257,24 +262,38 @@ impl SiteHints {
     pub(in crate::app::quick_build) fn collects(&self) -> bool { self.collects }
 
     /// State the hints about the inferred `publication`, whose sources and
-    /// hint files `view` holds.
+    /// hint files `view` holds. `content` is what the website collects as
+    /// content.
     pub(in crate::app::quick_build) async fn refine(
         &self,
         view: &RevisionView,
         writer: &GraphWriter,
         publication: Publication<'_>,
+        content: &[PathBuf],
     ) -> Result<()> {
         let places = HintFile::places(&self.files);
         let merged = Refining::of(view, &places)
             .await?
             .merged(view, &places)
             .await?;
-        let quads = merged.refining(publication);
+        let project = publication.project.as_str();
+        let uncollected = Uncollected::of(view, &merged).await?;
+        if !uncollected.is_empty() {
+            for file in self.collected(content) {
+                file.collector(
+                    project,
+                    PROCESSOR,
+                    Some(uncollected.resources()),
+                )?
+                .collect(writer)
+                .await?;
+            }
+        }
+        let quads = merged.refining(publication, &uncollected);
         // A website without hints has the same graph as it had.
         if quads.is_empty() {
             return Ok(());
         }
-        let project = publication.project.as_str();
         let mut stream = writer
             .begin_stage(
                 project,

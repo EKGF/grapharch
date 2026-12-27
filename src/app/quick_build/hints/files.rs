@@ -19,7 +19,9 @@ use {
         source_file::{SourceFile, SourceRoot},
         source_walk::{GRAPHARCH_DIRECTORY, SourceWalk},
     },
+    oxrdf::NamedNode,
     std::{
+        collections::BTreeSet,
         path::{Path, PathBuf},
         sync::Arc,
     },
@@ -159,11 +161,13 @@ impl HintFile {
     }
 
     /// The collector of this file for `project`. Terms that this release does
-    /// not know are left out of a file that is not the project's own.
+    /// not know are left out of a file that is not the project's own, and so
+    /// are the resources `omitted` of any file.
     pub(super) fn collector(
         &self,
         project: &str,
         processor: &str,
+        omitted: Option<Arc<BTreeSet<NamedNode>>>,
     ) -> Result<Arc<dyn Collector>> {
         if let Some(site) = &self.site {
             return Ok(Arc::new(SitePage::new(
@@ -174,7 +178,8 @@ impl HintFile {
             )));
         }
         let file = RdfFile::new(project, processor, self.file.clone())?
-            .with_part(self.part.clone().map(SourcePart::Configuration));
+            .with_part(self.part.clone().map(SourcePart::Configuration))
+            .omitting(omitted.unwrap_or_default());
         Ok(Arc::new(
             if self.place == HintPlace::Elsewhere {
                 file.as_content()

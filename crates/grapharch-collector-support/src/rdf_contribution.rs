@@ -19,7 +19,7 @@ use {
         writer::ContributionStream,
     },
     oxrdf::{NamedNode, NamedOrBlankNode, Quad, Term},
-    std::collections::BTreeSet,
+    std::{collections::BTreeSet, sync::Arc},
 };
 
 /// Stable diagnostic code of an undeclared GraphArch term in content.
@@ -38,6 +38,9 @@ pub struct RdfContribution<'a> {
     input:     &'a FileInput,
     content:   bool,
     part:      Option<PartFilter>,
+    /// Resources that the contribution lacks, by the names it gives them.
+    // bounded: resources of budgeted definitions files.
+    omitted: Arc<BTreeSet<NamedNode>>,
     blanks:    BlankNodes,
     modules:   ModuleHints,
     // bounded: MAX_UNKNOWN_TERMS distinct terms.
@@ -66,6 +69,7 @@ impl<'a> RdfContribution<'a> {
             input,
             content,
             part: None,
+            omitted: Arc::default(),
             modules: ModuleHints::default(),
             unknown: BTreeSet::new(),
             redefined: BTreeSet::new(),
@@ -76,6 +80,20 @@ impl<'a> RdfContribution<'a> {
     pub fn with_part(mut self, part: Option<SourcePart>) -> Self {
         self.part = part.map(PartFilter::new);
         self
+    }
+
+    /// Leave out the statements about the resources `omitted`, and those
+    /// that name them.
+    pub fn omitting(mut self, omitted: Arc<BTreeSet<NamedNode>>) -> Self {
+        self.omitted = omitted;
+        self
+    }
+
+    fn omits(&self, quad: &Quad) -> bool {
+        matches!(&quad.subject, NamedOrBlankNode::NamedNode(subject)
+            if self.omitted.contains(subject)) ||
+            matches!(&quad.object, Term::NamedNode(object)
+                if self.omitted.contains(object))
     }
 
     /// Accept one statement read from the source.
@@ -108,6 +126,9 @@ impl<'a> RdfContribution<'a> {
             }
         }
         let quad = self.blanks.normalize(quad);
+        if self.omits(&quad) {
+            return Ok(());
+        }
         if self.content &&
             let Some((term, role)) =
                 Vocabulary::shipped().await?.unknown_in(&quad)

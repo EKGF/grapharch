@@ -25,12 +25,21 @@ use {
         ReadBounds,
         SourceSyntax,
     },
+    oxrdf::NamedNode,
     sha2::{Digest, Sha256},
+    std::{collections::BTreeSet, sync::Arc},
     tokio::io::{AsyncReadExt, BufReader},
 };
 
 /// Imports one RDF document, preserving its named graphs and assertions.
-pub struct RdfFile(FileInput, bool, bool, Option<SourcePart>);
+pub struct RdfFile {
+    input:       FileInput,
+    retain_text: bool,
+    content:     bool,
+    part:        Option<SourcePart>,
+    // bounded: resources of budgeted definitions files.
+    omitted:     Arc<BTreeSet<NamedNode>>,
+}
 
 /// Stable diagnostic code of a content RDF file that could not be parsed.
 pub(crate) const INVALID_RDF: &str = "invalid-rdf-file-skipped";
@@ -43,18 +52,19 @@ impl RdfFile {
         collector: &str,
         file: impl Into<SourceFile>,
     ) -> Result<Self> {
-        Ok(Self(
-            FileInput::new(project, collector, file)?,
-            false,
-            false,
-            None,
-        ))
+        Ok(Self {
+            input:       FileInput::new(project, collector, file)?,
+            retain_text: false,
+            content:     false,
+            part:        None,
+            omitted:     Arc::default(),
+        })
     }
 
     /// Also retain the source's exact text, which an RDF renderer target
     /// that names this collector use publishes.
     pub fn retaining_text(mut self, retain: bool) -> Self {
-        self.1 = retain;
+        self.retain_text = retain;
         self
     }
 
@@ -62,32 +72,39 @@ impl RdfFile {
     /// skipped with an `invalid-rdf-file-skipped` quality issue instead of
     /// failing the build.
     pub fn as_content(mut self) -> Self {
-        self.2 = true;
+        self.content = true;
         self
     }
 
     /// Collect only `part` of the file.
     pub fn with_part(mut self, part: Option<SourcePart>) -> Self {
-        self.3 = part;
+        self.part = part;
+        self
+    }
+
+    /// Leave out what the file states about the resources `omitted`, and the
+    /// statements that name them.
+    pub fn omitting(mut self, omitted: Arc<BTreeSet<NamedNode>>) -> Self {
+        self.omitted = omitted;
         self
     }
 
     /// The syntax of the file, from its extension confirmed by its first
     /// bytes.
     async fn syntax(&self) -> Result<RdfSyntax> {
-        let head = Head::of_file(self.0.path()).await?;
-        match SourceSyntax::detect(self.0.path(), &head) {
+        let head = Head::of_file(self.input.path()).await?;
+        match SourceSyntax::detect(self.input.path(), &head) {
             Some(SourceSyntax::Rdf(syntax)) => Ok(syntax),
             Some(SourceSyntax::Owl(syntax)) => {
                 bail!(
                     "{} is {syntax}, which the OWL Collector Suite reads",
-                    self.0.path().display()
+                    self.input.path().display()
                 )
             },
             None => {
                 bail!(
                     "unsupported RDF format: {}",
-                    self.0.path().display()
+                    self.input.path().display()
                 )
             },
         }
@@ -99,7 +116,7 @@ impl RdfFile {
         syntax: RdfSyntax,
         base: &str,
     ) -> Result<Option<String>> {
-        let file = File::open(self.0.path()).await?;
+        let file = File::open(self.input.path()).await?;
         let mut reader =
             QuadReader::new(BufReader::new(file), syntax, base, bounds())?;
         loop {
@@ -120,15 +137,32 @@ impl RdfFile {
         syntax: RdfSyntax,
         base: &str,
     ) -> Result<usize> {
-        let file = File::open(self.0.path()).await?;
+        let file = File::open(self.input.path()).await?;
         Ok(
             FailedLine::of(BufReader::new(file), syntax, base, bounds())
                 .await?,
         )
     }
 
+    /// The revision of the contribution: `revision` of the file, and what is
+    /// left out of it.
+    fn selected(&self, revision: String) -> String {
+        if self.omitted.is_empty() {
+            return revision;
+        }
+        let mut hash = Sha256::new();
+        for resource in self.omitted.iter() {
+            hash.update(resource.as_str());
+            hash.update([0]);
+        }
+        format!(
+            "{revision}:without:{}",
+            hex::encode(hash.finalize())
+        )
+    }
+
     async fn digest(&self) -> Result<String> {
-        let mut file = File::open(self.0.path()).await?;
+        let mut file = File::open(self.input.path()).await?;
         let mut buffer = [0; 16384];
         let mut hash = Sha256::new();
         loop {
@@ -145,11 +179,11 @@ impl RdfFile {
 #[async_trait]
 impl Collector for RdfFile {
     fn identity(&self) -> Result<grapharch_core::SourceIdentity<'_>> {
-        self.0.identity()
+        self.input.identity()
     }
 
     fn role(&self) -> grapharch_core::SourceRole {
-        if self.2 {
+        if self.content {
             grapharch_core::SourceRole::Content
         } else {
             grapharch_core::SourceRole::Definition
@@ -158,36 +192,40 @@ impl Collector for RdfFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let format = self.syntax().await?;
-        let oversized = Oversized::of_file(self.0.path()).await?;
+        let oversized = Oversized::of_file(self.input.path()).await?;
         ensure!(
-            self.2 || oversized.is_none(),
+            self.content || oversized.is_none(),
             "{} has more than {MAX_RDF_BYTES} bytes, the limit of one RDF \
              source",
-            self.0.path().display()
+            self.input.path().display()
         );
         let raw_revision = self.digest().await?;
         if let Some(oversized) = oversized {
             oversized
-                .report(stream, self.0.identity()?, &self.0.file_name())
+                .report(
+                    stream,
+                    self.input.identity()?,
+                    &self.input.file_name(),
+                )
                 .await?;
             return Ok(format!("{raw_revision}:skipped"))
         }
-        let base = self.0.file.base()?;
+        let base = self.input.file.base()?;
         let revision = format!("{raw_revision}:base:{base}");
-        if self.2 &&
+        if self.content &&
             let Some(error) =
                 self.syntax_error(format, base.as_str()).await?
         {
-            let source = self.0.source();
+            let source = self.input.source();
             let location = SourceLocation::file(source);
             Observer {
-                project: self.0.project.as_str(),
-                processor: self.0.collector.as_str(),
+                project: self.input.project.as_str(),
+                processor: self.input.collector.as_str(),
                 source,
             }
             .contribute(
                 stream,
-                &oxrdf::NamedNode::new(self.0.project.as_str())?,
+                &NamedNode::new(self.input.project.as_str())?,
                 Diagnostic::new(
                     Severity::Error,
                     INVALID_RDF,
@@ -200,12 +238,13 @@ impl Collector for RdfFile {
             .await?;
             return Ok(format!("{raw_revision}:skipped"))
         }
-        let file = File::open(self.0.path()).await?;
+        let file = File::open(self.input.path()).await?;
         let mut observed =
             HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);
         let mut contribution =
-            RdfContribution::new(&self.0, &revision, self.2)?
-                .with_part(self.3.clone());
+            RdfContribution::new(&self.input, &revision, self.content)?
+                .with_part(self.part.clone())
+                .omitting(self.omitted.clone());
         let mut parser =
             QuadReader::new(&mut observed, format, base.as_str(), bounds())?;
         loop {
@@ -225,15 +264,20 @@ impl Collector for RdfFile {
         if raw_revision != observed.revision() {
             bail!("RDF source changed during collection");
         }
-        if self.1 {
+        if self.retain_text {
             RetainedText::new(
-                &self.0,
+                &self.input,
                 raw_revision.trim_start_matches("rdf-v2:"),
             )
-            .write(stream, format.media_type(), base.as_str(), self.2)
+            .write(
+                stream,
+                format.media_type(),
+                base.as_str(),
+                self.content,
+            )
             .await?;
         }
-        Ok(revision)
+        Ok(self.selected(revision))
     }
 }
 

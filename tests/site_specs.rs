@@ -566,6 +566,56 @@ async fn another_website_does_not_hide_the_address() -> Result<()> {
     Ok(())
 }
 
+/// The website target of a project that also defines a specification is the
+/// website, whose graph lacks what only the specification collects.
+#[tokio::test]
+async fn a_website_can_contain_its_configured_specification() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    std::fs::remove_file(source.join("site/site.ttl"))?;
+    std::fs::write(
+        source.join(".grapharch/project.ttl"),
+        "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
+         .\n<urn:test:overlay> a ga:SiteOverlay ; ga:definitions \
+         \"publication/draft.ttl\" .\n",
+    )?;
+    let definitions = source.join("publication/draft.ttl");
+    let declared = std::fs::read_to_string(&definitions)?;
+    let (kept, _) = declared
+        .split_once("<urn:test:spec> ga:contentRevision")
+        .expect("the fixture declares its revisions");
+    std::fs::write(
+        &definitions,
+        format!(
+            r#"{kept}<urn:test:spec> ga:target <urn:test:spec:site> .
+<urn:test:spec:site> a ga:Target ; ga:scope <urn:test:spec:site-scope> ;
+    ga:profile <urn:test:spec:site-profile> ;
+    ga:renderer ga:WebsiteRenderer ; ga:destination "site" ;
+    ga:containsTarget <urn:test:spec:specification> ;
+    ga:publicationUrl <https://example.org/finance/> .
+<urn:test:spec:site-scope> a ga:Scope .
+<urn:test:spec:site-profile> a ga:Profile .
+"#
+        ),
+    )?;
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    let home = html(&site, "index.html");
+    assert!(
+        home.contains(
+            "rel=\"canonical\" href=\"https://example.org/finance/\""
+        ),
+        "{home}"
+    );
+    assert!(
+        html(&site, "spec/finance/index.html").contains("specification"),
+        "the specification has its own content"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn revisions_that_nothing_publishes_fail_the_build() -> Result<()> {
     for owner in ["site", "site:website"] {
