@@ -101,13 +101,16 @@ impl Inspection {
             self.dataset.clone(),
             self.dataset.snapshot().await?,
         );
-        SiteOverlay::read(&view, &node, root)
+        let settings = SiteOverlay::read(&view, &node, root)
             .await
             .with_context(|| {
                 format!(
                     "read what {} states about the website",
                     merged.files().collect::<Vec<_>>().join(", ")
                 )
-            })
+            })?;
+        // Here a statement still belongs to the file that makes it.
+        self.view.require_declared_terms().await?;
+        Ok(settings)
     }
 }

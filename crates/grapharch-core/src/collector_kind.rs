@@ -94,6 +94,19 @@ impl CollectorKind {
         }
     }
 
+    /// Whether the collector contributes the statements of an RDF or OWL
+    /// document as they are: data, which defines nothing of the project.
+    pub fn reads_graph_data(self) -> bool {
+        matches!(
+            self,
+            Self::RdfFile |
+                Self::OwlFile |
+                Self::RdfUrl |
+                Self::GitRdfFile |
+                Self::SparqlEndpoint
+        )
+    }
+
     /// Person collectors read references from already collected
     /// contributions, so they run after the source collectors of a build.
     pub fn reads_collected_people(self) -> bool {

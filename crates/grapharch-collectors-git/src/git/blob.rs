@@ -170,9 +170,28 @@ impl PinnedGitBlob {
         processor: &str,
         retain: bool,
     ) -> Result<Arc<dyn Collector>> {
+        self.rdf_file(processor, retain, false)
+    }
+
+    /// Collect the RDF blob as data that a project names: its statements
+    /// with GraphArch terms that count nowhere are reported and left out.
+    pub fn rdf_data_collector(
+        &self,
+        processor: &str,
+    ) -> Result<Arc<dyn Collector>> {
+        self.rdf_file(processor, false, true)
+    }
+
+    fn rdf_file(
+        &self,
+        processor: &str,
+        retain: bool,
+        data: bool,
+    ) -> Result<Arc<dyn Collector>> {
         NamedNode::new(processor)?;
         Ok(Arc::new(GitRdfFile {
             retain,
+            data,
             project: self.revision.project.clone(),
             processor: processor.into(),
             source: self.source.clone(),

@@ -2731,6 +2731,7 @@ version = "0.3.47"
 dependencies = [
  "anyhow",
  "async-fs-io",
+ "async-trait",
  "gix",
  "grapharch-core",
  "grapharch-rdf-io",

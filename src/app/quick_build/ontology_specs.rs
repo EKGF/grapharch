@@ -16,6 +16,7 @@ use {
         ontology_membership::PageNote,
         ontology_summary::{OntologySummary, date},
         pdf_grouping::{PdfPolicy, SitePdfs},
+        unusable_resources::CollectedData,
     },
     crate::app::ontology_specification::{
         PdfDestination,
@@ -481,9 +482,13 @@ impl DiscoveredSpecification<'_> {
             ) {
                 GraphSource::new(project.as_str(), SOURCE, file.clone())
                     .await?
+                    .content()
                     .collect(&writer)
                     .await?;
             }
+            CollectedData::of(&dataset, &project, source.clone())
+                .leave_out_unusable(&writer)
+                .await?;
             Box::pin(
                 SpecificationBuild {
                     dataset:      &dataset,

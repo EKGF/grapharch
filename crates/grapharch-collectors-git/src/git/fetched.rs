@@ -297,6 +297,7 @@ impl Fetched {
                 blob:       *blob,
                 revision:   revision.clone(),
                 retain:     false,
+                data:       false,
             }));
         }
         tracing::info!(commit=%revision.commit, files=files.len(), cache_reused=self.reused, "Git repository pinned");

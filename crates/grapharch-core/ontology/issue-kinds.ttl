@@ -98,6 +98,12 @@ ga:CollidingDataRoute a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "colliding-data-route" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UnusableGrapharchResource a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Unusable GraphArch resource"@en ;
+    rdfs:comment "A file that is not one of the project's own definitions describes a resource of a GraphArch class, or of a subclass of one, that is incomplete or wrong. The build continues without that class of the resource. In the project's own definitions such a resource ends the build."@en ;
+    skos:notation "unusable-grapharch-resource" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:CompetingSourceAnnotations a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Competing annotations of a term"@en ;
     rdfs:comment "The sources give a term several values for the same annotation in the same language. All values are kept and listed for review; several values are not necessarily an error."@en ;
@@ -1041,6 +1047,7 @@ ga:ProjectConfiguration a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:CompetingGrapharchProjects ,
         ga:UnreadableGrapharchHints ,
         ga:UnusableGrapharchHint ,
+        ga:UnusableGrapharchResource ,
         ga:MissingSiteTitle ,
         ga:PublicationRequirementFailed ,
         ga:QualifiedOntologySlug ;

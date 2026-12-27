@@ -1,10 +1,8 @@
 //! Typed, streaming access to the logical assertions of one pinned revision.
-
+mod validity;
+pub use validity::ClassCheck;
 use {
-    super::{
-        dataset::{Dataset, Rows},
-        validation::rules,
-    },
+    super::dataset::{Dataset, Rows},
     crate::namespace::{RDF_TYPE, term},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, NamedNodeRef, Term},
@@ -221,87 +219,6 @@ impl RevisionView {
             }
         }
         Ok(false)
-    }
-
-    /// Validate logical definitions using the same field contracts as
-    /// standalone validation.
-    pub async fn validate(&self) -> Result<()> {
-        for (class, fields) in rules() {
-            let pattern = self.pattern(
-                &format!("?subject <{RDF_TYPE}> {}", term(class)),
-                0,
-            );
-            let mut subjects = self
-                .dataset
-                .select(format!(
-                    "SELECT DISTINCT ?subject WHERE {{ {pattern} }}"
-                ))
-                .await?;
-            while let Some(row) = subjects.next().await? {
-                let Term::NamedNode(subject) = &row["subject"] else {
-                    bail!("{class} requires a stable IRI")
-                };
-                let mut layout = super::validation::TargetLayout::new(subject);
-                for field in &fields {
-                    let mut rows = self.objects(subject, field.name).await?;
-                    let mut count = 0usize;
-                    while let Some(row) = rows.next().await? {
-                        count += 1;
-                        let value = &row["value"];
-                        if field.literal {
-                            field.check_literal(value, subject)?;
-                        } else {
-                            let Term::NamedNode(node) = value else {
-                                bail!("{subject} {} must be an IRI", field.name)
-                            };
-                            field.check_iri(node)?;
-                            if let Some(reference) = field.reference {
-                                ensure!(
-                                    self.has_type(node, reference).await?,
-                                    "{subject} {} references undefined \
-                                     {reference}: {node}",
-                                    field.name
-                                );
-                            }
-                        }
-                    }
-                    ensure!(
-                        !field.required || count > 0,
-                        "{subject} missing {}",
-                        field.name
-                    );
-                    ensure!(
-                        field.multiple || count <= 1,
-                        "{subject} conflicting {}",
-                        field.name
-                    );
-                    layout.observe(field, count);
-                }
-                if class == "Target" {
-                    let Ok(renderer) = self.renderer(subject).await else {
-                        bail!("{subject} unsupported renderer")
-                    };
-                    layout.check(renderer)?;
-                    ensure!(
-                        !self.text(subject, "destination").await?.is_empty(),
-                        "{subject} empty destination"
-                    );
-                }
-                if class == "Scope" {
-                    let depth = self.optional(subject, "maxDepth").await?;
-                    let mut traversals =
-                        self.objects(subject, "traverse").await?;
-                    ensure!(
-                        depth.is_some() || traversals.next().await?.is_none(),
-                        "{subject} traverse requires maxDepth"
-                    );
-                    if let Some(depth) = depth {
-                        super::validation::unsigned(&depth, "scope maxDepth")?;
-                    }
-                }
-            }
-        }
-        Ok(())
     }
 
     pub fn pattern(&self, pattern: &str, index: u16) -> String {

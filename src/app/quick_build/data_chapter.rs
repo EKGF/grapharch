@@ -5,6 +5,7 @@
 //! Ontologies pages.
 use {
     super::{
+        definitions::OwnDefinitions,
         discover::{
             Inventory,
             {self},
@@ -13,6 +14,7 @@ use {
         ontology_home::OntologyHome,
         ontology_membership::PageNote,
         rdf_page_limits::RdfPageLimits,
+        unusable_resources::CollectedData,
         use_case_files::UseCaseFiles,
     },
     crate::app::own_ontology::{OntologySource, OwnOntology},
@@ -75,18 +77,14 @@ impl DataSources {
                 files.push(path);
             }
         }
-        let (use_cases, mut inventory) = UseCaseFiles::split(&Inventory {
-            root: root.to_owned(),
-            defined: skip.map(Path::to_owned),
-            names: SourceRoot::enclosing(root).await?,
-            files,
-            mkdocs: None,
-            mdbook: None,
-            python: false,
-            left_out: None,
-            ontology: None,
-        })
-        .await?;
+        let (use_cases, mut inventory) =
+            UseCaseFiles::split(&Inventory::configured(
+                root.to_owned(),
+                SourceRoot::enclosing(root).await?,
+                skip.map(Path::to_owned),
+                files,
+            ))
+            .await?;
         inventory.files.extend(collected);
         if let Some(ontology) = ontology {
             inventory.files.extend(ontology.paths().cloned());
@@ -101,6 +99,20 @@ impl DataSources {
         files.sort();
         inventory.files = files.into_iter().map(|(_, path)| path).collect();
         Ok(Self { inventory, use_cases })
+    }
+
+    /// No file, for a publication that only its configured collectors, defined
+    /// in `definitions`, give data.
+    pub(crate) async fn none(root: &Path, definitions: &Path) -> Result<Self> {
+        Ok(Self {
+            inventory: Inventory::configured(
+                root.to_owned(),
+                SourceRoot::enclosing(root).await?,
+                Some(definitions.to_owned()),
+                Vec::new(),
+            ),
+            use_cases: UseCaseFiles::default(),
+        })
     }
 
     /// Only the use case files, for a website without a Data chapter.
@@ -126,6 +138,7 @@ impl DataSources {
     ) -> Result<Vec<Arc<dyn Collector>>> {
         let configured =
             ConfiguredSpecifications::from_view(dataset, view, project).await?;
+        let own = OwnDefinitions::read(view, &self.inventory).await?;
         // bounded: the discovery source budget, two collectors per file.
         let mut work =
             self.use_cases.collectors(&self.inventory, project).await?;
@@ -145,17 +158,29 @@ impl DataSources {
             }
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
+            let file = self.inventory.file(path);
+            let defines = own.contains(file.name());
+            let source =
+                GraphSource::new(project.as_str(), collector.as_str(), file)
+                    .await?
+                    .retaining_text();
+            // The project's own definitions must be right; data need not be.
             work.push(Arc::new(
-                GraphSource::new(
-                    project.as_str(),
-                    collector.as_str(),
-                    self.inventory.file(path),
-                )
-                .await?
-                .retaining_text(),
+                if defines { source } else { source.content() },
             ));
         }
         Ok(work)
+    }
+
+    /// What was collected from these files and by the collectors that the
+    /// project configures.
+    pub(crate) async fn collected<'a>(
+        &'a self,
+        dataset: &'a Dataset,
+        project: &'a NamedNode,
+    ) -> Result<CollectedData<'a>> {
+        let processors = self.use_cases.processors(&self.inventory, project)?;
+        CollectedData::new(dataset, project, &self.inventory, processors).await
     }
 
     /// Write each RDF file's page at its home; the ontologies are returned

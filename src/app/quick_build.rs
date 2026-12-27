@@ -41,6 +41,7 @@ mod reference_limits;
 mod request;
 mod subject_bound;
 mod targets;
+mod unusable_resources;
 mod use_case_files;
 
 pub(crate) use {
@@ -50,6 +51,7 @@ pub(crate) use {
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
     published::BuiltSite,
+    unusable_resources::CollectedData,
 };
 pub use {
     request::{BuildOptions, BuildRequest},

@@ -1,7 +1,10 @@
 //! Generate ontology reference publications and retain their artifacts in the
 //! companion website KG. Sources are read only during collection/documentation.
 use {
-    super::own_ontology::{OntologySource, OwnOntology},
+    super::{
+        own_ontology::{OntologySource, OwnOntology},
+        quick_build::CollectedData,
+    },
     crate::registry::renderers::{PublishOutcome, Publisher},
     anyhow::{Context, Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
@@ -172,9 +175,14 @@ async fn build(
     });
     for file in std::iter::once(declaring).chain(members) {
         RdfFile::new(project, collector.as_str(), file)?
+            .as_content()
             .collect(writer)
             .await?;
     }
+    let project_id = NamedNode::new(project)?;
+    CollectedData::of(dataset, &project_id, collector.clone())
+        .leave_out_unusable(writer)
+        .await?;
     let rendered = SpecificationBuild {
         dataset,
         writer,
