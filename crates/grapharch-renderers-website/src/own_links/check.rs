@@ -8,7 +8,7 @@ use {
         published::{Place, Published},
     },
     anyhow::Result,
-    grapharch_core::reference::ReferenceForm,
+    grapharch_core::{output::OutputAddress, reference::ReferenceForm},
     grapharch_render_engine::model::Plan,
     percent_encoding::percent_decode_str,
     std::{collections::BTreeMap, path::Path},
@@ -23,16 +23,18 @@ type Dead = BTreeMap<String, DeadAddress>;
 
 /// The links of the website's pages to its own address.
 pub(in super::super) struct OwnLinks<'a> {
+    plan:    &'a Plan,
     catalog: &'a Catalog,
     beside:  Beside,
 }
 
 impl<'a> OwnLinks<'a> {
     pub(in super::super) async fn read(
-        plan: &Plan,
+        plan: &'a Plan,
         catalog: &'a Catalog,
     ) -> Result<Self> {
         Ok(Self {
+            plan,
             catalog,
             beside: Beside::read(plan, catalog).await?,
         })
@@ -50,7 +52,9 @@ impl<'a> OwnLinks<'a> {
         if links.is_empty() {
             return Ok(());
         }
-        let published = Published::new(files, redirects);
+        let planned = self.planned().await?;
+        let mut published = Published::new(files, redirects);
+        published.plan(planned.iter().map(String::as_str));
         let mut dead = Dead::new();
         // The anchors that links name, by the file of the page.
         let mut anchors = BTreeMap::<String, Dead>::new(); // bounded: as `Dead`.
@@ -66,7 +70,7 @@ impl<'a> OwnLinks<'a> {
             };
             let path = percent_decode_str(path).decode_utf8_lossy();
             let (group, key, place, problem) = match published.at(&path) {
-                Place::Redirect => continue,
+                Place::Redirect | Place::Planned => continue,
                 Place::File(file) => {
                     let anchor =
                         percent_decode_str(url.fragment().unwrap_or_default())
@@ -123,6 +127,23 @@ impl<'a> OwnLinks<'a> {
             self.catalog.issues.report(address.diagnostic())?;
         }
         Ok(())
+    }
+
+    /// What the build publishes beneath the website, by its path there.
+    // bounded: the build's outputs.
+    async fn planned(&self) -> Result<Vec<String>> {
+        let site = OutputAddress::directory(&self.plan.destination)?;
+        Ok(
+            OutputAddress::planned(&self.plan.dataset, &self.plan.project)
+                .await?
+                .iter()
+                .filter_map(|output| {
+                    output.as_str().strip_prefix(site.as_str())
+                })
+                .filter(|path| !path.is_empty())
+                .map(str::to_owned)
+                .collect(),
+        )
     }
 
     /// Keep the anchors in `named` that the page `file` does not have. Those of

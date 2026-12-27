@@ -50,10 +50,13 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
 }
 
 /// Build the website of `root` strictly and return what the build reports.
-fn build(root: &Path) -> Result<String> {
+fn build(root: &Path) -> Result<String> { build_with(root, &[]) }
+
+fn build_with(root: &Path, arguments: &[&str]) -> Result<String> {
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .args(["--verbose", "build", "source", "--output", "output"])
         .args(["--offline", "--strict"])
+        .args(arguments)
         .current_dir(root)
         .output()?;
     let log = String::from_utf8_lossy(&output.stderr).into_owned();
@@ -220,5 +223,50 @@ fn the_longest_address_decides_whose_page_it_is() -> Result<()> {
     );
     assert!(home.contains("href=\"quay/\""), "{home}");
     assert!(!log.contains(CODE), "{log}");
+    Ok(())
+}
+
+/// The specifications of a website are written after its pages, so they are
+/// known by their planned addresses.
+#[test]
+fn a_specification_of_the_website_is_no_issue() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let links: String = [
+        "spec/finance/",
+        "spec/finance/index.html",
+        "pdf/finance.pdf",
+        "spec/unknown/",
+        "pdf/unknown.pdf",
+    ]
+    .iter()
+    .map(|link| format!("- [to](https://example.org/quay/{link})\n"))
+    .collect();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/chapters/specs-single");
+    for name in ["model/finance.ttl", "site-config/publication.ttl"] {
+        let text = std::fs::read_to_string(fixture.join(name))?;
+        write(root.path(), name, &text)?;
+    }
+    write(
+        root.path(),
+        "README.md",
+        &format!("# Finance\n\n{links}"),
+    )?;
+    build_with(root.path(), &[
+        "--site-url",
+        "https://example.org/quay/",
+    ])?;
+    let site = root.path().join("output/site");
+    assert!(site.join("spec/finance/index.html").is_file());
+    assert!(site.join("pdf/finance.pdf").is_file());
+    let (_, report) = published(root.path())?;
+    assert!(!report.contains("quay/spec/finance"), "{report}");
+    assert!(!report.contains("quay/pdf/finance"), "{report}");
+    assert!(!report.contains("quay/spec/, which"), "{report}");
+    assert!(report.contains("quay/spec/unknown/"), "{report}");
+    assert!(
+        report.contains("quay/pdf/unknown.pdf"),
+        "{report}"
+    );
     Ok(())
 }

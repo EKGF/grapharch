@@ -3,4 +3,10 @@
 mod address;
 mod iri;
 mod kind;
-pub use {address::OutputAddress, iri::OutputIri, kind::OutputKind};
+mod planned;
+pub use {
+    address::OutputAddress,
+    iri::OutputIri,
+    kind::OutputKind,
+    planned::OUTPUT_PLANNER,
+};

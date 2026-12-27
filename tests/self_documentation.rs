@@ -27,6 +27,8 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     // This acceptance verifies our own site and native vocabulary from a
     // restored KG. Live upstream terms and gallery cases have separate gates;
     // an unrelated upstream outage must not change this fixture's inputs.
+    // The pages link to the showcases at the public address of the website.
+    // They are left out here, so the project says that they are not built.
     let definitions = docs.join("grapharch.ttl");
     std::fs::write(
         &definitions,
@@ -34,7 +36,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             &std::fs::read_to_string(&definitions)?,
             &["showcasesSource", "collector", "include"],
             None,
-        ).await? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark>, <urn:grapharch:docs:homepage-flow-vertical>, <urn:grapharch:docs:homepage-flow-vertical-dark> .\n",
+        ).await? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark>, <urn:grapharch:docs:homepage-flow-vertical>, <urn:grapharch:docs:homepage-flow-vertical-dark> .\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#publishedSeparately> \"showcases/\" .\n",
     )?;
     let built = recorded_images::collect_site(
         &docs,

@@ -8,6 +8,9 @@ pub(super) enum Place {
     File(String),
     /// Another address of the website, or of another one.
     Redirect,
+    /// An output that the build writes after the website, such as a
+    /// specification, or something in it.
+    Planned,
     /// Nothing. This is the first part of the path that does not exist: a
     /// folder with a slash at its end, or a file.
     Missing(String),
@@ -20,6 +23,10 @@ pub(super) struct Published<'a> {
     files:     HashSet<&'a str>,
     // bounded: the declared redirects.
     redirects: HashSet<&'a str>,
+    /// The outputs that are written after the website: files, and folders
+    /// with a slash at their end.
+    // bounded: the build's outputs.
+    planned: HashSet<&'a str>,
     /// Every folder that holds one of them, with a slash at its end.
     // bounded: the folders of the website.
     folders: HashSet<&'a str>,
@@ -40,6 +47,29 @@ impl<'a> Published<'a> {
             published.redirects.insert(route);
         }
         published
+    }
+
+    /// Add the `outputs` of the build that are not among the files yet.
+    pub(super) fn plan(&mut self, outputs: impl Iterator<Item = &'a str>) {
+        for output in outputs {
+            let written = if output.ends_with('/') {
+                self.files.contains(format!("{output}index.html").as_str())
+            } else {
+                self.files.contains(output)
+            };
+            if !written {
+                self.hold(output);
+                self.planned.insert(output);
+            }
+        }
+    }
+
+    /// Whether `path` is a planned output, or in one.
+    fn is_planned(&self, path: &str) -> bool {
+        self.planned.contains(path) ||
+            self.planned.contains(format!("{path}/").as_str()) ||
+            path.match_indices('/')
+                .any(|(end, _)| self.planned.contains(&path[..=end]))
     }
 
     fn hold(&mut self, path: &'a str) {
@@ -71,6 +101,9 @@ impl<'a> Published<'a> {
         {
             return Place::Redirect;
         }
+        if self.is_planned(path) {
+            return Place::Planned;
+        }
         let missing = path
             .match_indices('/')
             .map(|(end, _)| &path[..=end])
@@ -83,6 +116,43 @@ impl<'a> Published<'a> {
 #[cfg(test)]
 mod tests {
     use super::{Place, Published};
+
+    #[test]
+    fn what_is_written_after_the_website_is_planned() {
+        let mut published = Published::new(
+            ["index.html", "data/quay/index.html"].into_iter(),
+            std::iter::empty(),
+        );
+        published.plan(
+            ["spec/quay/", "model/topic/", "pdf/quay.pdf", "data/quay/"]
+                .into_iter(),
+        );
+        for path in [
+            "spec/quay",
+            "spec/quay/",
+            "spec/quay/boats/",
+            "model/topic/",
+            "model/topic/boats/",
+            "pdf/quay.pdf",
+        ] {
+            assert_eq!(published.at(path), Place::Planned, "{path}");
+        }
+        for (path, missing) in [
+            ("spec/", "spec/"),
+            ("model/", "model/"),
+            ("spec/boat/red/", "spec/boat/"),
+            ("spec/quays/", "spec/quays/"),
+            ("pdf/boat.pdf", "pdf/boat.pdf"),
+            // The website has this folder, so what it lacks is known.
+            ("data/quay/boat/", "data/quay/boat/"),
+        ] {
+            assert_eq!(
+                published.at(path),
+                Place::Missing(missing.to_owned()),
+                "{path}"
+            );
+        }
+    }
 
     #[test]
     fn an_address_is_found_as_a_host_serves_it() {

@@ -561,6 +561,8 @@ These are not reported, because something else publishes them:
 - websites in `ga:siteRegistry`;
 - folders that the project names with `ga:publishedSeparately`.
 
+The specifications of a website are written after its pages. A link to one of them is known to be right, but a link to a page that a specification doesn't have is not reported.
+
 Use `ga:publishedSeparately` for a folder that a later step adds to the published website:
 
 ```turtle
