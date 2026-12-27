@@ -148,6 +148,15 @@ impl RepositoryOrigin {
         }
     }
 
+    /// What the paths in this repository are unique in, for the files that
+    /// `project` takes from it.
+    pub fn scope(&self, project: &NamedNode) -> FileScope {
+        match self {
+            Self::Public(url) => FileScope::Repository(url.clone()),
+            Self::Local(name) => FileScope::without_address(project, name),
+        }
+    }
+
     /// The identifier of the file at the repository-relative path
     /// `relative`, at any commit, when no declared project is known.
     pub fn file(&self, relative: &str) -> FileIri {
@@ -159,7 +168,7 @@ impl RepositoryOrigin {
     }
 
     /// What marks an output as made from the sources at `relative`. Versions
-    /// before 0.3.49 also named their projects after it, so it stays as it
+    /// before 0.3.53 also named their projects after it, so it stays as it
     /// was.
     pub fn output_mark(&self, relative: &str) -> NamedNode {
         identity("git-file", &[self.as_str(), relative])

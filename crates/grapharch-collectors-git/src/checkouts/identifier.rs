@@ -1,7 +1,7 @@
 //! Identifies a file by the innermost repository that holds it.
 use {
     super::checkout::{Checkout, portable},
-    anyhow::{Context, Result, bail},
+    anyhow::{Context, Result},
     async_trait::async_trait,
     grapharch_core::file_identity::{
         FileIdentifier,
@@ -57,6 +57,16 @@ impl Checkouts {
         })
     }
 
+    /// The files that a build of `project` reads whose sources are the file
+    /// `file`, and what it refers to.
+    pub async fn around(project: &NamedNode, file: &Path) -> Result<Self> {
+        let directory = match file.parent() {
+            Some(directory) if !directory.as_os_str().is_empty() => directory,
+            _ => Path::new("."),
+        };
+        Self::of(project, directory).await
+    }
+
     /// The repository that holds the directory at the canonical path
     /// `directory`.
     async fn holding(&self, directory: &Path) -> Result<Arc<Scoped>> {
@@ -68,12 +78,7 @@ impl Checkouts {
         let root = match Checkout::innermost(directory).await? {
             Some(root) => root,
             None if directory.starts_with(&self.source) => self.own.clone(),
-            None => {
-                bail!(
-                    "it is outside the sources and in no repository, so \
-                     nothing tells it from another file with its name"
-                )
-            },
+            None => directory.to_owned(),
         };
         let scoped = match known.roots.get(&root) {
             Some(scoped) => scoped.clone(),
@@ -92,8 +97,8 @@ impl Checkouts {
     }
 
     /// What the paths in `checkout` are unique in: its public address, else
-    /// the project, which calls a repository within its own by its place
-    /// there, as Git does a submodule.
+    /// the project, which calls a repository or a directory other than its
+    /// own by the way that leads there, as Git does a submodule.
     fn scope(&self, checkout: &Checkout) -> Result<FileScope> {
         if let Some(url) = checkout.origin.url() {
             return Ok(FileScope::Repository(url.clone()));
@@ -102,22 +107,28 @@ impl Checkouts {
         if checkout.root == self.own {
             return Ok(FileScope::without_address(project, name));
         }
-        match checkout.root.strip_prefix(&self.own) {
-            Ok(place) => {
-                Ok(FileScope::of_source(
-                    project,
-                    &portable(place)?,
-                    name,
-                ))
-            },
-            Err(_) => {
-                bail!(
-                    "its repository {name} is outside the sources and has no \
-                     public remote, so nothing tells its files from those of \
-                     another repository with its name"
-                )
-            },
+        let place = Self::way(&self.own, &checkout.root)?;
+        Ok(FileScope::of_source(
+            project,
+            place.as_deref().unwrap_or(name),
+            name,
+        ))
+    }
+
+    /// The way from the directory `from` to the directory `to`, both by their
+    /// canonical paths. There is none between two drives of Windows.
+    fn way(from: &Path, to: &Path) -> Result<Option<String>> {
+        let common = from.ancestors().find(|ancestor| to.starts_with(ancestor));
+        let Some(common) = common else {
+            return Ok(None)
+        };
+        let up = from.strip_prefix(common)?.components().count();
+        let down = portable(to.strip_prefix(common)?)?;
+        let mut parts = vec![".."; up]; // bounded: the parts of one path.
+        if !down.is_empty() {
+            parts.push(&down);
         }
+        Ok(Some(parts.join("/")))
     }
 }
 

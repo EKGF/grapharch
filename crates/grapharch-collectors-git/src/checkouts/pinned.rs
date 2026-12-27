@@ -31,10 +31,7 @@ impl PinnedTree {
     ) -> Result<Self> {
         Ok(Self {
             root:  async_fs_io::canonicalize(root).await?,
-            scope: match origin.url() {
-                Some(url) => FileScope::Repository(url.clone()),
-                None => FileScope::without_address(project, origin.as_str()),
-            },
+            scope: origin.scope(project),
         })
     }
 }

@@ -4,7 +4,7 @@ use {
     anyhow::{Result, ensure},
     grapharch_core::{
         dataset::Dataset,
-        file_identity::{FileIdentifier, IdentifiedFile},
+        file_identity::{FileIdentifier, FileScope, IdentifiedFile},
         repository::project::ProjectIri,
         source_file::SourceRoot,
         writer::GraphWriter,
@@ -288,24 +288,46 @@ async fn without_a_remote_only_a_declared_project_is_the_same_elsewhere()
 }
 
 #[tokio::test]
-async fn a_file_that_nothing_tells_apart_is_refused() -> Result<()> {
+async fn a_file_outside_the_sources_is_known_by_the_way_to_it() -> Result<()> {
     let desk = Desk::new()?;
     let root = desk.repository("harbour", None).await?;
     let beside = desk.repository("quay", None).await?;
     put(&desk.at("loose"), "a.ttl").await?;
     let files = Checkouts::of(&declared(), &root).await?;
-    for (path, reason) in [
-        (beside.join("model/berth.ttl"), "no public remote"),
-        (desk.at("loose/a.ttl"), "in no repository"),
+    for (path, source, relative) in [
         (
-            root.join("absent.ttl"),
-            "cannot identify absent.ttl",
+            beside.join("model/berth.ttl"),
+            "../quay",
+            "model/berth.ttl",
         ),
+        (desk.at("loose/a.ttl"), "../loose", "a.ttl"),
     ] {
-        let error = files.identify(&path).await.unwrap_err();
-        let told = format!("{error:#}");
-        assert!(told.contains(reason), "{told}");
+        let file = files.identify(&path).await?;
+        let scope = FileScope::of_source(&declared(), source, "unused");
+        assert_eq!(file.iri, scope.file(relative));
+        assert_eq!(file.path, relative);
+        // Another way to the same file, and one through a linked directory.
+        let within = path.strip_prefix(desk.at(""))?;
+        #[cfg(unix)]
+        let linked = desk.at("linked");
+        #[cfg(unix)]
+        fs::symlink(desk.at(""), &linked).await?;
+        #[cfg(not(unix))]
+        let linked = desk.at("");
+        for spelled in
+            [root.join("model/../..").join(within), linked.join(within)]
+        {
+            assert_eq!(files.identify(&spelled).await?, file);
+        }
+        #[cfg(unix)]
+        fs::remove_file(&linked).await?;
     }
+    let error = files.identify(&root.join("absent.ttl")).await.unwrap_err();
+    let told = format!("{error:#}");
+    assert!(
+        told.contains("cannot identify absent.ttl"),
+        "{told}"
+    );
     git(&beside, &["remote", "add", "origin", LIBRARY]).await?;
     let files = Checkouts::of(&declared(), &root).await?;
     assert_eq!(
