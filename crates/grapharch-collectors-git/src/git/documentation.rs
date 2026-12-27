@@ -44,7 +44,7 @@ pub async fn remote_documentation(
             cache.path(),
             false,
         )
-        .and_then(|fetched| fetched.scan(&project));
+        .and_then(|fetched| fetched.scan(&project, None));
         cache.finish(filesystem, result)
     })
     .await

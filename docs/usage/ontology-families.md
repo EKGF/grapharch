@@ -216,6 +216,12 @@ annotations appear as warnings and become quality issues with source and
 revision provenance. Rendering does not invent definitions, execute SHACL
 validation, or fetch external ontology imports.
 
+A mistake in a GraphArch statement ends the build only when it is in the file
+that defines the project. In the ontologies themselves, whether in a directory
+or fetched from Git, the statement is left out and reported as a warning with
+the file it is in. A family from a SPARQL endpoint has no files, so there an
+unknown GraphArch term ends the build.
+
 ### Rich descriptions
 
 Use `annotation:markdownDescription` from

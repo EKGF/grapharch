@@ -25,7 +25,7 @@ use {
     grapharch_preview::Pdfs,
     oxrdf::{Literal, NamedNode, Term},
     std::{
-        collections::{BTreeMap, HashSet},
+        collections::{BTreeMap, BTreeSet, HashSet},
         fmt,
         path::{Path, PathBuf},
         sync::Arc,
@@ -180,9 +180,14 @@ async fn build(
             .await?;
     }
     let project_id = NamedNode::new(project)?;
-    CollectedData::of(dataset, &project_id, collector.clone())
-        .leave_out_unusable(writer)
-        .await?;
+    CollectedData::of(
+        dataset,
+        &project_id,
+        BTreeSet::from([collector.clone()]),
+        None,
+    )
+    .leave_out_unusable(writer)
+    .await?;
     let rendered = SpecificationBuild {
         dataset,
         writer,

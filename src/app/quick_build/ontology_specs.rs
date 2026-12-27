@@ -42,7 +42,7 @@ use {
     },
     grapharch_documentor_support::generated_topic::GeneratedTopics,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    std::sync::Arc,
+    std::{collections::BTreeSet, sync::Arc},
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-ontology-summaries";
@@ -486,9 +486,14 @@ impl DiscoveredSpecification<'_> {
                     .collect(&writer)
                     .await?;
             }
-            CollectedData::of(&dataset, &project, source.clone())
-                .leave_out_unusable(&writer)
-                .await?;
+            CollectedData::of(
+                &dataset,
+                &project,
+                BTreeSet::from([source.clone()]),
+                None,
+            )
+            .leave_out_unusable(&writer)
+            .await?;
             Box::pin(
                 SpecificationBuild {
                     dataset:      &dataset,

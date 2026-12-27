@@ -31,6 +31,8 @@ const NAMED_TERMS: usize = 5;
 pub struct ContentTerms<'a> {
     observer:  Observer<'a>,
     role:      SourceRole,
+    /// What an issue calls the source.
+    file:      &'a str,
     /// The source is a file of GraphArch's own ontology.
     built_in:  bool,
     // bounded: MAX_UNKNOWN_TERMS distinct terms.
@@ -45,12 +47,20 @@ impl<'a> ContentTerms<'a> {
     /// definition is not left out here: using it fails the build.
     pub fn new(observer: Observer<'a>, role: SourceRole) -> Self {
         Self {
+            file: observer.source,
             observer,
             role,
             built_in: false,
             unknown: BTreeSet::new(),
             redefined: BTreeSet::new(),
         }
+    }
+
+    /// Call the source `file` in an issue, when its identity does not say
+    /// where it is.
+    pub fn in_file(mut self, file: &'a str) -> Self {
+        self.file = file;
+        self
     }
 
     /// The check of a file that is GraphArch's own ontology when `built_in`,
@@ -161,7 +171,7 @@ impl<'a> ContentTerms<'a> {
             .contribute(
                 stream,
                 &NamedNode::new(self.observer.project)?,
-                issue.at(SourceLocation::file(self.observer.source)),
+                issue.at(SourceLocation::file(self.file)),
             )
             .await
     }

@@ -4,6 +4,8 @@ use {
     super::site::SiteSource,
     anyhow::{Context, Result, bail},
     grapharch_collectors_git::git::RepositoryScan,
+    grapharch_core::dataset::identity,
+    oxrdf::NamedNode,
     std::path::{Component, Path, PathBuf},
 };
 
@@ -38,6 +40,29 @@ impl FamilyDefinitions {
         match self {
             Self::File(path) => Some(path),
             Self::Discovered(_) => None,
+        }
+    }
+
+    /// The source-relative path of definitions among the family's sources.
+    pub(super) fn discovered(&self) -> Option<&Path> {
+        match self {
+            Self::File(_) => None,
+            Self::Discovered(path) => Some(path),
+        }
+    }
+
+    /// The collector of the definitions.
+    pub(super) fn processor(&self, project: &str) -> NamedNode {
+        match self {
+            Self::File(_) => {
+                NamedNode::new_unchecked("urn:grapharch:family-definitions")
+            },
+            Self::Discovered(path) => {
+                identity("family-source", &[
+                    project,
+                    &path.to_string_lossy().replace('\\', "/"),
+                ])
+            },
         }
     }
 
