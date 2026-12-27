@@ -116,9 +116,12 @@ Fenced Mermaid **flowcharts and state diagrams** become retained static SVG duri
 the document stage. Flowcharts support labelled nodes, subgraphs, and edges.
 State diagrams support labelled states, initial and final markers, and labelled
 transitions, including self-transitions.
-Other Mermaid diagram types remain as source with a quality issue; strict
-build policy can reject them. Interactive links and initialization directives
-are rejected. HTML and PDF reuse the retained diagram without a browser-side
+A diagram that GraphArch cannot draw never ends the build: the page shows its
+source, and an `unsupported-mermaid-diagram` warning names the file, the line
+and the reason. That applies to the other Mermaid diagram types, to source with
+a mistake, to interactive links and initialization directives, and to a diagram
+of more than 128 nodes or 256 edges. When an arrow of a drawn diagram crosses a
+box that it does not connect, a `mermaid-arrow-crosses-box` observation says so. A strict build policy can reject them. HTML and PDF reuse the retained diagram without a browser-side
 diagram service.
 
 For separately authored `.puml` files, use the

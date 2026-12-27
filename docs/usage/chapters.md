@@ -821,9 +821,9 @@ in both fails the build.
 ### Lenient builds
 
 A zero-configuration build without `--strict` warns instead of failing on
-content a target cannot draw: a Mermaid diagram of a kind other than a
-flowchart stays its fenced source as a code block, with an
-`unsupported-mermaid-diagram` warning, and raw HTML in Markdown is omitted
+content a target cannot draw: a Mermaid diagram that GraphArch cannot draw,
+such as a sequence diagram or one with a mistake, stays its fenced source as a
+code block, with an `unsupported-mermaid-diagram` warning, and raw HTML in Markdown is omitted
 from the companion PDF with an `unsupported-raw-html` warning, while the
 website keeps what it supports. `--strict` fails on both.
 

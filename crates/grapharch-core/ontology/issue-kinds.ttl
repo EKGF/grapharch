@@ -728,9 +728,15 @@ ga:UnresolvedReference a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "unresolved-reference" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:MermaidArrowCrossesBox a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Arrow across a box of a diagram"@en ;
+    rdfs:comment "An arrow of a drawn Mermaid diagram crosses a box that it does not connect. The drawing is complete, but harder to read."@en ;
+    skos:notation "mermaid-arrow-crosses-box" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UnsupportedMermaidDiagram a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Unsupported Mermaid diagram"@en ;
-    rdfs:comment "A Mermaid diagram uses something GraphArch cannot render. The diagram is shown as its source."@en ;
+    rdfs:comment "GraphArch cannot draw a Mermaid diagram: its kind, its size or something in its source is not supported. The diagram is shown as its source."@en ;
     skos:notation "unsupported-mermaid-diagram" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
@@ -960,6 +966,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:ItemNotInScope ,
         ga:UndocumentedItemReference ,
         ga:UnresolvedReference ,
+        ga:MermaidArrowCrossesBox ,
         ga:UnsupportedMermaidDiagram ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 

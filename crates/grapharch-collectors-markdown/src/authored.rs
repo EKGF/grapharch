@@ -452,16 +452,25 @@ impl Collector for MarkdownFile {
             .map(NamedNode::new)
             .transpose()?;
         let mut metadata = expansion.metadata;
+        let file = match &self.1 {
+            Some(root) => {
+                grapharch_core::page::source_path(root, input.path())?
+            },
+            None => input.source().to_owned(),
+        };
+        let diagrams = grapharch_core::mermaid::MermaidPlace::quads(
+            &input.fragment_id(),
+            &file,
+            &source,
+        )?;
+        if !diagrams.is_empty() {
+            revision = format!("mermaid-places-v1:{revision}");
+            metadata.extend(diagrams);
+        }
         if let Some(page) = &jsx {
             // The names on other pages decide where references lead.
             let digest = Sha256::digest(page.markdown.as_bytes());
             revision = format!("mdx-v1:{}:{revision}", hex::encode(digest));
-            let file = match &self.1 {
-                Some(root) => {
-                    grapharch_core::page::source_path(root, input.path())?
-                },
-                None => input.source().to_owned(),
-            };
             metadata.extend(super::mdx_issues::quads(page, &input, &file)?);
         }
         for warning in &icons.warnings {

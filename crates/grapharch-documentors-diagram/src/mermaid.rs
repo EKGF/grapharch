@@ -1,50 +1,39 @@
 //! Bounded native layout of collected Mermaid diagrams into retained SVG.
+//! A diagram that cannot be drawn stays its fenced source, with a warning.
+mod drawing;
+
 use {
     anyhow::{Result, ensure},
     async_trait::async_trait,
+    drawing::{Crossings, Drawing, Undrawable},
     grapharch_core::{
         ImageAsset,
         dataset::{Dataset, Stage, identity},
+        diagnostics::Diagnostic,
         documentor::Documentor,
+        mermaid::MermaidPlace,
         namespace::term,
+        quality_result::QualityResult,
         view::RevisionView,
         writer::GraphWriter,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
-    std::collections::BTreeSet,
+    std::collections::{BTreeMap, BTreeSet},
 };
 
-/// A Mermaid diagram of a kind the native layout does not draw. It is kept as
-/// its fenced source with an `unsupported-mermaid-diagram` quality issue; the
-/// build policy decides what the issue does.
-#[derive(Debug)]
-pub(crate) struct UnsupportedMermaid(String);
+/// How often arrows of a drawing cross boxes they do not connect.
+const CROSSINGS: &str = "arrowCrossings";
+/// Most diagrams that one publication draws; the others stay their source.
+const MAX_DRAWN: usize = 256;
 
-impl std::fmt::Display for UnsupportedMermaid {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "native Mermaid currently supports flowcharts and state diagrams, \
-             not {}",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for UnsupportedMermaid {}
-
-impl UnsupportedMermaid {
-    /// The kind of a parseable diagram the native layout does not draw.
-    fn of(code: &str) -> Option<Self> {
-        let parsed = mermaid_rs_renderer::parse_mermaid_strict(code).ok()?;
-        (!matches!(
-            parsed.graph.kind,
-            mermaid_rs_renderer::DiagramKind::Flowchart |
-                mermaid_rs_renderer::DiagramKind::State
-        ))
-        .then(|| Self(format!("{:?}", parsed.graph.kind)))
-    }
+/// The diagrams of a publication, by what became of them.
+#[derive(Default)]
+struct Assets {
+    // bounded: MAX_DRAWN.
+    drawn:      BTreeMap<NamedNode, Crossings>,
+    // bounded: MAX_DRAWN.
+    undrawable: BTreeMap<NamedNode, Undrawable>,
 }
 
 /// Generate retained SVG assets for Mermaid fences in a pinned RDF revision.
@@ -64,14 +53,16 @@ impl MermaidDocumentor {
         Ok(Self { dataset, snapshot, project: project.into() })
     }
 
+    /// Retain the drawing of `code` as `asset`, unless this revision already
+    /// has it.
     async fn asset(
         &self,
         code: String,
         asset: &NamedNode,
         writer: &GraphWriter,
-    ) -> Result<()> {
+    ) -> Result<std::result::Result<Crossings, Undrawable>> {
         let processor = identity("mermaid-asset-documentor", &[&self.project]);
-        let revision = format!("mermaid-svg-0.3.1-v1:{asset}");
+        let revision = format!("mermaid-svg-0.3.1-v2:{asset}");
         if self
             .dataset
             .is_current(
@@ -83,8 +74,12 @@ impl MermaidDocumentor {
             )
             .await?
         {
-            return Ok(());
+            return Ok(Ok(self.crossings(asset).await?));
         }
+        let drawing = match Drawing::of(code).await {
+            Ok(drawing) => drawing,
+            Err(undrawable) => return Ok(Err(undrawable)),
+        };
         let mut stream = writer
             .begin_stage(
                 &self.project,
@@ -94,85 +89,56 @@ impl MermaidDocumentor {
                 Stage::Document,
             )
             .await?;
-        let result = async {
-            let svg = tokio::task::spawn_blocking(move || -> Result<String> {
-                ensure!(
-                    !code
-                        .lines()
-                        .any(|line| line.trim_start().starts_with("%%{")),
-                    "Mermaid directives are unsupported"
-                );
-                let parsed = mermaid_rs_renderer::parse_mermaid_strict(&code)
-                    .map_err(|error| {
-                    anyhow::anyhow!("invalid Mermaid: {error}")
-                })?;
-                ensure!(
-                    parsed.init_config.is_none(),
-                    "Mermaid initialization directives are unsupported"
-                );
-                if !matches!(
-                    parsed.graph.kind,
-                    mermaid_rs_renderer::DiagramKind::Flowchart |
-                        mermaid_rs_renderer::DiagramKind::State
-                ) {
-                    return Err(UnsupportedMermaid(format!(
-                        "{:?}",
-                        parsed.graph.kind
-                    ))
-                    .into());
-                }
-                ensure!(
-                    parsed.graph.nodes.len() <= 128 &&
-                        parsed.graph.edges.len() <= 256 &&
-                        parsed.graph.subgraphs.len() <= 32,
-                    "Mermaid diagram exceeds layout budget"
-                );
-                ensure!(
-                    !parsed.graph.nodes.is_empty(),
-                    "Mermaid diagram has no nodes"
-                );
-                ensure!(
-                    parsed.graph.node_links.is_empty(),
-                    "interactive Mermaid links are unsupported in retained \
-                     diagrams"
-                );
-                ensure!(
-                    parsed.graph.nodes.values().all(|node| {
-                        !node.id.contains(['[', ']', '(', ')', '{', '}'])
-                    }),
-                    "malformed Mermaid node declaration"
-                );
-                let options = mermaid_rs_renderer::RenderOptions::default();
-                let layout = mermaid_rs_renderer::compute_layout(
-                    &parsed.graph,
-                    &options.theme,
-                    &options.layout,
-                );
-                Ok(mermaid_rs_renderer::render_svg(
-                    &layout,
-                    &options.theme,
-                    &options.layout,
-                ))
-            })
-            .await??;
+        let written = async {
             ImageAsset {
                 project:   &self.project,
                 processor: processor.as_str(),
                 source:    asset.as_str(),
                 id:        asset,
             }
-            .write(svg.as_bytes(), "image/svg+xml", &mut stream)
+            .write(
+                drawing.svg.as_bytes(),
+                "image/svg+xml",
+                &mut stream,
+            )
             .await?;
-
-            Ok::<_, anyhow::Error>(())
+            if let Crossings(count @ 1..) = drawing.crossings {
+                stream
+                    .write(q(
+                        asset,
+                        CROSSINGS,
+                        Literal::from(u64::try_from(count)?),
+                    ))
+                    .await?;
+            }
+            Ok(())
         }
         .await;
-        if let Err(error) = result {
+        if let Err(error) = written {
             stream.abort().await?;
             return Err(error);
         }
         stream.complete().await?;
-        Ok(())
+        Ok(Ok(drawing.crossings))
+    }
+
+    /// What an earlier run stated of a drawing. The identity of a drawing is
+    /// its source, so every revision states the same.
+    async fn crossings(&self, asset: &NamedNode) -> Result<Crossings> {
+        let mut rows = self
+            .dataset
+            .select(format!(
+                "SELECT ?count WHERE {{ GRAPH ?data {{ {asset} {} ?count }} \
+                 }} LIMIT 1",
+                term(CROSSINGS)
+            ))
+            .await?;
+        Ok(
+            match rows.next().await?.as_ref().map(|row| &row["count"]) {
+                Some(Term::Literal(count)) => Crossings(count.value().parse()?),
+                _ => Crossings::default(),
+            },
+        )
     }
 
     async fn fragment(
@@ -180,12 +146,8 @@ impl MermaidDocumentor {
         fragment: &NamedNode,
         body: &str,
         writer: &GraphWriter,
-        assets: &mut BTreeSet<NamedNode>,
+        assets: &mut Assets,
     ) -> Result<bool> {
-        ensure!(
-            body.len() <= 1024 * 1024,
-            "Mermaid source fragment exceeds 1 MiB"
-        );
         if !body.contains("mermaid") {
             return Ok(false);
         }
@@ -195,7 +157,7 @@ impl MermaidDocumentor {
                 &self.project,
                 processor.as_str(),
                 fragment.as_str(),
-                &format!("mermaid-v1:{}", self.snapshot),
+                &format!("mermaid-v2:{}", self.snapshot),
                 Stage::Document,
             )
             .await?;
@@ -205,7 +167,6 @@ impl MermaidDocumentor {
             while let Some(event) = events.next() {
                 if !matches!(event, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language))) if language.as_ref() == "mermaid") { continue; }
                 count += 1;
-                ensure!(count <= 16, "fragment exceeds sixteen Mermaid diagrams");
                 let mut code = String::new();
                 for event in events.by_ref() {
                     match event {
@@ -213,19 +174,19 @@ impl MermaidDocumentor {
                         Event::Text(text) => code.push_str(&text),
                         _ => anyhow::bail!("unexpected event in Mermaid fence"),
                     }
-                    ensure!(code.len() <= 32 * 1024, "Mermaid diagram exceeds 32 KiB");
                 }
                 let asset = NamedNode::new(grapharch_core::mermaid::id(&code))?;
-                if !assets.contains(&asset) {
-                    ensure!(assets.len() < 256, "Mermaid publication exceeds 256 assets");
-                    // An undrawable diagram stays as its source, with an
-                    // issue, before any drawing is attempted.
-                    if let Some(unsupported) = UnsupportedMermaid::of(&code) {
-                        self.warn(&mut stream, fragment, &asset, &unsupported).await?;
+                match self.drawn(code, &asset, writer, assets).await? {
+                    Ok(Crossings(0)) => {},
+                    Ok(crossings) => {
+                        self.report(&mut stream, fragment, &asset, crossings.issue())
+                            .await?;
+                    },
+                    Err(undrawable) => {
+                        self.report(&mut stream, fragment, &asset, undrawable.issue())
+                            .await?;
                         continue;
-                    }
-                    self.asset(code, &asset, writer).await?;
-                    assets.insert(asset.clone());
+                    },
                 }
                 let reference = identity("mermaid-reference", &[fragment.as_str(), asset.as_str()]);
                 for quad in [
@@ -254,47 +215,70 @@ impl MermaidDocumentor {
     }
 }
 impl MermaidDocumentor {
-    /// Record that a diagram is kept as its source, as a typed warning.
-    async fn warn(
+    /// Draw a diagram once, however many fragments show it.
+    async fn drawn(
+        &self,
+        code: String,
+        asset: &NamedNode,
+        writer: &GraphWriter,
+        assets: &mut Assets,
+    ) -> Result<std::result::Result<Crossings, Undrawable>> {
+        if let Some(crossings) = assets.drawn.get(asset) {
+            return Ok(Ok(*crossings));
+        }
+        if let Some(undrawable) = assets.undrawable.get(asset) {
+            return Ok(Err(undrawable.clone()));
+        }
+        if assets.drawn.len() == MAX_DRAWN {
+            return Ok(Err(Undrawable::TooMany));
+        }
+        let outcome = self.asset(code, asset, writer).await?;
+        match &outcome {
+            Ok(crossings) => {
+                assets.drawn.insert(asset.clone(), *crossings);
+            },
+            Err(undrawable) if assets.undrawable.len() < MAX_DRAWN => {
+                assets.undrawable.insert(asset.clone(), undrawable.clone());
+            },
+            // Tried again where another fragment shows it.
+            Err(_) => {},
+        }
+        Ok(outcome)
+    }
+
+    /// Record `issue` of a diagram at the line of its fence. A page and its
+    /// section share one issue.
+    async fn report(
         &self,
         stream: &mut grapharch_core::writer::ContributionStream,
         fragment: &NamedNode,
         asset: &NamedNode,
-        unsupported: &UnsupportedMermaid,
+        issue: Diagnostic,
     ) -> Result<()> {
-        let id = identity("mermaid-warning", &[
-            fragment.as_str(),
+        let view =
+            RevisionView::new(self.dataset.clone(), self.snapshot.clone());
+        let authored = match view
+            .objects(fragment, "derivedFrom")
+            .await?
+            .next()
+            .await?
+            .map(|row| row["value"].clone())
+        {
+            Some(Term::NamedNode(whole)) => whole,
+            _ => fragment.clone(),
+        };
+        let mut issue = issue.in_fragment(authored.as_str());
+        issue.reference = authored.as_str().into();
+        match MermaidPlace::of(&authored, asset).read(&view).await? {
+            Some(location) => issue.location = Some(location),
+            // Tell the diagrams of one fragment apart.
+            None => issue.message = format!("{} ({asset})", issue.message),
+        }
+        let id = identity("mermaid-issue", &[
+            authored.as_str(),
             asset.as_str(),
         ]);
-        let context = grapharch_core::diagnostic_graph::Context {
-            graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
-            id:        id.clone(),
-            project:   NamedNode::new(&self.project)?,
-            about:     fragment.clone(),
-            revision:  self.snapshot.clone(),
-            processor: identity("mermaid-documentor", &[&self.project]),
-            source:    fragment.as_str().into(),
-        };
-        let diagnostic = grapharch_core::diagnostics::Diagnostic::new(
-            grapharch_core::diagnostics::Severity::Warning,
-            "unsupported-mermaid-diagram",
-            format!(
-                "{unsupported}; the diagram ({asset}) is shown as its source"
-            ),
-            fragment.as_str(),
-        )
-        .in_fragment(fragment.as_str())
-        .suggest(
-            "Draw the diagram as a Mermaid flowchart or state diagram, or \
-             include it as an SVG image",
-        );
-        for quad in
-            grapharch_core::diagnostic_graph::quads(&context, id.as_str(), &[
-                diagnostic,
-            ])?
-            .into_iter()
-            .filter(|quad| quad.predicate != term("issueCount"))
-        {
+        for quad in QualityResult::contributed(&authored, id, &issue)? {
             stream.write(quad).await?;
         }
         Ok(())
@@ -335,7 +319,7 @@ impl Documentor for MermaidDocumentor {
             .await?;
         // bounded: at most 8192 fragment identities and 256 retained assets.
         let mut fragments = BTreeSet::new();
-        let mut assets = BTreeSet::new();
+        let mut assets = Assets::default();
         let mut count = 0;
         while let Some(row) = rows.next().await? {
             count += 1;
@@ -385,7 +369,7 @@ impl Documentor for MermaidDocumentor {
             };
             let source_id = NamedNode::new(source.value())?;
             let present = if processor == &images {
-                assets.contains(&source_id)
+                assets.drawn.contains_key(&source_id)
             } else {
                 fragments.contains(&source_id)
             };

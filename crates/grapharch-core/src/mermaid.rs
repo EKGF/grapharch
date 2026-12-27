@@ -1,7 +1,10 @@
 //! Shared identification of Mermaid fences; layout belongs to the document
 //! stage.
+mod place;
+
+pub use place::MermaidPlace;
 use {
-    anyhow::{Result, ensure},
+    anyhow::Result,
     pulldown_cmark::{CodeBlockKind, Event, LinkType, Tag, TagEnd},
     sha2::{Digest, Sha256},
 };
@@ -33,10 +36,6 @@ pub fn events<'a>(
                     Event::Text(text) => code.push_str(&text),
                     _ => anyhow::bail!("unexpected event in Mermaid fence"),
                 }
-                ensure!(
-                    code.len() <= 32 * 1024,
-                    "Mermaid diagram exceeds 32 KiB"
-                );
             }
             if !drawn(&id(&code)) {
                 output.extend([
