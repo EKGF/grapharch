@@ -159,7 +159,7 @@ impl RepositoryOrigin {
     }
 
     /// What marks an output as made from the sources at `relative`. Versions
-    /// before 0.3.48 also named their projects after it, so it stays as it
+    /// before 0.3.49 also named their projects after it, so it stays as it
     /// was.
     pub fn output_mark(&self, relative: &str) -> NamedNode {
         identity("git-file", &[self.as_str(), relative])
