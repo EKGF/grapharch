@@ -2206,10 +2206,10 @@ ga:ontologyDownloadSource a owl:ObjectProperty ;
 ga:routeAlias a owl:DatatypeProperty ;
     rdfs:label "Published route alias"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Preserves an earlier publication-relative website route by redirecting it to the selected page, fragment's heading or version."@en ;
-    dct:description "Preserves an earlier publication-relative website route by redirecting it to the selected page, fragment's heading or version."@en ;
-    skos:scopeNote "An alias does not change content identity or navigation placement. Static HTML redirects preserve an incoming fragment identifier and query. Conflicting or unsafe routes fail publication. On a ga:ContentRevision the value is a folder of the website, such as /spec/, and on a ga:Target a folder of the specification edition it belongs to, such as specification/, or of the website when it starts with a /. On a ga:BinaryAsset it is the file name of the unchanged image in that folder, such as assets/model.svg. Pages there redirect to the published ones; data files, documents and images are copies, because the programs that read them do not follow a page's redirect."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Page ga:Fragment ga:Target ga:ContentRevision ga:SpecificationEdition ga:BinaryAsset ) ] ;
+    skos:definition "Preserves an earlier publication-relative website route by redirecting it to the selected page, fragment's heading, version or ontology."@en ;
+    dct:description "Preserves an earlier publication-relative website route by redirecting it to the selected page, fragment's heading, version or ontology."@en ;
+    skos:scopeNote "An alias does not change content identity or navigation placement. Static HTML redirects preserve an incoming fragment identifier and query. Conflicting or unsafe routes fail publication. On a ga:ContentRevision the value is a folder of the website, such as /spec/, and on a ga:Target a folder of the specification edition it belongs to, such as specification/, or of the website when it starts with a /. On a ga:BinaryAsset it is the file name of the unchanged image in that folder, such as assets/model.svg. On an owl:Ontology it is a folder that leads to the page about that ontology in the specification, from the website when it starts with a / and otherwise from the specification edition. Pages there redirect to the published ones; data files, documents and images are copies, because the programs that read them do not follow a page's redirect."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Page ga:Fragment ga:Target ga:ContentRevision ga:SpecificationEdition ga:BinaryAsset owl:Ontology ) ] ;
     rdfs:range xsd:string .
 ga:imagePresentation a owl:DatatypeProperty ;
     rdfs:label "Image presentation intent"@en ;

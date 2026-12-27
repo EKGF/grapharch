@@ -265,7 +265,8 @@ async fn a_preview_is_beside_a_version_that_states_its_address() -> Result<()> {
 #[tokio::test]
 async fn a_preview_leaves_a_website_address_to_the_version() -> Result<()> {
     let repository = Repository::publishing(
-        "\"main\" .\n<urn:test:spec:specification> ga:routeAlias \"/finance/\"",
+        "\"main\" .\n<https://example.org/finance/> ga:routeAlias \"/money/\" \
+         .\n<urn:test:spec:specification> ga:routeAlias \"/finance/\"",
     )
     .await?;
     let api = github(Some(format!(
@@ -278,10 +279,13 @@ async fn a_preview_leaves_a_website_address_to_the_version() -> Result<()> {
     assert!(output.status.success(), "{log}");
     let site = repository.site();
     assert!(site.join("spec/finance/pr-3/index.html").is_file());
-    assert!(
-        std::fs::read_to_string(site.join("finance/index.html"))?
-            .contains("spec/finance/main/")
-    );
+    for alias in ["finance", "money"] {
+        assert!(
+            std::fs::read_to_string(site.join(alias).join("index.html"))?
+                .contains("spec/finance/main/"),
+            "{alias}"
+        );
+    }
     Ok(())
 }
 

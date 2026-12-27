@@ -9,8 +9,13 @@ use {
     },
     crate::registry::renderers::Publication,
     anyhow::{Context, Result, bail, ensure},
-    grapharch_core::{specs::EditionRoute, view::RevisionView},
+    grapharch_core::{
+        namespace::{RDF_TYPE, term},
+        specs::EditionRoute,
+        view::RevisionView,
+    },
     grapharch_render_engine::files::validate_artifact_path,
+    grapharch_renderers_specification::EditionOutline,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -20,6 +25,9 @@ use {
 
 /// Most aliases of one target or revision.
 const MAX_ALIASES: usize = 64;
+/// Most ontologies with aliases in one edition.
+const MAX_PAGES: usize = 1024;
+const OWL_ONTOLOGY: &str = "http://www.w3.org/2002/07/owl#Ontology";
 /// The files that programs, and pages of other websites, read: data,
 /// documents and images.
 const COPIED: [&str; 24] = [
@@ -97,6 +105,73 @@ impl RouteAlias {
     }
 }
 
+/// The page of an edition that documents an ontology with aliases.
+pub(in crate::app::quick_build) struct AliasedPage {
+    title:   String,
+    /// Beneath the edition's folder, or empty for the edition itself.
+    folder:  String,
+    // bounded: MAX_ALIASES.
+    aliases: Vec<RouteAlias>,
+}
+
+impl AliasedPage {
+    /// The ontologies in `view` that state a `ga:routeAlias`, with their
+    /// pages in the edition that `outline` describes.
+    pub(super) async fn read(
+        view: &RevisionView,
+        outline: &EditionOutline,
+    ) -> Result<Vec<Self>> {
+        // Targets, versions, images and authored pages have the property too.
+        // A subject without any type is most likely a misspelt ontology.
+        let mut rows = view
+            .dataset()
+            .select(format!(
+                "SELECT DISTINCT ?subject WHERE {{ {} OPTIONAL {{ {} }} \
+                 FILTER(!BOUND(?type) || ?type = <{OWL_ONTOLOGY}>) }} ORDER \
+                 BY ?subject",
+                view.pattern(
+                    &format!("?subject {} ?alias", term("routeAlias")),
+                    0
+                ),
+                view.pattern(&format!("?subject <{RDF_TYPE}> ?type"), 1),
+            ))
+            .await?;
+        let mut pages = Vec::new(); // bounded: MAX_PAGES.
+        while let Some(row) = rows.next().await? {
+            let Term::NamedNode(ontology) = &row["subject"] else {
+                bail!("a resource with ga:routeAlias must have an IRI")
+            };
+            let page = outline
+                .pages
+                .iter()
+                .find(|page| page.ontology.as_ref() == Some(ontology));
+            let (title, folder) = match page {
+                Some(page) => (&page.title, page.folder.clone()),
+                None if outline.ontology.as_ref() == Some(ontology) => {
+                    (&outline.title, String::new())
+                },
+                None => {
+                    bail!(
+                        "{ontology} states ga:routeAlias, but {:?} has no \
+                         page of its own for an ontology with this IRI",
+                        outline.title
+                    )
+                },
+            };
+            ensure!(
+                pages.len() < MAX_PAGES,
+                "more than {MAX_PAGES} ontologies state ga:routeAlias"
+            );
+            pages.push(Self {
+                title: title.clone(),
+                folder,
+                aliases: RouteAlias::read(view, ontology).await?,
+            });
+        }
+        Ok(pages)
+    }
+}
+
 impl PlacedBuild {
     fn version_aliases(&self) -> &[RouteAlias] {
         self.build
@@ -105,40 +180,40 @@ impl PlacedBuild {
             .map_or(&[][..], |version| &version.aliases)
     }
 
-    /// The aliases that this build gives `target`. A website address is one
-    /// of a declared version: a preview has the same targets and would claim
-    /// it too.
-    fn target_aliases<'a>(
+    /// Those of `aliases` that this build gives. A website address is one of
+    /// a declared version: a preview has the same targets and ontologies and
+    /// would claim it too.
+    fn given<'a>(
         &self,
-        target: &'a PlacedTarget,
+        aliases: &'a [RouteAlias],
     ) -> impl Iterator<Item = &'a RouteAlias> + use<'a> {
         let preview = self
             .build
             .version
             .as_ref()
             .is_some_and(ContentRevision::is_preview);
-        target
-            .target
-            .aliases
+        aliases
             .iter()
             .filter(move |alias| !preview || alias.website().is_none())
     }
 
     /// The further website folders of `target`, before anything is rendered:
-    /// its own aliases and, for the edition, those of the version.
-    // bounded: twice MAX_ALIASES.
+    /// its own aliases and, for the edition, those of the version and of its
+    /// pages.
+    // bounded: MAX_ALIASES for the target, the version and each page.
     pub(super) fn alias_folders(&self, target: &PlacedTarget) -> Vec<String> {
         // Rendering reports aliases without an edition.
         let Some(edition) = self.edition() else {
             return Vec::new()
         };
-        let versions = if edition.target.iri == target.target.iri {
-            self.version_aliases()
+        let (versions, pages) = if edition.target.iri == target.target.iri {
+            (self.version_aliases(), &self.pages[..])
         } else {
-            &[]
+            (&[][..], &[][..])
         };
-        self.target_aliases(target)
+        self.given(&target.target.aliases)
             .chain(versions)
+            .chain(pages.iter().flat_map(|page| self.given(&page.aliases)))
             .map(|alias| alias.folder(&edition.route))
             .collect()
     }
@@ -168,6 +243,7 @@ impl EditionAliases {
     ) -> Result<()> {
         let versions = placed.version_aliases();
         if versions.is_empty() &&
+            placed.pages.is_empty() &&
             placed
                 .targets
                 .iter()
@@ -195,7 +271,7 @@ impl EditionAliases {
             }
         }
         for (target, files) in placed.targets.iter().zip(targets) {
-            for alias in placed.target_aliases(target) {
+            for alias in placed.given(&target.target.aliases) {
                 let folder = alias.folder(&edition.route);
                 for file in files {
                     let address = format!("{folder}{}", file.path);
@@ -205,6 +281,34 @@ impl EditionAliases {
                         beneath
                             .entry(format!("{folder}{}", file.path))
                             .or_insert(&file.file);
+                    }
+                }
+            }
+        }
+        for page in &placed.pages {
+            let own: Vec<(String, &str)> = targets
+                .iter()
+                .flatten()
+                .filter_map(|file| {
+                    let path = file
+                        .file
+                        .strip_prefix(edition.route.as_str())?
+                        .strip_prefix(&page.folder)?;
+                    Some((path.to_owned(), file.file.as_str()))
+                })
+                .collect(); // bounded: the targets' artifact budgets.
+            for alias in placed.given(&page.aliases) {
+                let folder = alias.folder(&edition.route);
+                for (path, file) in &own {
+                    if self.insert(
+                        format!("{folder}{path}"),
+                        file,
+                        &page.title,
+                    )? && let RouteAlias::Edition(folder) = alias
+                    {
+                        beneath
+                            .entry(format!("{folder}{path}"))
+                            .or_insert(file);
                     }
                 }
             }
