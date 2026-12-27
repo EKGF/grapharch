@@ -3,7 +3,7 @@ mod validity;
 pub use validity::ClassCheck;
 use {
     super::dataset::{Dataset, Rows},
-    crate::namespace::{RDF_TYPE, term},
+    crate::namespace::{AT_LOCATION, RDF_TYPE, is_made_up, term},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, NamedNodeRef, Term},
 };
@@ -158,6 +158,22 @@ impl RevisionView {
             "{subject} conflicting {predicate}"
         );
         Ok(value)
+    }
+
+    /// What to call `source` in a message: where it is, when its own name
+    /// does not say so.
+    pub async fn location_of(&self, source: &str) -> Result<String> {
+        if is_made_up(source) &&
+            let Some(Term::NamedNode(location)) = self
+                .optional_by(
+                    &NamedNode::new(source)?,
+                    &NamedNode::new_unchecked(AT_LOCATION),
+                )
+                .await?
+        {
+            return Ok(location.into_string());
+        }
+        Ok(source.to_owned())
     }
 
     /// Read a required IRI reference.

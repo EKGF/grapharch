@@ -170,7 +170,7 @@ impl PinnedGitBlob {
         processor: &str,
         retain: bool,
     ) -> Result<Arc<dyn Collector>> {
-        self.rdf_file(processor, retain, false)
+        self.rdf_file(processor, retain, RdfPart::Exact)
     }
 
     /// Collect the RDF blob as data that a project names: its statements
@@ -179,19 +179,19 @@ impl PinnedGitBlob {
         &self,
         processor: &str,
     ) -> Result<Arc<dyn Collector>> {
-        self.rdf_file(processor, false, true)
+        self.rdf_file(processor, false, RdfPart::Data)
     }
 
     fn rdf_file(
         &self,
         processor: &str,
         retain: bool,
-        data: bool,
+        part: RdfPart,
     ) -> Result<Arc<dyn Collector>> {
         NamedNode::new(processor)?;
         Ok(Arc::new(GitRdfFile {
             retain,
-            data,
+            part,
             project: self.revision.project.clone(),
             processor: processor.into(),
             source: self.source.clone(),

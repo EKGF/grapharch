@@ -1,6 +1,7 @@
 //! A registry-selected family is collected once and published from one pinned
 //! KG.
 use {
+    crate::app::quick_build::CollectedData,
     anyhow::{Context, Result, ensure},
     futures::{StreamExt, TryStreamExt},
     grapharch_class_diagram::ClassDiagrams,
@@ -288,7 +289,7 @@ async fn collect_from_optional(
             FamilySource::Directory(path) => {
                 let root = async_fs_io::canonicalize(path).await?;
                 let inputs =
-                    file_collectors(&root, definitions.file(), project).await?;
+                    file_collectors(&root, &definitions, project).await?;
                 site = Some(site::SiteSource::Directory(root));
                 inputs
             },
@@ -302,7 +303,7 @@ async fn collect_from_optional(
                     format!("{} is not in a Git repository", path.display())
                 })?;
                 let mut inputs =
-                    file_collectors(&root, definitions.file(), project).await?;
+                    file_collectors(&root, &definitions, project).await?;
                 inputs.push(scan.provenance);
                 site = Some(site::SiteSource::Directory(root));
                 inputs
@@ -401,13 +402,13 @@ async fn collect_from_optional(
 
 async fn file_collectors(
     root: &Path,
-    definitions: Option<&Path>,
+    definitions: &definitions::FamilyDefinitions,
     project: &str,
 ) -> Result<Vec<Arc<dyn Collector>>> {
     let names = SourceRoot::enclosing(root).await?;
     let mut inputs: Vec<Arc<dyn Collector>> = Vec::new();
     for path in discover(root).await? {
-        if definitions.is_some_and(|definitions| path == definitions) {
+        if definitions.file() == Some(path.as_path()) {
             continue;
         }
         let relative = path
@@ -415,9 +416,11 @@ async fn file_collectors(
             .to_str()
             .ok_or_else(|| anyhow::anyhow!("family path must be UTF-8"))?;
         let processor = identity("family-source", &[project, relative]);
+        let defines = definitions.discovered() == Some(Path::new(relative));
+        let file = RdfFile::new(project, processor.as_str(), names.file(path))?;
         inputs.push(Arc::new(
-            RdfFile::new(project, processor.as_str(), names.file(path))?
-                .as_content(),
+            // The definitions must be right; the ontologies are data.
+            if defines { file } else { file.as_content() },
         ));
     }
     Ok(inputs)
@@ -454,10 +457,11 @@ async fn build(
     let target = targets.primary().as_str();
     let started = std::time::Instant::now();
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
+    let defining = definitions.processor(project);
     if let Some(definitions) = definitions.file() {
         work.push(Arc::new(RdfFile::new(
             project,
-            "urn:grapharch:family-definitions",
+            defining.as_str(),
             SourceFile::in_repository(definitions).await?,
         )?));
     }
@@ -473,6 +477,15 @@ async fn build(
     managed.persist_inventory(writer, true).await?;
     managed.retire(writer, false).await?;
     collect_all(work, writer, concurrency).await?;
+    let project_id = NamedNode::new(project)?;
+    CollectedData::of(
+        dataset,
+        &project_id,
+        sources.iter().cloned().chain([defining.clone()]).collect(),
+        Some(defining),
+    )
+    .leave_out_unusable(writer)
+    .await?;
     // bounded: the one repository of the family.
     let checkouts = site
         .and_then(site::SiteSource::git)

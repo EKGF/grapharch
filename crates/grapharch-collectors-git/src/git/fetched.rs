@@ -3,6 +3,7 @@
 use {
     super::{
         GitRdfFile,
+        RdfPart,
         RepositoryOrigin,
         RepositoryScan,
         Revision,
@@ -272,7 +273,13 @@ impl Fetched {
     }
 
     /// The collectors and provenance of the revision, owned by `project`.
-    pub(super) fn scan(&self, project: &str) -> Result<RepositoryScan> {
+    /// Its RDF files are data, except the one at `definitions`, which defines
+    /// the project.
+    pub(super) fn scan(
+        &self,
+        project: &str,
+        definitions: Option<&Path>,
+    ) -> Result<RepositoryScan> {
         let repo = self.repository.to_thread_local();
         let commit = repo.find_commit(self.commit)?;
         let mut revision = Revision::read(
@@ -297,7 +304,11 @@ impl Fetched {
                 blob:       *blob,
                 revision:   revision.clone(),
                 retain:     false,
-                data:       false,
+                part:       if definitions == Some(Path::new(relative)) {
+                    RdfPart::Definitions
+                } else {
+                    RdfPart::Data
+                },
             }));
         }
         tracing::info!(commit=%revision.commit, files=files.len(), cache_reused=self.reused, "Git repository pinned");

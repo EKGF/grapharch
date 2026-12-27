@@ -11,7 +11,7 @@ use {
         SourceRole,
         dataset::{CONTROL, Dataset, stated_graph},
         diagnostic_graph::Observer,
-        namespace::term,
+        namespace::{AT_LOCATION, is_made_up, term},
         writer::ContributionStream,
     },
     oxrdf::{Literal, NamedNode, NamedOrBlankNode, Quad, Term},
@@ -85,6 +85,8 @@ impl Collector for RestatedContribution {
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let mut rows = self.dataset.select(self.query()).await?;
         let mut revision = None;
+        // Where the source is, when its identity does not say so.
+        let mut file = None;
         while let Some(row) = rows.next().await? {
             let (Term::Literal(graph), Term::Literal(stated)) =
                 (&row["graph"], &row["revision"])
@@ -109,6 +111,16 @@ impl Collector for RestatedContribution {
                 row["object"].clone(),
                 stated_graph(graph)?,
             );
+            if quad.predicate.as_str() == AT_LOCATION &&
+                let (
+                    NamedOrBlankNode::NamedNode(subject),
+                    Term::NamedNode(location),
+                ) = (&quad.subject, &quad.object) &&
+                subject.as_str() == self.source &&
+                is_made_up(&self.source)
+            {
+                file = Some(location.as_str().to_owned());
+            }
             if !self.unusable.contains(&quad) {
                 output.write(quad).await?;
             }
@@ -125,6 +137,7 @@ impl Collector for RestatedContribution {
                     processor: self.processor.as_str(),
                     source:    &self.source,
                 },
+                file.as_deref().unwrap_or(&self.source),
                 output,
             )
             .await?;

@@ -33,12 +33,19 @@ const GENERATED: [&str; 3] = ["BinaryAsset", "TextAsset", "FletcherDiagram"];
 /// The contribution of one source: its processor and the source's name.
 type Contribution = (NamedNode, String);
 
-/// The data of one website: what these processors collected.
+/// Which contributions are the project's own definitions.
+enum Own<'a> {
+    /// Those of the files that this inventory says are.
+    Files(&'a Inventory),
+    /// Those of this processor, if any.
+    Processor(Option<NamedNode>),
+}
+
+/// The data of one publication: what these processors collected.
 pub(crate) struct CollectedData<'a> {
     dataset:    &'a Dataset,
     project:    &'a NamedNode,
-    /// Says which files are the project's own definitions.
-    inventory:  Option<&'a Inventory>,
+    own:        Own<'a>,
     // bounded: the discovery source budget and the configured collectors.
     processors: BTreeSet<NamedNode>,
 }
@@ -67,22 +74,24 @@ impl<'a> CollectedData<'a> {
         Ok(Self {
             dataset,
             project,
-            inventory: Some(inventory),
+            own: Own::Files(inventory),
             processors,
         })
     }
 
-    /// What `processor` alone collected, none of it definitions.
+    /// What `processors` collected, of which `definitions` collected the
+    /// project's own definitions.
     pub(crate) fn of(
         dataset: &'a Dataset,
         project: &'a NamedNode,
-        processor: NamedNode,
+        processors: BTreeSet<NamedNode>,
+        definitions: Option<NamedNode>,
     ) -> Self {
         Self {
             dataset,
             project,
-            inventory: None,
-            processors: BTreeSet::from([processor]),
+            own: Own::Processor(definitions),
+            processors,
         }
     }
 
@@ -155,11 +164,11 @@ impl<'a> CollectedData<'a> {
             .snapshot_document_input_for(self.project.as_str())
             .await?;
         let view = RevisionView::new(self.dataset.clone(), snapshot);
-        let own = match self.inventory {
-            Some(inventory) => {
+        let files = match self.own {
+            Own::Files(inventory) => {
                 Some(OwnDefinitions::read(&view, inventory).await?)
             },
-            None => None,
+            Own::Processor(_) => None,
         };
         let mut found: BTreeMap<Contribution, UnusableResources> =
             BTreeMap::new(); // bounded: as `processors`.
@@ -194,12 +203,19 @@ impl<'a> CollectedData<'a> {
                     else {
                         continue;
                     };
-                    if let Some(own) =
-                        own.as_ref().filter(|own| own.contains(source))
-                    {
+                    let defined_in = match (&self.own, &files) {
+                        (_, Some(own)) if own.contains(source) => {
+                            Some(own.relative(source))
+                        },
+                        (Own::Processor(Some(own)), _) if own == processor => {
+                            Some(view.location_of(source).await?)
+                        },
+                        _ => None,
+                    };
+                    if let Some(file) = defined_in {
                         bail!(
-                            "{} describes an unusable ga:{class}: {refused:#}",
-                            own.relative(source)
+                            "{file} describes an unusable ga:{class}: \
+                             {refused:#}"
                         );
                     }
                     found

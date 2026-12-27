@@ -96,6 +96,7 @@ impl UnusableResources {
     pub(crate) async fn report(
         &self,
         observer: &Observer<'_>,
+        file: &str,
         stream: &mut ContributionStream,
     ) -> Result<()> {
         for ((subject, class), left_out) in &self.0 {
@@ -112,7 +113,7 @@ impl UnusableResources {
                         ),
                         subject.as_str(),
                     )
-                    .at(SourceLocation::file(observer.source))
+                    .at(SourceLocation::file(file))
                     .suggest(
                         "Correct or complete the resource, or give it a class \
                          of your own that is no subclass of a GraphArch class",

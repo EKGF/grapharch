@@ -252,7 +252,13 @@ impl RevisionView {
                     Some(Term::Literal(origin)) => origin.value().to_owned(),
                     _ => "the project definitions".to_owned(),
                 };
-                vocabulary.require(term.as_str(), role, &source)?;
+                if vocabulary.lacks(term.as_str()) {
+                    bail!(UnknownTerm::new(
+                        term.as_str(),
+                        role,
+                        &self.location_of(&source).await?
+                    ))
+                }
             }
         }
         Ok(())

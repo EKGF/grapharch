@@ -224,7 +224,7 @@ pub async fn remote_repository(
             cache.path(),
             true,
         )
-        .and_then(|fetched| fetched.scan(&project));
+        .and_then(|fetched| fetched.scan(&project, None));
         cache.finish(filesystem, result)
     })
     .await
@@ -266,7 +266,7 @@ pub async fn remote_publication(
     async_fs_io::with_blocking_fs(move |filesystem| {
         let result = discovered.and_then(|(hints, targets)| {
             Ok(DiscoveredRepository {
-                scan: fetched.scan(&hints.project)?,
+                scan: fetched.scan(&hints.project, Some(&hints.definitions))?,
                 project: hints.project,
                 definitions: hints.definitions,
                 targets,
@@ -369,6 +369,19 @@ fn observed_repository_url(
         .map_err(|_| anyhow::anyhow!("invalid observed repository URL"))
 }
 
+/// What an RDF file of a repository is to the publication.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RdfPart {
+    /// Data: a GraphArch term in it that counts nowhere is reported, and the
+    /// statements that use it are left out.
+    Data,
+    /// The project's own definitions, which must be right.
+    Definitions,
+    /// A source of an exact revision, whose statements are all kept for the
+    /// check of what that revision may state.
+    Exact,
+}
+
 struct GitRdfFile {
     pub project:    String,
     pub processor:  String,
@@ -380,9 +393,7 @@ struct GitRdfFile {
     pub revision:   Revision,
     /// Retain the exact source text for an RDF renderer target.
     pub retain:     bool,
-    /// Whether it is data that a project names, not a part of the
-    /// publication itself.
-    pub data:       bool,
+    pub part:       RdfPart,
 }
 #[async_trait]
 impl Collector for GitRdfFile {
@@ -392,6 +403,13 @@ impl Collector for GitRdfFile {
             processor: &self.processor,
             source:    &self.source,
         })
+    }
+
+    fn role(&self) -> SourceRole {
+        match self.part {
+            RdfPart::Definitions => SourceRole::Definition,
+            RdfPart::Data | RdfPart::Exact => SourceRole::Content,
+        }
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
@@ -469,9 +487,12 @@ impl Collector for GitRdfFile {
                 source:    &self.source,
             },
             SourceRole::Content,
-        );
+        )
+        .in_file(&self.base);
         while let Some(quad) = parser.next_quad().await? {
-            if self.data && !terms.accepts(stream, &quad).await? {
+            if self.part == RdfPart::Data &&
+                !terms.accepts(stream, &quad).await?
+            {
                 continue;
             }
             let quad = blanks.normalize(quad);
