@@ -44,8 +44,13 @@ fn run(program: &str, folder: &Path, arguments: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// The files that a build of `fixture` in `folder` writes, by path.
-fn built(fixture: &str, folder: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+/// The files that a build of `fixture` in `folder` publishes, by path. The
+/// request of a build, which is hidden, has the random name of its job.
+fn built(
+    fixture: &str,
+    folder: &Path,
+    uncommitted: Option<&str>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
     let source = folder.join("source");
     let fixtures =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/chapters");
@@ -69,6 +74,9 @@ fn built(fixture: &str, folder: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     ] {
         run("git", &source, arguments)?;
     }
+    if let Some(text) = uncommitted {
+        std::fs::write(source.join("README.md"), text)?;
+    }
     run(env!("CARGO_BIN_EXE_grapharch"), &source, &[
         "build",
         "--offline",
@@ -83,7 +91,10 @@ fn built(fixture: &str, folder: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
             let path = entry?.path();
             if path.is_dir() {
                 folders.push(path);
-            } else {
+            } else if !path
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with('.'))
+            {
                 files.insert(
                     path.strip_prefix(&output)?.display().to_string(),
                     std::fs::read(&path)?,
@@ -94,30 +105,13 @@ fn built(fixture: &str, folder: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     Ok(files)
 }
 
-/// The content of the file at `path` without the random names of publishing
-/// jobs. Those names take part in the order of the graph's statements.
-fn without_jobs(path: &str, bytes: &[u8]) -> String {
-    let uuid = regex::Regex::new(
-        "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}",
-    )
-    .expect("the pattern is valid");
-    let text = String::from_utf8_lossy(bytes);
-    let text = uuid.replace_all(&text, "JOB");
-    if !path.ends_with(".nq") {
-        return text.into_owned();
-    }
-    let mut lines: Vec<&str> = text.lines().collect();
-    lines.sort_unstable();
-    lines.join("\n")
-}
-
 #[test]
 fn two_builds_publish_the_same_files() -> Result<()> {
     for fixture in ["specs-single", "specs-versions"] {
         let root = tempfile::tempdir()?;
-        let first = built(fixture, &root.path().join("a"))?;
+        let first = built(fixture, &root.path().join("a"), None)?;
         std::thread::sleep(Duration::from_millis(1100));
-        let second = built(fixture, &root.path().join("a-longer-name"))?;
+        let second = built(fixture, &root.path().join("a-longer-name"), None)?;
         assert_eq!(
             first.keys().collect::<Vec<_>>(),
             second.keys().collect::<Vec<_>>()
@@ -129,14 +123,36 @@ fn two_builds_publish_the_same_files() -> Result<()> {
         );
         let different: Vec<&String> = first
             .iter()
-            .filter(|(path, bytes)| {
-                second[*path] != **bytes &&
-                    without_jobs(path, bytes) !=
-                        without_jobs(path, &second[*path])
-            })
+            .filter(|(path, bytes)| second[*path] != **bytes)
             .map(|(path, _)| path)
             .collect();
         assert!(different.is_empty(), "{fixture}: {different:?}");
     }
+    Ok(())
+}
+
+/// The name of the publishing job in a manifest.
+fn job(files: &BTreeMap<String, Vec<u8>>) -> Result<String> {
+    let manifest = String::from_utf8_lossy(&files["site/manifest.yaml"]);
+    manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("job: "))
+        .map(str::to_owned)
+        .ok_or_else(|| anyhow::anyhow!("no job: {manifest}"))
+}
+
+#[test]
+fn a_change_that_is_not_committed_gives_the_job_another_name() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let mut names = Vec::new(); // bounded: three builds.
+    for (folder, text) in [("a", "# One"), ("b", "# One"), ("c", "# Two")] {
+        names.push(job(&built(
+            "specs-single",
+            &root.path().join(folder),
+            Some(text),
+        )?)?);
+    }
+    assert_eq!(names[0], names[1]);
+    assert_ne!(names[0], names[2]);
     Ok(())
 }

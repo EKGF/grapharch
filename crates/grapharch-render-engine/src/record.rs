@@ -12,15 +12,23 @@ use {
 };
 
 const GRAPH: &str = "urn:grapharch:publications";
+const IDENTIFIER: &str = "http://purl.org/dc/terms/identifier";
 
+/// Record that `job` begins. Its name is random, so that jobs never write
+/// into each other's records; an exported graph names it `published`.
 pub async fn begin(
     plan: &JobSubject,
     job: &str,
+    published: &str,
     policy: grapharch_core::build_policy::BuildPolicy,
 ) -> Result<()> {
     let id = NamedNode::new(format!("urn:grapharch:publication:{job}"))?;
     // bounded: fixed publication provenance, without copying source assertions.
-    let fields: [(NamedNode, Term); 10] = [
+    let fields: [(NamedNode, Term); 11] = [
+        (
+            NamedNode::new_unchecked(IDENTIFIER),
+            Literal::new_simple_literal(published).into(),
+        ),
         (
             NamedNode::new_unchecked(RDF_TYPE),
             term("PublicationJob").into(),
@@ -151,11 +159,10 @@ async fn finish(
     };
     let mut quads = super::diagnostic_graph::quads(plan, job, &diagnostics)?;
     if let Ok(PublishOutcome::Published(publication)) = result {
-        for book in &publication.manifest.books {
-            let operation =
-                grapharch_core::dataset::identity("book-publication", &[
-                    job, &book.plan,
-                ]);
+        for (index, book) in publication.manifest.books.iter().enumerate() {
+            let operation = NamedNode::new(format!(
+                "urn:grapharch:book-publication:{job}:{index}"
+            ))?;
             let fields: [(NamedNode, Term); 9] = [
                 (
                     NamedNode::new_unchecked(RDF_TYPE),
@@ -197,9 +204,7 @@ async fn finish(
                 (term("reused"), Literal::from(book.reused).into()),
                 (term("project"), plan.project.clone().into()),
                 (
-                    NamedNode::new_unchecked(
-                        "http://purl.org/dc/terms/identifier",
-                    ),
+                    NamedNode::new_unchecked(IDENTIFIER),
                     Literal::new_simple_literal(&book.digest).into(),
                 ),
             ];
@@ -211,15 +216,18 @@ async fn finish(
                     NamedNode::new_unchecked(GRAPH),
                 ));
             }
-            for (route, digest) in [
-                (Some(book.html.as_str()), None),
-                (book.pdf.as_deref(), book.pdf_digest.as_deref()),
+            for (kind, route, digest) in [
+                ("html", Some(book.html.as_str()), None),
+                (
+                    "pdf",
+                    book.pdf.as_deref(),
+                    book.pdf_digest.as_deref(),
+                ),
             ] {
                 if let Some(route) = route {
-                    let artifact =
-                        grapharch_core::dataset::identity("book-artifact", &[
-                            job, &book.plan, route,
-                        ]);
+                    let artifact = NamedNode::new(format!(
+                        "urn:grapharch:book-artifact:{job}:{index}:{kind}"
+                    ))?;
                     let artifact_facts: [(NamedNode, NamedNode, Term); 3] = [
                         (
                             operation.clone(),
@@ -256,9 +264,7 @@ async fn finish(
                     if let Some(digest) = digest {
                         quads.push(Quad::new(
                             artifact,
-                            NamedNode::new_unchecked(
-                                "http://purl.org/dc/terms/identifier",
-                            ),
+                            NamedNode::new_unchecked(IDENTIFIER),
                             Literal::new_simple_literal(format!(
                                 "sha256:{digest}"
                             )),

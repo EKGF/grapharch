@@ -317,7 +317,7 @@ async fn publication_jobs_are_recorded_in_the_shared_graph_without_changing_sour
     let PublishOutcome::Published(publication) = outcome else {
         anyhow::bail!("unexpected superseded output")
     };
-    let mut rows = dataset.select(format!("SELECT ?status WHERE {{ GRAPH <urn:grapharch:publications> {{ <urn:grapharch:publication:{}> <https://ekgf.org/ontology/grapharch#status> ?status }} }}", publication.manifest.job)).await?;
+    let mut rows = dataset.select(format!("SELECT ?status WHERE {{ GRAPH <urn:grapharch:publications> {{ ?job <http://purl.org/dc/terms/identifier> \"{}\" ; <https://ekgf.org/ontology/grapharch#status> ?status }} }}", publication.manifest.job)).await?;
     let row = rows
         .next()
         .await?

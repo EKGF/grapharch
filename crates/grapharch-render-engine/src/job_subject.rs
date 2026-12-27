@@ -30,6 +30,27 @@ impl JobSubject {
         }
     }
 
+    /// The name under which a job of this plan is published. It depends on
+    /// the versions of the sources, the plan and target, GraphArch, and the
+    /// `options` of the build, so a build of other content has another one.
+    pub fn published_name(&self, options: &[&str]) -> String {
+        let mut parts = vec![
+            self.project.as_str(),
+            self.target.as_str(),
+            self.revision.as_str(),
+            self.handle.id.as_str(),
+            self.handle.snapshot.as_str(),
+            super::generator_build::BUILD_LABEL,
+        ]; // bounded: these and the few build options.
+        parts.extend(options);
+        let name = grapharch_core::dataset::identity("publication", &parts);
+        name.as_str()
+            .rsplit(':')
+            .next()
+            .unwrap_or_default()
+            .to_owned()
+    }
+
     /// Where the published file `route` is, relative to the output of the
     /// build.
     pub(crate) fn located(&self, route: &str) -> String {

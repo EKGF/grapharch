@@ -1206,7 +1206,7 @@ async fn bookshelf_books_are_pinned_and_publish_with_child_workers_after_source_
         "book boundaries are recorded in the resolved KG plan"
     );
     assert_eq!(p.manifest.books.len(), 2);
-    let mut operations=restored.select(format!("PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?book WHERE {{ GRAPH <urn:grapharch:publications> {{ ?book a ga:BookPublication ; <http://purl.org/dc/terms/isPartOf> <urn:grapharch:publication:{}> ; ga:inputRevision <{}> }} }}",p.manifest.job,p.manifest.input_revision)).await?;
+    let mut operations=restored.select(format!("PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?book WHERE {{ GRAPH <urn:grapharch:publications> {{ ?book a ga:BookPublication ; <http://purl.org/dc/terms/isPartOf> ?job ; ga:inputRevision <{1}> . ?job <http://purl.org/dc/terms/identifier> \"{0}\" }} }}",p.manifest.job,p.manifest.input_revision)).await?;
     let mut recorded = 0;
     while operations.next().await?.is_some() {
         recorded += 1;

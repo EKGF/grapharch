@@ -15,8 +15,6 @@ pub struct Nested<'a> {
 impl<'a> Nested<'a> {
     pub fn new(paths: &'a [String]) -> Self { Self { paths } }
 
-    pub fn paths(&self) -> &'a [String] { self.paths }
-
     /// Whether the container has no generation yet and `destination` holds
     /// only contained outputs published before it.
     pub fn shell(
@@ -48,9 +46,31 @@ impl<'a> Nested<'a> {
         Ok(true)
     }
 
+    /// Check that the container rendered no file at a destination in `to`
+    /// that a contained output in `from` moves to.
+    pub fn check(
+        &self,
+        filesystem: &async_fs_io::BlockingFs,
+        from: &Path,
+        to: &Path,
+    ) -> Result<()> {
+        for path in self.paths {
+            for (source, target) in Self::entries(from, to, path) {
+                ensure!(
+                    !filesystem.try_exists(&source)? ||
+                        !filesystem.try_exists(&target)?,
+                    "the container output collides with contained target \
+                     destination {path} at {}",
+                    target.display()
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// Move every contained output, with its publication lock records, from
-    /// the `from` generation into `to`. A file the container rendered at a
-    /// contained destination is a collision.
+    /// the `from` generation into `to`. What is already in `to`
+    /// stays: an interrupted build moved it, or a later one published it.
     pub fn carry(
         &self,
         filesystem: &async_fs_io::BlockingFs,
@@ -59,15 +79,11 @@ impl<'a> Nested<'a> {
     ) -> Result<()> {
         for path in self.paths {
             for (source, target) in Self::entries(from, to, path) {
-                if !filesystem.try_exists(&source)? {
+                if !filesystem.try_exists(&source)? ||
+                    filesystem.try_exists(&target)?
+                {
                     continue;
                 }
-                ensure!(
-                    !filesystem.try_exists(&target)?,
-                    "the container output collides with contained target \
-                     destination {path} at {}",
-                    target.display()
-                );
                 if let Some(parent) = target.parent() {
                     filesystem.ensure_dir(parent)?;
                 }

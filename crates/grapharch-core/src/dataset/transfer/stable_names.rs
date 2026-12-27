@@ -3,8 +3,12 @@
 //! In a store every attempt to contribute has a random name, so that two
 //! attempts never write into each other's graphs. An export is published,
 //! and the same content must give the same file. There an attempt is named
-//! after the version that it is the data of, and its graphs after it.
+//! after the version that it is the data of, and its graphs after it. The
+//! records of a publishing job get the name under which it is published.
+mod jobs;
+
 use {
+    self::jobs::JobNames,
     super::super::{CONTROL, backend::BackendStore, identity},
     crate::namespace::term,
     oxrdf::{GraphName, Literal, NamedNode, NamedOrBlankNode, Quad, Term},
@@ -19,15 +23,16 @@ const PENDING: &str = "pending:";
 
 /// The published names of the randomly named resources of one store.
 #[derive(Default)]
-pub(super) struct StableNames(
+pub(super) struct StableNames {
     // bounded: the attempts of one build and their graphs, some for each
     // source file.
-    BTreeMap<NamedNode, NamedNode>,
-);
+    contributions: BTreeMap<NamedNode, NamedNode>,
+    jobs:          JobNames,
+}
 
 impl StableNames {
     pub(super) fn of(store: &BackendStore) -> io::Result<Self> {
-        let mut names = Self::default();
+        let mut names = Self { jobs: JobNames::of(store)?, ..Self::default() };
         let mut published = BTreeSet::new(); // bounded: as `names`.
         for quad in Self::stated(store, "data") {
             if let Term::NamedNode(attempt) = quad?.object {
@@ -41,11 +46,12 @@ impl StableNames {
             } else {
                 names.unpublished(store, &attempt, &version)?
             };
-            names.0.insert(attempt, name);
+            names.contributions.insert(attempt, name);
         }
         for quad in Self::stated(store, "attempt") {
             let (graph, attempt) = Self::link(quad?)?;
-            let Some(attempt) = names.0.get(&attempt).cloned() else {
+            let Some(attempt) = names.contributions.get(&attempt).cloned()
+            else {
                 continue;
             };
             let mut originals = store.quads_for_pattern(
@@ -59,7 +65,7 @@ impl StableNames {
             {
                 let name =
                     identity("graph", &[attempt.as_str(), original.value()]);
-                names.0.insert(graph, name);
+                names.contributions.insert(graph, name);
             }
         }
         Ok(names)
@@ -92,7 +98,7 @@ impl StableNames {
             let parts: Vec<&str> =
                 described.iter().map(String::as_str).collect(); // bounded: as above.
             let name = identity("unread-version", &parts);
-            self.0.insert(version.clone(), name.clone());
+            self.contributions.insert(version.clone(), name.clone());
             name
         } else {
             version.clone()
@@ -113,6 +119,11 @@ impl StableNames {
             {
                 *literal = Literal::new_simple_literal("pending");
             },
+            Term::Literal(literal) if quad.predicate == term("revision") => {
+                if let Some(name) = self.jobs.name(literal.value()) {
+                    *literal = Literal::new_simple_literal(name);
+                }
+            },
             _ => {},
         }
         if let GraphName::NamedNode(graph) = &mut quad.graph_name {
@@ -122,8 +133,10 @@ impl StableNames {
     }
 
     fn replace(&self, node: &mut NamedNode) {
-        if let Some(name) = self.0.get(node) {
+        if let Some(name) = self.contributions.get(node) {
             node.clone_from(name);
+        } else if let Some(name) = self.jobs.rename(node) {
+            *node = name;
         }
     }
 

@@ -5,6 +5,7 @@
 use {
     super::{
         earlier_output::EarlierOutput,
+        exchange::{Exchange, Successor},
         model::PublicationManifest,
         output_claim::{OutputClaim, OutputOwner},
     },
@@ -23,17 +24,39 @@ pub const METADATA_LIMIT: u64 = super::PublicationManifest::MAX_BYTES;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Ticket {
-    pub session:  String,
-    pub sequence: u64,
-    pub job:      String,
-    pub project:  String,
-    pub target:   String,
+    pub session:   String,
+    pub sequence:  u64,
+    /// The random name of this job, which no output shows. The backup is
+    /// named after it, and it tells whether a newer build has begun.
+    pub job:       String,
+    pub project:   String,
+    pub target:    String,
     /// The identity of the source directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source:   Option<String>,
+    pub source:    Option<String>,
     /// The output of another target that this one was admitted to replace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub replaces: Option<OutputOwner>,
+    pub replaces:  Option<OutputOwner>,
+    /// The output that this job is about to put in place, once it has begun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub successor: Option<Successor>,
+}
+
+impl Ticket {
+    /// Replace the request at `path` with this one.
+    pub(crate) fn write(
+        &self,
+        filesystem: &async_fs_io::BlockingFs,
+        path: &Path,
+    ) -> Result<()> {
+        let temporary = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
+        filesystem.write_new_synced(
+            &temporary,
+            grapharch_yaml::to_string(self)?.as_bytes(),
+        )?;
+        filesystem.rename(temporary, path)?;
+        Ok(())
+    }
 }
 
 /// Create the parents of a target's declared destination beneath `root`,
@@ -89,6 +112,14 @@ pub async fn prepare(
     Ok(destination)
 }
 
+/// Whether a file called `name` is the lock or the request of a publication.
+/// They coordinate the builds of one output folder and are never published.
+pub fn is_coordination(name: &str) -> bool {
+    name.strip_prefix(".grapharch-").is_some_and(|name| {
+        name.ends_with(".lock") || name.ends_with(".request.yaml")
+    })
+}
+
 fn paths(destination: &Path) -> Result<(PathBuf, PathBuf)> {
     let name = destination
         .file_name()
@@ -128,7 +159,8 @@ pub async fn register(
                 &destination,
                 &request,
             )?;
-            recover(filesystem, &destination, previous, &nested)?;
+            Exchange::new(filesystem, &destination, &request, previous)?
+                .recover(&nested)?;
             if previous.session == ticket.session &&
                 previous.sequence > ticket.sequence
             {
@@ -138,6 +170,7 @@ pub async fn register(
         }
         ticket.source = claim.source().map(str::to_owned);
         ticket.replaces = None;
+        ticket.successor = None;
         if !super::nested::Nested::new(&nested)
             .shell(filesystem, &destination)? &&
             let Some(manifest) = generation(filesystem, &destination)?
@@ -149,13 +182,7 @@ pub async fn register(
             verify(filesystem, &destination, &manifest, &nested)?;
             ticket.replaces = (owner != own).then_some(owner);
         }
-        let temporary =
-            request.with_extension(format!("{}.tmp", Uuid::new_v4()));
-        filesystem.write_new_synced(
-            &temporary,
-            grapharch_yaml::to_string(&ticket)?.as_bytes(),
-        )?;
-        filesystem.rename(temporary, request)?;
+        ticket.write(filesystem, &request)?;
         lease.release(filesystem)?;
         Ok(true)
     })
@@ -189,6 +216,7 @@ async fn list_earlier(
     if proven.is_empty() {
         return Ok(());
     }
+    let found = earlier.listed()?;
     let manifest = earlier.owning(proven)?;
     let destination = destination.to_owned();
     async_fs_io::with_blocking_fs(move |filesystem| {
@@ -197,7 +225,9 @@ async fn list_earlier(
         let path = destination.join("manifest.yaml");
         // Another build may have replaced the output in the meantime.
         if read_optional::<PublicationManifest>(filesystem, &path)?
-            .is_some_and(|current| current.job == manifest.job)
+            .map(|current| grapharch_yaml::to_string(&current))
+            .transpose()?
+            .is_some_and(|current| current == found)
         {
             let temporary =
                 path.with_file_name(format!("manifest.{}.tmp", Uuid::new_v4()));
@@ -222,7 +252,6 @@ pub async fn promote(
     let guard = coordination.lock_owned().await;
     stage
         .with_native(move |filesystem, stage| {
-            let nested = super::nested::Nested::new(&nested);
             let _guard = guard;
             let (lock, request) = paths(&destination)?;
             let lease = Lease::acquire(filesystem, lock)?;
@@ -234,75 +263,16 @@ pub async fn promote(
                 lease.release(filesystem)?;
                 return Ok(false);
             }
-            let existing = nested.shell(filesystem, &destination)? ||
-                held(filesystem, &destination, &current, nested.paths())?;
-            let backup = backup_path(&destination, &ticket.job)?;
-            if existing {
-                // Contained targets keep their outputs in the new generation.
-                nested.carry(filesystem, &destination, stage)?;
-                filesystem.rename(&destination, &backup)?;
-            }
-            if let Err(error) = filesystem.rename(stage, &destination) {
-                if existing {
-                    nested.carry(filesystem, stage, &backup)?;
-                    filesystem.rename(&backup, &destination).context(
-                        "publication promotion failed and rollback could not \
-                         restore the previous output",
-                    )?;
-                }
-                return Err(error.into());
-            }
-            if existing {
-                filesystem.remove_dir_all(backup)?;
-            }
+            Exchange::new(filesystem, &destination, &request, &current)?
+                .run(stage, nested)?;
             lease.release(filesystem)?;
             Ok(true)
         })
         .await
 }
 
-fn backup_path(destination: &Path, job: &str) -> Result<PathBuf> {
-    let job = Uuid::parse_str(job)?;
-    Ok(destination.with_file_name(format!(".grapharch-backup-{job}")))
-}
-
-fn recover(
-    filesystem: &async_fs_io::BlockingFs,
-    destination: &Path,
-    previous: &Ticket,
-    nested: &[String],
-) -> Result<()> {
-    let backup = backup_path(destination, &previous.job)?;
-    if !filesystem.try_exists(&backup)? {
-        return Ok(());
-    }
-    ensure!(
-        held(filesystem, &backup, previous, nested)?,
-        "interrupted promotion has no owned backup"
-    );
-    if filesystem.try_exists(destination)? {
-        ensure!(
-            held(filesystem, destination, previous, nested)?,
-            "interrupted promotion has an unowned destination"
-        );
-        let manifest = read_optional::<PublicationManifest>(
-            filesystem,
-            &destination.join("manifest.yaml"),
-        )?
-        .ok_or_else(|| anyhow::anyhow!("missing promotion manifest"))?;
-        ensure!(
-            manifest.job == previous.job,
-            "interrupted publication has inconsistent generation metadata"
-        );
-        filesystem.remove_dir_all(backup)?;
-    } else {
-        filesystem.rename(backup, destination)?;
-    }
-    Ok(())
-}
-
 /// Whether `destination` exists, and holds what `ticket` may replace.
-fn held(
+pub(crate) fn held(
     filesystem: &async_fs_io::BlockingFs,
     destination: &Path,
     ticket: &Ticket,
@@ -663,13 +633,14 @@ mod recovery_tests {
         )
         .await?;
         let first = Ticket {
-            session:  Uuid::new_v4().to_string(),
-            sequence: 1,
-            job:      Uuid::new_v4().to_string(),
-            project:  "urn:project".into(),
-            target:   "urn:target".into(),
-            source:   None,
-            replaces: None,
+            session:   Uuid::new_v4().to_string(),
+            sequence:  1,
+            job:       Uuid::new_v4().to_string(),
+            project:   "urn:project".into(),
+            target:    "urn:target".into(),
+            source:    None,
+            replaces:  None,
+            successor: None,
         };
         let coordination = Arc::new(Mutex::new(()));
         assert!(

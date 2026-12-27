@@ -1,5 +1,6 @@
 use {
     anyhow::{Result, ensure},
+    grapharch_render_engine::files::is_coordination,
     std::{collections::BTreeSet, path::Path},
 };
 
@@ -45,6 +46,9 @@ impl Inventory {
                         name != ".vercel",
                     "private source file is not a publication artifact: {name}"
                 );
+                if is_coordination(&name) {
+                    continue;
+                }
                 super::relative(&name)?;
                 let path = if target.is_empty() {
                     name
