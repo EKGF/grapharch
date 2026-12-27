@@ -7,6 +7,7 @@ use {
         merge::{Merged, Publication},
         page::SitePages,
         refining::Refining,
+        theme::UnbasedTheme,
         uncollected::Uncollected,
     },
     anyhow::Result,
@@ -16,6 +17,7 @@ use {
         namespace::term,
         site_issue::SiteIssue,
         source_file::SourceRoot,
+        theme::Builtin,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -289,7 +291,10 @@ impl SiteHints {
                 .await?;
             }
         }
-        let quads = merged.refining(publication, &uncollected);
+        let mut quads = merged.refining(publication, &uncollected);
+        if let Some(theme) = UnbasedTheme::of(view, &merged).await? {
+            quads.push(theme.refining(Builtin::Repository.iri()));
+        }
         // A website without hints has the same graph as it had.
         if quads.is_empty() {
             return Ok(());

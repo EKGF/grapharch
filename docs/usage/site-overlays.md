@@ -82,6 +82,8 @@ statements, with these layered on top:
 | `ga:edition "draft"` | Sets the edition in the names of the PDFs of specifications that [publication definitions](#select-publication-definitions) declare, instead of the one from the branch, pull request or tag; `default` asks for none. See [How a build finds its edition](publication-families.md#how-a-build-finds-its-edition). A value that is not a slug is reported as `invalid-edition` and not used. |
 | `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
 
+A theme without a `ga:baseTheme` refines the standard theme.
+
 Every theme token, brand mark, favicon, title, tagline and footer addition is
 listed in [Customising the standard theme](standard-theme.md).
 

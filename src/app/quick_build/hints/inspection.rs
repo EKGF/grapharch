@@ -5,11 +5,13 @@ use {
         files::HintFile,
         merge::Merged,
         statement::Places,
+        theme::UnbasedTheme,
     },
     anyhow::{Context, Result},
     grapharch_core::{
         dataset::{Dataset, Stage},
         namespace::term,
+        theme::Builtin,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -76,6 +78,9 @@ impl Inspection {
         root: &Path,
     ) -> Result<SiteOverlay> {
         let node = NamedNode::new_unchecked(PROCESSOR);
+        let base = UnbasedTheme::of(&self.view, merged)
+            .await?
+            .map(|theme| theme.refining(Builtin::Repository.iri()));
         let (writer, worker) =
             GraphWriter::spawn(self.dataset.clone(), 8, 4 * 1024 * 1024)?;
         let written = async {
@@ -88,7 +93,7 @@ impl Inspection {
                     Stage::Document,
                 )
                 .await?;
-            for quad in merged.about(&node) {
+            for quad in merged.about(&node).into_iter().chain(base) {
                 stream.write(quad).await?;
             }
             stream.complete().await

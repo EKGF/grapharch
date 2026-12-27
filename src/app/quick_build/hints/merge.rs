@@ -181,6 +181,14 @@ impl Merged {
         })
     }
 
+    /// The value of `property` in use, of a property that has one.
+    pub(super) fn value(&self, property: &NamedNode) -> Option<&Term> {
+        self.statements
+            .iter()
+            .find(|statement| statement.property == *property)
+            .map(|statement| &statement.value)
+    }
+
     /// Every statement in use, about the one resource `node`.
     pub(super) fn about(&self, node: &NamedNode) -> Vec<Quad> {
         self.statements
