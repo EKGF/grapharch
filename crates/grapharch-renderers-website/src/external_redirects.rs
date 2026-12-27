@@ -40,49 +40,64 @@ impl ExternalRedirect {
     }
 }
 
-/// Write the profile's external redirects after the site's own artifacts.
-pub(super) async fn write(
-    plan: &Plan,
-    stage: &Path,
-    catalog: &Catalog,
-    files: &mut Vec<String>,
-) -> Result<()> {
+/// The redirects of one profile, by route.
+pub(super) struct ExternalRedirects(
     // bounded: at most MAX_REDIRECTS declared redirects.
-    let mut redirects = BTreeMap::new();
-    let mut rows = plan
-        .source
-        .objects(&plan.profile, "externalRedirect")
-        .await?;
-    while let Some(row) = rows.next().await? {
-        ensure!(
-            redirects.len() < MAX_REDIRECTS,
-            "profile exceeds {MAX_REDIRECTS} external redirects"
-        );
-        let redirect = ExternalRedirect::read(plan, &row["value"]).await?;
-        ensure!(
-            !catalog.routes.contains_key(&redirect.route),
-            "external redirect collides with a published page or asset: {}",
-            redirect.route
-        );
-        let route = redirect.route.clone();
-        ensure!(
-            redirects.insert(route.clone(), redirect).is_none(),
-            "duplicate external redirect: {route}"
-        );
+    BTreeMap<String, ExternalRedirect>,
+);
+
+impl ExternalRedirects {
+    pub(super) async fn read(plan: &Plan, catalog: &Catalog) -> Result<Self> {
+        let mut redirects = BTreeMap::new(); // bounded: as `Self`.
+        let mut rows = plan
+            .source
+            .objects(&plan.profile, "externalRedirect")
+            .await?;
+        while let Some(row) = rows.next().await? {
+            ensure!(
+                redirects.len() < MAX_REDIRECTS,
+                "profile exceeds {MAX_REDIRECTS} external redirects"
+            );
+            let redirect = ExternalRedirect::read(plan, &row["value"]).await?;
+            ensure!(
+                !catalog.routes.contains_key(&redirect.route),
+                "external redirect collides with a published page or asset: {}",
+                redirect.route
+            );
+            let route = redirect.route.clone();
+            ensure!(
+                redirects.insert(route.clone(), redirect).is_none(),
+                "duplicate external redirect: {route}"
+            );
+        }
+        Ok(Self(redirects))
     }
-    for (route, redirect) in redirects {
-        let file = super::redirects::free_file(&route, files)?;
-        let html = super::redirects::page_html(
-            redirect.url.as_str(),
-            redirect.url.host_str().unwrap_or(redirect.url.as_str()),
-        )?;
-        let path = stage.join(&file);
-        async_fs_io::ensure_dir(
-            path.parent().expect("redirect file has parent"),
-        )
-        .await?;
-        async_fs_io::write_bytes(path, html.as_ref()).await?;
-        files.push(file);
+
+    /// The addresses that redirect.
+    pub(super) fn routes(&self) -> impl Iterator<Item = &str> {
+        self.0.keys().map(String::as_str)
     }
-    Ok(())
+
+    /// Write the redirects after the site's own artifacts.
+    pub(super) async fn write(
+        self,
+        stage: &Path,
+        files: &mut Vec<String>,
+    ) -> Result<()> {
+        for (route, redirect) in self.0 {
+            let file = super::redirects::free_file(&route, files)?;
+            let html = super::redirects::page_html(
+                redirect.url.as_str(),
+                redirect.url.host_str().unwrap_or(redirect.url.as_str()),
+            )?;
+            let path = stage.join(&file);
+            async_fs_io::ensure_dir(
+                path.parent().expect("redirect file has parent"),
+            )
+            .await?;
+            async_fs_io::write_bytes(path, html.as_ref()).await?;
+            files.push(file);
+        }
+        Ok(())
+    }
 }

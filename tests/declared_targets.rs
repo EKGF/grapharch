@@ -254,7 +254,11 @@ async fn a_target_that_fails_is_reported_and_the_others_are_published()
 
 #[tokio::test]
 async fn a_failed_ontology_does_not_take_its_website_with_it() -> Result<()> {
-    let project = Project::new(&harbour::hosted())?;
+    let project = Project::new(&format!(
+        "{}<urn:example:project> ga:publicationUrl \
+         <https://example.org/harbour/> .\n",
+        harbour::hosted()
+    ))?;
     std::fs::write(
         project.source().join("vocabulary.ttl"),
         "<urn:example:nothing> a <urn:example:Thing> .\n",
@@ -262,7 +266,8 @@ async fn a_failed_ontology_does_not_take_its_website_with_it() -> Result<()> {
     std::fs::write(
         project.source().join("guide.md"),
         "# Guide\n\nRead [the terms](spec/develop/index.html) and [the \
-         tides](tides.html).\n",
+         tides](tides.html), or [the terms on the \
+         web](https://example.org/harbour/spec/develop/).\n",
     )?;
     let output = project.build(&[]).await?;
     assert!(!output.status.success());
@@ -280,6 +285,14 @@ async fn a_failed_ontology_does_not_take_its_website_with_it() -> Result<()> {
     }
     assert!(
         error.contains("the link needs no change"),
+        "{error}"
+    );
+    assert!(
+        error.contains(
+            "https://example.org/harbour/spec/develop/, which is an address \
+             of this website, belongs to the target <urn:example:vocabulary>, \
+             which was not built"
+        ),
         "{error}"
     );
     assert!(

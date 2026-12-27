@@ -520,6 +520,16 @@ ga:publicationUrl a owl:ObjectProperty ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Target ga:Project ga:SiteOverlay ) ] ;
     rdfs:range rdfs:Resource .
 
+ga:publishedSeparately a owl:DatatypeProperty ;
+    rdfs:label "Published separately"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a folder beneath the address of a website whose content is published there by something other than the build of the website."@en ;
+    skos:scopeNote "The value is a path relative to the address of the website, such as theme-gallery/. A build reports a link that spells out the website's own address and leads to nothing in the build as own-address-not-found; it does not report links to this folder and what is beneath it. Folders named after a version, a branch or a preview, such as v1.2/, latest/ or pr-12/, need no statement. A website published from another repository is a ga:RegisteredSite instead. The statement counts only in the project's own definitions."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:project> a ga:Project ; ga:publicationUrl <https://example.org/harbour/> ; ga:publishedSeparately \"gallery/\" ."@en ;
+    dct:description "Names a folder beneath the address of a website whose content is published there by something other than the build of the website."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
+    rdfs:range xsd:string .
+
 ga:givenPublicationUrl a owl:ObjectProperty ;
     rdfs:label "Publication URL given with the build"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

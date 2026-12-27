@@ -7,28 +7,36 @@
 //! into this website, so it renders as a path relative to the linking page.
 //! The output therefore works wherever it is deployed and never sends a
 //! reader of a preview or a mirror to another host.
+//!
+//! Another website may be published beneath this one. A registered website
+//! (`ga:siteRegistry`) whose address matches a link more closely has the page.
 use {
+    super::site_registry::SiteRegistry,
     anyhow::Result,
     grapharch_core::website_address::WebsiteAddress,
     grapharch_render_engine::model::Plan,
     url::Url,
 };
 
-/// The public directory URLs of the website, the canonical one first.
+/// The public directory URLs of the website, and of the others near it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct SiteBases(
+pub(super) struct SiteBases {
+    /// The canonical one first.
     // bounded: the addresses of one website.
-    Vec<Url>,
-);
+    own: Vec<Url>,
+    // bounded: the registered websites.
+    others: Vec<Url>,
+}
 
 impl SiteBases {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let address =
             WebsiteAddress::read(&plan.source, &plan.project, &plan.target)
                 .await?;
-        Ok(Self(
-            address.iter().map(|url| url.as_ref().clone()).collect(),
-        ))
+        Ok(Self {
+            own:    address.iter().map(|url| url.as_ref().clone()).collect(),
+            others: SiteRegistry::other_websites(plan).await?,
+        })
     }
 
     #[cfg(test)]
@@ -43,14 +51,21 @@ impl SiteBases {
                 Ok(url.as_ref().clone())
             })
             .collect::<Result<_>>()
-            .map(Self)
+            .map(|own| Self { own, others: Vec::new() })
+    }
+
+    #[cfg(test)]
+    fn beside(mut self, other: &str) -> Self {
+        self.others
+            .push(Url::parse(other).expect("a website address"));
+        self
     }
 
     pub fn pdf_link(&self, root: &Url, resolved: &Url) -> Result<String> {
         let relative = root.make_relative(resolved).ok_or_else(|| {
             anyhow::anyhow!("website link cannot be rebased beside the PDF")
         })?;
-        match self.0.first() {
+        match self.own.first() {
             Some(base) => Ok(base.join(&relative)?.into()),
             None if relative.starts_with("../") => Ok(relative),
             None => Ok(format!("./{relative}")),
@@ -59,34 +74,58 @@ impl SiteBases {
 
     /// The website-root-relative form of `url` when it lies beneath one of
     /// the website's locations, such as `spec-versions/` or `spec/#top`. The
-    /// location itself yields an empty path. Scheme and host compare as URLs
-    /// do; the path compares by whole segments.
+    /// location itself yields an empty path. Of several locations the longest
+    /// counts, and `None` when that is another website's.
     pub fn localize(&self, url: &Url) -> Option<String> {
-        self.0.iter().find_map(|base| {
-            if url.scheme() != base.scheme() ||
-                url.host_str() != base.host_str() ||
-                url.port_or_known_default() != base.port_or_known_default() ||
-                !url.username().is_empty() ||
-                url.password().is_some()
-            {
-                return None;
-            }
-            let path = if url.path() == base.path().trim_end_matches('/') {
-                ""
-            } else {
-                url.path().strip_prefix(base.path())?
-            };
-            let mut local = path.to_owned();
-            if let Some(query) = url.query() {
-                local.push('?');
-                local.push_str(query);
-            }
-            if let Some(fragment) = url.fragment() {
-                local.push('#');
-                local.push_str(fragment);
-            }
-            Some(local)
-        })
+        let (_, path) = self.locate(url)?;
+        let mut local = path.to_owned();
+        if let Some(query) = url.query() {
+            local.push('?');
+            local.push_str(query);
+        }
+        if let Some(fragment) = url.fragment() {
+            local.push('#');
+            local.push_str(fragment);
+        }
+        Some(local)
+    }
+
+    /// The location of the website that `url` lies beneath, and its path from
+    /// there.
+    pub fn locate<'a>(&self, url: &'a Url) -> Option<(&Url, &'a str)> {
+        let own = Self::closest(&self.own, url)?;
+        match Self::closest(&self.others, url) {
+            Some((_, other)) if other.len() < own.1.len() => None,
+            _ => Some(own),
+        }
+    }
+
+    /// The longest of `bases` that `url` lies beneath, and its path there.
+    fn closest<'a, 'b>(
+        bases: &'b [Url],
+        url: &'a Url,
+    ) -> Option<(&'b Url, &'a str)> {
+        bases
+            .iter()
+            .filter_map(|base| Some((base, Self::beneath(base, url)?)))
+            .min_by_key(|(_, path)| path.len())
+    }
+
+    /// The path of `url` beneath `base`. Scheme and host compare as URLs do;
+    /// the path compares by whole segments.
+    fn beneath<'a>(base: &Url, url: &'a Url) -> Option<&'a str> {
+        if url.scheme() != base.scheme() ||
+            url.host_str() != base.host_str() ||
+            url.port_or_known_default() != base.port_or_known_default() ||
+            !url.username().is_empty() ||
+            url.password().is_some()
+        {
+            return None;
+        }
+        if url.path() == base.path().trim_end_matches('/') {
+            return Some("");
+        }
+        url.path().strip_prefix(base.path())
     }
 }
 
@@ -150,6 +189,33 @@ mod tests {
             localize(&SiteBases::default(), "https://a.b/"),
             None
         );
+    }
+
+    #[test]
+    fn the_longest_location_counts() {
+        let bases = SiteBases::try_new(&[
+            "https://example.org/harbour/",
+            "https://example.org/harbour/latest/",
+        ])
+        .unwrap()
+        .beside("https://example.org/harbour/boats/")
+        .beside("https://example.org/");
+        for (value, local) in [
+            ("https://example.org/harbour/quay/", Some("quay/")),
+            (
+                "https://example.org/harbour/latest/quay/",
+                Some("quay/"),
+            ),
+            ("https://example.org/harbour/boats/red/", None),
+            ("https://example.org/harbour/boats", None),
+            ("https://example.org/town/", None),
+        ] {
+            assert_eq!(
+                localize(&bases, value).as_deref(),
+                local,
+                "{value}"
+            );
+        }
     }
 
     #[test]

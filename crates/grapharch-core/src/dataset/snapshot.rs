@@ -1,5 +1,5 @@
 use {
-    super::{CONTROL, CommittedContribution, Dataset, identity},
+    super::{CONTROL, CommittedContribution, Dataset, Stage, identity},
     crate::namespace::term,
     anyhow::{Result, ensure},
     oxigraph::sparql::QueryResults,
@@ -89,11 +89,31 @@ impl Dataset {
         project: &str,
         processor: &str,
     ) -> Result<NamedNode> {
+        self.snapshot_of(project, processor, Stage::Collect).await
+    }
+
+    /// Pin what one planner recorded, which no other snapshot includes.
+    pub(crate) async fn snapshot_planned_by(
+        &self,
+        project: &str,
+        planner: &str,
+    ) -> Result<NamedNode> {
+        self.snapshot_of(project, planner, Stage::Plan).await
+    }
+
+    /// Pin the contributions of one processor in one stage.
+    async fn snapshot_of(
+        &self,
+        project: &str,
+        processor: &str,
+        stage: Stage,
+    ) -> Result<NamedNode> {
         let project = NamedNode::new(project)?;
         let processor = NamedNode::new(processor)?;
+        let stage = stage.name();
         self.snapshot_matching(format!(
             "?version {} ?attempt . ?attempt {} {project} ; {} {processor} ; \
-             {} \"collect\"",
+             {} \"{stage}\"",
             term("data"),
             term("project"),
             term("collector"),

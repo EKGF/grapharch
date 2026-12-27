@@ -710,6 +710,12 @@ ga:ItemNotInScope a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "item-not-in-scope" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:OwnAddressNotFound a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Address of the website that leads nowhere"@en ;
+    rdfs:comment "Links spell out the public address of the website itself, and the build has no such page, file or heading. The links stay as they are, because the address may be published separately. Links to one missing folder are reported together."@en ;
+    skos:notation "own-address-not-found" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UndocumentedItemReference a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Link to an undocumented item"@en ;
     rdfs:comment "A link in a source comment or a page names an item of source code that exists but has no page here: it is not public, a macro makes it, or it belongs to another crate. It is shown as text."@en ;
@@ -958,6 +964,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:RawHtmlDropped ,
         ga:UnresolvedNativeReference ,
         ga:ItemNotInScope ,
+        ga:OwnAddressNotFound ,
         ga:UndocumentedItemReference ,
         ga:UnresolvedReference ,
         ga:UnsupportedMermaidDiagram ;

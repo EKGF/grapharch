@@ -8,14 +8,13 @@ use {
     grapharch_core::{
         dataset::Stage,
         namespace::{RDF_TYPE, term},
-        output::{OutputIri, OutputKind},
+        output::{OUTPUT_PLANNER, OutputIri, OutputKind},
         pdf_name::Edition,
         writer::GraphWriter,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
 
-const PROCESSOR: &str = "urn:grapharch:output-planner";
 const REVISION: &str = "output-plan-v1";
 
 impl OutputPlan {
@@ -29,7 +28,7 @@ impl OutputPlan {
         let mut stream = writer
             .begin_stage(
                 project.as_str(),
-                PROCESSOR,
+                OUTPUT_PLANNER,
                 project.as_str(),
                 REVISION,
                 Stage::Plan,

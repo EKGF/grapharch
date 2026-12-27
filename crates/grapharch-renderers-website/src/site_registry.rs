@@ -114,20 +114,15 @@ pub(super) struct SiteRegistry {
 }
 
 impl SiteRegistry {
-    pub async fn read(plan: &Plan) -> Result<Self> {
-        let head =
-            match plan.source.optional(&plan.profile, "siteRegistry").await? {
-                None => {
-                    let mut terms = NamespaceTargets::default();
-                    // Terms of known vocabularies link to their official
-                    // specifications, with or without registered websites.
-                    grapharch_known_vocabularies::Registry::shipped()
-                        .await?
-                        .add_term_targets(&mut terms)?;
-                    return Ok(Self { terms, ..Self::default() });
-                },
-                Some(head) => head,
-            };
+    /// The registered websites of `plan`, and which repository is its own.
+    async fn sites(
+        plan: &Plan,
+    ) -> Result<(Vec<RegisteredSite>, Option<RepositoryUrl>)> {
+        let Some(head) =
+            plan.source.optional(&plan.profile, "siteRegistry").await?
+        else {
+            return Ok((Vec::new(), None));
+        };
         let members =
             grapharch_core::rdf_list::RdfList::new(&plan.source, head)
                 .resources("site registry")
@@ -155,6 +150,21 @@ impl SiteRegistry {
                 },
                 _ => None,
             };
+        Ok((sites, own))
+    }
+
+    /// The addresses of the registered websites other than this one.
+    pub async fn other_websites(plan: &Plan) -> Result<Vec<Url>> {
+        let (sites, own) = Self::sites(plan).await?;
+        Ok(sites
+            .into_iter()
+            .filter(|site| own.as_ref() != Some(&site.repository))
+            .map(|site| site.site)
+            .collect()) // bounded: MAX_SITES.
+    }
+
+    pub async fn read(plan: &Plan) -> Result<Self> {
+        let (sites, own) = Self::sites(plan).await?;
         let mut terms = NamespaceTargets::default();
         for site in &sites {
             for namespace in &site.namespaces {
@@ -164,8 +174,8 @@ impl SiteRegistry {
                 })?;
             }
         }
-        // Terms of known vocabularies no registered website documents link
-        // to their official specifications.
+        // Terms of known vocabularies that no registered website documents
+        // link to their official specifications.
         grapharch_known_vocabularies::Registry::shipped()
             .await?
             .add_term_targets(&mut terms)?;

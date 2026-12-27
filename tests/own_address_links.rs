@@ -1,0 +1,272 @@
+//! A link that spells out the website's own public address leads to a page of
+//! the website, so the build checks it as it does any other link. What is
+//! published beside the website, such as another version, is not in the build
+//! and is no mistake.
+use {
+    anyhow::{Result, ensure},
+    std::{path::Path, process::Command},
+};
+
+const PREFIXES: &str = "@prefix ga: \
+                        <https://ekgf.org/ontology/grapharch#> .\n@prefix \
+                        dct: <http://purl.org/dc/terms/> .\n";
+const CODE: &str = "own-address-not-found";
+
+/// A harbour website at `https://example.org/harbour/`, whose home page has
+/// `links` and whose project also states `statements`.
+fn harbour(links: &[&str], statements: &str) -> Result<tempfile::TempDir> {
+    let root = tempfile::tempdir()?;
+    let list: String = links
+        .iter()
+        .map(|link| format!("- [to](https://example.org/{link})\n"))
+        .collect();
+    for (name, text) in [
+        ("README.md", format!("# Harbour\n\n{list}")),
+        (
+            "quay.md",
+            "---\naliases: [old-quay/]\n---\n# Quay\n\n## Deep \
+             water\n\nHere.\n"
+                .to_owned(),
+        ),
+        (
+            ".grapharch/grapharch.ttl",
+            format!(
+                "{PREFIXES}[] a ga:Project ; dct:title \"Harbour\" ; \
+                 ga:publicationUrl <https://example.org/harbour/> \
+                 {statements} .\n"
+            ),
+        ),
+    ] {
+        write(root.path(), name, &text)?;
+    }
+    Ok(root)
+}
+
+fn write(root: &Path, name: &str, text: &str) -> Result<()> {
+    let path = root.join("source").join(name);
+    std::fs::create_dir_all(path.parent().expect("a file has a folder"))?;
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
+/// Build the website of `root` strictly and return what the build reports.
+fn build(root: &Path) -> Result<String> { build_with(root, &[]) }
+
+fn build_with(root: &Path, arguments: &[&str]) -> Result<String> {
+    let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["--verbose", "build", "source", "--output", "output"])
+        .args(["--offline", "--strict"])
+        .args(arguments)
+        .current_dir(root)
+        .output()?;
+    let log = String::from_utf8_lossy(&output.stderr).into_owned();
+    ensure!(output.status.success(), "{log}");
+    Ok(log)
+}
+
+/// The links of the home page, and the quality report.
+fn published(root: &Path) -> Result<(String, String)> {
+    let site = root.join("output/site");
+    let report = site.join("quality-issues.html");
+    Ok((
+        std::fs::read_to_string(site.join("index.html"))?,
+        if report.exists() {
+            std::fs::read_to_string(report)?
+        } else {
+            String::new()
+        },
+    ))
+}
+
+#[test]
+fn a_missing_folder_is_one_warning_and_its_links_remain() -> Result<()> {
+    let root = harbour(
+        &[
+            "harbour/gallery/",
+            "harbour/gallery/red/index.html",
+            "harbour/gallery/red/boat.pdf",
+            "harbour/quay/",
+        ],
+        "",
+    )?;
+    build(root.path())?;
+    let (home, report) = published(root.path())?;
+    assert!(
+        home.contains("href=\"gallery/red/boat.pdf\""),
+        "{home}"
+    );
+    assert_eq!(
+        report
+            .matches("https://example.org/harbour/gallery/, which is")
+            .count(),
+        1,
+        "{report}"
+    );
+    assert!(report.contains("3 different links"), "{report}");
+    assert!(
+        report.contains("ga:publishedSeparately &quot;gallery/&quot;"),
+        "{report}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_missing_file_and_a_missing_heading_are_reported() -> Result<()> {
+    let root = harbour(
+        &[
+            "harbour/quay/chart.pdf",
+            "harbour/quay/#deep-water",
+            "harbour/quay/#shallow-water",
+        ],
+        "",
+    )?;
+    build(root.path())?;
+    let (home, report) = published(root.path())?;
+    assert!(
+        home.contains("href=\"quay/#shallow-water\""),
+        "{home}"
+    );
+    assert!(
+        report.contains("harbour/quay/chart.pdf"),
+        "{report}"
+    );
+    assert!(report.contains("#shallow-water"), "{report}");
+    assert!(!report.contains("#deep-water"), "{report}");
+    Ok(())
+}
+
+#[test]
+fn pages_versions_previews_and_redirects_are_no_issues() -> Result<()> {
+    let root = harbour(
+        &[
+            "harbour",
+            "harbour/",
+            "harbour/quay",
+            "harbour/quay/index.html",
+            "harbour/quay/?print=1#top",
+            "harbour/old-quay/",
+            "harbour/sitemap.xml",
+            "harbour/provenance.html",
+            "harbour/v1.2/quay/",
+            "harbour/2.0.1/",
+            "harbour/latest/quay/",
+            "harbour/main/",
+            "harbour/pr-12/quay/",
+            "harbour/versions/first/",
+            "elsewhere/",
+        ],
+        "",
+    )?;
+    let log = build(root.path())?;
+    let (_, report) = published(root.path())?;
+    assert!(!log.contains(CODE), "{log}");
+    assert!(!report.contains(CODE), "{report}");
+    Ok(())
+}
+
+#[test]
+fn a_folder_that_is_published_separately_is_no_issue() -> Result<()> {
+    let root = harbour(
+        &["harbour/gallery/red/", "harbour/stories/one/"],
+        "; ga:publishedSeparately \"gallery/\", \"stories\"",
+    )?;
+    let log = build(root.path())?;
+    let (home, _) = published(root.path())?;
+    assert!(home.contains("href=\"gallery/red/\""), "{home}");
+    assert!(!log.contains(CODE), "{log}");
+    Ok(())
+}
+
+#[test]
+fn only_the_project_says_what_is_published_separately() -> Result<()> {
+    let root = harbour(&["harbour/gallery/red/"], "")?;
+    write(
+        root.path(),
+        "vocabularies/copied.ttl",
+        &format!(
+            "{PREFIXES}[] a ga:SiteOverlay ; ga:publishedSeparately \
+             \"gallery/\" .\n"
+        ),
+    )?;
+    let log = build(root.path())?;
+    assert!(log.contains(CODE), "{log}");
+    assert!(log.contains("unusable-grapharch-hint"), "{log}");
+    Ok(())
+}
+
+#[test]
+fn a_folder_of_the_project_must_be_beneath_the_website() -> Result<()> {
+    for folder in ["", "/", "../gallery/", "/gallery/", "https://a.example/"] {
+        let root = harbour(
+            &["harbour/quay/"],
+            &format!("; ga:publishedSeparately \"{folder}\""),
+        )?;
+        let error = build(root.path()).expect_err(folder).to_string();
+        assert!(error.contains("publishedSeparately"), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_longest_address_decides_whose_page_it_is() -> Result<()> {
+    let root = harbour(
+        &["harbour/boats/red/", "harbour/quay/"],
+        "; ga:siteRegistry ( [ a ga:RegisteredSite ; ga:repository \
+         <https://github.com/example-org/boats> ; ga:url \
+         \"https://example.org/harbour/boats/\" ] )",
+    )?;
+    let log = build(root.path())?;
+    let (home, _) = published(root.path())?;
+    assert!(
+        home.contains("href=\"https://example.org/harbour/boats/red/\""),
+        "{home}"
+    );
+    assert!(home.contains("href=\"quay/\""), "{home}");
+    assert!(!log.contains(CODE), "{log}");
+    Ok(())
+}
+
+/// The specifications of a website are written after its pages, so they are
+/// known by their planned addresses.
+#[test]
+fn a_specification_of_the_website_is_no_issue() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let links: String = [
+        "spec/finance/",
+        "spec/finance/index.html",
+        "pdf/finance.pdf",
+        "spec/unknown/",
+        "pdf/unknown.pdf",
+    ]
+    .iter()
+    .map(|link| format!("- [to](https://example.org/quay/{link})\n"))
+    .collect();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/chapters/specs-single");
+    for name in ["model/finance.ttl", "site-config/publication.ttl"] {
+        let text = std::fs::read_to_string(fixture.join(name))?;
+        write(root.path(), name, &text)?;
+    }
+    write(
+        root.path(),
+        "README.md",
+        &format!("# Finance\n\n{links}"),
+    )?;
+    build_with(root.path(), &[
+        "--site-url",
+        "https://example.org/quay/",
+    ])?;
+    let site = root.path().join("output/site");
+    assert!(site.join("spec/finance/index.html").is_file());
+    assert!(site.join("pdf/finance.pdf").is_file());
+    let (_, report) = published(root.path())?;
+    assert!(!report.contains("quay/spec/finance"), "{report}");
+    assert!(!report.contains("quay/pdf/finance"), "{report}");
+    assert!(!report.contains("quay/spec/, which"), "{report}");
+    assert!(report.contains("quay/spec/unknown/"), "{report}");
+    assert!(
+        report.contains("quay/pdf/unknown.pdf"),
+        "{report}"
+    );
+    Ok(())
+}

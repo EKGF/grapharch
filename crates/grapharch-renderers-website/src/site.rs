@@ -4,14 +4,15 @@ use {
     super::{
         budget,
         catalog::Catalog,
-        external_redirects,
+        external_redirects::ExternalRedirects,
         header::Header,
         header_links,
         interactive_svg,
         metadata,
         navigation,
+        own_links::OwnLinks,
         page::PageWriter,
-        redirects,
+        redirects::Aliases,
         report::Report,
         repository,
         search,
@@ -338,6 +339,23 @@ pub async fn write(
     if header.chrome.search() {
         search::write(plan, &catalog, &header, stage, &mut files).await?;
     }
+    let mut assets = Vec::new(); // bounded: as the website's assets.
+    pages.write_assets(&mut assets).await?;
+    let aliases = Aliases::read(plan, &catalog).await?;
+    let external_redirects = ExternalRedirects::read(plan, &catalog).await?;
+    OwnLinks::read(plan, &catalog)
+        .await?
+        .check(
+            files
+                .iter()
+                .chain(&assets)
+                .map(String::as_str)
+                .chain(plan.pdf_file.as_deref())
+                .chain(plan.pdf_copy.as_deref()),
+            aliases.routes().chain(external_redirects.routes()),
+            stage,
+        )
+        .await?;
     if let Some(issue) = catalog.recorder.omission(&plan.target)? {
         catalog.issues.report(issue)?;
     }
@@ -418,7 +436,7 @@ pub async fn write(
         .await?;
         files.push(route);
     }
-    pages.write_assets(&mut files).await?;
+    files.append(&mut assets);
     async_fs_io::write_bytes(
         stage.join(grapharch_core::reference::RECORD_FILE),
         (catalog
@@ -430,8 +448,8 @@ pub async fn write(
     files.push(grapharch_core::reference::RECORD_FILE.into());
     header.metadata.finish().await?;
     let before_aliases = files.len();
-    redirects::write(plan, stage, &catalog, &mut files).await?;
-    external_redirects::write(plan, stage, &catalog, &mut files).await?;
+    aliases.write(plan, stage, &catalog, &mut files).await?;
+    external_redirects.write(stage, &mut files).await?;
     let cards = files
         .iter()
         .filter(|file| super::social_card::owns(file))
