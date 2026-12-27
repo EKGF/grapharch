@@ -31,6 +31,7 @@ pub struct Network(Arc<State>);
 #[derive(Debug, Default)]
 struct State {
     offline:   bool,
+    preview:   bool,
     /// Where answers are recorded; the running user's cache when unset.
     responses: Option<ResponseCache>,
     // bounded: one per host that a build asks.
@@ -117,10 +118,25 @@ impl Network {
     pub fn recording(self, responses: ResponseCache) -> Self {
         Self(Arc::new(State {
             offline:   self.0.offline,
+            preview:   self.0.preview,
             responses: Some(responses),
             exhausted: Mutex::default(),
         }))
     }
+
+    /// This access for a build that only its author sees. It goes on without
+    /// a source elsewhere that cannot be read, see
+    /// [`MissingSource`](crate::MissingSource).
+    pub fn previewing(self) -> Self {
+        Self(Arc::new(State {
+            offline:   self.0.offline,
+            preview:   true,
+            responses: self.0.responses.clone(),
+            exhausted: Mutex::default(),
+        }))
+    }
+
+    pub fn is_preview(&self) -> bool { self.0.preview }
 
     pub fn is_offline(&self) -> bool { self.0.offline }
 

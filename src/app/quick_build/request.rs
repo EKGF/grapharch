@@ -114,10 +114,15 @@ impl BuildOptions {
     /// The network access of one build: what it learns about hosts, such as
     /// a used up rate limit, is forgotten by the next.
     pub fn network(&self) -> Network {
-        if self.offline {
+        let network = if self.offline {
             Network::offline()
         } else {
             Network::online()
+        };
+        if self.preview {
+            network.previewing()
+        } else {
+            network
         }
     }
 

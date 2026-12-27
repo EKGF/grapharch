@@ -2,7 +2,7 @@
 mod validity;
 pub use validity::ClassCheck;
 use {
-    super::dataset::{Dataset, Rows},
+    super::dataset::{CONTROL, Dataset, Rows},
     crate::namespace::{AT_LOCATION, RDF_TYPE, is_made_up, term},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, NamedNodeRef, Term},
@@ -198,6 +198,33 @@ impl RevisionView {
             Some(Term::Literal(text)) => Ok(text.value().to_owned()),
             _ => bail!("{subject} missing or invalid {property} literal"),
         }
+    }
+
+    /// The source that describes `subject`, the first by name when there are
+    /// several.
+    pub async fn described_in(
+        &self,
+        subject: &NamedNode,
+    ) -> Result<Option<String>> {
+        let pattern = self.pattern(&format!("{subject} ?predicate ?value"), 0);
+        let mut rows = self
+            .dataset
+            .select(format!(
+                "SELECT ?origin WHERE {{ {pattern} GRAPH <{CONTROL}> {{ {} \
+                 ?_attempt0 {} ?origin }} }} ORDER BY ?origin LIMIT 1",
+                Dataset::logical_attempt(0),
+                term("source")
+            ))
+            .await?;
+        Ok(match rows.next().await? {
+            Some(row) => {
+                match &row["origin"] {
+                    Term::Literal(origin) => Some(origin.value().to_owned()),
+                    _ => bail!("a contribution without a source"),
+                }
+            },
+            None => None,
+        })
     }
 
     /// Determine whether an explicitly declared type exists in this revision.

@@ -82,6 +82,13 @@ commit ID for an immutable selection. The collected graph retains the concrete
 observed commit and blob provenance even when the requested reference can move.
 Cached Git data avoids cloning the whole repository again on each run.
 
+When the repository, the reference or the file cannot be read, `grapharch build`
+ends with an error that names the source, the file that names it and the cause.
+Otherwise a short outage of the host would remove pages from a live website.
+`grapharch serve` reports it as a warning, shows the rest and tries again at the
+next change. A mistake inside the file, such as invalid syntax, is a quality
+issue in both.
+
 The collector retains RDF assertions; it does not rewrite imported terms into
 GraphArch's namespace. Documentation scope and profiles select the terms and
 arrange their reference entries. To read a publisher's RDF download instead, use

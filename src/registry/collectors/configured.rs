@@ -201,6 +201,7 @@ pub async fn collect(
                     source,
                     path: path.into(),
                     reference,
+                    named_in: view.described_in(processor).await?,
                 })
             },
             CollectorKind::SparqlFile => {
