@@ -318,18 +318,17 @@ pub(super) async fn plain(
         )
         .await?;
         clock.lap("document-rdf-pages");
+        // A file without content for a page still has the composed home page
+        // and its issues.
         ensure!(
             pages.documented ||
                 has_code ||
                 !use_cases.is_empty() ||
-                inventory
-                    .files
-                    .iter()
-                    .any(|path| {
-                        grapharch_core::page::PageFormat::of(path).is_some()
-                    }),
-            "no named typed RDF resources, Markdown pages or Rust source \
-             found; select supported documentation sources"
+                !inventory.files.is_empty(),
+            "found nothing to document in {}; add a README.md or another \
+             Markdown page, RDF, a data or schema file, or source code in a \
+             package that GraphArch can read",
+            inventory.root.display()
         );
         document::home(&dataset, &writer, &project, &title).await?;
         super::folder_groups::bind(&dataset, &writer, &project).await?;

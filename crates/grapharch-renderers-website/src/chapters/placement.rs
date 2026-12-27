@@ -5,7 +5,7 @@ use {
         closed_items::ClosedItems,
         sidebar::SectionTree,
     },
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_core::{
         chapter::{
             ChapterCatalogue,
@@ -144,7 +144,7 @@ impl Chapters {
             .collect();
         present.extend(shortcuts.chapters().cloned());
         present.retain(|chapter| omitted.shows(chapter));
-        let chapters = Self {
+        Ok(Self {
             catalogue,
             sections: SectionTree::all(&placed),
             pages: placed,
@@ -155,14 +155,7 @@ impl Chapters {
             landings,
             project,
             omitted,
-        };
-        ensure!(
-            !chapters.omitted.shows(&ChapterIri::documentation()) ||
-                chapters.present.contains(&ChapterIri::documentation()) ||
-                pages.values().all(|page| page.asset),
-            "a website with pages needs a Documentation chapter page"
-        );
-        Ok(chapters)
+        })
     }
 
     /// The value of `property` of every page that states one.
