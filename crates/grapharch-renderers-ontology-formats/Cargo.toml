@@ -17,10 +17,11 @@ anyhow.workspace = true
 async-fs-io.workspace = true
 iri-rfc3987.workspace = true
 owl-rdf-mapping.workspace = true
+owl-structural-model.workspace = true
+oxrdf.workspace = true
 rdf-structural-model.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
-oxrdf.workspace = true
 tempfile.workspace = true
 

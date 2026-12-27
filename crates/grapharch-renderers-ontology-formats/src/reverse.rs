@@ -1,7 +1,7 @@
 //! The whole-document reverse mapping, pulled one outcome at a time.
 use {
     grapharch_rdf_io::owl::{ImportEntry, OwlEvent},
-    owl_rdf_mapping::{DocumentItem, HeaderItem},
+    owl_rdf_mapping::{DocumentItem, HeaderItem, MappingError},
 };
 
 /// One outcome of the reverse mapping.
@@ -9,7 +9,7 @@ pub(crate) enum Reversed {
     /// A mapped document event.
     Event(OwlEvent),
     /// A main triple the mapping refused, with the reason.
-    Refused(String),
+    Refused(MappingError),
 }
 
 impl Reversed {

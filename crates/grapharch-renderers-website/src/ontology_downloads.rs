@@ -63,7 +63,12 @@ impl OntologyDownloads {
     /// ontology, one retained file at a time.
     pub(super) async fn read(plan: &Plan, catalog: &Catalog) -> Result<Self> {
         let mut sources = BTreeMap::new();
-        let mut declarations = OntologyDeclarations::new();
+        let registry =
+            grapharch_known_vocabularies::Registry::shipped().await?;
+        let mut declarations = OntologyDeclarations::with_known_annotations(
+            registry.declared_annotations(),
+            registry.customary_annotations(),
+        );
         let mut over = 0_usize;
         for (id, page) in &catalog.pages {
             if page.asset {
@@ -176,17 +181,12 @@ impl OntologyDownloads {
         )?
         .publish(&directory, &self.declarations)
         .await?;
-        for skipped in &downloads.skipped {
+        if let Some(omissions) = downloads.omissions() {
             catalog.issues.report(
                 Diagnostic::new(
                     Severity::Warning,
                     FORMAT_SKIPPED,
-                    format!(
-                        "{} is not published as {}: {}",
-                        page.source,
-                        skipped.format.label(),
-                        skipped.reason
-                    ),
+                    format!("{} is not published as {omissions}", page.source),
                     &page.source,
                 )
                 .at(SourceLocation::file(&page.source)),
@@ -236,9 +236,24 @@ impl OntologyDownloads {
             ));
             files.push(format!("{}{}", page.route, file.file));
         }
+        html.push_str("</tbody></table>");
+        if let Some((formats, properties)) = downloads.added_declarations() {
+            html.push_str(&format!(
+                "<p>The original uses these annotation properties without \
+                 declaring them. Its files in {} declare them: {}.</p>",
+                esc(&formats.join(", ")),
+                properties
+                    .iter()
+                    .map(|property| {
+                        format!("<code>{}</code>", esc(property))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
         html.push_str(
-            "</tbody></table><p>Clients may also request the ontology in any \
-             of these formats by its media type, where the host negotiates \
+            "<p>Clients may also request the ontology in any of these formats \
+             by its media type, where the host negotiates \
              content.</p></section>",
         );
         Published { html, head, files }

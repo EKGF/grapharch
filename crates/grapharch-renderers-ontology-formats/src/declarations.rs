@@ -8,28 +8,56 @@ use {
         owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
         rdf::SourceSyntax,
     },
-    owl_rdf_mapping::vocabulary::VocabularyTable,
-    std::{num::NonZeroUsize, sync::Arc},
+    iri_rfc3987::Iri,
+    owl_rdf_mapping::{DeclaredKinds, vocabulary::VocabularyTable},
+    oxrdf::NamedNode,
+    std::{collections::HashSet, num::NonZeroUsize},
 };
 
 /// The declarations observed across the published ontologies. bounded: one
 /// entry per declared entity, never one per statement.
 #[derive(Default)]
 pub struct OntologyDeclarations {
-    table: Arc<VocabularyTable>,
+    table:     VocabularyTable,
+    /// The annotation properties well-known vocabularies declare.
+    // bounded: the known vocabularies GraphArch ships.
+    declared: HashSet<Box<str>>,
+    /// The properties of well-known vocabularies that annotate by custom.
+    // bounded: the known vocabularies GraphArch ships.
+    customary: HashSet<Box<str>>,
 }
 
 impl OntologyDeclarations {
     /// No declarations yet.
     pub fn new() -> Self { Self::default() }
 
+    /// No declarations yet, with the annotation properties of well-known
+    /// vocabularies: those their vocabulary declares, and those it leaves
+    /// untyped. An ontology that annotates with one without declaring it
+    /// has it declared in its OWL 2 formats.
+    pub fn with_known_annotations<'a>(
+        declared: impl IntoIterator<Item = &'a NamedNode>,
+        customary: impl IntoIterator<Item = &'a NamedNode>,
+    ) -> Self {
+        Self {
+            table:     VocabularyTable::new(),
+            declared:  Self::names(declared),
+            customary: Self::names(customary),
+        }
+    }
+
+    fn names<'a>(
+        properties: impl IntoIterator<Item = &'a NamedNode>,
+    ) -> HashSet<Box<str>> {
+        properties
+            .into_iter()
+            .map(|property| property.as_str().into())
+            .collect()
+    }
+
     /// Observe the declarations of one ontology, streaming its statements.
     pub async fn observe(&mut self, source: &OntologySource<'_>) -> Result<()> {
-        let table = Arc::get_mut(&mut self.table).ok_or_else(|| {
-            anyhow::anyhow!(
-                "declarations observed while an ontology is published"
-            )
-        })?;
+        let table = &mut self.table;
         match source.syntax {
             SourceSyntax::Rdf(syntax) => {
                 let mut reader = source.quads(syntax)?;
@@ -61,8 +89,23 @@ impl OntologyDeclarations {
         Ok(())
     }
 
-    /// The declarations, shared with a reverse mapping's thread.
-    pub(crate) fn table(&self) -> Arc<VocabularyTable> {
-        Arc::clone(&self.table)
+    /// The kinds the published ontologies declare `entity` as.
+    pub(crate) fn kinds(&self, entity: &Iri<String>) -> DeclaredKinds {
+        self.table.kinds(entity)
+    }
+
+    /// Whether a well-known vocabulary annotates with `property`.
+    pub(crate) fn is_known_annotation(&self, property: &Iri<String>) -> bool {
+        self.is_declared_annotation(property) ||
+            self.customary.contains(property.as_str())
+    }
+
+    /// Whether a well-known vocabulary declares `property` as an annotation
+    /// property.
+    pub(crate) fn is_declared_annotation(
+        &self,
+        property: &Iri<String>,
+    ) -> bool {
+        self.declared.contains(property.as_str())
     }
 }

@@ -3352,6 +3352,7 @@ dependencies = [
  "grapharch-rdf-io",
  "iri-rfc3987",
  "owl-rdf-mapping",
+ "owl-structural-model",
  "oxrdf",
  "rdf-structural-model",
  "tempfile",

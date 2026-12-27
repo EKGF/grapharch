@@ -7,14 +7,22 @@ use {
         Downloads,
         OntologyDeclarations,
         SkipReason,
+        annotation_use::AnnotationUse,
+        output::Output,
         reverse::Reversed,
         source::OntologySource,
+        typing::{Refusals, Typing},
     },
     anyhow::Result,
-    grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
+    grapharch_rdf_io::{
+        owl::OwlEvent,
+        rdf::{QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
+    },
+    iri_rfc3987::Iri,
     owl_rdf_mapping::{
         CancellationToken,
         Limits,
+        MappingError,
         ReadError,
         index::{
             GraphDocumentReader,
@@ -49,15 +57,18 @@ impl OntologySource<'_> {
         let SourceSyntax::Rdf(syntax) = self.syntax else {
             anyhow::bail!("an OWL original is not read as RDF")
         };
-        // One survey pass: whether the source holds named graphs, and the
-        // index the reverse mapping reads. bounded: the statements of one
+        // One survey pass: whether the source holds named graphs, how it
+        // uses the annotation properties, and the index the reverse mapping
+        // reads. bounded: the statements of one
         // collected source, capped at its byte limit.
         let mut index = MemoryQuadIndexWriter::new(GraphScope::Union);
         let mut named = false;
+        let mut used = AnnotationUse::new(declarations);
         let mut reader = self.quads(syntax)?;
         while let Some(quad) = reader.next_model_quad().await? {
             named |= !matches!(quad.graph(), GraphName::Default);
-            index.push(quad)?;
+            used.observe(quad.triple());
+            index.push(self.writable(quad)?)?;
         }
         // N-Quads only adds to the other formats for a dataset.
         let (rdf, owl): (Vec<_>, Vec<_>) = formats
@@ -91,58 +102,82 @@ impl OntologySource<'_> {
             let graph = IndexedGraph::new(&index, GraphName::Default);
             let (limits, cancellation) =
                 (Limits::default(), CancellationToken::default());
-            let table = declarations.table();
+            let mut added = used.undeclared();
+            let typing = Typing::new(declarations, &added);
             let mut reader = GraphDocumentReader::new(
                 &graph,
-                table.as_ref(),
+                &typing,
                 &limits,
                 &cancellation,
             );
-            let mut refused = 0u64;
-            let mut first = None;
+            let mut refusals = Refusals::default();
+            // The header comes first, and the declarations before the
+            // axioms that use them.
+            let mut headed = false;
+            let mut declared = false;
             loop {
                 let outcome = match Box::pin(reader.next()).await {
                     Ok(Some(entry)) => {
                         let (_, entry) = entry.into_parts();
                         match entry.into_parts().1 {
                             Ok(item) => Reversed::Event(Reversed::event(item)),
-                            Err(error) => Reversed::Refused(error.to_string()),
+                            Err(error) => Reversed::Refused(error),
                         }
                     },
                     Ok(None) => break,
                     // The document reader cannot continue past a refused
                     // ontology header.
                     Err(ReadError::Mapping(error)) => {
-                        refused += 1;
-                        first.get_or_insert(error.to_string());
+                        refusals.add(error, &used);
                         break;
                     },
                     Err(error) => anyhow::bail!(error.to_string()),
                 };
                 match outcome {
                     Reversed::Event(event) => {
+                        headed |= matches!(event, OwlEvent::Ontology(_));
+                        if !headed {
+                            continue;
+                        }
+                        if !declared && matches!(event, OwlEvent::Axiom(_)) {
+                            declared = true;
+                            Self::declare(&added, &mut outputs).await;
+                        }
                         for output in &mut outputs {
                             output.event(&event).await;
                         }
                     },
                     Reversed::Refused(reason) => {
-                        refused += 1;
-                        first.get_or_insert(reason);
+                        refusals.add(reason, &used);
                     },
                 }
             }
-            if let Some(first) = first {
+            if !headed && refusals.is_empty() {
+                refusals.add(MappingError::MissingOntologyHeader, &used);
+            }
+            if headed && !declared {
+                Self::declare(&added, &mut outputs).await;
+            }
+            if !refusals.is_empty() {
                 for output in &mut outputs {
-                    output.abandon(SkipReason::NotOwlMappable {
-                        refused,
-                        first: first.clone(),
-                    });
+                    output.refuse(SkipReason::NotOwlMappable(refusals.clone()));
                 }
             }
+            downloads.declared.append(&mut added);
         }
         for output in outputs {
             output.finish(downloads).await?;
         }
         Ok(())
+    }
+
+    /// Declare the annotation properties the original only uses.
+    async fn declare(properties: &[Iri<String>], outputs: &mut [Output]) {
+        for property in properties {
+            let event = OwlEvent::annotation_property(property.clone());
+            for output in &mut *outputs {
+                output.event(&event).await;
+            }
+        }
     }
 }

@@ -4,9 +4,13 @@
 # `.scripts/refresh-known-vocabularies.sh`, never at build time.
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix kv: <https://ekgf.org/ontology/grapharch/known-vocabulary/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix vann: <http://purl.org/vocab/vann/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
@@ -170,6 +174,10 @@ kv:skos a ga:KnownVocabulary ;
     ga:termAnchorTemplate "https://www.w3.org/TR/skos-reference/#{localName}" ;
     dct:publisher kv:w3c ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:declaresAnnotationProperties true ;
+    ga:knownAnnotationProperty skos:altLabel , skos:changeNote , skos:definition ,
+        skos:editorialNote , skos:example , skos:hiddenLabel ,
+        skos:historyNote , skos:note , skos:prefLabel , skos:scopeNote ;
     ga:knownVersion kv:skos-2009 .
 kv:skos-2009 a ga:KnownVocabularyVersion ;
     rdfs:label "SKOS 2009-08-18"@en ;
@@ -270,6 +278,22 @@ kv:dcterms a ga:KnownVocabulary ;
     ga:termAnchorTemplate "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/#{localName}" ;
     dct:publisher kv:dcmi ;
     dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:knownAnnotationProperty dct:abstract , dct:accessRights , dct:accrualMethod ,
+        dct:accrualPeriodicity , dct:accrualPolicy , dct:alternative ,
+        dct:audience , dct:available , dct:bibliographicCitation ,
+        dct:conformsTo , dct:contributor , dct:coverage , dct:created ,
+        dct:creator , dct:date , dct:dateAccepted , dct:dateCopyrighted ,
+        dct:dateSubmitted , dct:description , dct:educationLevel ,
+        dct:extent , dct:format , dct:hasFormat , dct:hasPart ,
+        dct:hasVersion , dct:identifier , dct:instructionalMethod ,
+        dct:isFormatOf , dct:isPartOf , dct:isReferencedBy ,
+        dct:isReplacedBy , dct:isRequiredBy , dct:isVersionOf , dct:issued ,
+        dct:language , dct:license , dct:mediator , dct:medium ,
+        dct:modified , dct:provenance , dct:publisher , dct:references ,
+        dct:relation , dct:replaces , dct:requires , dct:rights ,
+        dct:rightsHolder , dct:source , dct:spatial , dct:subject ,
+        dct:tableOfContents , dct:temporal , dct:title , dct:type ,
+        dct:valid ;
     ga:knownVersion kv:dcterms-2020 .
 kv:dcterms-2020 a ga:KnownVocabularyVersion ;
     rdfs:label "DCMI Metadata Terms 2020-01-20"@en ;
@@ -292,6 +316,9 @@ kv:dc a ga:KnownVocabulary ;
     ga:termAnchorTemplate "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/#elements11-{localName}" ;
     dct:publisher kv:dcmi ;
     dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:knownAnnotationProperty dc:contributor , dc:coverage , dc:creator , dc:date , dc:description ,
+        dc:format , dc:identifier , dc:language , dc:publisher , dc:relation ,
+        dc:rights , dc:source , dc:subject , dc:title , dc:type ;
     ga:knownVersion kv:dc-2020 .
 kv:dc-2020 a ga:KnownVocabularyVersion ;
     rdfs:label "Dublin Core Elements 1.1 2020-01-20"@en ;
@@ -334,6 +361,8 @@ kv:shacl a ga:KnownVocabulary ;
     ga:specificationDocument <https://www.w3.org/TR/shacl/> ;
     dct:publisher kv:w3c ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownAnnotationProperty sh:declare , sh:entailment , sh:namespace , sh:prefix ,
+        sh:shapesGraph , sh:suggestedShapesGraph ;
     ga:knownVersion kv:shacl-2017 .
 kv:shacl-2017 a ga:KnownVocabularyVersion ;
     rdfs:label "SHACL 2017-07-20"@en ;
@@ -950,6 +979,11 @@ kv:cmns-annotationvocabulary a ga:KnownVocabulary ;
     dct:publisher kv:omg ;
     dct:license <https://opensource.org/licenses/MIT> ;
     ga:vocabularyFamily kv:omg-commons ;
+    ga:declaresAnnotationProperties true ;
+    ga:knownAnnotationProperty cmns-av:abbreviation , cmns-av:acronym , cmns-av:adaptedFrom ,
+        cmns-av:copyright , cmns-av:directSource , cmns-av:explanatoryNote ,
+        cmns-av:logicalDefinition , cmns-av:symbol , cmns-av:synonym ,
+        cmns-av:usageNote ;
     ga:knownVersion kv:cmns-annotationvocabulary-20250801 .
 kv:cmns-annotationvocabulary-20250801 a ga:KnownVocabularyVersion ;
     rdfs:label "Commons Annotation Vocabulary 2025-08-01"@en ;

@@ -3,6 +3,7 @@
 # the project's own or a vendored copy.
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
@@ -83,6 +84,22 @@ ga:knownOntology a owl:ObjectProperty ;
     dct:description "Gives the ontology IRI a known vocabulary declares with owl:Ontology; a copy found in a repository is recognised by it."@en ;
     rdfs:domain ga:KnownVocabulary ;
     rdfs:range owl:Ontology .
+
+ga:knownAnnotationProperty a owl:ObjectProperty ;
+    rdfs:label "Known annotation property"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a property of a known vocabulary that an ontology uses to annotate itself or its terms. Where an ontology uses it as an annotation without declaring it, its downloads in the OWL 2 formats declare it as an owl:AnnotationProperty."@en ;
+    dct:description "Names a property of a known vocabulary that an ontology uses to annotate itself or its terms. Where an ontology uses it as an annotation without declaring it, its downloads in the OWL 2 formats declare it as an owl:AnnotationProperty."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range rdf:Property .
+
+ga:declaresAnnotationProperties a owl:DatatypeProperty ;
+    rdfs:label "Declares annotation properties"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States that a known vocabulary's own document declares its annotation properties as owl:AnnotationProperty. Every use of them is then an annotation, also a use on an individual."@en ;
+    dct:description "States that a known vocabulary's own document declares its annotation properties as owl:AnnotationProperty. Every use of them is then an annotation, also a use on an individual."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range xsd:boolean .
 
 ga:knownVersion a owl:ObjectProperty ;
     rdfs:label "Known version"@en ;
