@@ -1,7 +1,7 @@
 //! What the page of one RDF file shows: its subjects in order, one heading
 //! above its instances, and a note that counts the subjects it leaves out.
 use {
-    super::quads::quad,
+    super::{page_opening::PageOpening, quads::quad},
     anyhow::Result,
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
@@ -218,9 +218,16 @@ impl PageWriter<'_> {
             self.snapshot,
         )
         .await?;
-        // Order 0 is the ontology summary's, on an ontology's page.
         if let Some(note) = page.note() {
-            generated.add(stream, &page.page, OMITTED, &note, 1).await?;
+            generated
+                .add(
+                    stream,
+                    &page.page,
+                    OMITTED,
+                    &note,
+                    PageOpening::OmittedSubjects.order(),
+                )
+                .await?;
             let fragment = generated.fragment(&page.page, OMITTED);
             for subject in page
                 .omitted
@@ -232,7 +239,7 @@ impl PageWriter<'_> {
                     .await?;
             }
         }
-        let mut orders = 2_u32..;
+        let mut orders = PageOpening::TERMS..;
         let mut heading = page.heading();
         for shown in &page.shown {
             if shown.instance &&

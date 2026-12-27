@@ -206,7 +206,23 @@ impl RevisionView {
         &self,
         subject: &NamedNode,
     ) -> Result<Option<String>> {
-        let pattern = self.pattern(&format!("{subject} ?predicate ?value"), 0);
+        self.source_of(&format!("{subject} ?predicate ?value"))
+            .await
+    }
+
+    /// The source that states `property` of `subject`, the first by name when
+    /// there are several.
+    pub async fn stated_in(
+        &self,
+        subject: &NamedNode,
+        property: &str,
+    ) -> Result<Option<String>> {
+        self.source_of(&format!("{subject} {} ?value", term(property)))
+            .await
+    }
+
+    async fn source_of(&self, statement: &str) -> Result<Option<String>> {
+        let pattern = self.pattern(statement, 0);
         let mut rows = self
             .dataset
             .select(format!(

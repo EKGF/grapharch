@@ -3,6 +3,7 @@
 //! producers, by the severity the project declares for their code.
 mod mdx;
 use {
+    super::part_order::UndecidedOrder,
     anyhow::Result,
     grapharch_core::{
         dataset::{CONTROL, Dataset, identity},
@@ -71,6 +72,8 @@ pub(super) struct QualityReview<'a> {
     pub(super) selected:   Option<(&'a NamedNode, &'a NamedNode)>,
     /// The severities the project and the profile declare.
     pub(super) severities: &'a SeverityOverrides,
+    /// The components whose parts GraphArch had to put in an order.
+    pub(super) undecided:  &'a [UndecidedOrder],
 }
 
 impl QualityReview<'_> {
@@ -84,6 +87,7 @@ impl QualityReview<'_> {
         self.offer_competing(&mut shortlist).await?;
         self.offer_markdown_issues(&mut shortlist).await?;
         self.offer_mdx_components(&mut shortlist).await?;
+        self.offer_undecided_orders(&mut shortlist);
         let (findings, summary) = shortlist.finish(self.project.as_str());
         let mut evidence = EVIDENCE_BYTES;
         for finding in findings {
@@ -432,6 +436,27 @@ impl QualityReview<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Offer an issue for each component whose parts have no decided order.
+    fn offer_undecided_orders(&self, shortlist: &mut IssueShortlist<Finding>) {
+        for undecided in self.undecided {
+            let issue = self
+                .severities
+                .apply(undecided.issue(self.project.as_str()));
+            let job = identity("undecided-order-issue", &[
+                self.revision.as_str(),
+                self.plan.as_str(),
+                undecided.component().as_str(),
+            ])
+            .into_string();
+            shortlist.offer(issue.severity, Finding::Known {
+                issue: Box::new(issue),
+                about: self.project.clone(),
+                source: self.project.as_str().into(),
+                job,
+            });
+        }
     }
 
     /// Offer the issues that collection and documentation recorded.

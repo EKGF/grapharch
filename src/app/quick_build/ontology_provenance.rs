@@ -7,6 +7,7 @@
 use {
     super::{
         ontology_membership::OntologyMembership,
+        page_opening::PageOpening,
         rdf_models::ModelKind,
         rdf_sources::RdfSource,
     },
@@ -134,7 +135,7 @@ impl ProvenanceDecisions {
                 for quad in record.quads() {
                     stream.write(quad).await?;
                 }
-                // A republished copy's notice opens its ontology summary.
+                // The summary of a republished copy starts with its notice.
                 if !overrides.mode().publishes() &&
                     let Some(listing) = provenance.listing()
                 {
@@ -143,9 +144,15 @@ impl ProvenanceDecisions {
                             &mut stream,
                             &page,
                             "vendored-ontology",
-                            &listing
-                                .markdown(&provenance.note(), overrides.mode()),
-                            0,
+                            // The part below it starts a block of its own.
+                            &format!(
+                                "{}\n\n",
+                                listing.markdown(
+                                    &provenance.note(),
+                                    overrides.mode()
+                                )
+                            ),
+                            PageOpening::CopyNotice.order(),
                         )
                         .await?;
                 }

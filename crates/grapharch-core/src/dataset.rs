@@ -408,6 +408,17 @@ pub fn identity(kind: &str, parts: &[&str]) -> NamedNode {
     ))
 }
 
+/// Whether [`identity`] made `node`, and no source names it.
+pub fn is_identity(node: &NamedNode) -> bool {
+    node.as_str()
+        .strip_prefix("urn:grapharch:")
+        .and_then(|rest| rest.rsplit_once(':'))
+        .is_some_and(|(_, digest)| {
+            digest.len() == 64 &&
+                digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+}
+
 /// One statement of the control graph.
 fn control(
     subject: &NamedNode,
