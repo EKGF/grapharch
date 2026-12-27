@@ -1,4 +1,9 @@
+//! A dataset as a file, and back.
+mod line_sorter;
+mod stable_names;
+
 use {
+    self::{line_sorter::LineSorter, stable_names::StableNames},
     super::Dataset,
     anyhow::{Result, ensure},
     async_fs_io::AsyncFile,
@@ -13,7 +18,8 @@ use {
 
 impl Dataset {
     /// Stream a consistent dataset snapshot to N-Quads, atomically replacing
-    /// the file.
+    /// the file. The statements are sorted and the names of contributions do
+    /// not depend on the build, so the same content gives the same file.
     pub async fn export(&self, output: PathBuf) -> Result<()> {
         let temporary =
             output.with_extension(format!("{}.tmp", Uuid::new_v4()));
@@ -81,8 +87,11 @@ fn dump_to_writer<W: Write>(
     store: &super::backend::BackendStore,
     writer: W,
 ) -> Result<W> {
-    let writer = BufWriter::with_capacity(64 * 1024, writer);
-    let writer = store.dump_to_writer(writer)?;
+    let names = StableNames::of(store)?;
+    let sorter = store
+        .dump_to_writer(LineSorter::default(), |quad| names.rename(quad))?;
+    let mut writer = BufWriter::with_capacity(64 * 1024, writer);
+    sorter.finish(&mut writer)?;
     Ok(writer.into_inner().map_err(|error| error.into_error())?)
 }
 
