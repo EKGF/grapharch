@@ -101,7 +101,8 @@ const DEFINITIONS: &str = r#"
 "#;
 
 #[tokio::test]
-async fn malformed_or_unsafe_mermaid_fails_collection() -> anyhow::Result<()> {
+async fn malformed_or_unsafe_mermaid_is_kept_as_source_with_an_issue()
+-> anyhow::Result<()> {
     for code in [
         "flowchart LR\n A[unclosed",
         "flowchart LR\n A --> B\n click A \"https://example.org\"",
@@ -122,17 +123,20 @@ async fn malformed_or_unsafe_mermaid_fails_collection() -> anyhow::Result<()> {
             .as_ref(),
         )
         .await?;
+        let built = website::collect(
+            source.path(),
+            &source.path().join("project.ttl"),
+            "urn:diagram:project",
+            "urn:diagram:site",
+            2,
+        )
+        .await?;
         assert!(
-            website::collect(
-                source.path(),
-                &source.path().join("project.ttl"),
-                "urn:diagram:project",
-                "urn:diagram:site",
-                2
-            )
-            .await
-            .is_err(),
-            "malformed or unsafe Mermaid must fail: {code}"
+            undrawn(&built.dataset).await?.is_some_and(|issue| {
+                issue["file"].to_string().contains("index.md") &&
+                    issue["line"].to_string().contains("\"8\"")
+            }),
+            "the issue names the file and the line of {code}"
         );
     }
     Ok(())
@@ -163,20 +167,29 @@ async fn unsupported_mermaid_kinds_are_kept_as_source_with_an_issue()
         2,
     )
     .await?;
-    let mut rows = built
-        .dataset
-        .select(
-            "SELECT ?d WHERE { GRAPH ?g { ?d \
-             <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
-             <https://ekgf.org/ontology/grapharch#UnsupportedMermaidDiagram> } } LIMIT 1"
-                .into(),
-        )
-        .await?;
     assert!(
-        rows.next().await?.is_some(),
+        undrawn(&built.dataset).await?.is_some(),
         "the issue is recorded"
     );
     Ok(())
+}
+
+/// The place of a diagram that is shown as its source.
+async fn undrawn(
+    dataset: &Dataset,
+) -> anyhow::Result<Option<oxigraph::sparql::QuerySolution>> {
+    dataset
+        .select(
+            "PREFIX ga: <https://ekgf.org/ontology/grapharch#> SELECT ?file \
+             ?line WHERE { GRAPH ?g { ?d \
+             <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             ga:UnsupportedMermaidDiagram ; ga:sourceFile ?file ; \
+             ga:sourceLine ?line } } LIMIT 1"
+                .into(),
+        )
+        .await?
+        .next()
+        .await
 }
 
 #[tokio::test]

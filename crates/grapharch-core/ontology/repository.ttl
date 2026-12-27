@@ -861,11 +861,11 @@ ga:rustModuleStatus a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 ga:sourceFile a owl:DatatypeProperty ;
-    rdfs:label "Source file of an issue"@en ;
+    rdfs:label "Source file"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the source file in which a diagnostic was observed, relative to the source root where known."@en ;
-    dct:description "Records the source file in which a diagnostic was observed, relative to the source root where known."@en ;
-    rdfs:domain sh:ValidationResult ;
+    skos:definition "Records the source file of a diagnostic or a diagram, relative to the source root where known."@en ;
+    dct:description "Records the source file of a diagnostic or a diagram, relative to the source root where known."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:MermaidDiagram sh:ValidationResult ) ] ;
     rdfs:range xsd:string ;
     skos:scopeNote "ga:sourceLine gives the one-based line within the file, when known."@en .
 
@@ -950,8 +950,16 @@ ga:sourceLine a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based line of the source observation."@en ;
     dct:description "The one-based line of the source observation."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration sh:ValidationResult ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ga:MermaidDiagram sh:ValidationResult ) ] ;
     rdfs:range xsd:positiveInteger .
+
+ga:arrowCrossings a owl:DatatypeProperty ;
+    rdfs:label "Arrow crossings"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "How often the arrows of a drawn diagram cross boxes that they do not connect."@en ;
+    dct:description "How often the arrows of a drawn diagram cross boxes that they do not connect."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
 
 ga:sourceColumn a owl:DatatypeProperty ;
     rdfs:label "Source column"@en ;

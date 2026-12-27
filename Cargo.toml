@@ -247,3 +247,8 @@ flate2.workspace = true
 # own code keeps the unoptimized debug profile.
 [profile.dev.package."*"]
 opt-level = 1
+
+# Its debug assertions stop on a route that only looks awkward, so a
+# development build would not draw a diagram that a release build does.
+[profile.dev.package.mermaid-rs-renderer]
+debug-assertions = false

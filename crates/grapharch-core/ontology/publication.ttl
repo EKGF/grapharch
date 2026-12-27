@@ -224,6 +224,12 @@ ga:Example a owl:Class ;
     skos:definition "An identified example discovered in documentation, such as a fenced code block with its language and source-fragment relationship."@en ;
     dct:description "An identified example discovered in documentation, such as a fenced code block with its language and source-fragment relationship."@en .
 
+ga:MermaidDiagram a owl:Class ;
+    rdfs:label "Mermaid diagram"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A diagram that a source file writes as Mermaid text, at the first place where the file has it."@en ;
+    dct:description "A diagram that a source file writes as Mermaid text, at the first place where the file has it."@en .
+
 ga:BibliographicEntry a owl:Class ;
     rdfs:label "Bibliographic entry"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
