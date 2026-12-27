@@ -42,7 +42,7 @@ use {
     std::{path::PathBuf, sync::Arc},
 };
 
-pub(super) mod references;
+pub(in crate::app) mod references;
 
 /// Build ordinary source files without requiring publication definitions.
 #[derive(Args)]

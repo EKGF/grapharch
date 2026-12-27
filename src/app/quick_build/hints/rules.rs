@@ -52,9 +52,10 @@ const OF_THE_PROJECT: [&str; 6] = [
 ];
 
 /// Statements that a renderer reads from the website target.
-const OF_THE_TARGET: [&str; 16] = [
+const OF_THE_TARGET: [&str; 17] = [
     "copyright",
     "credit",
+    "documentationGraphPath",
     "footerText",
     "keyword",
     "license",

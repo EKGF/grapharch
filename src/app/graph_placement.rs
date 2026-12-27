@@ -1,7 +1,7 @@
 //! Where a target's definitions retain the documentation graph inside its
 //! publication, so pages can link to it with a portable relative reference.
 use {
-    crate::registry::renderers::Publication,
+    crate::{app::quick_build::references, registry::renderers::Publication},
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::{dataset::Dataset, view::RevisionView},
     oxrdf::{NamedNode, Term},
@@ -35,25 +35,59 @@ impl GraphPlacement {
         }
     }
 
-    /// Retain the exported graph where the publication's target places it.
+    /// Retain the exported graph where the publication's target places it, as
+    /// one of the files of the publication.
     pub(crate) async fn retain_declared(
         dataset: &Dataset,
-        publication: &Publication,
+        publication: &mut Publication,
         archive: &Path,
-    ) -> Result<Option<String>> {
+    ) -> Result<()> {
+        if let Some(placement) =
+            Self::of_publication(dataset, publication).await?
+        {
+            placement.adopt(publication, archive).await?;
+        }
+        Ok(())
+    }
+
+    async fn of_publication(
+        dataset: &Dataset,
+        publication: &Publication,
+    ) -> Result<Option<Self>> {
         let view = RevisionView::new(
             dataset.clone(),
             NamedNode::new(&publication.manifest.input_revision)?,
         );
         let target = NamedNode::new(&publication.manifest.target)?;
-        match Self::of(&view, &target).await? {
-            Some(placement) => {
-                Ok(Some(
-                    placement.retain(publication, archive).await?,
-                ))
-            },
-            None => Ok(None),
-        }
+        Self::of(&view, &target).await
+    }
+
+    /// Publish the graph in `dataset` where the publication's target places
+    /// it, as one of the files of the publication.
+    pub(crate) async fn publish_declared(
+        dataset: &Dataset,
+        publication: &mut Publication,
+    ) -> Result<()> {
+        let Some(placement) =
+            Self::of_publication(dataset, publication).await?
+        else {
+            return Ok(());
+        };
+        let archive = tempfile::Builder::new()
+            .prefix("grapharch-graph-")
+            .suffix(".nq")
+            .tempfile()?
+            .into_temp_path();
+        dataset.export(archive.to_path_buf()).await?;
+        references::append(
+            &archive,
+            &publication
+                .directory
+                .join(grapharch_core::reference::RECORD_FILE),
+        )
+        .await?;
+        placement.adopt(publication, &archive).await?;
+        Ok(())
     }
 
     fn try_new(value: &str) -> Result<Self> {
@@ -75,12 +109,12 @@ impl GraphPlacement {
         Ok(Self { relative: value.to_owned() })
     }
 
-    /// Copy the exported documentation graph into the publication and return
-    /// its path relative to the publication directory. A publication file of
-    /// the same name is a conflict, not something to overwrite.
-    pub(crate) async fn retain(
+    /// Copy the exported documentation graph into the publication, which then
+    /// owns the file, and return its path in the publication. A publication
+    /// file of the same name is a conflict, not something to overwrite.
+    pub(crate) async fn adopt(
         &self,
-        publication: &Publication,
+        publication: &mut Publication,
         archive: &Path,
     ) -> Result<String> {
         ensure!(
@@ -89,6 +123,10 @@ impl GraphPlacement {
             self.relative
         );
         let destination: PathBuf = publication.directory.join(&self.relative);
+        // A publication in the output root has the exported graph itself.
+        if destination == archive {
+            return Ok(self.relative.clone());
+        }
         ensure!(
             async_fs_io::symlink_metadata(&destination).await.is_err(),
             "documentation graph path {} already exists",
@@ -105,6 +143,7 @@ impl GraphPlacement {
                     destination.display()
                 )
             })?;
+        publication.adopt([self.relative.clone()]).await?;
         Ok(self.relative.clone())
     }
 }

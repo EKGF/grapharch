@@ -387,7 +387,7 @@ pub async fn run(
                 .with_edition_input(edition.clone())
                 .render(&built.plan, output_root)
                 .await?;
-            let PublishOutcome::Published(publication) = outcome else {
+            let PublishOutcome::Published(mut publication) = outcome else {
                 anyhow::bail!("family publication was superseded")
             };
             clock.lap("render");
@@ -397,7 +397,7 @@ pub async fn run(
                 .await?;
             crate::app::graph_placement::GraphPlacement::retain_declared(
                 &built.dataset,
-                &publication,
+                &mut publication,
                 &output_root.join("documentation.nq"),
             )
             .await?;
@@ -450,7 +450,7 @@ pub async fn run(
                 .with_edition_input(edition.clone())
                 .render(&built.plan, output_root)
                 .await?;
-            let PublishOutcome::Published(publication) = outcome else {
+            let PublishOutcome::Published(mut publication) = outcome else {
                 anyhow::bail!("website publication superseded")
             };
             clock.lap("render");
@@ -460,7 +460,7 @@ pub async fn run(
                 .await?;
             crate::app::graph_placement::GraphPlacement::retain_declared(
                 &built.dataset,
-                &publication,
+                &mut publication,
                 &output_root.join("documentation.nq"),
             )
             .await?;

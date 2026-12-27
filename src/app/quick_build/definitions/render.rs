@@ -2,7 +2,10 @@
 //! target from its own pinned plan, so a specification keeps its own look.
 use {
     super::{named_images::NamedImages, placement::PlacedBuild},
-    crate::registry::renderers::{Publication, PublishOutcome, Publisher},
+    crate::{
+        app::graph_placement::GraphPlacement,
+        registry::renderers::{Publication, PublishOutcome, Publisher},
+    },
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::{specs::EditionRoute, stable_route::PdfRoute},
     grapharch_planner::outputs::PublishedTarget,
@@ -128,11 +131,13 @@ impl PlacedBuild {
             } else {
                 publisher
             };
-            let PublishOutcome::Published(publication) =
+            let PublishOutcome::Published(mut publication) =
                 publisher.render(&placed.plan, staging.path()).await?
             else {
                 bail!("specification publication was superseded")
             };
+            GraphPlacement::publish_declared(&dataset, &mut publication)
+                .await?;
             issues.extend(publication.manifest.diagnostics.iter().cloned());
             let companion = edition
                 .then(|| {
