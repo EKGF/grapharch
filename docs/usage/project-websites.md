@@ -548,7 +548,30 @@ A publication inventory may declare its website root with `dcat:landingPage`. Ve
 
 Every website footer, on every theme, ends with a line naming the generating GraphArch build and linking the provenance page; no theme or profile removes it. The header's source icon links to the project's `ga:repository`; a profile may instead name an account with `ga:headerSourceLink`, such as `<https://github.com/EKGF>`, an HTTPS URL. A thematic break (`---`) ends the current card, so a following block quote is shown as the section's closing note. A footer link may name a bundled icon with `ga:iconName`, such as `github`.
 
-Links to absolute URLs beneath the website's `ga:publicationUrl`, or beneath the address given with the build, render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs.
+Links to absolute URLs beneath the website's `ga:publicationUrl`, or beneath the address given with the build, render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs. When a website registered with `ga:siteRegistry` has a longer address that matches, the link leads to that website and stays absolute.
+
+### Links to the website's own address
+
+A build checks links that spell out the website's own address, without using the network. A link that leads to no page, file, redirect or heading of the build is an `own-address-not-found` warning. The link stays as it is, and links into one missing folder are reported together.
+
+These are not reported, because something else publishes them:
+
+- other targets of the project, and the versions that a target or a [publication inventory](publication-versions.md) names;
+- folders named after a version, a branch or a preview, such as `v1.2/`, `latest/`, `main/` or `pr-12/`;
+- websites in `ga:siteRegistry`;
+- folders that the project names with `ga:publishedSeparately`.
+
+Use `ga:publishedSeparately` for a folder that a later step adds to the published website:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<urn:example:project> a ga:Project ;
+    ga:publicationUrl <https://example.org/harbour/> ;
+    ga:publishedSeparately "gallery/" .
+```
+
+The value is a path relative to the address of the website. It counts only in [the project's own definitions](site-overlays.md#where-hints-count).
 
 ## Separate chapters
 

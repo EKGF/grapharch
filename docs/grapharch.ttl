@@ -13,6 +13,8 @@
         doc:contributor-froehlich-marcel, doc:contributor-mattocks-carl,
         doc:contributor-rivett-pete, doc:contributor-seale-tony ;
     ga:showcasesSource "../examples" ;
+    # The workflow adds the theme gallery after the build.
+    ga:publishedSeparately "theme-gallery/" ;
     ga:scope doc:scope ; ga:target doc:website, doc:ontology-spec ;
     ga:collector doc:governance-source, doc:party-role-source,
         doc:role-composition-source, doc:dublin-core-source, doc:provenance-source,

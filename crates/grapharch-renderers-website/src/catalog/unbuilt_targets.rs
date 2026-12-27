@@ -56,7 +56,11 @@ impl UnbuiltTargets {
         if reached.host_str() != page.host_str() {
             return None;
         }
-        let path = reached.path().trim_start_matches('/');
+        self.at(reached.path().trim_start_matches('/'))
+    }
+
+    /// The target that has the address `path`, below the website's root.
+    pub(crate) fn at(&self, path: &str) -> Option<&NamedNode> {
         self.0
             .iter()
             .find(|target| {

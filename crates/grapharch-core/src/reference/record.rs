@@ -34,6 +34,15 @@ struct Recorded {
     reason:   Option<String>,
 }
 
+/// A link that spells out an address of the website itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnSiteLink {
+    /// The source of the page that has the link.
+    pub source:   String,
+    /// The link as written.
+    pub original: String,
+}
+
 /// The distinct references kept and the number of links beyond them.
 #[derive(Default)]
 struct Records {
@@ -122,6 +131,25 @@ impl ReferenceRecorder {
             },
         });
         Ok(())
+    }
+
+    /// The recorded links that spell out an address of the website.
+    pub fn own_site_links(&self) -> Result<Vec<OwnSiteLink>> {
+        let own = super::ReferenceKind::OwnSiteAbsolute.term();
+        Ok(self
+            .records
+            .lock()
+            .map_err(|_| anyhow::anyhow!("reference recorder"))?
+            .entries
+            .iter()
+            .filter(|entry| entry.kind == own)
+            .map(|entry| {
+                OwnSiteLink {
+                    source:   entry.source.clone(),
+                    original: entry.original.clone(),
+                }
+            })
+            .collect()) // bounded: the recorded references.
     }
 
     /// The records as N-Quads in `graph`, one `ga:Reference` per distinct

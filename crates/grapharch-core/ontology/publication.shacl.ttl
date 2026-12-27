@@ -639,6 +639,12 @@ ga:HomeSourcePathShape a sh:NodeShape ;
     sh:name "Home source path shape"@en ; sh:targetSubjectsOf ga:homeSourcePath ;
     sh:property [ sh:path ga:homeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
 
+ga:PublishedSeparatelyShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:publishedSeparately."@en ;
+    sh:name "Separately published folders shape"@en ; sh:targetSubjectsOf ga:publishedSeparately ;
+    sh:property [ sh:path ga:publishedSeparately ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ; sh:maxCount 64 ;
+        sh:pattern "^[^/\\\\]" ] .
+
 ga:SourceExclusionPatternsShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:excludeSourcePattern."@en ;
     sh:name "Source exclusion patterns shape"@en ; sh:targetSubjectsOf ga:excludeSourcePattern ;

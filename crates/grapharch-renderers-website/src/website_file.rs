@@ -50,13 +50,18 @@ impl WebsiteFile {
     }
 
     fn named(path: &str) -> bool {
+        Self::generated(path) || path.rsplit('/').next() == Some("index.html")
+    }
+
+    /// Whether the website may write a file of its own at `path`, other than
+    /// a page.
+    pub(crate) fn generated(path: &str) -> bool {
         let quality_report = path
             .strip_prefix("quality-issues-")
             .is_some_and(|rest| rest.ends_with(".html") && !rest.contains('/'));
         Self::FIXED.contains(&path) ||
             path == RECORD_FILE ||
             path == crate::catalog::TOP_PAGES.route() ||
-            path.rsplit('/').next() == Some("index.html") ||
             quality_report
     }
 

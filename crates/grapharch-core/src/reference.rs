@@ -29,7 +29,7 @@ pub use {
         TermNamespace,
         TermPage,
     },
-    record::{FILE as RECORD_FILE, ReferenceRecorder, graph},
+    record::{FILE as RECORD_FILE, OwnSiteLink, ReferenceRecorder, graph},
     tables::badge as is_badge,
 };
 

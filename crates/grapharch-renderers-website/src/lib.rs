@@ -22,6 +22,7 @@ mod markdown;
 mod metadata;
 mod navigation;
 mod ontology_downloads;
+mod own_links;
 mod page;
 mod page_rail;
 mod page_regions;
