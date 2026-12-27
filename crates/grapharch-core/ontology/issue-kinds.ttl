@@ -362,6 +362,12 @@ ga:QualityIssuesNotListed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "quality-issues-not-listed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UndecidedOrder a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Undecided order"@en ;
+    rdfs:comment "GraphArch made several parts of one page and does not say which of them comes first. The page has all of them, in an order that is the same in every build."@en ;
+    skos:notation "undecided-order" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:MdxComponentUnknown a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "MDX component unknown"@en ;
     rdfs:comment "MDX pages use a component that GraphArch does not know. The content of the component and the text it gives readers are shown, the component itself is not."@en ;

@@ -4,6 +4,7 @@
 mod books;
 mod constraints;
 mod files;
+mod part_order;
 mod quality;
 mod requirements;
 use {
@@ -18,6 +19,7 @@ use {
         writer::{ContributionStream, GraphWriter},
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
+    part_order::{PartOrder, UndecidedOrder},
     std::collections::{HashMap, HashSet},
 };
 
@@ -26,6 +28,14 @@ use {
 pub struct TargetPlanner {
     dataset:  Dataset,
     revision: NamedNode,
+}
+
+/// A component at its place in the publication.
+#[derive(Clone, Copy)]
+struct Placed<'a> {
+    placement: &'a NamedNode,
+    component: &'a NamedNode,
+    order:     u32,
 }
 
 struct Selection<'a> {
@@ -214,6 +224,7 @@ impl TargetPlanner {
             external:       self.external_references(&view).await?,
         };
         let mut book_placements = Vec::new();
+        let mut undecided = Vec::new(); // bounded: one per component.
         let mut previous = None;
         while let Some(row) = placements.next().await? {
             let Term::NamedNode(placement) = &row["placement"] else {
@@ -229,11 +240,10 @@ impl TargetPlanner {
             let first = self
                 .entries(
                     &selection,
-                    placement,
-                    &component,
-                    order,
+                    Placed { placement, component: &component, order },
                     &mut stream,
                     &mut requirements,
+                    &mut undecided,
                 )
                 .await?;
             if renderer_kind == grapharch_core::definitions::Renderer::Bookshelf &&
@@ -291,6 +301,7 @@ impl TargetPlanner {
             selected:   selected_quality
                 .then_some((selection.scope_snapshot, selection.scope_plan)),
             severities: &severities,
+            undecided:  &undecided,
         }
         .append(&mut stream)
         .await?;
@@ -559,11 +570,10 @@ impl TargetPlanner {
     async fn entries(
         &self,
         selection: &Selection<'_>,
-        placement: &NamedNode,
-        component: &NamedNode,
-        order: u32,
+        Placed { placement, component, order }: Placed<'_>,
         stream: &mut ContributionStream,
         requirements: &mut requirements::Requirements,
+        undecided: &mut Vec<UndecidedOrder>,
     ) -> Result<Option<NamedNode>> {
         let view = selection.view;
         let plan = selection.plan;
@@ -588,23 +598,11 @@ impl TargetPlanner {
                 fragment.clone(),
             ));
         }
-        selected.sort();
+        let selected = PartOrder::new(view, component, selected);
+        undecided.extend(selected.check().await?);
+        let selected = selected.into_parts();
         let role = requirements.role(view, placement).await?;
-        let mut previous = None;
-        let mut missing_order = false;
-        for (count, (fragment_order, fragment)) in selected.iter().enumerate() {
-            let fragment_order = *fragment_order;
-            ensure!(
-                count == 0 || (!missing_order && fragment_order.is_some()),
-                "multiple selected fragments in {component} require explicit \
-                 orders"
-            );
-            ensure!(
-                fragment_order.is_none() || previous != fragment_order,
-                "ambiguous fragment order in {component}"
-            );
-            missing_order |= fragment_order.is_none();
-            previous = fragment_order;
+        for (fragment_order, fragment) in &selected {
             requirements
                 .selected(view, role.as_deref(), fragment)
                 .await?;

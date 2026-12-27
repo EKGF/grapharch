@@ -15,6 +15,7 @@ use {
         },
         ontology_membership::PageNote,
         ontology_summary::{OntologySummary, date},
+        page_opening::PageOpening,
         pdf_grouping::{PdfPolicy, SitePdfs},
         unusable_resources::CollectedData,
     },
@@ -228,7 +229,7 @@ pub(super) async fn publish(
                         note(&home.page).unwrap_or_default(),
                         summary.markdown(specification)?
                     ),
-                    0,
+                    PageOpening::Ontology.order(),
                     readiness.publishes().then_some(&home.ontology),
                 )
                 .await?;
@@ -246,7 +247,7 @@ pub(super) async fn publish(
                         &page_note.page,
                         "ontology-membership",
                         &markdown,
-                        0,
+                        PageOpening::Ontology.order(),
                     )
                     .await?;
             }

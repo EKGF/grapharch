@@ -22,6 +22,7 @@ mod outputs;
 mod overlay;
 mod overview;
 mod page_measure;
+mod page_opening;
 mod pdf_grouping;
 mod permalinks;
 pub(crate) mod pinned;

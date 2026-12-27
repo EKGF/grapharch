@@ -309,6 +309,11 @@ model. The profile chooses content and presentation; it does not rewrite prose.
     ga:fragment <urn:example:content:product-identity> .
 ```
 
+A component with several whole-body fragments needs a different `ga:order` on
+each fragment. The order of a section is its place on its page, so give sections
+of several pages a component and a placement each. When the order is open, the
+build ends and names the file, the fragments and their orders.
+
 The website can retain the whole guide while the PDF selects only product
 identity. Editing the canonical paragraph updates both publications. Renderers
 consume the retained fragments in the pinned KG, including after export and
