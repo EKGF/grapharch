@@ -66,6 +66,9 @@ Pages can then link to the graph with a portable relative reference:
 <urn:example:specification> ga:documentationGraphPath "documentation.nq" .
 ```
 
+With `grapharch build` this also works for a website and for the specifications
+in it: each has the graph it was built from.
+
 To publish a remote repository with definitions of your own, supply all three
 override options:
 

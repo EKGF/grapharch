@@ -399,3 +399,29 @@ async fn a_failed_ontology_does_not_take_its_website_with_it() -> Result<()> {
     );
     Ok(())
 }
+
+/// The setting counts for the only target of a project too.
+#[tokio::test]
+async fn a_single_target_has_its_documentation_graph() -> Result<()> {
+    let definitions = harbour::separate().replace(
+        "ga:target <urn:example:site>, <urn:example:spec>, <urn:example:pdf>, \
+         <urn:example:rdf> .",
+        "ga:target <urn:example:spec> .",
+    );
+    let placed = |path: &str| {
+        format!(
+            "{definitions}\n<urn:example:spec> ga:documentationGraphPath \
+             \"{path}\" .\n"
+        )
+    };
+    let project = Project::new(&placed("graph/harbour.nq"))?;
+    // The second build replaces the graph of the first.
+    for _ in 0..2 {
+        passed(&project.build(&[]).await?);
+        assert_eq!(
+            project.read("specification/graph/harbour.nq")?,
+            project.read("documentation.nq")?
+        );
+    }
+    Ok(())
+}

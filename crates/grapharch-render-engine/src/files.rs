@@ -360,8 +360,9 @@ fn verify(
                 ) {
                     grapharch_core::family_limits::PUBLICATION_FILES
                 } else {
-                    // bounded: 256 image assets plus five fixed artifacts.
-                    261
+                    // bounded: 256 image assets, five fixed artifacts and
+                    // the documentation graph.
+                    262
                 },
             "publication artifact ownership exceeds budget"
         );
@@ -405,8 +406,11 @@ fn verify(
                 [".svg", ".png", ".jpg", ".jpeg"]
                     .iter()
                     .any(|extension| name.ends_with(extension));
+            // `ga:documentationGraphPath` names it.
+            let graph = name.ends_with(".nq");
             ensure!(
-                (fixed || image || page || book) && names.insert(name.as_str()),
+                (fixed || image || page || book || graph) &&
+                    names.insert(name.as_str()),
                 "invalid publication artifact ownership"
             );
         }

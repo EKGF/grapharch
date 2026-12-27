@@ -78,6 +78,10 @@ impl PublishedTarget {
 
     pub(super) fn publication(&self) -> &Publication { &self.publication }
 
+    pub(super) fn publication_mut(&mut self) -> &mut Publication {
+        &mut self.publication
+    }
+
     fn issues(&self) -> impl Iterator<Item = &Diagnostic> {
         self.specification_issues
             .iter()

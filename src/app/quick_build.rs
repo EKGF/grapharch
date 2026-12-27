@@ -44,6 +44,7 @@ mod targets;
 mod unusable_resources;
 mod use_case_files;
 
+pub(in crate::app) use request::references;
 pub(crate) use {
     claim::output_claim,
     data_chapter::{ConfiguredSpecifications, DataSources},

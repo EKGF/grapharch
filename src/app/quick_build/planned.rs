@@ -45,8 +45,6 @@ pub(super) enum PlannedPublication {
         /// The project's own definitions, first the file that declares it.
         // bounded: the definitions files of one repository.
         definitions: Vec<PathBuf>,
-        /// The definitions declare more than one target.
-        several:     bool,
         /// The `ga:edition` of the project.
         edition:     StatedEdition,
         /// Its documentation graph, relative to the output root.
@@ -146,7 +144,6 @@ impl BuildRequest {
                 PlannedPublication::Declared {
                     build: Box::new(build),
                     definitions: definitions.to_owned(),
-                    several: declared.several(),
                     edition: declared.edition().clone(),
                     graph,
                 }
@@ -197,7 +194,6 @@ impl BuildRequest {
                 PlannedPublication::Declared {
                     build,
                     definitions,
-                    several,
                     graph,
                     ..
                 } => {
@@ -213,7 +209,6 @@ impl BuildRequest {
                             network: &network,
                         },
                         &graph,
-                        several,
                     ))
                     .await;
                     match result {
@@ -399,7 +394,10 @@ impl BuildRequest {
                 .await?
             },
         };
-        self.export(&dataset, Path::new(GRAPH), [&*publication])
+        let graph = self
+            .export(&dataset, Path::new(GRAPH), [&*publication])
+            .await?;
+        GraphPlacement::retain_declared(&dataset, &mut publication, &graph)
             .await?;
         Ok(PublishedTarget::inferred(
             publication,
@@ -447,7 +445,6 @@ impl BuildRequest {
         build: &TargetBuild,
         options: &TargetOptions<'_>,
         graph: &Path,
-        several: bool,
     ) -> Result<PublishedBuild> {
         let mut clock = StageClock::start();
         let collected = Box::pin(build.collect(options)).await?;
@@ -498,15 +495,13 @@ impl BuildRequest {
                 published.iter().map(PublishedTarget::publication),
             )
             .await?;
-        if several {
-            for target in &published {
-                GraphPlacement::retain_declared(
-                    &collected.dataset,
-                    target.publication(),
-                    &graph,
-                )
-                .await?;
-            }
+        for target in &mut published {
+            GraphPlacement::retain_declared(
+                &collected.dataset,
+                target.publication_mut(),
+                &graph,
+            )
+            .await?;
         }
         Ok(PublishedBuild { published, failed })
     }

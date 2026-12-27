@@ -651,10 +651,11 @@ async fn another_website_does_not_hide_the_address() -> Result<()> {
     Ok(())
 }
 
-/// The website target of a project that also defines a specification is the
-/// website, whose graph lacks what only the specification collects.
-#[tokio::test]
-async fn a_website_can_contain_its_configured_specification() -> Result<()> {
+/// A website that contains its configured specification, in a repository.
+/// `more` is added to the definitions.
+async fn website_with_its_specification(
+    more: &str,
+) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
     let (root, source) = prepare("specs-versions")?;
     std::fs::remove_file(source.join("site/site.ttl"))?;
     std::fs::write(
@@ -679,12 +680,21 @@ async fn a_website_can_contain_its_configured_specification() -> Result<()> {
     ga:publicationUrl <https://example.org/finance/> .
 <urn:test:spec:site-scope> a ga:Scope .
 <urn:test:spec:site-profile> a ga:Profile .
+{more}
 "#
         ),
     )?;
     git(&source, &["init", "-q", "-b", "main"]).await?;
     git(&source, &["add", "."]).await?;
     git(&source, &["commit", "-q", "-m", "release"]).await?;
+    Ok((root, source))
+}
+
+/// The website target of a project that also defines a specification is the
+/// website, whose graph lacks what only the specification collects.
+#[tokio::test]
+async fn a_website_can_contain_its_configured_specification() -> Result<()> {
+    let (root, source) = website_with_its_specification("").await?;
     let built = build_prepared(root, source).await?;
     let site = built.site();
     let home = html(&site, "index.html");
@@ -698,6 +708,51 @@ async fn a_website_can_contain_its_configured_specification() -> Result<()> {
         html(&site, "spec/finance/index.html").contains("specification"),
         "the specification has its own content"
     );
+    Ok(())
+}
+
+/// `ga:documentationGraphPath` holds for the targets of a website and for the
+/// website itself, so their pages can link to the graph.
+#[tokio::test]
+async fn a_website_and_its_specification_publish_their_graphs() -> Result<()> {
+    let (root, source) = website_with_its_specification(
+        "<urn:test:spec:site> ga:documentationGraphPath \"documentation.nq\" \
+         .\n<urn:test:spec:specification> ga:documentationGraphPath \
+         \"graph/documentation.nq\" .",
+    )
+    .await?;
+    std::fs::write(
+        source.join("graphs.md"),
+        "# Graphs\n\nThe [graph](https://example.org/finance/documentation.nq) \
+         and [that of the \
+         specification](https://example.org/finance/spec/finance/graph/documentation.nq).\n",
+    )?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &[
+        "commit",
+        "-q",
+        "-m",
+        "link to the graphs",
+    ])
+    .await?;
+    let output = root.path().join("output");
+    // The second build replaces the graphs of the first.
+    for attempt in ["first", "second"] {
+        let result = build_into(&source, &output).await?;
+        let log = String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{attempt} build: {log}");
+        assert!(!log.contains("own-address-not-found"), "{log}");
+        let site = output.join("site");
+        assert_eq!(
+            std::fs::read(site.join("documentation.nq"))?,
+            std::fs::read(output.join("documentation.nq"))?,
+        );
+        let graph = html(&site, "spec/finance/graph/documentation.nq");
+        assert!(
+            graph.contains("<urn:test:spec:specification>"),
+            "the graph of the specification"
+        );
+    }
     Ok(())
 }
 

@@ -197,8 +197,4 @@ impl DeclaredTargets {
     pub(in crate::app::quick_build) fn edition(&self) -> &StatedEdition {
         &self.edition
     }
-
-    pub(in crate::app::quick_build) fn several(&self) -> bool {
-        self.targets.len() > 1
-    }
 }

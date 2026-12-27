@@ -6,7 +6,7 @@ use {
     tokio::io::AsyncWriteExt,
 };
 
-pub(in crate::app::quick_build) async fn append(
+pub(in crate::app) async fn append(
     graph: &Path,
     references: &Path,
 ) -> Result<()> {

@@ -562,22 +562,20 @@ async fn build_case(
     let mut output_order = 0u32;
     // bounded: one named PDF edition per publication of this case.
     let mut pdfs = std::collections::HashSet::new();
-    for publication in publications {
+    for mut publication in publications {
         let target = NamedNode::new(&publication.manifest.target)?;
         let view = RevisionView::new(
             child.clone(),
             NamedNode::new(&publication.manifest.input_revision)?,
         );
         let title = grapharch_render_engine::page_title(&view, &target).await?;
-        let mut files = publication.manifest.files.clone();
         let mut graph = None;
         if let Some(placement) =
             super::graph_placement::GraphPlacement::of(&view, &target).await?
         {
-            let placed = placement.retain(&publication, &archive).await?;
-            files.push(placed.clone());
-            graph = Some(placed);
+            graph = Some(placement.adopt(&mut publication, &archive).await?);
         }
+        let files = publication.manifest.files.clone();
         let pdf_name = publication.manifest.pdf.clone();
         for name in files {
             let file = publication.directory.join(&name);
