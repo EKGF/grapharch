@@ -8,8 +8,7 @@ use {
         owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf, Unmapped},
         rdf::SourceSyntax,
     },
-    iri_rfc3987::Iri,
-    rdf_structural_model::{self as model, BlankNodeId, Subject, Term},
+    rdf_structural_model::{self as model, BlankNodeId},
     std::{num::NonZeroUsize, path::Path},
 };
 
@@ -52,7 +51,7 @@ impl OntologySource<'_> {
                 Mapped::Triples(triples) => {
                     for triple in triples {
                         let quad = model::Quad::new(
-                            self.relabel(triple)?,
+                            self.relabelled(triple, |node| self.merged(node))?,
                             model::GraphName::Default,
                         );
                         for output in &mut outputs {
@@ -91,20 +90,7 @@ impl OntologySource<'_> {
 
     /// The mapping scopes each event's blank nodes apart; a document's
     /// writers take one scope, so each label carries its event's scope.
-    fn relabel(&self, triple: model::Triple) -> Result<model::Triple> {
-        let (subject, predicate, object) = triple.into_parts();
-        let subject = match subject {
-            Subject::BlankNode(node) => Subject::BlankNode(self.blank(node)?),
-            other => other,
-        };
-        let object = match object {
-            Term::BlankNode(node) => Term::BlankNode(self.blank(node)?),
-            other => other,
-        };
-        Ok(model::Triple::new(subject, predicate, object))
-    }
-
-    fn blank(&self, node: BlankNodeId) -> Result<BlankNodeId> {
+    fn merged(&self, node: BlankNodeId) -> Result<BlankNodeId> {
         let scope = node.scope().as_str();
         if scope == self.base.as_str() {
             return Ok(node);
@@ -115,11 +101,6 @@ impl OntologySource<'_> {
             .ok_or_else(|| {
                 anyhow::anyhow!("blank node from a foreign scope {scope}")
             })?;
-        BlankNodeId::try_new(
-            Iri::parse_owned(self.base.as_str().to_owned())
-                .map_err(|(error, _)| anyhow::anyhow!("{error}"))?,
-            format!("e{event}x{}", node.label()),
-        )
-        .map_err(|error| anyhow::anyhow!("{error}"))
+        self.blank(format!("e{event}x{}", node.label()))
     }
 }

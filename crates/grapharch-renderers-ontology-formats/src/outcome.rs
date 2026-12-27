@@ -1,6 +1,11 @@
 //! What publishing an ontology's serializations produced: the files written
 //! and, for each format left out, its typed reason.
-use {super::DownloadFormat, std::fmt};
+use {
+    super::{DownloadFormat, Refusals},
+    grapharch_rdf_io::rdf::SourceSyntax,
+    iri_rfc3987::Iri,
+    std::fmt,
+};
 
 /// One published file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,12 +27,7 @@ pub enum SkipReason {
     NamedGraphs,
     /// The source is not an OWL 2 ontology document: the reverse mapping
     /// refused statements, or found no ontology header.
-    NotOwlMappable {
-        /// How many main triples the reverse mapping refused.
-        refused: u64,
-        /// The first refusal.
-        first:   String,
-    },
+    NotOwlMappable(Refusals),
     /// Some OWL constructs have no RDF mapping.
     NotRdfMappable {
         /// How many constructs were left out.
@@ -50,11 +50,10 @@ impl fmt::Display for SkipReason {
                     "the source holds named graphs, which it cannot carry",
                 )
             },
-            Self::NotOwlMappable { refused, first } => {
+            Self::NotOwlMappable(refusals) => {
                 write!(
                     f,
-                    "the RDF is not an OWL 2 ontology document: the reverse \
-                     mapping refused {refused} statements, first: {first}"
+                    "the RDF is not an OWL 2 ontology document: {refusals}"
                 )
             },
             Self::NotRdfMappable { unmapped, first } => {
@@ -86,7 +85,57 @@ pub struct Skipped {
 pub struct Downloads {
     /// The original first, then each serialization in
     /// [`DownloadFormat::ALL`] order.
-    pub files:   Vec<Download>,
+    pub files:           Vec<Download>,
     /// The formats left out.
-    pub skipped: Vec<Skipped>,
+    pub skipped:         Vec<Skipped>,
+    /// The annotation properties the OWL 2 formats declare and the original
+    /// only uses.
+    // bounded: the known vocabularies GraphArch ships.
+    pub(crate) declared: Vec<Iri<String>>,
+}
+
+impl Downloads {
+    /// Every format left out and why, as one sentence part after "is not
+    /// published as"; `None` when nothing is left out.
+    pub fn omissions(&self) -> Option<String> {
+        // bounded: at most one entry per download format.
+        let mut groups: Vec<(&SkipReason, Vec<&str>)> = Vec::new();
+        for skipped in &self.skipped {
+            let label = skipped.format.label();
+            match groups.iter_mut().find(|group| *group.0 == skipped.reason) {
+                Some((_, labels)) => labels.push(label),
+                None => groups.push((&skipped.reason, vec![label])),
+            }
+        }
+        (!groups.is_empty()).then(|| {
+            groups
+                .iter()
+                .map(|(reason, labels)| {
+                    format!("{}: {reason}", labels.join(", "))
+                })
+                .collect::<Vec<_>>()
+                .join("; nor as ")
+        })
+    }
+
+    /// The formats that declare annotation properties the original only
+    /// uses, and those properties; `None` when there are none.
+    pub fn added_declarations(&self) -> Option<(Vec<&str>, Vec<&str>)> {
+        let formats = self
+            .files
+            .iter()
+            .filter(|file| {
+                file.format.is_some_and(|format| {
+                    matches!(format.syntax(), SourceSyntax::Owl(_))
+                })
+            })
+            .map(|file| file.label)
+            .collect::<Vec<_>>();
+        (!formats.is_empty() && !self.declared.is_empty()).then(|| {
+            (
+                formats,
+                self.declared.iter().map(Iri::as_str).collect(),
+            )
+        })
+    }
 }

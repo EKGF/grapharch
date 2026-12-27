@@ -247,6 +247,20 @@ impl Reader<'_> {
         }
         versions
             .sort_by(|a, b| b.issued.cmp(&a.issued).then(a.node.cmp(&b.node)));
+        let mut annotations = Vec::new();
+        for property in self.all(node, &term("knownAnnotationProperty")) {
+            let Term::NamedNode(property) = property else {
+                bail!("ga:knownAnnotationProperty must be an IRI")
+            };
+            annotations.push(property);
+        }
+        if let Some(foreign) = annotations.iter().find(|property| {
+            !namespaces
+                .iter()
+                .any(|namespace| property.as_str().starts_with(namespace))
+        }) {
+            bail!("{foreign} is not in a namespace of the vocabulary");
+        }
         Ok(KnownVocabulary {
             label: self.required_text(node, &iri(RDFS_LABEL))?,
             ontologies: self.nodes(node, &term("knownOntology"))?,
@@ -264,6 +278,10 @@ impl Reader<'_> {
             node: node.clone(),
             namespaces,
             authoritative,
+            annotations,
+            declares: self
+                .text(node, &term("declaresAnnotationProperties"))?
+                .is_some_and(|value| value == "true"),
             versions,
         })
     }

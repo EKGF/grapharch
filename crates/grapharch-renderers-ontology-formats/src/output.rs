@@ -104,6 +104,12 @@ impl Output {
         }
     }
 
+    /// Leave the format out for `reason`, whatever its writer reported: the
+    /// source itself has no form the format could hold.
+    pub(crate) fn refuse(&mut self, reason: SkipReason) {
+        self.state = Err(reason);
+    }
+
     /// Finish the file and list it, or remove it and report why.
     pub(crate) async fn finish(
         self,

@@ -67,6 +67,11 @@ pub struct KnownVocabulary {
     pub(crate) license:         NamedNode,
     /// The forge repository where it is maintained, when known.
     pub(crate) authoritative:   Option<ForgeRepository>,
+    /// The properties of its namespaces an ontology annotates with.
+    // bounded: the terms of one known vocabulary.
+    pub(crate) annotations: Vec<NamedNode>,
+    /// Whether its own document declares them as annotation properties.
+    pub(crate) declares:        bool,
     pub(crate) family:          Option<NamedNode>,
     /// Newest first.
     pub(crate) versions:        Vec<KnownVersion>,
@@ -96,6 +101,38 @@ impl Registry {
     /// The registry shipped with GraphArch.
     pub async fn shipped() -> anyhow::Result<Self> {
         Self::parse(DESCRIPTIONS, DIGESTS).await
+    }
+
+    /// The properties an ontology annotates itself and its terms with that
+    /// their own vocabulary declares as annotation properties.
+    pub fn declared_annotations(&self) -> impl Iterator<Item = &NamedNode> {
+        self.annotations(true)
+    }
+
+    /// The properties an ontology annotates itself and its terms with whose
+    /// vocabulary doesn't say what kind of property they are.
+    pub fn customary_annotations(&self) -> impl Iterator<Item = &NamedNode> {
+        self.annotations(false)
+    }
+
+    fn annotations(&self, declared: bool) -> impl Iterator<Item = &NamedNode> {
+        self.vocabularies
+            .iter()
+            .filter(move |vocabulary| vocabulary.declares == declared)
+            .flat_map(|vocabulary| &vocabulary.annotations)
+    }
+
+    /// The prefixed name of a known vocabulary's term, such as
+    /// `skos:definition`; `None` for any other IRI.
+    pub fn prefixed_name(&self, term: &str) -> Option<String> {
+        self.vocabularies.iter().find_map(|vocabulary| {
+            vocabulary
+                .namespaces
+                .iter()
+                .filter_map(|namespace| term.strip_prefix(namespace.as_str()))
+                .find(|name| !name.is_empty() && !name.contains(['#', '/']))
+                .map(|name| format!("{}:{name}", vocabulary.prefix))
+        })
     }
 
     pub(crate) fn vocabularies(&self) -> &[KnownVocabulary] {

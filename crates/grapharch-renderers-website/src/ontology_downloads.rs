@@ -8,6 +8,7 @@ use {
         diagnostics::{Diagnostic, Severity, SourceLocation},
         rdf_target::SourceText,
     },
+    grapharch_known_vocabularies::Registry,
     grapharch_rdf_io::rdf::{OwlSyntax, RdfSyntax, SourceSyntax},
     grapharch_render_engine::{
         artifact_budget::ONTOLOGY_DOWNLOAD_PAGES,
@@ -46,6 +47,8 @@ pub(super) struct OntologyDownloads {
     /// bounded: at most `ONTOLOGY_DOWNLOAD_PAGES`.
     sources:      BTreeMap<String, NamedNode>,
     declarations: OntologyDeclarations,
+    /// Names the declared properties on the page.
+    registry:     Registry,
     /// Files published so far, for the website's artifact budget.
     published:    AtomicUsize,
 }
@@ -63,7 +66,11 @@ impl OntologyDownloads {
     /// ontology, one retained file at a time.
     pub(super) async fn read(plan: &Plan, catalog: &Catalog) -> Result<Self> {
         let mut sources = BTreeMap::new();
-        let mut declarations = OntologyDeclarations::new();
+        let registry = Registry::shipped().await?;
+        let mut declarations = OntologyDeclarations::with_known_annotations(
+            registry.declared_annotations(),
+            registry.customary_annotations(),
+        );
         let mut over = 0_usize;
         for (id, page) in &catalog.pages {
             if page.asset {
@@ -109,6 +116,7 @@ impl OntologyDownloads {
         Ok(Self {
             sources,
             declarations,
+            registry,
             published: AtomicUsize::new(0),
         })
     }
@@ -176,17 +184,12 @@ impl OntologyDownloads {
         )?
         .publish(&directory, &self.declarations)
         .await?;
-        for skipped in &downloads.skipped {
+        if let Some(omissions) = downloads.omissions() {
             catalog.issues.report(
                 Diagnostic::new(
                     Severity::Warning,
                     FORMAT_SKIPPED,
-                    format!(
-                        "{} is not published as {}: {}",
-                        page.source,
-                        skipped.format.label(),
-                        skipped.reason
-                    ),
+                    format!("{} is not published as {omissions}", page.source),
                     &page.source,
                 )
                 .at(SourceLocation::file(&page.source)),
@@ -194,7 +197,7 @@ impl OntologyDownloads {
         }
         self.published
             .fetch_add(downloads.files.len(), Ordering::Relaxed);
-        Ok(Some(Self::section(page, &downloads)))
+        Ok(Some(self.section(page, &downloads)))
     }
 
     /// How many files the ontology pages published.
@@ -203,7 +206,7 @@ impl OntologyDownloads {
     }
 
     /// The downloads section and head links of a page's published files.
-    fn section(page: &Page, downloads: &Downloads) -> Published {
+    fn section(&self, page: &Page, downloads: &Downloads) -> Published {
         let mut html = String::from(
             "<section class=\"ontology-downloads\" \
              aria-labelledby=\"ontology-downloads\"><h2 \
@@ -236,9 +239,26 @@ impl OntologyDownloads {
             ));
             files.push(format!("{}{}", page.route, file.file));
         }
+        html.push_str("</tbody></table>");
+        if let Some((formats, properties)) = downloads.added_declarations() {
+            html.push_str(&format!(
+                "<p>The original uses these annotation properties without \
+                 declaring them. Its files in {} declare them: {}.</p>",
+                esc(&formats.join(", ")),
+                properties
+                    .iter()
+                    .map(|property| {
+                        let name = self.registry.prefixed_name(property);
+                        let name = name.as_deref().unwrap_or(property);
+                        format!("<code>{}</code>", esc(name))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
         html.push_str(
-            "</tbody></table><p>Clients may also request the ontology in any \
-             of these formats by its media type, where the host negotiates \
+            "<p>Clients may also request the ontology in any of these formats \
+             by its media type, where the host negotiates \
              content.</p></section>",
         );
         Published { html, head, files }

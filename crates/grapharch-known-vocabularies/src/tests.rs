@@ -323,3 +323,27 @@ async fn a_copy_of_either_file_is_recognised() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_known_term_has_a_prefixed_name() -> anyhow::Result<()> {
+    let registry = Registry::shipped().await?;
+    for (term, name) in [
+        (
+            "http://purl.org/dc/elements/1.1/date",
+            Some("dc:date"),
+        ),
+        (
+            "http://purl.org/dc/terms/license",
+            Some("dcterms:license"),
+        ),
+        ("http://www.w3.org/2004/02/skos/core#", None),
+        ("https://example.org/kite#Tail", None),
+    ] {
+        assert_eq!(
+            registry.prefixed_name(term).as_deref(),
+            name,
+            "{term}"
+        );
+    }
+    Ok(())
+}

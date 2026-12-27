@@ -41,6 +41,15 @@ statement by statement. The OWL 2 syntaxes meet RDF through
 - An RDF original is reverse-mapped as a whole document, with the
   declarations of every ontology on the website typing the entities a file
   only uses.
+- OWL 2 types a property by its declaration. An RDF original that annotates
+  itself or its terms with a property of a well-known vocabulary, such as
+  `dct:license`, `skos:definition` or `sh:declare`, without declaring it, has
+  that property declared as an `owl:AnnotationProperty` in its OWL 2 formats.
+  The page names the added declarations; the original and the RDF formats
+  don't change. A property the original uses as an object or data property is
+  left alone. So is a Dublin Core or SHACL property used only on individuals,
+  because their vocabularies don't say that it annotates, and the use could
+  also be an assertion about the individuals.
 - The locations an OWL/JSON original states for its imports are kept in the other
   OWL/JSON form, as written. A relative location is not adjusted to the
   published address. The other formats state only the import IRI.
@@ -52,7 +61,7 @@ files are rebuilt from a restored graph without the source tree.
 
 | Code | When |
 | --- | --- |
-| `ontology-format-skipped` | A format cannot hold the ontology, and is left out with its reason. For example, the source holds named graphs that Turtle cannot carry, the RDF is not an OWL 2 ontology document (an undeclared property, a malformed restriction), or an OWL construct has no RDF mapping. |
+| `ontology-format-skipped` | One or more formats cannot hold the ontology and are left out. The issue names them all with the reason. For example, the source holds named graphs that Turtle cannot carry, the RDF is not an OWL 2 ontology document (the issue names each term used without a declaration), or an OWL construct has no RDF mapping. |
 | `ontology-downloads-over-budget` | The website has more than 512 ontology pages; the pages beyond the first 512 publish no downloads. |
 | `ontology-original-not-retained` | The original was not retained as UTF-8 text, so nothing is published beside the page. |
 

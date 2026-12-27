@@ -2,7 +2,7 @@
 use {
     iri_rfc3987::Iri,
     owl_json_codec::ImportEntry,
-    owl_structural_model::{Annotation, Axiom, OntologyId},
+    owl_structural_model::{Annotation, Axiom, Entity, OntologyId},
 };
 
 /// One event of an OWL 2 document, independent of its syntax.
@@ -27,6 +27,13 @@ pub enum OwlEvent {
 }
 
 impl OwlEvent {
+    /// The declaration of `property` as an annotation property.
+    pub fn annotation_property(property: Iri<String>) -> Self {
+        Self::Axiom(Box::new(Axiom::declaration(
+            Entity::annotation_property(property),
+        )))
+    }
+
     pub(super) fn functional(
         event: owl_functional_codec::Event,
     ) -> Option<Self> {
