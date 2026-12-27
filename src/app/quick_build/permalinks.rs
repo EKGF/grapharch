@@ -15,6 +15,7 @@ use {
     },
     anyhow::{Result, bail, ensure},
     grapharch_core::{
+        dataset::identity,
         namespace::term,
         page::route,
         pdf_name::Slug,
@@ -46,6 +47,7 @@ impl Permalinks {
     pub(super) async fn read(
         view: &RevisionView,
         inventory: &Inventory,
+        project: &NamedNode,
         sources: &[RdfSource],
     ) -> Result<Self> {
         let own = OwnDefinitions::read(view, inventory).await?;
@@ -56,17 +58,38 @@ impl Permalinks {
             .filter(|source| source.has_page())
             .map(|source| source.relative.as_str())
             .collect();
+        // The hints that count are about the profile of a generated website. A
+        // declared one may state them on any of its resources.
+        let declared = view
+            .objects(project, "target")
+            .await?
+            .next()
+            .await?
+            .is_some();
+        let counts = if declared {
+            String::new()
+        } else {
+            view.pattern(
+                &format!(
+                    "{} {} ?entry",
+                    identity("quick-profile", &[project.as_str()]),
+                    term("filePermalink")
+                ),
+                1,
+            )
+        };
         permalinks
             .declare(
                 view,
                 &own,
-                "permalink",
+                "ga:permalink",
                 &format!(
                     "?overlay {} ?entry . ?entry {} ?subject ; {} ?value",
                     term("filePermalink"),
                     term("sourcePath"),
                     term("permalink")
                 ),
+                &counts,
                 |found, statement| found.pin(statement, &pages),
             )
             .await?;
@@ -80,12 +103,13 @@ impl Permalinks {
                 .declare(
                     view,
                     &own,
-                    "slug",
+                    "ga:slug",
                     &format!(
                         "VALUES ?subject {{ {} }} ?subject {} ?value",
                         roots.join(" "),
                         term("slug")
                     ),
+                    "",
                     Self::name,
                 )
                 .await?;
@@ -93,8 +117,8 @@ impl Permalinks {
         Ok(permalinks)
     }
 
-    /// Apply each statement that `pattern` matches: first those of the
-    /// project's own definitions, then those of other files about anything
+    /// Apply each statement that `pattern` and `counts` match: first those of
+    /// the project's own definitions, then those of other files about anything
     /// else.
     async fn declare(
         &mut self,
@@ -102,18 +126,19 @@ impl Permalinks {
         own: &OwnDefinitions<'_>,
         property: &'static str,
         pattern: &str,
+        counts: &str,
         apply: impl Fn(&mut Self, &Statement) -> Result<()>,
     ) -> Result<()> {
         // bounded: what `apply` accepts of the definitions.
         let mut decided = BTreeSet::new();
-        let mut rows = Statement::rows(view, pattern).await?;
+        let mut rows = Statement::rows(view, pattern, counts).await?;
         while let Some(statement) = Statement::next(&mut rows).await? {
             if own.contains(&statement.file) {
                 apply(self, &statement)?;
                 decided.insert(statement.subject.to_string());
             }
         }
-        let mut rows = Statement::rows(view, pattern).await?;
+        let mut rows = Statement::rows(view, pattern, counts).await?;
         while let Some(statement) = Statement::next(&mut rows).await? {
             if own.contains(&statement.file) ||
                 decided.contains(&statement.subject.to_string())
@@ -126,7 +151,7 @@ impl Permalinks {
                     || {
                         SiteIssue::UnusableHint {
                             file,
-                            property,
+                            property: property.to_owned(),
                             reason: format!("{error:#}"),
                         }
                     },

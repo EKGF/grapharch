@@ -1,5 +1,5 @@
 use {
-    anyhow::Result,
+    anyhow::{Context, Result},
     grapharch::{
         app::website,
         registry::renderers::{PublishOutcome, Publisher},
@@ -18,7 +18,7 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
 <urn:project> a ga:Project; dct:title "Example project"; ga:excludeSourcePattern "excluded.md"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfProjectTheme .
-<urn:target> a ga:Target; dct:title "Project website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:thisVersion <https://example.org/project/> .
+<urn:target> a ga:Target; dct:title "Project website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:publicationUrl <https://example.org/project/> .
 "#).as_ref()).await?;
     async_fs_io::write_bytes(
         input.path().join("index.md"),
@@ -190,7 +190,7 @@ async fn malformed_canonical_bases_fail_publication() -> Result<()> {
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Example"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile .
-<urn:target> a ga:Target; dct:title "Website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:thisVersion <{base}> ."#)).as_ref()).await?;
+<urn:target> a ga:Target; dct:title "Website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:publicationUrl <{base}> ."#)).as_ref()).await?;
         async_fs_io::write_bytes(
             input.path().join("index.md"),
             ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
@@ -198,24 +198,17 @@ async fn malformed_canonical_bases_fail_publication() -> Result<()> {
                 .as_ref(),
         )
         .await?;
-        let collected = website::collect(
+        let error = website::collect(
             input.path(),
             &settings,
             "urn:project",
             "urn:target",
             1,
         )
-        .await?;
-        let output = tempfile::tempdir()?;
-        assert!(
-            Publisher::new(collected.dataset)
-                .with_edition(grapharch_core::pdf_name::Edition::Default)
-                .with_edition(grapharch_core::pdf_name::Edition::Default)
-                .render(&collected.plan, output.path())
-                .await
-                .is_err(),
-            "invalid canonical base {base}"
-        );
+        .await
+        .err()
+        .with_context(|| format!("invalid canonical base {base}"))?;
+        assert!(format!("{error:#}").contains(base), "{error:#}");
     }
     Ok(())
 }

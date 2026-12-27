@@ -206,7 +206,7 @@ impl Collector for MkDocs {
             stream
                 .write(q(
                     &self.target,
-                    "thisVersion",
+                    "publicationUrl",
                     NamedNode::new(url.as_str())?,
                 ))
                 .await?;

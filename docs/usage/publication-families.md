@@ -223,8 +223,9 @@ clones, it uses Git only. It makes no network request for this.
 A website with [versions](chapters.md#versions) gives each version the edition
 of its own branch or tag, whichever branch the build is for.
 
-A [site overlay](site-overlays.md) can state the edition itself with
-`ga:edition "draft"`. The value `default` asks for the names without an edition.
+The project can state the edition itself with `ga:edition "draft"` on the
+`ga:Project` or [site overlay](site-overlays.md) of its own definitions. The
+value `default` asks for the names without an edition.
 
 The edition changes the names of the PDFs of PDF targets and specification
 targets, and the links to them. It does not change the addresses of pages, or of

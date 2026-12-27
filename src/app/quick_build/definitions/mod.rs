@@ -7,6 +7,7 @@ mod build;
 mod detect;
 mod facts;
 mod held;
+mod nested;
 mod own;
 mod placement;
 mod project;
@@ -14,11 +15,18 @@ mod publication;
 mod render;
 mod revision;
 mod selection;
+mod site_target;
 
-pub use selection::CompetingDefinitions;
 pub(super) use {
-    detect::{DefinitionFiles, PublicationDefinitions},
+    detect::{
+        DefinitionFile,
+        DefinitionFiles,
+        FileContent,
+        PublicationDefinitions,
+    },
+    nested::NestedRepositories,
     own::{OwnDefinitions, Statement},
     publication::DefinedPublication,
     revision::RetiredVersions,
+    site_target::SiteTarget,
 };

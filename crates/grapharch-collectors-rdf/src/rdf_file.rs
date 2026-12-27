@@ -1,5 +1,5 @@
 use {
-    anyhow::{Result, ensure},
+    anyhow::{Result, bail, ensure},
     async_fs_io::AsyncFile as File,
     async_trait::async_trait,
     grapharch_collector_support::{
@@ -8,6 +8,7 @@ use {
         rdf_contribution::RdfContribution,
         retained_text::RetainedText,
         source::{FileInput, MAX_RDF_BYTES},
+        source_part::SourcePart,
     },
     grapharch_core::{
         Collector,
@@ -17,6 +18,7 @@ use {
         writer::ContributionStream,
     },
     grapharch_rdf_io::rdf::{
+        FailedLine,
         Head,
         QuadReader,
         RdfSyntax,
@@ -28,7 +30,7 @@ use {
 };
 
 /// Imports one RDF document, preserving its named graphs and assertions.
-pub struct RdfFile(FileInput, bool, bool);
+pub struct RdfFile(FileInput, bool, bool, Option<SourcePart>);
 
 /// Stable diagnostic code of a content RDF file that could not be parsed.
 pub(crate) const INVALID_RDF: &str = "invalid-rdf-file-skipped";
@@ -45,6 +47,7 @@ impl RdfFile {
             FileInput::new(project, collector, file)?,
             false,
             false,
+            None,
         ))
     }
 
@@ -63,6 +66,12 @@ impl RdfFile {
         self
     }
 
+    /// Collect only `part` of the file.
+    pub fn with_part(mut self, part: Option<SourcePart>) -> Self {
+        self.3 = part;
+        self
+    }
+
     /// The syntax of the file, from its extension confirmed by its first
     /// bytes.
     async fn syntax(&self) -> Result<RdfSyntax> {
@@ -70,13 +79,13 @@ impl RdfFile {
         match SourceSyntax::detect(self.0.path(), &head) {
             Some(SourceSyntax::Rdf(syntax)) => Ok(syntax),
             Some(SourceSyntax::Owl(syntax)) => {
-                anyhow::bail!(
+                bail!(
                     "{} is {syntax}, which the OWL Collector Suite reads",
                     self.0.path().display()
                 )
             },
             None => {
-                anyhow::bail!(
+                bail!(
                     "unsupported RDF format: {}",
                     self.0.path().display()
                 )
@@ -103,6 +112,19 @@ impl RdfFile {
                 Err(error) => return Err(error.into()),
             }
         }
+    }
+
+    /// The line at which the document stops being valid.
+    async fn failed_line(
+        &self,
+        syntax: RdfSyntax,
+        base: &str,
+    ) -> Result<usize> {
+        let file = File::open(self.0.path()).await?;
+        Ok(
+            FailedLine::of(BufReader::new(file), syntax, base, bounds())
+                .await?,
+        )
     }
 
     async fn digest(&self) -> Result<String> {
@@ -182,16 +204,26 @@ impl Collector for RdfFile {
         let mut observed =
             HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);
         let mut contribution =
-            RdfContribution::new(&self.0, &revision, self.2)?;
+            RdfContribution::new(&self.0, &revision, self.2)?
+                .with_part(self.3.clone());
         let mut parser =
             QuadReader::new(&mut observed, format, base.as_str(), bounds())?;
-        while let Some(quad) = parser.next_quad().await? {
+        loop {
+            let quad = match parser.next_quad().await {
+                Ok(Some(quad)) => quad,
+                Ok(None) => break,
+                Err(error) if error.is_document_error() => {
+                    let line = self.failed_line(format, base.as_str()).await?;
+                    bail!("{error}, at or before line {line}")
+                },
+                Err(error) => return Err(error.into()),
+            };
             contribution.accept(stream, quad).await?;
         }
         drop(parser);
         contribution.finish(stream).await?;
         if raw_revision != observed.revision() {
-            anyhow::bail!("RDF source changed during collection");
+            bail!("RDF source changed during collection");
         }
         if self.1 {
             RetainedText::new(

@@ -505,16 +505,27 @@ ga:thisVersion a owl:ObjectProperty ;
     rdfs:label "This published document version"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the public location of the particular document version described by the publication metadata."@en ;
-    skos:scopeNote "On a website target the value is an HTTP(S) directory URL and is metadata only: canonical and Open Graph URLs and the sitemap. A link in the website to a URL beneath its ga:thisVersion or ga:latestVersion renders relative to the linking page, so every deployment, preview or mirror links its own pages."@en ;
+    skos:scopeNote "A property of specifications. A website states its address with ga:publicationUrl; a website target without one still takes it from ga:thisVersion."@en ;
     dct:description "Identifies the public location of the particular document version described by the publication metadata."@en ;
     rdfs:domain ga:Target ;
     rdfs:range rdfs:Resource .
 
 ga:publicationUrl a owl:ObjectProperty ;
-    rdfs:label "Deployed HTML specification URL"@en ;
+    rdfs:label "Publication URL"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the deployed directory of an HTML specification for canonical URLs, social cards and sitemap generation."@en ;
-    dct:description "Identifies the deployed directory of an HTML specification for canonical URLs, social cards and sitemap generation."@en ;
+    skos:definition "Identifies the directory at which a website or an HTML specification is published."@en ;
+    skos:scopeNote "The value is an absolute HTTP(S) directory URL. It is metadata only: canonical and Open Graph URLs, social cards and the sitemap. On a website target, a project or a site overlay it is the address of the website; the target's value takes precedence over the project's, and an address given with the build over both. A link in the website to a URL beneath its address renders relative to the linking page, so every deployment, preview or mirror links its own pages."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:project> a ga:Project ; ga:publicationUrl <https://example.org/project/> ." ;
+    dct:description "Identifies the directory at which a website or an HTML specification is published."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Target ga:Project ga:SiteOverlay ) ] ;
+    rdfs:range rdfs:Resource .
+
+ga:givenPublicationUrl a owl:ObjectProperty ;
+    rdfs:label "Publication URL given with the build"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the address of a website that was given with the build, such as with --site-url, and that the build uses instead of its ga:publicationUrl."@en ;
+    skos:scopeNote "A build writes this statement. A project states its address with ga:publicationUrl."@en ;
+    dct:description "Records the address of a website that was given with the build, such as with --site-url, and that the build uses instead of its ga:publicationUrl."@en ;
     rdfs:domain ga:Target ;
     rdfs:range rdfs:Resource .
 
@@ -522,7 +533,7 @@ ga:latestVersion a owl:ObjectProperty ;
     rdfs:label "Latest published document version"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the public location of the latest published version of a document."@en ;
-    skos:scopeNote "On a website target the value is an HTTP(S) directory URL and is metadata only: canonical and Open Graph URLs and the sitemap. A link in the website to a URL beneath its ga:thisVersion or ga:latestVersion renders relative to the linking page, so every deployment, preview or mirror links its own pages."@en ;
+    skos:scopeNote "A property of specifications. A website states its address with ga:publicationUrl. On a website target, links beneath ga:latestVersion still render relative to the linking page."@en ;
     dct:description "Identifies the public location of the latest published version of a document."@en ;
     rdfs:domain ga:Target ;
     rdfs:range rdfs:Resource .
@@ -2017,7 +2028,7 @@ ga:filePermalink a owl:ObjectProperty ;
     dct:description "Pins the website route of the page of one source file: an entry with a ga:sourcePath and a ga:permalink."@en ;
     skos:scopeNote "A site overlay states it. The source path names a collected RDF file with a page, relative to the source root; the route outlasts any change to the file's content or to the generated route scheme."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:filePermalink [ ga:sourcePath \"vocab/core.ttl\" ; ga:permalink \"/core/\" ] ."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:permalink a owl:DatatypeProperty ;
@@ -3936,7 +3947,7 @@ ga:pdfGranularity a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Caps how far a site groups its ontology PDFs: ga:PerOntology, ga:PerModule or ga:PerFamily, the default."@en ;
     dct:description "Caps how far a site groups its ontology PDFs: ga:PerOntology, ga:PerModule or ga:PerFamily, the default."@en;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range ga:PdfGranularity .
 
 ga:pdfTermBound a owl:DatatypeProperty ;
@@ -3944,7 +3955,7 @@ ga:pdfTermBound a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Overrides the most terms a grouped ontology PDF may hold, estimated from the classes and properties each ontology defines."@en ;
     dct:description "Overrides the most terms a grouped ontology PDF may hold, estimated from the classes and properties each ontology defines."@en;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:PdfGroup a owl:Class ;

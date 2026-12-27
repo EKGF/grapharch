@@ -70,6 +70,17 @@ impl PublicationUrl {
     }
 }
 
+impl AsRef<Url> for PublicationUrl {
+    fn as_ref(&self) -> &Url { &self.0 }
+}
+
+impl From<&PublicationUrl> for NamedNode {
+    fn from(url: &PublicationUrl) -> Self {
+        // A parsed absolute HTTP(S) URL is an IRI.
+        Self::new_unchecked(url.as_str())
+    }
+}
+
 impl std::str::FromStr for PublicationUrl {
     type Err = anyhow::Error;
 

@@ -153,7 +153,7 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
 }
 
 #[tokio::test]
-async fn competing_definitions_are_a_typed_error_listing_them() -> Result<()> {
+async fn competing_definitions_are_reported_and_not_published() -> Result<()> {
     let (root, source) = prepare("specs-competing")?;
     let output = root.path().join("output");
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -163,17 +163,18 @@ async fn competing_definitions_are_a_typed_error_listing_them() -> Result<()> {
         .arg(&output)
         .output()
         .await?;
-    assert!(!result.status.success());
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
-        stderr.contains(
-            "2 publication definition files each declare a ga:Project"
-        ),
-        "{stderr}"
-    );
-    assert!(stderr.contains("one/publication.ttl"), "{stderr}");
-    assert!(stderr.contains("two/publication.ttl"), "{stderr}");
-    assert!(stderr.contains("ga:definitions"), "{stderr}");
+    assert!(result.status.success(), "{stderr}");
+    for part in [
+        "competing-grapharch-projects",
+        "one/publication.ttl",
+        "two/publication.ttl",
+        "ga:definitions",
+    ] {
+        assert!(stderr.contains(part), "{part} is not in {stderr}");
+    }
+    assert!(output.join("site/index.html").is_file());
+    assert!(!output.join("site/spec/finance").exists());
     Ok(())
 }
 
@@ -510,6 +511,58 @@ async fn the_revisions_of_a_target_replace_those_of_its_project() -> Result<()>
     let specification = built.site().join("spec/finance");
     assert!(specification.join("v1/index.html").is_file());
     assert!(!specification.join("main").exists());
+    Ok(())
+}
+
+/// A website beside the specifications of a project is not the one they are
+/// published in, so it does not hide the address of that one.
+#[tokio::test]
+async fn another_website_does_not_hide_the_address() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    let definitions = source.join("publication/draft.ttl");
+    let declared = std::fs::read_to_string(&definitions)?;
+    let (kept, _) = declared
+        .split_once("<urn:test:spec> ga:contentRevision")
+        .expect("the fixture declares its revisions");
+    std::fs::write(
+        &definitions,
+        format!(
+            r#"{kept}<urn:test:spec> ga:target <urn:test:spec:guide> .
+<urn:test:spec:guide> a ga:Target ; dct:title "Guide" ;
+    ga:scope <urn:test:spec:guide-scope> ;
+    ga:profile <urn:test:spec:guide-profile> ;
+    ga:renderer ga:WebsiteRenderer ; ga:destination "guide" .
+<urn:test:spec:guide-scope> a ga:Scope .
+<urn:test:spec:guide-profile> a ga:Profile .
+<urn:test:spec:home> a ga:CollectorUse ;
+    ga:collectorType ga:MarkdownPageCollector ;
+    ga:source "publication/guide.md" ;
+    ga:sourcePath "publication/guide.md" ;
+    ga:fragment <urn:test:spec:home-fragment> ; dct:title "Guide" ;
+    dct:identifier "home" ; ga:route "" ;
+    ga:includedIn <urn:test:spec:guide-scope> .
+<urn:test:spec> ga:collector <urn:test:spec:home> .
+"#
+        ),
+    )?;
+    std::fs::write(source.join("publication/guide.md"), "# Guide\n")?;
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    let home = html(&site, "index.html");
+    assert!(
+        home.contains(
+            "rel=\"canonical\" href=\"https://example.org/finance/\""
+        ),
+        "{home}"
+    );
+    assert!(
+        html(&site, "sitemap.xml")
+            .contains("<loc>https://example.org/finance/</loc>")
+    );
+    assert!(site.join("spec/finance/index.html").is_file());
     Ok(())
 }
 

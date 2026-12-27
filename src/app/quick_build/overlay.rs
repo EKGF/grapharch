@@ -1,37 +1,29 @@
-//! A `ga:SiteOverlay`: statements layered on the zero-configuration website.
-//!
-//! The overlay becomes the generated target's profile, so the generated
-//! scope, title, repository facts, header, sidebar and footer stay. Profile
-//! statements it makes refine them: `ga:theme` (whose lineage must reach
-//! `ga:RepositoryTheme`, the generated layout), `ga:siteRegistry`,
-//! `ga:disableRenderer`, `ga:footerGroup`, `ga:filePermalink` and
-//! `ga:navigation`, which replaces
-//! only the region it declares. `ga:excludeSourcePath` and
-//! `ga:excludeSourcePattern` narrow discovery; `ga:maxReferenceSubjects`
-//! bounds the RDF reference, and `ga:edition` names the edition.
+//! The decisions that a build takes from the hints about its website before
+//! the sources are collected: `ga:excludeSourcePath` and
+//! `ga:excludeSourcePattern` narrow discovery, `ga:maxReferenceSubjects`
+//! bounds the RDF reference, and `ga:edition` names the edition. A `ga:theme`
+//! must reach `ga:RepositoryTheme`, the generated layout, or another
+//! catalogue lineage.
 use {
-    super::configuration::ConfigurationFile,
     crate::app::quick_build::pdf_grouping::PdfPolicy,
     anyhow::{Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
     grapharch_core::{
         disabled_renderers::DisabledRenderers,
+        publication_url::PublicationUrl,
         source_discovery::exclusions::SourceExclusions,
         theme::{Builtin, Lineage},
         view::RevisionView,
+        website_address::WebsiteAddress,
     },
     grapharch_documentor_support::prefix_limit::PrefixLimit,
     oxrdf::NamedNode,
-    std::path::{Path, PathBuf},
+    std::path::Path,
 };
 
-/// A validated overlay and the decisions discovery and documentation take
+/// Validated hints and the decisions discovery and documentation take
 /// from it before the website is collected.
 pub(super) struct SiteOverlay {
-    /// The overlay declares a theme, navigation or footer.
-    presents:       bool,
-    node:           NamedNode,
-    file:           PathBuf,
     exclusions:     SourceExclusions,
     class_diagrams: ClassDiagrams,
     disabled:       DisabledRenderers,
@@ -44,6 +36,8 @@ pub(super) struct SiteOverlay {
     edition:        super::edition::StatedEdition,
     /// The overlay's `dct:title`, replacing the discovered site title.
     title:          Option<String>,
+    /// The address of the website the overlay states.
+    address:        Option<PublicationUrl>,
     brand:          BrandDiscovery,
     /// The publication definitions files the overlay selects
     /// (`ga:definitions`), relative to the source root.
@@ -69,7 +63,6 @@ impl SiteOverlay {
     pub(super) async fn read(
         view: &RevisionView,
         node: &NamedNode,
-        file: &ConfigurationFile,
         root: &Path,
     ) -> Result<Self> {
         if view.optional(node, "theme").await?.is_some() {
@@ -99,7 +92,7 @@ impl SiteOverlay {
             },
             Some(_) => {
                 anyhow::bail!(
-                    "overlay {node} dct:title must be a nonempty literal"
+                    "the website's dct:title must be a nonempty literal"
                 )
             },
         };
@@ -114,30 +107,23 @@ impl SiteOverlay {
         while let Some(row) = rows.next().await? {
             let oxrdf::Term::Literal(path) = &row["value"] else {
                 anyhow::bail!(
-                    "overlay {node} ga:definitions must be a source-relative \
+                    "the website's ga:definitions must be a source-relative \
                      path literal"
                 )
             };
             ensure!(
                 definitions.len() < 16,
-                "overlay {node} selects more than 16 definitions files"
+                "the website's selects more than 16 definitions files"
             );
             definitions.push(path.value().to_owned());
         }
         definitions.sort();
         super::definitions::RetiredVersions::refuse(view, node).await?;
-        let mut presents = false;
-        for field in ["theme", "navigation", "siteFooter", "footerGroup"] {
-            presents |=
-                view.objects(node, field).await?.next().await?.is_some();
-        }
         Ok(Self {
-            presents,
             title,
+            address: WebsiteAddress::stated_by(view, node).await?,
             brand,
             definitions,
-            node: node.clone(),
-            file: file.path().to_owned(),
             exclusions: SourceExclusions::read(root, view, node).await?,
             class_diagrams: ClassDiagrams::for_profile(view, node).await?,
             disabled: DisabledRenderers::read(view, node).await?,
@@ -149,21 +135,15 @@ impl SiteOverlay {
         })
     }
 
-    /// The resource that serves as the generated target's profile.
-    pub(super) fn profile(&self) -> &NamedNode { &self.node }
-
-    /// The overlay's own file, collected into the website's graph.
-    pub(super) fn file(&self) -> &Path { &self.file }
-
     pub(super) fn exclusions(&self) -> SourceExclusions {
         self.exclusions.clone()
     }
 
-    pub(super) fn title(&self) -> Option<&str> { self.title.as_deref() }
+    pub(super) fn address(&self) -> Option<&PublicationUrl> {
+        self.address.as_ref()
+    }
 
-    /// Whether the overlay declares presentation: a theme, navigation or
-    /// footer.
-    pub(super) fn presents(&self) -> bool { self.presents }
+    pub(super) fn title(&self) -> Option<&str> { self.title.as_deref() }
 
     /// The definitions files the overlay selects, relative to the source.
     pub(super) fn definitions(&self) -> &[String] { &self.definitions }
