@@ -1,10 +1,13 @@
 use {
-    super::Checkouts,
+    super::{Checkouts, PinnedTree},
     crate::git::{RepositoryOrigin, documentation_source},
     anyhow::{Result, ensure},
     grapharch_core::{
+        dataset::Dataset,
         file_identity::{FileIdentifier, IdentifiedFile},
         repository::project::ProjectIri,
+        source_file::SourceRoot,
+        writer::GraphWriter,
     },
     oxrdf::NamedNode,
     std::path::{Path, PathBuf},
@@ -309,5 +312,40 @@ async fn a_file_that_nothing_tells_apart_is_refused() -> Result<()> {
         files.identify(&beside.join("model/berth.ttl")).await?.iri,
         RepositoryOrigin::of(LIBRARY)?.file("model/berth.ttl")
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_file_in_the_program_is_the_one_in_the_grapharch_repository()
+-> Result<()> {
+    let desk = Desk::new()?;
+    let remote = "git@github.com:EKGF/grapharch.git";
+    let root = desk.repository("grapharch", Some(remote)).await?;
+    let own = file(&declared(), &root, "model/berth.ttl").await?;
+    // It is written out in a directory that is in no repository.
+    let written = desk.at("written");
+    let (writer, worker) = GraphWriter::spawn(Dataset::memory()?, 1, 4096)?;
+    let built_in = SourceRoot::at(&written)
+        .built_in("model/berth.ttl", written.join("other/berth.ttl"));
+    assert_eq!(writer.file(&built_in).await?, own);
+    drop(writer);
+    worker.await?
+}
+
+#[tokio::test]
+async fn a_pinned_file_written_out_is_the_one_in_a_checkout() -> Result<()> {
+    let desk = Desk::new()?;
+    for (name, remote) in [("harbour", Some(REMOTE)), ("quay", None)] {
+        let root = desk.repository(name, remote).await?;
+        let own = file(&declared(), &root, "model/berth.ttl").await?;
+        let origin = RepositoryOrigin::enclosing(&root).await?;
+        let written = desk.at(&format!("written-{name}"));
+        put(&written, "model/berth.ttl").await?;
+        let tree = PinnedTree::of(&declared(), &origin, &written).await?;
+        let found = tree.identify(&written.join("model/berth.ttl")).await?;
+        assert_eq!(found, own);
+        let other = tree.identify(&root.join("model/berth.ttl")).await;
+        assert!(other.is_err(), "a file of another directory");
+    }
     Ok(())
 }

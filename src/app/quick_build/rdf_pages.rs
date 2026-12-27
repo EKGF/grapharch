@@ -19,7 +19,6 @@ use {
     },
     anyhow::{Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
-    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
         namespace::term,
@@ -155,12 +154,16 @@ pub(super) async fn rdf_pages(
     for relative in &vendored {
         homes.rehome(relative, ModelKind::VendoredOntology.section())?;
     }
-    let files = Checkouts::of(project, &inventory.root).await?;
+    let files = inventory
+        .files
+        .iter()
+        .map(|path| Ok((inventory.relative(path)?, inventory.file(path))))
+        .collect::<Result<BTreeMap<_, _>>>()?; // bounded: the discovery source budget.
     homes
         .write(
-            &writer.clone().identifying(Arc::new(files)),
+            writer,
             project,
-            &inventory.root,
+            &files,
             &format!("file-homes-v2:{snapshot}"),
         )
         .await?;

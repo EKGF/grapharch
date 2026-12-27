@@ -5,7 +5,7 @@ use {
         dataset::{Dataset, identity},
         file_identity::{FileIdentifier, FileScope, IdentifiedFile},
     },
-    std::sync::Arc,
+    std::{path::Path, sync::Arc},
 };
 
 /// The sources are the directory `docs` of their repository.
@@ -51,22 +51,19 @@ async fn only_a_file_with_a_home_page_is_placed() -> Result<()> {
     let page = identity("page", &["berth"]);
     let mut homes = FileHomes::default();
     homes.place("berth.csv", Placement::Dataset, page.clone())?;
+    let files = BTreeMap::from([(
+        "berth.csv".to_owned(),
+        SourceFile::from("docs/berth.csv"),
+    )]);
     // No writer makes up the identifier of a file.
-    assert!(
-        homes
-            .write(&writer, &project, Path::new("docs"), "r1")
-            .await
-            .is_err()
-    );
+    assert!(homes.write(&writer, &project, &files, "r1").await.is_err());
     let writer = writer.identifying(Arc::new(Harbour));
-    homes
-        .write(&writer, &project, Path::new("docs"), "r1")
-        .await?;
+    homes.write(&writer, &project, &files, "r1").await?;
     // Another collector describes a file that no page documents.
     let mut stream = writer
         .begin(project.as_str(), "urn:other", "other", "r1")
         .await?;
-    let other = NamedNode::from(writer.file(Path::new("LICENSE")).await?.iri);
+    let other = NamedNode::from(writer.file(&"LICENSE".into()).await?.iri);
     for (property, value) in [
         (
             NamedNode::new_unchecked(RDF_TYPE),

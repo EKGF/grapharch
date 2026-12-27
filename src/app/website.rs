@@ -23,6 +23,7 @@ use {
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
     data_chapter::DataChapter,
+    grapharch_collectors_git::checkouts::{Checkouts, PinnedTree},
     grapharch_collectors_rdf::RdfFile,
     grapharch_collectors_repository::{
         ForgeAccess,
@@ -35,6 +36,7 @@ use {
         chapter::{ChapterIri, OmittedChapters},
         collect_all,
         dataset::Dataset,
+        file_identity::FileIdentifier,
         network::Network,
         pdf_name::Edition,
         resolved_plan::ResolvedPlan,
@@ -270,10 +272,19 @@ pub(crate) async fn collect_with_configuration(
     let definitions = async_fs_io::canonicalize(definitions).await?;
     let dataset =
         Dataset::memory()?.with_network(configuration.network.clone());
+    let project_id = NamedNode::new(project)?;
+    let files: Arc<dyn FileIdentifier> = match &configuration.repository {
+        Some(pinned) => {
+            Arc::new(
+                PinnedTree::of(&project_id, pinned.origin(), &source).await?,
+            )
+        },
+        None => Arc::new(Checkouts::of(&project_id, &source).await?),
+    };
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let names = SourceRoot::enclosing(&source).await?;
-    let writer = writer.within(names.clone());
+    let writer = writer.within(names.clone()).identifying(files);
     let mut clock = grapharch_core::stage_clock::StageClock::start();
     let result = async {
         configuration.collector.collect(&writer).await?;
@@ -295,7 +306,6 @@ pub(crate) async fn collect_with_configuration(
             dataset.clone(),
             dataset.snapshot_collected_for(project).await?,
         );
-        let project_id = NamedNode::new(project)?;
         let target_id = NamedNode::new(target)?;
         // bounded: one per omitted chapter value, chapter declaration
         // problem, and one title and address.

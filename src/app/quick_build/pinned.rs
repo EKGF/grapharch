@@ -2,6 +2,7 @@
 use {
     super::{discover::Inventory, plain::plain},
     anyhow::{Result, ensure},
+    grapharch_collectors_git::{checkouts::PinnedTree, git::RepositoryOrigin},
     grapharch_collectors_repository::{
         ForgeAccess,
         RepositoryDiscoverer,
@@ -23,12 +24,14 @@ use {
 
 /// Collect a materialized tree with the zero-configuration defaults.
 ///
-/// `project` and `source` are the identities of the pinned origin, so they do
+/// `origin` is the repository that the files are from. `project` and
+/// `source` are the identities of the pinned origin, so they do
 /// not depend on where the tree was materialized.
 /// A tree carrying GraphArch or MkDocs configuration must use the runner that
 /// honours that configuration instead.
 pub(crate) async fn collect(
     root: &Path,
+    origin: &RepositoryOrigin,
     project: NamedNode,
     source: &str,
     extra: Vec<Arc<dyn Collector>>,
@@ -46,6 +49,9 @@ pub(crate) async fn collect(
         &super::hints::SiteHints::default(),
     )
     .await?;
+    inventory.pinned = Some(Arc::new(
+        PinnedTree::of(&project, origin, root).await?,
+    ));
     ensure!(
         inventory.mkdocs.is_none(),
         "a zero-configuration tree cannot contain GraphArch or MkDocs \

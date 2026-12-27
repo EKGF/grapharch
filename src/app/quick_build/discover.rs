@@ -9,7 +9,9 @@ use {
         registry::collectors::discovered::Reader,
     },
     anyhow::{Result, ensure},
+    grapharch_collectors_git::checkouts::{Checkouts, PinnedTree},
     grapharch_core::{
+        file_identity::FileIdentifier,
         page::PageFormat,
         source_file::{SourceFile, SourceRoot},
         source_walk::{
@@ -20,6 +22,7 @@ use {
             has_grapharch_directory,
         },
     },
+    oxrdf::NamedNode,
     std::{
         path::{Path, PathBuf},
         sync::Arc,
@@ -32,6 +35,9 @@ pub(super) struct Inventory {
     pub defined:  Option<PathBuf>,
     /// What the files are named relative to.
     pub names:    SourceRoot,
+    /// The pinned commit that the files are from, when they are not from a
+    /// checkout.
+    pub pinned:   Option<Arc<PinnedTree>>,
     pub files:    Vec<PathBuf>,
     pub mkdocs:   Option<PathBuf>,
     pub mdbook:   Option<PathBuf>,
@@ -56,6 +62,7 @@ impl Inventory {
             root,
             defined,
             names,
+            pinned: None,
             files,
             mkdocs: None,
             mdbook: None,
@@ -71,6 +78,17 @@ impl Inventory {
             Path::new(&self.relative(path)?),
             self.python,
         ))
+    }
+
+    /// Identifies the files that a build of `project` reads.
+    pub async fn identifier(
+        &self,
+        project: &NamedNode,
+    ) -> Result<Arc<dyn FileIdentifier>> {
+        Ok(match &self.pinned {
+            Some(tree) => tree.clone(),
+            None => Arc::new(Checkouts::of(project, &self.root).await?),
+        })
     }
 
     /// The path that a publication gives the file at `path`, with `/`
@@ -115,6 +133,7 @@ impl Inventory {
                 root:     source.parent().unwrap().to_owned(),
                 names:    SourceRoot::enclosing(source.parent().unwrap())
                     .await?,
+                pinned:   None,
                 files:    vec![source.to_owned()],
                 mkdocs:   None,
                 mdbook:   None,
@@ -150,6 +169,7 @@ impl Inventory {
                 defined: None,
                 root: source.to_owned(),
                 names: names.clone(),
+                pinned: None,
                 files: Vec::new(),
                 mkdocs,
                 mdbook: None,
@@ -169,6 +189,7 @@ impl Inventory {
                     defined:  None,
                     root:     source.to_owned(),
                     names:    names.clone(),
+                    pinned:   None,
                     files:    Vec::new(),
                     mkdocs:   None,
                     mdbook:   Some(book),
@@ -202,6 +223,7 @@ impl Inventory {
                 defined: None,
                 root: source.to_owned(),
                 names: names.clone(),
+                pinned: None,
                 files,
                 mkdocs: None,
                 mdbook: None,
@@ -235,6 +257,7 @@ impl Inventory {
             defined: None,
             root: source.to_owned(),
             names: names.clone(),
+            pinned: None,
             files,
             mkdocs: None,
             mdbook: None,

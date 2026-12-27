@@ -128,7 +128,15 @@ impl Source {
             extra.push(Arc::new(license));
             extra.push(blob.provenance_collector());
         }
-        pinned::collect(&root, project, &source, extra, &self.licenses).await
+        pinned::collect(
+            &root,
+            repository.origin(),
+            project,
+            &source,
+            extra,
+            &self.licenses,
+        )
+        .await
     }
 }
 

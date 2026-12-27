@@ -7,11 +7,11 @@ use {
         dataset::{Attempt, Dataset, MAX_CHUNK_BYTES, Stage},
         file_identity::{FileIdentifier, IdentifiedFile},
         network::Network,
-        source_file::SourceRoot,
+        source_file::{SourceFile, SourceRoot},
     },
     anyhow::{Context, Result, ensure},
     oxrdf::{NamedNode, Quad},
-    std::{path::Path, sync::Arc},
+    std::sync::Arc,
     tokio::{
         sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
         task::JoinHandle,
@@ -104,14 +104,17 @@ impl GraphWriter {
         self
     }
 
-    /// The identifier of the existing file at `path`, which is the same for
-    /// every contribution. A writer that cannot tell one repository from
-    /// another refuses to make one up.
-    pub async fn file(&self, path: &Path) -> Result<IdentifiedFile> {
+    /// The identifier of the existing `file`, which is the same for every
+    /// contribution. A writer that cannot tell one repository from another
+    /// refuses to make one up.
+    pub async fn file(&self, file: &SourceFile) -> Result<IdentifiedFile> {
+        if file.is_built_in() {
+            return IdentifiedFile::built_in(file.name());
+        }
         self.files
             .as_ref()
             .context("this graph writer cannot identify files")?
-            .identify(path)
+            .identify(file.path())
             .await
     }
 

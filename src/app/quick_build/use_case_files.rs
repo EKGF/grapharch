@@ -38,6 +38,7 @@ impl UseCaseFiles {
             root: inventory.root.clone(),
             defined: inventory.defined.clone(),
             names: inventory.names.clone(),
+            pinned: inventory.pinned.clone(),
             files,
             mkdocs: inventory.mkdocs.clone(),
             mdbook: inventory.mdbook.clone(),

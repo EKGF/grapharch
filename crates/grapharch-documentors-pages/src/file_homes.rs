@@ -3,15 +3,16 @@
 //! records it as RDF; documentors place the file's page there, and any other
 //! listing of the file links to that page instead of repeating it.
 use {
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, anyhow, bail, ensure},
     grapharch_core::{
         dataset::Stage,
         namespace::{RDF_TYPE, term},
+        source_file::SourceFile,
         view::RevisionView,
         writer::GraphWriter,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    std::{collections::BTreeMap, path::Path},
+    std::collections::BTreeMap,
 };
 
 const PROCESSOR: &str = "urn:grapharch:file-homes";
@@ -155,13 +156,13 @@ impl FileHomes {
             .map(|(path, _)| path.as_str())
     }
 
-    /// Record every home as one contribution, replacing earlier ones. The
-    /// paths of the files start at `root`.
+    /// Record every home as one contribution, replacing earlier ones.
+    /// `files` has the file at each path.
     pub async fn write(
         &self,
         writer: &GraphWriter,
         project: &NamedNode,
-        root: &Path,
+        files: &BTreeMap<String, SourceFile>,
         revision: &str,
     ) -> Result<()> {
         let mut stream = writer
@@ -177,7 +178,11 @@ impl FileHomes {
             Quad::new(s.clone(), p, o, GraphName::DefaultGraph)
         };
         for (path, (placement, home)) in &self.homes {
-            let identified = match writer.file(&root.join(path)).await {
+            let identified = match files.get(path) {
+                Some(file) => writer.file(file).await,
+                None => Err(anyhow!("{path} has a home but is no source")),
+            };
+            let identified = match identified {
                 Ok(identified) => identified,
                 Err(error) => {
                     stream.abort().await?;

@@ -107,12 +107,26 @@ impl FileScope {
     }
 }
 
+/// The repository of the files that are part of the program.
+const GRAPHARCH: &str = "https://github.com/EKGF/grapharch";
+
 /// A file on this machine, as the graph names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IdentifiedFile {
     pub iri:  FileIri,
     /// The path that starts at the root of the repository.
     pub path: String,
+}
+
+impl IdentifiedFile {
+    /// The file at `path` in the GraphArch repository, which is part of the
+    /// program. It is the same file in a checkout of that repository.
+    pub(crate) fn built_in(path: &str) -> Result<Self> {
+        Ok(Self {
+            iri:  FileScope::Repository(Url::parse(GRAPHARCH)?).file(path),
+            path: path.to_owned(),
+        })
+    }
 }
 
 /// Knows which repository holds a file, so that no collector needs to.

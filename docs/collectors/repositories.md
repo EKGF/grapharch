@@ -78,13 +78,17 @@ is a new file.
 - `ga:filePath` is the path from the root of the repository, as Git spells it:
   with the recorded case and Unicode form. `ga:sourcePath` is the path from the
   directory that you build, from which GraphArch makes the routes of a website.
+- A file of the ontology that is part of the program belongs to the GraphArch
+  repository.
 - A symbolic link to a file is a file of its own, as it is in Git.
 - The name of a directory is not unique. Two directories with the same name,
   without a public remote or a declared project, give files at the same path the
-  same identifier. Add a remote or declare the project before you combine their
-  graphs.
+  same identifier. Two copies of one repository in directories with different
+  names give the same file different identifiers. Add a remote or declare the
+  project before you combine their graphs.
 - The remote decides, also when the project states another `ga:repository`. A
-  fork therefore has files of its own.
+  file in a fork and the same file in the original repository therefore have
+  different identifiers, even when their content is the same.
 
 ## Collect one RDF file from Git
 
