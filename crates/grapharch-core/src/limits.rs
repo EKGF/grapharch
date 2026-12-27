@@ -6,6 +6,8 @@ pub const PAGE_CONTENT_BYTES: usize = 1024 * 1024;
 pub const PAGE_ANCHORS: usize = 1024;
 /// Maximum Markdown of one term's topic.
 pub const FRAGMENT_BYTES: usize = 256 * 1024;
+/// Maximum entries of one navigation tree, such as that of the header.
+pub const NAVIGATION_ENTRIES: usize = 512;
 /// Maximum collector uses one project may configure.
 pub const COLLECTOR_USES: usize = 256;
 /// Maximum size of one Fletcher diagram source.
