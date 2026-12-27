@@ -100,4 +100,4 @@ ga:ApiFileCollector a ga:Collector ;
 
 ga:SparqlEndpointCollector a ga:Collector ;
     rdfs:label "SPARQL endpoint collector"@en ;
-    dct:description "Sends the CONSTRUCT or DESCRIBE query in the file named by ga:sourcePath to the public SPARQL endpoint named by ga:source and retains the statements it returns. An endpoint that does not answer is reported and left out."@en .
+    dct:description "Sends the CONSTRUCT or DESCRIBE query in the file named by ga:sourcePath to the SPARQL endpoint named by ga:source and retains the statements it returns. A login for the endpoint comes from the environment of the build or from a .env file, never from the definitions. An endpoint that does not answer is reported and left out."@en .

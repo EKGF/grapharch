@@ -118,7 +118,7 @@ impl BuildOptions {
         let network = if self.offline {
             Network::offline()
         } else {
-            Network::online()
+            Network::online().with_logins()
         };
         if self.preview {
             network.previewing()

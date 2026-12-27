@@ -26,7 +26,10 @@ use {
 /// Whether and how one build may use the network. Clones share what the
 /// build has learned about the hosts.
 #[derive(Clone, Debug)]
-pub struct Network(Arc<State>);
+pub struct Network {
+    state:  Arc<State>,
+    logins: bool,
+}
 
 #[derive(Debug, Default)]
 struct State {
@@ -104,45 +107,64 @@ impl From<reqwest::Error> for NetworkError {
 
 impl Network {
     /// A build that may use the network.
-    pub fn online() -> Self { Self(Arc::default()) }
+    pub fn online() -> Self { Self { state: Arc::default(), logins: false } }
 
     /// A build that sends nothing and reads only what earlier builds kept.
     pub fn offline() -> Self {
-        Self(Arc::new(State {
-            offline: true,
-            ..State::default()
-        }))
+        Self {
+            state:  Arc::new(State { offline: true, ..State::default() }),
+            logins: false,
+        }
     }
 
     /// This access with its recorded answers in `responses`.
     pub fn recording(self, responses: ResponseCache) -> Self {
-        Self(Arc::new(State {
-            offline:   self.0.offline,
-            preview:   self.0.preview,
-            responses: Some(responses),
-            exhausted: Mutex::default(),
-        }))
+        Self {
+            state:  Arc::new(State {
+                offline:   self.state.offline,
+                preview:   self.state.preview,
+                responses: Some(responses),
+                exhausted: Mutex::default(),
+            }),
+            logins: self.logins,
+        }
     }
 
     /// This access for a build that only its author sees. It goes on without
     /// a source elsewhere that cannot be read, see
     /// [`MissingSource`](crate::MissingSource).
     pub fn previewing(self) -> Self {
-        Self(Arc::new(State {
-            offline:   self.0.offline,
-            preview:   true,
-            responses: self.0.responses.clone(),
-            exhausted: Mutex::default(),
-        }))
+        Self {
+            state:  Arc::new(State {
+                offline:   self.state.offline,
+                preview:   true,
+                responses: self.state.responses.clone(),
+                exhausted: Mutex::default(),
+            }),
+            logins: self.logins,
+        }
     }
 
-    pub fn is_preview(&self) -> bool { self.0.preview }
+    pub fn is_preview(&self) -> bool { self.state.preview }
 
-    pub fn is_offline(&self) -> bool { self.0.offline }
+    /// This access for a build of the project's own sources: an endpoint
+    /// they name may receive the login that the person who builds has for it.
+    pub fn with_logins(self) -> Self { Self { logins: true, ..self } }
+
+    /// This access for the sources of another project, such as a showcase.
+    /// Its definitions could otherwise publish what only a login shows.
+    pub fn without_logins(&self) -> Self {
+        Self { logins: false, ..self.clone() }
+    }
+
+    /// Whether a source may receive a login.
+    pub fn uses_logins(&self) -> bool { self.logins && !self.state.offline }
+
+    pub fn is_offline(&self) -> bool { self.state.offline }
 
     /// The recorded answers of earlier builds.
     pub fn responses(&self) -> Result<ResponseCache> {
-        self.0
+        self.state
             .responses
             .clone()
             .map_or_else(ResponseCache::user, Ok)
@@ -152,12 +174,12 @@ impl Network {
     /// rate limit is used up. For a transport that does not use
     /// [`Self::send`].
     pub fn permit(&self, url: &Url) -> Result<(), NetworkError> {
-        if self.0.offline {
+        if self.state.offline {
             return Err(NetworkError::Offline(url.clone()));
         }
         let host = Self::host(url);
         let exhausted = self
-            .0
+            .state
             .exhausted
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -183,7 +205,7 @@ impl Network {
         if let Some(limit) =
             RateLimit::of(response.status(), response.headers())
         {
-            self.0
+            self.state
                 .exhausted
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)

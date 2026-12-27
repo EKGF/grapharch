@@ -247,6 +247,9 @@ impl Showcases {
         project: &str,
         network: &Network,
     ) -> Self {
+        // A showcase can be another project, whose definitions its owner
+        // wrote: it gets none of this build's logins.
+        let network = &network.without_logins();
         let names = SourceRoot::enclosing(root).await;
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
         let mut metadata = Vec::new();

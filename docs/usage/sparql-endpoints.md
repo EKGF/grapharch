@@ -13,6 +13,86 @@ GraphArch can collect ontologies, SHACL shapes, and other RDF from an existing
 SPARQL endpoint. The endpoint providing source material and the endpoint storing
 the documentation KG are independent choices.
 
+## Log in to an endpoint
+
+`grapharch build` and `grapharch serve` can send a login to an endpoint that
+your project [configures](../collectors/sparql-endpoints.md#configure-it-in-a-project).
+The project's definitions stay as they are: they never contain a login, nor the
+name of one.
+
+Set a variable whose name starts with `GRAPHARCH_CREDENTIAL_`. Its value is the
+address of the endpoint, followed by the login:
+
+```sh
+GRAPHARCH_CREDENTIAL_ONTOLOGY="https://data.example.org/sparql bearer <token>"
+GRAPHARCH_CREDENTIAL_CATALOG="https://kg.example.org/sparql basic <user>:<password>"
+```
+
+The rest of the name is up to you. GraphArch looks for these variables in two
+places:
+
+1. The environment of the build, such as a secret of your CI workflow.
+2. The `.env` files in the directory that you build.
+
+If both have a login for the same endpoint, the environment's is used. Two logins
+for one endpoint in the same place are an error.
+
+### Keep an encrypted login in the repository
+
+GraphArch reads `.env` files with [dotenvage](https://legra-ai.github.io/dotenvage/),
+so a login can be stored encrypted beside your sources:
+
+```sh
+dotenvage keygen
+dotenvage set --file .env 'GRAPHARCH_CREDENTIAL_ONTOLOGY=https://data.example.org/sparql bearer <token>'
+```
+
+dotenvage encrypts the value because the name contains `CREDENTIAL`. On another
+computer or in CI, the build needs the same key, for example in the
+`DOTENVAGE_AGE_KEY` environment variable.
+
+dotenvage's own rules decide which files count. They include `.env`,
+`.env.local`, and files for an environment or a user, and the most specific file
+wins. Only the directory that you build is searched. If you run
+`grapharch build docs`, put the file in `docs`, not in the directory above it.
+`grapharch serve` builds again when one of these files changes.
+
+### What protects a login
+
+- **Only its own endpoint:** a login is sent only when the scheme, host, port and
+  path of the configured endpoint equal those in the variable. If a pull request
+  changes the endpoint, the login stays behind and the build reports that the new
+  address has none. Because the address is encrypted together with the login,
+  copying the value to another name changes nothing.
+- **No redirects:** GraphArch doesn't follow a redirect. It reports it.
+- **HTTPS:** a login for an `http://` address is refused, except on the same
+  computer.
+- **No other secrets:** GraphArch reads no variable without the prefix.
+- **Nothing in the output:** the login appears in no page, graph, manifest, message
+  or log, and a page can't include a `.env` file.
+- **Your own project only:** showcases of other projects, versions and pull
+  request previews get no login.
+
+A login doesn't limit the query. Anyone who can change the query in a trusted
+branch can publish whatever the login can read. Use an account that can only read,
+and only what you want to publish.
+
+### When a login is missing or wrong
+
+The build goes on without the endpoint and reports why. With `--strict`, it fails.
+
+| Problem | What the message names |
+| --- | --- |
+| The endpoint asks for a login that you didn't give | The endpoint and the value to write |
+| The endpoint refuses the login | The endpoint and the variable |
+| The value can't be decrypted or has the wrong form | The variable and its file |
+
+If an endpoint answers without a login while one of your login variables can't be
+read, the answer is used and a warning says that it may be incomplete.
+
+Without any of these variables, GraphArch looks for no key and says nothing about
+logins.
+
 ## Collect RDF from an endpoint
 
 Create a source configuration, for example `ontology-source.yaml`:
@@ -114,8 +194,8 @@ an uncertain commit: it stops using that client until the dataset is reopened
 and its state inspected. Cancellation rolls back an uncommitted transaction;
 a server must also expire abandoned transactions after a process crash.
 
-Credentials come from environment variables and are never written into source
-provenance. Endpoint URLs must not contain credentials, query strings, or
+For these configuration files, credentials come from environment variables and are
+never written into source provenance. Endpoint URLs must not contain credentials, query strings, or
 fragments. Use the operating system's trusted certificate authorities for HTTPS.
 
 The protocol is described in the [RDF4J REST API](https://rdf4j.org/documentation/reference/rest-api/)

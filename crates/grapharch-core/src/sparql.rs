@@ -71,11 +71,20 @@ impl HttpPolicy {
     }
 
     pub fn asynchronous(&self) -> Result<reqwest::Client> {
+        Ok(self.client()?.build()?)
+    }
+
+    /// A client that contacts the server itself. A proxy would read what a
+    /// request over plain HTTP carries.
+    pub fn without_proxy(&self) -> Result<reqwest::Client> {
+        Ok(self.client()?.no_proxy().build()?)
+    }
+
+    fn client(&self) -> Result<reqwest::ClientBuilder> {
         Ok(reqwest::Client::builder()
             .default_headers(self.headers()?)
             .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(self.timeout_seconds))
-            .build()?)
+            .timeout(Duration::from_secs(self.timeout_seconds)))
     }
 
     pub(crate) fn blocking(&self) -> Result<reqwest::blocking::Client> {
@@ -110,8 +119,9 @@ pub fn endpoint(value: &str) -> Result<url::Url> {
     );
     ensure!(
         url.username().is_empty() && url.password().is_none(),
-        "SPARQL credentials belong in the authentication configuration, not \
-         the URL"
+        "the address of a SPARQL endpoint must not contain a user name or \
+         password; see https://ekgf.org/grapharch/usage/sparql-endpoints/ for \
+         where a login belongs"
     );
     ensure!(
         url.query().is_none() && url.fragment().is_none(),

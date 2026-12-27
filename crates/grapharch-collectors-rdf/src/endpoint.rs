@@ -1,6 +1,7 @@
 //! One explicit CONSTRUCT/DESCRIBE request becomes one isolated RDF
 //! contribution.
 use {
+    crate::logins::{EndpointLogins, Login, is_this_computer},
     anyhow::{Result, ensure},
     async_trait::async_trait,
     futures::StreamExt,
@@ -20,9 +21,10 @@ use {
     },
     grapharch_rdf_io::rdf::{ContentType, ReadBounds},
     oxrdf::{GraphName, NamedNode},
+    reqwest::{StatusCode, header::AUTHORIZATION},
     serde::Deserialize,
     sha2::{Digest, Sha256},
-    std::io::SeekFrom,
+    std::{io::SeekFrom, sync::Arc},
     tokio::io::{AsyncWriteExt, BufWriter},
 };
 #[derive(Clone, Deserialize)]
@@ -62,6 +64,7 @@ pub struct SparqlEndpointSource {
     collector: NamedNode,
     config:    SparqlSourceConfig,
     role:      SourceRole,
+    logins:    Option<Arc<EndpointLogins>>,
 }
 impl SparqlEndpointSource {
     pub fn new(
@@ -107,6 +110,7 @@ impl SparqlEndpointSource {
             collector: NamedNode::new(collector)?,
             config,
             role: SourceRole::Definition,
+            logins: None,
         })
     }
 
@@ -115,6 +119,38 @@ impl SparqlEndpointSource {
     pub fn as_content(mut self) -> Self {
         self.role = SourceRole::Content;
         self
+    }
+
+    /// Send the login that `logins` has for this endpoint.
+    pub fn with_logins(mut self, logins: Arc<EndpointLogins>) -> Self {
+        self.logins = Some(logins);
+        self
+    }
+
+    /// Refuse an answer that is not the result of the query.
+    fn judge(
+        &self,
+        endpoint: &url::Url,
+        login: Option<&Login>,
+        answer: StatusCode,
+    ) -> Result<()> {
+        ensure!(
+            !answer.is_redirection(),
+            "{endpoint} answers with a redirect (HTTP {answer}), which is not \
+             followed; name the address that it redirects to"
+        );
+        if let Some(logins) = &self.logins &&
+            matches!(
+                answer,
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+            )
+        {
+            anyhow::bail!(
+                "{} (HTTP {answer})",
+                logins.refusal(endpoint, login)
+            )
+        }
+        Ok(status(answer)?)
     }
 }
 #[async_trait]
@@ -131,7 +167,16 @@ impl Collector for SparqlEndpointSource {
     fn role(&self) -> SourceRole { self.role }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let client = self.config.http.asynchronous()?;
+        let endpoint = endpoint(&self.config.endpoint)?;
+        let login = match &self.logins {
+            Some(logins) => logins.of(&endpoint)?,
+            None => None,
+        };
+        let client = if login.is_some() && is_this_computer(&endpoint) {
+            self.config.http.without_proxy()?
+        } else {
+            self.config.http.asynchronous()?
+        };
         let byte_limit = self
             .config
             .max_source_bytes
@@ -143,7 +188,7 @@ impl Collector for SparqlEndpointSource {
         for graph in &self.config.named_graphs {
             params.push(("named-graph-uri", graph));
         }
-        let request = client
+        let mut request = client
             .post(&self.config.endpoint)
             .query(&params)
             .header("Content-Type", "application/sparql-query")
@@ -153,13 +198,16 @@ impl Collector for SparqlEndpointSource {
                  text/turtle;q=0.8, application/rdf+xml;q=0.7",
             )
             .body(self.config.query.clone());
+        if let Some(login) = login {
+            request = request.header(AUTHORIZATION, login.authorization());
+        }
         let response = match output.network().send(request).await {
             Err(NetworkError::Transport(error)) => {
                 return Err(http_error(error).into());
             },
             answered => answered?,
         };
-        status(response.status())?;
+        self.judge(&endpoint, login, response.status())?;
         ensure!(
             response
                 .content_length()
@@ -203,6 +251,13 @@ impl Collector for SparqlEndpointSource {
         ));
         let mut bytes = 0u64;
         let mut body = response.bytes_stream();
+        let doubt = match (&self.logins, login) {
+            (Some(logins), None) => logins.doubt(&endpoint),
+            _ => None,
+        };
+        if let Some(doubt) = &doubt {
+            hash.update(&doubt.message);
+        }
         while let Some(chunk) = body.next().await {
             let chunk = chunk.map_err(http_error)?;
             bytes += chunk.len() as u64;
@@ -238,14 +293,17 @@ impl Collector for SparqlEndpointSource {
                 })?,
             ),
         )?;
-        let mut terms = ContentTerms::new(
+        let observer = || {
             Observer {
                 project:   self.project.as_str(),
                 processor: self.collector.as_str(),
                 source:    &self.config.endpoint,
-            },
-            self.role,
-        );
+            }
+        };
+        if let Some(doubt) = doubt {
+            observer().contribute(output, &self.project, doubt).await?;
+        }
+        let mut terms = ContentTerms::new(observer(), self.role);
         while let Some(mut quad) = parser.next_quad().await? {
             if !terms.accepts(output, &quad).await? {
                 continue;

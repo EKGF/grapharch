@@ -1,6 +1,7 @@
 //! Retain a bounded, local-only PlantUML include closure before documenting it.
 use {
     anyhow::{Result, ensure},
+    grapharch_core::environment_file::EnvironmentFile,
     std::{
         collections::BTreeMap,
         future::Future,
@@ -60,6 +61,7 @@ fn visit<'a>(
             path.starts_with(root),
             "PlantUML include escapes project root"
         );
+        EnvironmentFile::refuse(&path)?;
         ensure!(!active.contains(&path), "PlantUML include cycle");
         if result.sources.contains_key(&path) {
             return Ok(());

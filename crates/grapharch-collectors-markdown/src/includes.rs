@@ -2,7 +2,10 @@
 use {
     anyhow::{Result, bail, ensure},
     grapharch_collector_support::source::FileInput,
-    grapharch_core::source_file::SourceFile,
+    grapharch_core::{
+        environment_file::EnvironmentFile,
+        source_file::SourceFile,
+    },
     oxrdf::{GraphName, Literal, NamedNode, Quad},
     sha2::{Digest, Sha256},
     std::{
@@ -163,6 +166,7 @@ impl State {
                 let path = selected.ok_or_else(|| {
                     anyhow::anyhow!("include source not found: {path}")
                 })?;
+                EnvironmentFile::refuse(&path)?;
                 ensure!(
                     !self.active.contains(&path),
                     "include cycle at {}",
