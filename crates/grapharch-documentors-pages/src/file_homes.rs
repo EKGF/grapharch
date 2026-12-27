@@ -135,6 +135,11 @@ impl FileHomes {
         self.homes.get(path).map(|(placement, _)| placement)
     }
 
+    /// The path of every file with a home.
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.homes.keys().map(String::as_str)
+    }
+
     /// The paths of files homed in Datasets.
     pub fn datasets(&self) -> impl Iterator<Item = &str> {
         self.homes

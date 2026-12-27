@@ -154,11 +154,19 @@ pub(super) async fn rdf_pages(
     for relative in &vendored {
         homes.rehome(relative, ModelKind::VendoredOntology.section())?;
     }
-    let files = inventory
+    let mut files = inventory
         .files
         .iter()
         .map(|path| Ok((inventory.relative(path)?, inventory.file(path))))
         .collect::<Result<BTreeMap<_, _>>>()?; // bounded: the discovery source budget.
+    // Definitions can name a source that discovery passes over, such as one in
+    // a directory whose name starts with an underscore.
+    for path in homes.paths() {
+        if !files.contains_key(path) {
+            let file = inventory.file(&inventory.root.join(path));
+            files.insert(path.to_owned(), file);
+        }
+    }
     homes
         .write(
             writer,
