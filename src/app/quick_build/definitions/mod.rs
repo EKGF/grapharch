@@ -10,6 +10,7 @@ mod held;
 mod nested;
 mod own;
 mod placement;
+mod previews;
 mod project;
 mod publication;
 mod render;
@@ -26,6 +27,12 @@ pub(super) use {
     },
     nested::NestedRepositories,
     own::{OwnDefinitions, Statement},
+    previews::{
+        ContentRepository,
+        FailedPreview,
+        FailedPreviews,
+        RevisionReport,
+    },
     publication::DefinedPublication,
     revision::RetiredVersions,
     site_target::SiteTarget,

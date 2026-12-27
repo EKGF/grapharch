@@ -16,6 +16,7 @@ use {
     anyhow::{Context, Result, ensure},
     grapharch_collectors_git::git::{
         CommittedDefinitions,
+        RepositoryScan,
         {self},
     },
     grapharch_core::{
@@ -41,15 +42,40 @@ pub(in crate::app::quick_build) struct SpecificationBuild {
     pub(in crate::app::quick_build) plans:   Vec<ResolvedPlan>,
 }
 
+/// A revision at the exact commit that its reference names now.
+pub(super) struct PinnedRevision {
+    revision: ContentRevision,
+    content:  RepositoryScan,
+}
+
+impl PinnedRevision {
+    pub(super) async fn read(
+        root: &Path,
+        project: &DefinedProject,
+        revision: ContentRevision,
+        network: &grapharch_core::network::Network,
+    ) -> Result<Self> {
+        let content = git::referenced_commit(
+            network,
+            root,
+            project.iri.as_str(),
+            revision.reference(),
+            &grapharch_core::remote_image::user_cache()?.join("git"),
+        )
+        .await?;
+        Ok(Self { revision, content })
+    }
+}
+
 impl SpecificationBuild {
     /// Collect every target of `project` except the website the zero-
     /// configuration site replaces. `address` is where the project's
     /// specifications are published, which an exact-revision build needs to
     /// derive each target's version.
-    pub(in crate::app::quick_build) async fn collect(
+    pub(super) async fn collect(
         root: &Path,
         project: DefinedProject,
-        version: Option<ContentRevision>,
+        version: Option<PinnedRevision>,
         address: Option<&url::Url>,
         edition: &Edition,
         network: &grapharch_core::network::Network,
@@ -120,7 +146,7 @@ impl SpecificationBuild {
         };
         Ok(Some(Self {
             project,
-            version,
+            version: version.map(|version| version.revision),
             edition: edition.clone(),
             dataset: HeldDataset::Memory(dataset),
             plans,
@@ -130,7 +156,7 @@ impl SpecificationBuild {
     async fn configured(
         root: &Path,
         project: &DefinedProject,
-        version: Option<&ContentRevision>,
+        version: Option<&PinnedRevision>,
         targets: Vec<oxrdf::NamedNode>,
         address: &url::Url,
         edition: &Edition,
@@ -139,16 +165,7 @@ impl SpecificationBuild {
         let current = || git::current_commit(root, project.iri.as_str());
         let content = match version {
             None => current().await?,
-            Some(version) => {
-                git::referenced_commit(
-                    network,
-                    root,
-                    project.iri.as_str(),
-                    &version.reference,
-                    &grapharch_core::remote_image::user_cache()?.join("git"),
-                )
-                .await?
-            },
+            Some(version) => version.content.clone(),
         };
         // Definitions always come from the current commit, which controls
         // every version's build.

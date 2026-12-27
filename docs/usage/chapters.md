@@ -748,10 +748,35 @@ Each version is one edition, published at `/spec/<slug>/<ref>/`. The
 reference is a branch, a tag, a commit or an `origin/` remote branch. One that
 the clone does not have is fetched from the clone's own `origin` into the
 user's cache, so the clone itself does not
-change. An offline build uses what an earlier build fetched. A reference that
-cannot be read fails the build, and so do two references with the same address,
-such as `v1.0` and `v10`. Versions need definitions that name their
-collectors.
+change. An offline build uses what an earlier build fetched. When a reference
+cannot be read, the build publishes the rest and exits with an error, so a
+deployment stops; `grapharch serve` reports it and shows what it has. Two
+references with the same address, such as `v1.0` and `v10`, fail the build.
+Versions need definitions that name their collectors.
+
+#### Pull request previews
+
+Add `ga:OpenPullRequests` to publish every open pull request as a preview
+beside the versions:
+
+```turtle
+<urn:example:project> ga:contentRevision "main", ga:OpenPullRequests .
+```
+
+A preview is published at `/spec/<slug>/pr-<number>/`, with the pull request's
+title on its card. GraphArch reads the list from GitHub; a private repository
+needs `GITHUB_TOKEN`. The build prints each open pull request that gets no
+preview, and why:
+
+- it comes from a fork, whose content is never built;
+- a bot opened it, such as one that updates dependencies;
+- its branch is already published as a version;
+- its content cannot be built, or has issues that `--strict` does not allow;
+- the specification has 16 versions already, and newer pull requests are open.
+
+None of these fails the build. A list that cannot be read, for example in an
+offline build, does: otherwise a deployment would remove the previews that are
+online.
 
 ### Spec and Data
 

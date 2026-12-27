@@ -4,10 +4,16 @@
 use {
     super::{
         super::overlay::SiteOverlay,
-        build::SpecificationBuild,
+        build::{PinnedRevision, SpecificationBuild},
         detect::DefinitionFiles,
         facts::SpecificationFacts,
         placement::{PlacedBuild, SPECS_FOLDER},
+        previews::{
+            ContentRepository,
+            FailedPreview,
+            PullRequestPreviews,
+            RevisionReport,
+        },
         project::DefinedProject,
         revision::ContentRevision,
         selection::DefinitionSelection,
@@ -16,6 +22,8 @@ use {
     anyhow::{Context, Result, ensure},
     grapharch_collectors_repository::EditionEvidence,
     grapharch_core::{
+        build_policy::Verdict,
+        network::NetworkError,
         page::slug,
         pdf_name::Edition,
         site_issue::SiteIssue,
@@ -38,6 +46,7 @@ pub(in crate::app::quick_build) struct DefinedPublication {
     pub(in crate::app::quick_build) collected: Vec<String>,
     // bounded: the selected projects.
     pub(in crate::app::quick_build) builds:    Vec<PlacedBuild>,
+    pub(in crate::app::quick_build) report:    RevisionReport,
 }
 
 impl DefinedPublication {
@@ -46,11 +55,13 @@ impl DefinedPublication {
         root: &Path,
         files: DefinitionFiles,
         settings: Option<&SiteOverlay>,
-        repository: Option<&str>,
+        repository: ContentRepository<'_>,
         edition: &Edition,
         settled: &SettledAddress,
-        network: &grapharch_core::network::Network,
     ) -> Result<Self> {
+        let network = repository.network;
+        let mut report = RevisionReport::default();
+        let mut previews = PullRequestPreviews::new(repository);
         let named = settings.map_or(&[][..], SiteOverlay::definitions);
         let files = files.naming(named);
         let mut issues = Vec::new();
@@ -113,7 +124,7 @@ impl DefinedPublication {
             let name = project
                 .title
                 .clone()
-                .or_else(|| repository.map(str::to_owned))
+                .or_else(|| repository.name.map(str::to_owned))
                 .unwrap_or_else(|| {
                     project
                         .iri
@@ -139,8 +150,12 @@ impl DefinedPublication {
                 },
                 None => None,
             };
-            let declared: Vec<ContentRevision> =
-                project.content_revisions()?.into_iter().cloned().collect(); // bounded: as above.
+            let revisions = project.content_revisions()?;
+            let declared = if revisions.pull_requests {
+                previews.beside(revisions.declared, &mut report).await
+            } else {
+                revisions.declared
+            };
             ContentRevision::check_places(&declared, &slug)?;
             if declared.is_empty() {
                 Self::release(&mut builds).await?;
@@ -161,33 +176,65 @@ impl DefinedPublication {
             let evidence = EditionEvidence::read(root).await;
             for version in declared {
                 Self::release(&mut builds).await?;
+                let place = version.slug();
+                let pinned = match PinnedRevision::read(
+                    root,
+                    &project,
+                    version.clone(),
+                    network,
+                )
+                .await
+                {
+                    Ok(pinned) => pinned,
+                    Err(error) => {
+                        report.miss(
+                            format!("{SPECS_FOLDER}{slug}/{place}/"),
+                            &error,
+                        );
+                        continue;
+                    },
+                };
                 let controlling = match &version.definitions {
                     None => project.clone(),
                     Some(name) => {
                         Self::controlling(&files, name, &project).await?
                     },
                 };
-                let defined = project.at(&version, controlling);
                 // Whatever is checked out, a version has its own edition.
-                let edition =
-                    evidence.edition_at(root, &version.reference).await;
-                if let Some(build) = SpecificationBuild::collect(
+                let edition = match version.pull_request() {
+                    Some(_) => Edition::parse(&place)?,
+                    None => {
+                        evidence.edition_at(root, version.reference()).await
+                    },
+                };
+                let address = published
+                    .as_ref()
+                    .map(|address| address.join(&format!("{place}/")))
+                    .transpose()?;
+                let placed = Self::version(
                     root,
-                    defined,
-                    Some(version.clone()),
-                    published
-                        .as_ref()
-                        .map(|address| {
-                            address.join(&format!("{}/", version.slug()))
-                        })
-                        .transpose()?
-                        .as_ref(),
+                    project.at(&version, controlling),
+                    pinned,
+                    address.as_ref(),
+                    &slug,
                     &edition,
                     network,
                 )
-                .await?
-                {
-                    builds.push(PlacedBuild::place(build, slug.clone()).await?);
+                .await;
+                match (placed, version.pull_request()) {
+                    (Ok(placed), _) => builds.extend(placed),
+                    (Err(error), Some(number))
+                        if NetworkError::of(&error).is_none() =>
+                    {
+                        report.omit(number, &format!("{error:#}"));
+                    },
+                    (Err(error), Some(_)) => {
+                        report.miss(
+                            format!("{SPECS_FOLDER}{slug}/{place}/"),
+                            &error,
+                        );
+                    },
+                    (Err(error), None) => return Err(error),
                 }
             }
         }
@@ -199,7 +246,33 @@ impl DefinedPublication {
             .iter()
             .flat_map(|placed| placed.build.project.sources.iter().cloned())
             .collect(); // bounded: the selected projects' capped source paths.
-        Ok(Self { files, issues, collected, builds })
+        Ok(Self { files, issues, collected, builds, report })
+    }
+
+    async fn version(
+        root: &Path,
+        project: DefinedProject,
+        revision: PinnedRevision,
+        address: Option<&url::Url>,
+        slug: &str,
+        edition: &Edition,
+        network: &grapharch_core::network::Network,
+    ) -> Result<Option<PlacedBuild>> {
+        let build = SpecificationBuild::collect(
+            root,
+            project,
+            Some(revision),
+            address,
+            edition,
+            network,
+        )
+        .await?;
+        Ok(match build {
+            Some(build) => {
+                Some(PlacedBuild::place(build, slug.to_owned()).await?)
+            },
+            None => None,
+        })
     }
 
     /// `project` as the definitions file `name` declares it.
@@ -280,11 +353,30 @@ impl DefinedPublication {
                     Some((title, other.edition()?.route.clone()))
                 })
                 .collect(); // bounded: the placed builds.
-            issues.extend(
-                placed
-                    .render(site, title, landing, skin, &editions, build)
-                    .await?,
-            );
+            let rendered = placed
+                .render(site, title, landing, skin, &editions, build)
+                .await;
+            let preview = placed
+                .build
+                .version
+                .as_ref()
+                .and_then(ContentRevision::pull_request);
+            issues.extend(match preview {
+                None => rendered?,
+                Some(number) => {
+                    rendered
+                        .and_then(|issues| {
+                            // A preview never fails the versions beside it.
+                            let verdict = build.policy.verdict(&issues);
+                            ensure!(
+                                !matches!(verdict, Verdict::Failed { .. }),
+                                verdict.summary(None)
+                            );
+                            Ok(issues)
+                        })
+                        .context(FailedPreview { number })?
+                },
+            });
         }
         Ok(issues)
     }

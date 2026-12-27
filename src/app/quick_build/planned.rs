@@ -4,7 +4,7 @@
 //! are entries of this list, so one build can hold both.
 use {
     super::{
-        definitions::DefinedPublication,
+        definitions::{DefinedPublication, FailedPreview, FailedPreviews},
         discover,
         edition::StatedEdition,
         hints::{Requested, SiteHints},
@@ -326,10 +326,53 @@ impl BuildRequest {
         edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<PublishedTarget> {
+        let mut failed = FailedPreviews::new();
+        loop {
+            let built = Box::pin(self.attempt_inferred(
+                &source, hints, policy, edition, network, &failed,
+            ))
+            .await;
+            match built {
+                Ok(built) => return Ok(built),
+                // The website lists every version, so it is built again
+                // without the one that cannot be rendered. This ends: a
+                // preview fails only once.
+                Err(error) => {
+                    match error.downcast_ref::<FailedPreview>() {
+                        Some(preview)
+                            if !failed.contains_key(&preview.number) =>
+                        {
+                            let number = preview.number;
+                            failed.insert(
+                                number,
+                                format!("{:#}", error.root_cause()),
+                            );
+                        },
+                        _ => return Err(error),
+                    }
+                },
+            }
+        }
+    }
+
+    async fn attempt_inferred(
+        &self,
+        source: &Path,
+        hints: &SiteHints,
+        policy: BuildPolicy,
+        edition: &Edition,
+        network: &grapharch_core::network::Network,
+        failed: &FailedPreviews,
+    ) -> Result<PublishedTarget> {
         let mut clock = StageClock::start();
-        let (dataset, plan, specifications) =
-            Box::pin(self.collect_inferred(source, hints, edition, network))
-                .await?;
+        let (dataset, plan, specifications) = Box::pin(self.collect_inferred(
+            source.to_owned(),
+            hints,
+            edition,
+            network,
+            failed,
+        ))
+        .await?;
         BuildOutputs::inferred(
             &dataset,
             &plan,
@@ -362,6 +405,9 @@ impl BuildRequest {
             publication,
             specification_issues,
             hints.names(),
+            specifications
+                .map(|specifications| specifications.report)
+                .unwrap_or_default(),
         ))
     }
 
