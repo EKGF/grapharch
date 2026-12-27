@@ -7,6 +7,7 @@ use {
         graph_source::GraphSource,
         hints::{Publication, SiteHints},
         overlay,
+        subproject::HomeClaims,
         use_case_files::UseCaseFiles,
     },
     crate::{
@@ -74,11 +75,12 @@ pub(super) async fn plain(
     let inventory = &ordinary;
     let settings = hints.settings();
     let profile = identity("quick-profile", &[project.as_str()]);
+    let claims = HomeClaims::read(&inventory.root, &inventory.files).await?;
     let home = super::project_home::ProjectHome::find(
         &inventory.root,
         &inventory.files,
-    )
-    .await?;
+        &claims,
+    )?;
     let target = identity("quick-target", &[project.as_str()]);
     let dataset = Dataset::memory()?.with_network(repository.network.clone());
     let mut clock = grapharch_core::stage_clock::StageClock::start();
@@ -145,6 +147,7 @@ pub(super) async fn plain(
                             ),
                         super::project_home::README_ROUTE,
                     )
+                    .with_address_of_file_if(claims.elsewhere(path))
                     .with_repository_input(
                         repository_document
                             .map(RepositoryInput::Document)

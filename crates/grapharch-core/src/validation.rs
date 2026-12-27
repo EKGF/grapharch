@@ -376,7 +376,7 @@ pub(crate) fn rules() -> impl Iterator<Item = (&'static str, Vec<Field>)> {
             Field::many("rdfDocument", None),
             Field::optional_text("mkdocsConfiguration"),
             Field::texts("materializedPath"),
-            Field::optional_text("licensePath"),
+            Field::texts("licensePath"),
             Field::optional("copiedRepository", None),
             Field::optional_text("copiedRevision"),
             Field::optional_text("copiedFromWorkingTree"),

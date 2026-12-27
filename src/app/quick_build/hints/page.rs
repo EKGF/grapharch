@@ -58,6 +58,7 @@ impl SitePages {
         let mut found = Self::default();
         let mut repositories =
             super::super::definitions::NestedRepositories::of(source);
+        let mut projects = super::super::subproject::Subprojects::of(source);
         let pages =
             SourceWalk::new(source, |path| PageFormat::of(path).is_some())
                 .skipping(output)
@@ -89,6 +90,10 @@ impl SitePages {
                                README.md or index.md in the source directory"
                         .to_owned(),
                 });
+                continue;
+            }
+            // It is the home page of the website of an example, for example.
+            if home.is_none() && projects.folder(&path).await?.is_some() {
                 continue;
             }
             match site {

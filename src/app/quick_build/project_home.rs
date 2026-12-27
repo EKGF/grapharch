@@ -4,9 +4,8 @@
 //! entries of the header, before the generated chapters, and the README
 //! becomes the Documentation chapter's landing page.
 use {
-    super::quads::quad,
+    super::{quads::quad, subproject::HomeClaims},
     anyhow::Result,
-    grapharch_collectors_markdown::PageHead,
     grapharch_core::{
         chapter::ChapterIri,
         dataset::{Dataset, Stage},
@@ -14,7 +13,6 @@ use {
         diagnostics::{Diagnostic, Severity, SourceLocation},
         limits::NAVIGATION_ENTRIES,
         namespace::term,
-        page::PageFormat,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -37,23 +35,15 @@ pub(super) struct ProjectHome {
 
 impl ProjectHome {
     /// Find the authored page in a folder that claims the website root.
-    pub(super) async fn find(
+    pub(super) fn find(
         root: &Path,
         files: &[PathBuf],
+        claims: &HomeClaims<'_>,
     ) -> Result<Option<Self>> {
-        let mut homes = Vec::new();
-        for path in files
-            .iter()
-            .filter(|path| grapharch_core::page::PageFormat::of(path).is_some())
-        {
-            let relative = grapharch_core::page::source_path(root, path)?;
-            if PageHead::read(path).await?.claims_root() {
-                homes.push((PageFormat::of(path), relative));
-            }
-        }
         // Of several, this one is published: see `PageAddresses`.
-        let Some((_, home)) = homes
-            .into_iter()
+        let Some((_, home)) = claims
+            .own
+            .iter()
             .min()
             .filter(|(_, home)| home.contains('/'))
         else {

@@ -872,6 +872,10 @@ generated chapters the standard sidebar body. An overlay beside it then
 only selects and excludes sources; declaring a theme, navigation or footer
 in both fails the build.
 
+The home page of an [example or another
+project](../collectors/markdown-files.md#websites-of-examples) in the
+repository is not that of the website.
+
 ### Lenient builds
 
 A zero-configuration build without `--strict` warns instead of failing on

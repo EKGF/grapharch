@@ -42,6 +42,7 @@ mod rdf_topics;
 mod reference_limits;
 mod request;
 mod subject_bound;
+mod subproject;
 mod targets;
 mod unusable_resources;
 mod use_case_files;
