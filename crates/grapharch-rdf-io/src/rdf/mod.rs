@@ -35,4 +35,6 @@ pub use {
 #[cfg(test)]
 mod dataset_tests;
 #[cfg(test)]
+mod hostile_tests;
+#[cfg(test)]
 mod tests;
