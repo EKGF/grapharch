@@ -209,6 +209,13 @@ pub(super) async fn plain(
         inputs.extend(use_cases.collectors(inventory, &project).await?);
         inputs.extend(extra);
         collect_all(inputs, &writer, 4).await?;
+        let data = use_cases.processors(inventory, &project)?;
+        super::unusable_resources::CollectedData::new(
+            &dataset, &project, inventory, data.clone(),
+        )
+        .await?
+        .leave_out_unusable(&writer)
+        .await?;
         clock.lap("collect");
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -227,6 +234,12 @@ pub(super) async fn plain(
                 project.as_str(),
                 4,
             )
+            .await?;
+            super::unusable_resources::CollectedData::new(
+                &dataset, &project, inventory, data,
+            )
+            .await?
+            .leave_out_unusable(&writer)
             .await?;
         }
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;

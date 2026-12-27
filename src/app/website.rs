@@ -16,6 +16,7 @@ use {
     super::{
         gallery::GalleryMemory,
         own_ontology::OwnOntology,
+        quick_build::DataSources,
         site_address::SiteAddress,
     },
     crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
@@ -429,6 +430,19 @@ pub(crate) async fn collect_with_configuration(
             concurrency,
         )
         .await?;
+        let no_files;
+        let sources = match &data {
+            Some(data) => data,
+            None => {
+                no_files = DataSources::none(&source, &definitions).await?;
+                &no_files
+            },
+        };
+        sources
+            .collected(&dataset, &project_id)
+            .await?
+            .leave_out_unusable(&writer)
+            .await?;
         grapharch_collectors_git::umbrella_source::collect(
             &source,
             &dataset,

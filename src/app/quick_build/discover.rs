@@ -42,6 +42,26 @@ pub(super) struct Inventory {
     pub ontology: Option<Arc<OwnOntology>>,
 }
 impl Inventory {
+    /// The files of a website that the file `defined` configures.
+    pub fn configured(
+        root: PathBuf,
+        names: SourceRoot,
+        defined: Option<PathBuf>,
+        files: Vec<PathBuf>,
+    ) -> Self {
+        Self {
+            root,
+            defined,
+            names,
+            files,
+            mkdocs: None,
+            mdbook: None,
+            python: false,
+            left_out: None,
+            ontology: None,
+        }
+    }
+
     /// The path that a publication gives the file at `path`, with `/`
     /// separators.
     pub fn relative(&self, path: &Path) -> Result<String> {

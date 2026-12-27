@@ -5,13 +5,16 @@ use {
     async_trait::async_trait,
     grapharch_collector_support::{
         blank_nodes::BlankNodes,
+        content_terms::ContentTerms,
         oversized::Oversized,
         source::MAX_RDF_BYTES,
     },
     grapharch_core::{
         Collector,
         SourceIdentity,
+        SourceRole,
         dataset::identity,
+        diagnostic_graph::Observer,
         network::Network,
         writer::ContributionStream,
     },
@@ -377,6 +380,9 @@ struct GitRdfFile {
     pub revision:   Revision,
     /// Retain the exact source text for an RDF renderer target.
     pub retain:     bool,
+    /// Whether it is data that a project names, not a part of the
+    /// publication itself.
+    pub data:       bool,
 }
 #[async_trait]
 impl Collector for GitRdfFile {
@@ -456,11 +462,23 @@ impl Collector for GitRdfFile {
         )?;
         let mut modules =
             grapharch_collector_support::module_hints::ModuleHints::default();
+        let mut terms = ContentTerms::new(
+            Observer {
+                project:   &self.project,
+                processor: &self.processor,
+                source:    &self.source,
+            },
+            SourceRole::Content,
+        );
         while let Some(quad) = parser.next_quad().await? {
+            if self.data && !terms.accepts(stream, &quad).await? {
+                continue;
+            }
             let quad = blanks.normalize(quad);
             modules.observe(&quad)?;
             stream.write(quad).await?;
         }
+        terms.finish(stream).await?;
         for quad in modules.finish()? {
             stream.write(quad).await?;
         }

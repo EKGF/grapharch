@@ -5,7 +5,15 @@ use {
     crate::namespace::term,
     anyhow::{Result, ensure},
     oxigraph::sparql::QueryResults,
-    oxrdf::{GraphName, Literal, NamedNode, NamedNodeRef, Quad, Term},
+    oxrdf::{
+        BlankNode,
+        GraphName,
+        Literal,
+        NamedNode,
+        NamedNodeRef,
+        Quad,
+        Term,
+    },
     sha2::{Digest, Sha256},
     std::{
         path::PathBuf,
@@ -418,6 +426,39 @@ pub(crate) fn original_graph(graph: &GraphName) -> Literal {
     // N-Quads graph spelling distinguishes default, named, and blank graphs
     // without reserving a user-visible IRI that could alias the default graph.
     Literal::new_simple_literal(graph.to_string())
+}
+
+/// The graph that [`original_graph`] spells as `spelled`.
+pub fn stated_graph(spelled: &Literal) -> Result<GraphName> {
+    let spelled = spelled.value();
+    if spelled == GraphName::DefaultGraph.to_string() {
+        return Ok(GraphName::DefaultGraph);
+    }
+    if let Some(blank) = spelled.strip_prefix("_:") {
+        return Ok(BlankNode::new(blank)?.into());
+    }
+    let iri = spelled
+        .strip_prefix('<')
+        .and_then(|iri| iri.strip_suffix('>'))
+        .ok_or_else(|| anyhow::anyhow!("{spelled} names no graph"))?;
+    Ok(NamedNode::new(iri)?.into())
+}
+
+#[cfg(test)]
+mod graph_spelling_tests {
+    use super::*;
+
+    #[test]
+    fn every_graph_is_read_as_it_was_spelled() -> Result<()> {
+        for graph in [
+            GraphName::DefaultGraph,
+            NamedNode::new("https://example.org/graph")?.into(),
+            BlankNode::new("b1")?.into(),
+        ] {
+            assert_eq!(stated_graph(&original_graph(&graph))?, graph);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

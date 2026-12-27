@@ -4,11 +4,15 @@ use {
     anyhow::{Result, ensure},
     async_trait::async_trait,
     futures::StreamExt,
-    grapharch_collector_support::blank_nodes::BlankNodes,
+    grapharch_collector_support::{
+        blank_nodes::BlankNodes,
+        content_terms::ContentTerms,
+    },
     grapharch_core::{
         Collector,
         SourceIdentity,
         SourceRole,
+        diagnostic_graph::Observer,
         network::NetworkError,
         sparql::{HttpPolicy, endpoint, http_error, status},
         writer::ContributionStream,
@@ -237,7 +241,18 @@ impl Collector for SparqlEndpointSource {
                 })?,
             ),
         )?;
+        let mut terms = ContentTerms::new(
+            Observer {
+                project:   self.project.as_str(),
+                processor: self.collector.as_str(),
+                source:    &self.config.endpoint,
+            },
+            self.role,
+        );
         while let Some(mut quad) = parser.next_quad().await? {
+            if !terms.accepts(output, &quad).await? {
+                continue;
+            }
             if quad.graph_name == GraphName::DefaultGraph &&
                 let Some(graph) = &self.config.source_graph
             {
@@ -245,6 +260,7 @@ impl Collector for SparqlEndpointSource {
             }
             output.write(blanks.normalize(quad)).await?;
         }
+        terms.finish(output).await?;
         Ok(revision)
     }
 }

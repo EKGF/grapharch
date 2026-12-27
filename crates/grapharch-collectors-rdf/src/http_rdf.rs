@@ -11,6 +11,7 @@ use {
     futures::StreamExt,
     grapharch_collector_support::{
         blank_nodes::BlankNodes,
+        content_terms::ContentTerms,
         module_hints::ModuleHints,
     },
     grapharch_core::{
@@ -245,6 +246,14 @@ impl Collector for RdfUrl {
             &revision,
         );
         let mut modules = ModuleHints::default();
+        let mut terms = ContentTerms::new(
+            Observer {
+                project:   self.project.as_str(),
+                processor: self.processor.as_str(),
+                source:    self.url.as_str(),
+            },
+            self.role(),
+        );
         let mut parser = QuadReader::new(
             BufReader::new(spool),
             self.format,
@@ -255,10 +264,14 @@ impl Collector for RdfUrl {
             ),
         )?;
         while let Some(quad) = parser.next_quad().await? {
+            if !terms.accepts(output, &quad).await? {
+                continue;
+            }
             let quad = blanks.normalize(quad);
             modules.observe(&quad)?;
             output.write(quad).await?;
         }
+        terms.finish(output).await?;
         for quad in modules.finish()? {
             output.write(quad).await?;
         }

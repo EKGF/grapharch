@@ -11,7 +11,7 @@ use {
                 {self},
             },
             ontology_specification::SpecificationFailure,
-            quick_build::request::BuildOptions,
+            quick_build::{DataSources, request::BuildOptions},
             site_address::SiteAddress,
             website,
         },
@@ -287,6 +287,12 @@ impl TargetBuild {
                 definitions.collect(&writer).await?;
             }
             configured::collect(build.root, &dataset, &writer, project, 4)
+                .await?;
+            DataSources::none(build.root, build.first()?)
+                .await?
+                .collected(&dataset, &NamedNode::new(project)?)
+                .await?
+                .leave_out_unusable(&writer)
                 .await?;
             let revision =
                 Assembler::new(dataset.clone()).assemble(project).await?;

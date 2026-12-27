@@ -5,6 +5,7 @@
 use {
     crate::{
         blank_nodes::BlankNodes,
+        content_terms::ContentTerms,
         module_hints::ModuleHints,
         reference_facts::describe_description,
         source::FileInput,
@@ -12,42 +13,24 @@ use {
     },
     anyhow::Result,
     grapharch_core::{
-        declared_terms::{TermRole, Vocabulary},
+        SourceRole,
         diagnostic_graph::Observer,
-        diagnostics::{Diagnostic, Severity, SourceLocation},
-        ontology::BuiltIn,
         writer::ContributionStream,
     },
     oxrdf::{NamedNode, NamedOrBlankNode, Quad, Term},
     std::{collections::BTreeSet, sync::Arc},
 };
 
-/// Stable diagnostic code of an undeclared GraphArch term in content.
-pub const UNKNOWN_TERM: &str = "unknown-grapharch-term";
-
-/// Stable diagnostic code of statements about a term of GraphArch itself.
-pub const REDEFINED_TERM: &str = "redefined-grapharch-term";
-
-/// How many distinct undeclared terms one source reports.
-const MAX_UNKNOWN_TERMS: usize = 256;
-/// How many redefined terms the issue of one source names.
-const NAMED_TERMS: usize = 5;
-
 /// The contribution of one source file, one statement at a time.
 pub struct RdfContribution<'a> {
-    input:     &'a FileInput,
-    content:   bool,
-    part:      Option<PartFilter>,
+    input:   &'a FileInput,
+    part:    Option<PartFilter>,
     /// Resources that the contribution lacks, by the names it gives them.
     // bounded: resources of budgeted definitions files.
     omitted: Arc<BTreeSet<NamedNode>>,
-    blanks:    BlankNodes,
-    modules:   ModuleHints,
-    // bounded: MAX_UNKNOWN_TERMS distinct terms.
-    unknown:   BTreeSet<String>,
-    /// The first of GraphArch's own terms that the source describes.
-    // bounded: NAMED_TERMS.
-    redefined: BTreeSet<String>,
+    blanks:  BlankNodes,
+    modules: ModuleHints,
+    terms:   ContentTerms<'a>,
 }
 
 impl<'a> RdfContribution<'a> {
@@ -66,13 +49,23 @@ impl<'a> RdfContribution<'a> {
                 input.source(),
                 revision,
             ),
+            terms: ContentTerms::new(
+                Observer {
+                    project:   input.project.as_str(),
+                    processor: input.collector.as_str(),
+                    source:    input.source(),
+                },
+                if content {
+                    SourceRole::Content
+                } else {
+                    SourceRole::Definition
+                },
+            )
+            .of_built_in(input.file.is_built_in()),
             input,
-            content,
             part: None,
             omitted: Arc::default(),
             modules: ModuleHints::default(),
-            unknown: BTreeSet::new(),
-            redefined: BTreeSet::new(),
         })
     }
 
@@ -107,33 +100,9 @@ impl<'a> RdfContribution<'a> {
         {
             return Ok(());
         }
-        // GraphArch's own definitions are in the program. What a repository
-        // states about them never counts, nor does a term it adds to them.
-        if !self.input.file.is_built_in() &&
-            let NamedOrBlankNode::NamedNode(subject) = &quad.subject
-        {
-            let subject = subject.as_str();
-            if BuiltIn::shipped().await?.defines(subject) {
-                if self.redefined.len() < NAMED_TERMS {
-                    self.redefined.insert(subject.to_owned());
-                }
-                return Ok(())
-            }
-            if Vocabulary::shipped().await?.lacks(subject) {
-                return self
-                    .leave_out_unknown(stream, subject, TermRole::Subject)
-                    .await
-            }
-        }
         let quad = self.blanks.normalize(quad);
-        if self.omits(&quad) {
+        if self.omits(&quad) || !self.terms.accepts(stream, &quad).await? {
             return Ok(());
-        }
-        if self.content &&
-            let Some((term, role)) =
-                Vocabulary::shipped().await?.unknown_in(&quad)
-        {
-            return self.leave_out_unknown(stream, &term, role).await
         }
         self.modules.observe(&quad)?;
         if quad.predicate.as_str() == grapharch_core::MARKDOWN_DESCRIPTION &&
@@ -152,96 +121,10 @@ impl<'a> RdfContribution<'a> {
 
     /// Write the module statements the source's hints imply.
     pub async fn finish(self, stream: &mut ContributionStream) -> Result<()> {
-        self.report_redefined(stream).await?;
+        self.terms.finish(stream).await?;
         for quad in self.modules.finish()? {
             stream.write(quad).await?;
         }
         Ok(())
-    }
-
-    async fn leave_out_unknown(
-        &mut self,
-        stream: &mut ContributionStream,
-        term: &str,
-        role: TermRole,
-    ) -> Result<()> {
-        if self.unknown.len() < MAX_UNKNOWN_TERMS &&
-            self.unknown.insert(term.to_owned())
-        {
-            self.report_unknown(stream, term, role).await?;
-        }
-        Ok(())
-    }
-
-    /// One issue for the whole source.
-    async fn report_redefined(
-        &self,
-        stream: &mut ContributionStream,
-    ) -> Result<()> {
-        let Some(first) = self.redefined.first() else {
-            return Ok(())
-        };
-        let terms: Vec<&str> =
-            self.redefined.iter().map(String::as_str).collect(); // bounded: NAMED_TERMS.
-        let source = self.input.source();
-        Observer {
-            project: self.input.project.as_str(),
-            processor: self.input.collector.as_str(),
-            source,
-        }
-        .contribute(
-            stream,
-            &NamedNode::new(self.input.project.as_str())?,
-            Diagnostic::new(
-                Severity::Warning,
-                REDEFINED_TERM,
-                format!(
-                    "GraphArch itself defines {}; the statements about it in \
-                     this source are left out",
-                    terms.join(", ")
-                ),
-                first,
-            )
-            .at(SourceLocation::file(source))
-            .suggest(
-                "Remove the statements, or make them about a term in a \
-                 namespace of your own",
-            ),
-        )
-        .await
-    }
-
-    async fn report_unknown(
-        &self,
-        stream: &mut ContributionStream,
-        term: &str,
-        role: TermRole,
-    ) -> Result<()> {
-        let source = self.input.source();
-        Observer {
-            project: self.input.project.as_str(),
-            processor: self.input.collector.as_str(),
-            source,
-        }
-        .contribute(
-            stream,
-            &NamedNode::new(self.input.project.as_str())?,
-            Diagnostic::new(
-                Severity::Warning,
-                UNKNOWN_TERM,
-                format!(
-                    "{term} is not a GraphArch term this release declares; \
-                     its statements used as a {} are left out",
-                    role.name()
-                ),
-                term,
-            )
-            .at(SourceLocation::file(source))
-            .suggest(
-                "Correct the term, or build with a newer GraphArch that \
-                 declares it",
-            ),
-        )
-        .await
     }
 }

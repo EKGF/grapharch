@@ -65,7 +65,7 @@ impl Collector for GitRdfDependency {
         repository
             .blob(&self.path)
             .await?
-            .rdf_collector(self.processor.as_str(), false)?
+            .rdf_data_collector(self.processor.as_str())?
             .produce(output)
             .await
     }

@@ -73,6 +73,22 @@ name with `ga:definitions`, and the file named on the command line. In any other
 RDF file, such as a copy of another project's ontology, the value is not used
 and GraphArch reports `unusable-grapharch-hint`.
 
+The same holds for a resource of a GraphArch class, or of your own subclass of
+one, that is incomplete or has a wrong value, such as a `ga:Placement` without a
+`ga:component`. In the project's own definitions it ends the build. In any other
+RDF file it does not count as a resource of that class, the rest of the file is
+used, and GraphArch reports `unusable-grapharch-resource` with the reason. Only
+GraphArch itself makes a `ga:BinaryAsset`, `ga:TextAsset` or
+`ga:FletcherDiagram`, so one in such a file is never used.
+
+This does not depend on how the website is configured. Data stays data with a
+`ga:Project`, with a `ga:SiteOverlay` and without either, and so does what a
+collector of the project reads from a file, a URL, a Git repository or a SPARQL
+endpoint. A GraphArch term that this release does not know is left out of such
+data in the same way, and reported as `unknown-grapharch-term`. A `ga:Project` with a
+website target finds only Turtle files by itself; name a file in another format
+with a collector.
+
 **Strict** runs the full build first, so the output and report of a failed strict
 build are still available to inspect. `--strict` fails on errors;
 `--strict=warning` also fails on warnings. It prints up to ten examples of each

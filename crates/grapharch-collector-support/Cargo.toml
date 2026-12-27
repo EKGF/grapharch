@@ -17,6 +17,7 @@ grapharch-core.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
+async-trait.workspace = true
 tokio.workspace = true
 url.workspace = true
 percent-encoding.workspace = true

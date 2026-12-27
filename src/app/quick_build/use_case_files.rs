@@ -6,7 +6,11 @@ use {
     grapharch_collectors_use_cases::UseCaseSources,
     grapharch_core::{Collector, dataset::identity},
     oxrdf::NamedNode,
-    std::{path::Path, sync::Arc},
+    std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// The use case files of one inventory.
@@ -47,6 +51,28 @@ impl UseCaseFiles {
     pub(super) fn is_empty(&self) -> bool { self.0.is_empty() }
 
     pub(super) fn contains(&self, path: &Path) -> bool { self.0.claims(path) }
+
+    /// The processors of the statements in the RDF files of `inventory` and
+    /// in these.
+    pub(super) fn processors(
+        &self,
+        inventory: &Inventory,
+        project: &NamedNode,
+    ) -> Result<BTreeSet<NamedNode>> {
+        inventory
+            .files
+            .iter()
+            .map(PathBuf::as_path)
+            .filter(|path| super::discover::rdf(path))
+            .chain(self.0.rdf_files())
+            .map(|path| {
+                Ok(identity("quick-source", &[
+                    project.as_str(),
+                    &inventory.relative(path)?,
+                ]))
+            })
+            .collect() // bounded: the discovery source budget.
+    }
 
     /// The collectors of the files' distributions and texts, and of the RDF
     /// files' statements, each still credited to its own file.
