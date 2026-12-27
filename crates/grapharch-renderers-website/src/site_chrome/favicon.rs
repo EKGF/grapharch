@@ -11,13 +11,12 @@ use {
 pub(crate) struct Favicon(Option<MarkImage>);
 
 impl Favicon {
-    pub async fn read(plan: &Plan) -> Result<Self> {
+    pub async fn read(plan: &Plan, bases: &SiteBases) -> Result<Self> {
         match plan.source.optional(&plan.profile, "favicon").await? {
             None => Ok(Self(None)),
             Some(Term::Literal(value)) => {
-                let bases = SiteBases::read(plan).await?;
                 Ok(Self(Some(
-                    MarkImage::read(plan, value.value(), &bases).await?,
+                    MarkImage::read(plan, value.value(), bases).await?,
                 )))
             },
             Some(_) => bail!("ga:favicon must be an image URL literal"),

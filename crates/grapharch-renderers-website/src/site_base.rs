@@ -11,7 +11,7 @@
 //! Another website may be published beneath this one. A registered website
 //! (`ga:siteRegistry`) whose address matches a link more closely has the page.
 use {
-    super::site_registry::SiteRegistry,
+    super::{site_registry::SiteRegistry, stated_links::StatedLinks},
     anyhow::Result,
     grapharch_core::website_address::WebsiteAddress,
     grapharch_render_engine::model::Plan,
@@ -19,13 +19,15 @@ use {
 };
 
 /// The public directory URLs of the website, and of the others near it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct SiteBases {
     /// The canonical one first.
     // bounded: the addresses of one website.
     own: Vec<Url>,
     // bounded: the registered websites.
-    others: Vec<Url>,
+    others:            Vec<Url>,
+    /// The links to the website that its header, footer and navigation have.
+    pub(super) stated: StatedLinks,
 }
 
 impl SiteBases {
@@ -36,6 +38,7 @@ impl SiteBases {
         Ok(Self {
             own:    address.iter().map(|url| url.as_ref().clone()).collect(),
             others: SiteRegistry::other_websites(plan).await?,
+            stated: StatedLinks::default(),
         })
     }
 
@@ -51,7 +54,7 @@ impl SiteBases {
                 Ok(url.as_ref().clone())
             })
             .collect::<Result<_>>()
-            .map(|own| Self { own, others: Vec::new() })
+            .map(|own| Self { own, ..Self::default() })
     }
 
     #[cfg(test)]
@@ -60,6 +63,9 @@ impl SiteBases {
             .push(Url::parse(other).expect("a website address"));
         self
     }
+
+    /// The address that counts for the website, if it has one.
+    pub(super) fn canonical(&self) -> Option<&Url> { self.own.first() }
 
     pub fn pdf_link(&self, root: &Url, resolved: &Url) -> Result<String> {
         let relative = root.make_relative(resolved).ok_or_else(|| {

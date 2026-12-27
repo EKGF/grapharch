@@ -20,9 +20,13 @@ use {
         theme,
     },
     anyhow::{Result, ensure},
-    grapharch_core::placed_address::PlacedAddress,
+    grapharch_core::{
+        build_policy::IssueLedger,
+        placed_address::PlacedAddress,
+    },
     grapharch_render_engine::{
         content::Entries,
+        later_links::LaterLinks,
         model::{Plan, title},
     },
     std::{collections::HashMap, path::Path, time::Instant},
@@ -128,9 +132,11 @@ pub async fn write(
     )
     .await?;
     let sources = site_chrome::ChromeSources::read(plan).await?;
-    let identity = site_chrome::SiteIdentity::read(plan, &sources).await?;
+    let identity =
+        site_chrome::SiteIdentity::read(plan, &sources, &catalog.bases).await?;
     identity.assets(stage, &mut files).await?;
-    let umbrella = site_chrome::Umbrella::read(plan, &sources).await?;
+    let umbrella =
+        site_chrome::Umbrella::read(plan, &sources, &catalog.bases).await?;
     if let Some(umbrella) = &umbrella {
         if !theme.umbrella_header() {
             return Err(site_chrome::UmbrellaError::UnsupportedSkin(
@@ -213,12 +219,14 @@ pub async fn write(
         repository: repository::link(plan, theme).await?,
         theme,
         identity,
-        links: header_links::Links::read(plan, &sources).await?,
+        links: header_links::Links::read(plan, &sources, &catalog.bases)
+            .await?,
         metadata: metadata::Metadata::read(plan).await?,
         navigation: navigation::Navigations::read(plan, &catalog).await?,
         chrome,
-        footer: site_chrome::SiteFooter::read(plan, &sources).await?,
-        favicon: site_chrome::Favicon::read(plan).await?,
+        footer: site_chrome::SiteFooter::read(plan, &sources, &catalog.bases)
+            .await?,
+        favicon: site_chrome::Favicon::read(plan, &catalog.bases).await?,
         tagline: tagline(plan).await?,
         footer_additions: super::footer_additions::FooterAdditions::read(
             plan, &catalog,
@@ -343,7 +351,7 @@ pub async fn write(
     pages.write_assets(&mut assets).await?;
     let aliases = Aliases::read(plan, &catalog).await?;
     let external_redirects = ExternalRedirects::read(plan, &catalog).await?;
-    OwnLinks::read(plan, &catalog)
+    let later = OwnLinks::read(plan, &catalog)
         .await?
         .check(
             files
@@ -465,6 +473,11 @@ pub async fn write(
         elapsed_ms = started.elapsed().as_millis(),
         files = files.len()
     );
+    catalog.later_links = LaterLinks::keep(
+        later.into_iter(),
+        IssueLedger::new(plan.policy, plan.issue_severities.clone()),
+    )
+    .await?;
     Ok((files, catalog))
 }
 

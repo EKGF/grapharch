@@ -17,6 +17,11 @@ impl<'a> AnchoredPage<'a> {
             !fragment.contains(":~:")
     }
 
+    /// Whether the page only leads to another one, as a former address does.
+    pub(super) fn redirects(&self) -> bool {
+        self.0.contains("http-equiv=\"refresh\"")
+    }
+
     /// Whether an element has the `id` or `name` `anchor`.
     pub(super) fn has(&self, anchor: &str) -> bool {
         self.has_value(anchor) || {

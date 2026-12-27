@@ -29,6 +29,7 @@ use {
         stage_clock::StageClock,
         view::RevisionView,
     },
+    grapharch_renderers_website::check_later_links,
     std::path::{Path, PathBuf},
 };
 
@@ -381,7 +382,7 @@ impl BuildRequest {
         clock.lap("plan");
         let publisher = self.publisher(&dataset, policy, edition);
         let mut publication = self.render(&publisher, &plan).await?;
-        let specification_issues = match &specifications {
+        let mut specification_issues = match &specifications {
             None => Vec::new(),
             Some(specifications) => {
                 Box::pin(Self::publish_specifications(
@@ -399,6 +400,8 @@ impl BuildRequest {
             .await?;
         GraphPlacement::retain_declared(&dataset, &mut publication, &graph)
             .await?;
+        // Everything is written now.
+        specification_issues.extend(check_later_links(&mut publication).await?);
         Ok(PublishedTarget::inferred(
             publication,
             specification_issues,

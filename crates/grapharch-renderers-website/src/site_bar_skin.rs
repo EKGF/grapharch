@@ -1,7 +1,7 @@
 //! Read the skin a website's specifications wear in their site bar: the
 //! site's brand logo, its skin and its theme tokens scoped to the bar.
 use {
-    super::{site_chrome, theme::Theme},
+    super::{site_base::SiteBases, site_chrome, theme::Theme},
     anyhow::Result,
     grapharch_render_engine::{
         model::Plan,
@@ -25,7 +25,8 @@ impl WebsiteSiteBarSkin for SiteBarSkin {
             .await?
             .css(".site-bar")?;
         let sources = site_chrome::ChromeSources::read(plan).await?;
-        let logo = site_chrome::SiteIdentity::read(plan, &sources)
+        let bases = SiteBases::read(plan).await?;
+        let logo = site_chrome::SiteIdentity::read(plan, &sources, &bases)
             .await?
             .brand_image()
             .map(|(src, site_relative)| SiteBarLogo::new(src, site_relative));

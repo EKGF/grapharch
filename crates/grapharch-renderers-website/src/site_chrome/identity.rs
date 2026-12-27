@@ -20,15 +20,18 @@ pub(crate) struct SiteIdentity {
 }
 
 impl SiteIdentity {
-    pub async fn read(plan: &Plan, sources: &ChromeSources) -> Result<Self> {
-        let bases = SiteBases::read(plan).await?;
+    pub async fn read(
+        plan: &Plan,
+        sources: &ChromeSources,
+        bases: &SiteBases,
+    ) -> Result<Self> {
         let brand = match sources.nearest(plan, "brandLogo").await? {
             None => None,
-            Some(subject) => Some(Self::brand(plan, subject, &bases).await?),
+            Some(subject) => Some(Self::brand(plan, subject, bases).await?),
         };
         let marks = match sources.nearest(plan, "identityMark").await? {
             None => Vec::new(),
-            Some(subject) => Self::marks(plan, subject, &bases).await?,
+            Some(subject) => Self::marks(plan, subject, bases).await?,
         };
         Ok(Self { brand, marks })
     }

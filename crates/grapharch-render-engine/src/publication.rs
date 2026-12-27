@@ -1,6 +1,6 @@
 //! A promoted generation and the outcome of one publication request.
 use {
-    crate::model::PublicationManifest,
+    crate::{later_links::LaterLinks, model::PublicationManifest},
     anyhow::{Result, ensure},
     grapharch_core::issue_listing::IssueListing,
     std::path::PathBuf,
@@ -9,12 +9,14 @@ use {
 /// A successfully promoted artifact generation.
 pub struct Publication {
     /// Target-owned artifact directory.
-    pub directory: PathBuf,
+    pub directory:   PathBuf,
     /// Provenance identifying the input, plan, and output owner.
-    pub manifest:  PublicationManifest,
+    pub manifest:    PublicationManifest,
     /// Directory retaining the generation's Typst source, which is the
     /// artifact directory unless the target owns only its PDF file.
-    pub source:    PathBuf,
+    pub source:      PathBuf,
+    /// The links of a website to what the build writes after it.
+    pub later_links: Option<LaterLinks>,
 }
 
 impl Publication {

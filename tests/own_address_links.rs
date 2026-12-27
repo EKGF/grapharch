@@ -53,9 +53,13 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
 fn build(root: &Path) -> Result<String> { build_with(root, &[]) }
 
 fn build_with(root: &Path, arguments: &[&str]) -> Result<String> {
+    build_at(root, "--strict", arguments)
+}
+
+fn build_at(root: &Path, strict: &str, arguments: &[&str]) -> Result<String> {
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .args(["--verbose", "build", "source", "--output", "output"])
-        .args(["--offline", "--strict"])
+        .args(["--offline", strict])
         .args(arguments)
         .current_dir(root)
         .output()?;
@@ -267,6 +271,174 @@ fn a_specification_of_the_website_is_no_issue() -> Result<()> {
     assert!(
         report.contains("quay/pdf/unknown.pdf"),
         "{report}"
+    );
+    Ok(())
+}
+
+/// A specification is written after the pages that link to it, so those links
+/// are checked at the end, and fail no more builds than the others.
+#[test]
+fn a_page_that_a_specification_lacks_is_a_warning() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/chapters/specs-single");
+    for name in ["model/finance.ttl", "site-config/publication.ttl"] {
+        let mut text = std::fs::read_to_string(fixture.join(name))?;
+        if name.ends_with("publication.ttl") {
+            text.push_str(
+                "\n<urn:test:specification> ga:routeAlias \"/former/\" .\n",
+            );
+        }
+        write(root.path(), name, &text)?;
+    }
+    let links: String = [
+        "spec/finance/",
+        "spec/finance/style.css",
+        "spec/finance/boats/red/",
+        "spec/finance/boats/blue/",
+        "spec/finance/#no-such-heading",
+        "former/#moved",
+        "former/boats.html",
+    ]
+    .iter()
+    .map(|link| format!("- [to](https://example.org/quay/{link})\n"))
+    .collect();
+    write(
+        root.path(),
+        "README.md",
+        &format!("# Finance\n\n{links}"),
+    )?;
+    let site = ["--site-url", "https://example.org/quay/"];
+    let log = build_with(root.path(), &site)?;
+    let issues: Vec<_> =
+        log.lines().filter(|line| line.contains(CODE)).collect();
+    for (line, address, links) in [
+        (
+            5,
+            "quay/spec/finance/boats/",
+            "2 different links lead",
+        ),
+        (
+            7,
+            "quay/spec/finance/#no-such-heading",
+            "1 link leads",
+        ),
+        (9, "quay/former/boats.html", "1 link leads"),
+    ] {
+        assert!(
+            issues.iter().any(|issue| {
+                issue.contains(&format!("README.md:{line}: ")) &&
+                    issue.contains(address) &&
+                    issue.contains(links)
+            }),
+            "{address}: {log}"
+        );
+    }
+    assert_eq!(issues.len(), 3, "{log}");
+    let failure = build_at(root.path(), "--strict=warning", &site)
+        .expect_err("warnings fail this build");
+    assert!(failure.to_string().contains(CODE), "{failure}");
+    Ok(())
+}
+
+/// What the harbour project states to publish a website that hosts the
+/// specification of `quay.ttl`. The last statement stays open.
+const HOSTED: &str = r##"; ga:target <urn:x:site>, <urn:x:spec> .
+<urn:x:scope> a ga:Scope .
+<urn:x:profile> a ga:Profile .
+<urn:x:site> a ga:Target ; dct:title "Harbour" ;
+    ga:scope <urn:x:scope> ; ga:profile <urn:x:profile> ;
+    ga:renderer ga:WebsiteRenderer ; ga:destination "site" .
+<urn:x:spec-scope> a ga:Scope .
+<urn:x:spec-profile> a ga:Profile .
+<urn:x:spec> a ga:Target ; dct:title "Quay" ;
+    ga:ontologySource "quay.ttl" ;
+    ga:scope <urn:x:spec-scope> ; ga:profile <urn:x:spec-profile> ;
+    ga:renderer ga:SpecificationRenderer ;
+    ga:documentType ga:SpecificationDocument ;
+    ga:slug "quay" ; ga:destination "spec/quay" ;
+    ga:publisher <urn:x:authority> ; ga:publicationStatus "Draft" ;
+    ga:publicationDate "2026-01-01"^^<http://www.w3.org/2001/XMLSchema#date> ;
+    ga:thisVersion <https://example.org/harbour/spec/quay/> ;
+    ga:latestVersion <https://example.org/harbour/spec/quay/> .
+<urn:x:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Harbour office" ;
+    ga:slug "harbour" ; ga:shortName "HO" ; ga:accentColor "#123456""##;
+
+const QUAY: &str = r##"@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+<https://example.org/quay#> a owl:Ontology ; rdfs:label "Quay"@en ;
+    dct:description "The quay." ; rdfs:comment "Quays." ;
+    skos:scopeNote "Draft." ;
+    vann:preferredNamespaceUri "https://example.org/quay#" ;
+    vann:preferredNamespacePrefix "quay" .
+<https://example.org/quay#Berth> a owl:Class ; rdfs:label "Berth"@en ;
+    dct:description "A place for a ship."@en ;
+    rdfs:isDefinedBy <https://example.org/quay#> .
+"##;
+
+/// A declared website publishes the specifications of its ontologies itself,
+/// also when they state their own addresses.
+#[test]
+fn a_page_that_a_hosted_specification_lacks_is_a_warning() -> Result<()> {
+    let root = harbour(
+        &["harbour/spec/quay/", "harbour/spec/quay/boats/"],
+        HOSTED,
+    )?;
+    // A project with targets needs a name.
+    let definitions = root.path().join("source/.grapharch/grapharch.ttl");
+    let text = std::fs::read_to_string(&definitions)?
+        .replace("[] a ga:Project", "<urn:x:harbour> a ga:Project");
+    std::fs::write(&definitions, text)?;
+    write(root.path(), "quay.ttl", QUAY)?;
+    let log = build(root.path())?;
+    let issues: Vec<_> =
+        log.lines().filter(|line| line.contains(CODE)).collect();
+    assert_eq!(issues.len(), 1, "{log}");
+    assert!(
+        issues[0].contains("harbour/spec/quay/boats/"),
+        "{log}"
+    );
+    Ok(())
+}
+
+/// The header, the footer and the navigation are on every page, so what they
+/// link to is reported once, also when it is stated without the address.
+#[test]
+fn a_dead_link_of_the_header_footer_or_navigation_is_one_issue() -> Result<()> {
+    let root = harbour(
+        &["harbour/gallery/"],
+        "; ga:publishedSeparately \"stories/\" .\n<urn:x:overlay> a \
+         ga:SiteOverlay ; ga:headerLink <urn:x:gallery>, <urn:x:quay> ; \
+         ga:footerGroup <urn:x:more> .\n\
+         <urn:x:gallery> dct:title \"Gallery\" ; ga:order 1 ; ga:url \
+         \"https://example.org/harbour/gallery/\" .\n<urn:x:quay> dct:title \
+         \"Quay\" ; ga:order 2 ; ga:url \"quay/#deep-water\" .\n<urn:x:more> \
+         dct:title \"More\" ; ga:order 1 ; ga:footerLink \
+         <urn:x:tides>, <urn:x:stories> .\n<urn:x:tides> dct:title \
+         \"Tides\" ; ga:order 1 ; ga:url \"tides/\" .\n<urn:x:stories> \
+         dct:title \"Stories\" ; ga:order 2 ; ga:url \"stories/one/\"",
+    )?;
+    let log = build(root.path())?;
+    let issues: Vec<_> =
+        log.lines().filter(|line| line.contains(CODE)).collect();
+    assert_eq!(issues.len(), 2, "{log}");
+    assert!(
+        issues.iter().any(|issue| {
+            issue.contains("README.md:3: ") &&
+                issue.contains("1 link and a header link lead there")
+        }),
+        "{log}"
+    );
+    assert!(
+        issues.iter().any(|issue| {
+            issue.contains("harbour/tides/") &&
+                issue.contains("a footer link leads there")
+        }),
+        "{log}"
     );
     Ok(())
 }

@@ -554,6 +554,8 @@ Links to absolute URLs beneath the website's `ga:publicationUrl`, or beneath the
 
 A build checks links that spell out the website's own address, without using the network. A link that leads to no page, file, redirect or heading of the build is an `own-address-not-found` warning. The link stays as it is, and links into one missing folder are reported together.
 
+Links to the website in its header, footer and navigation are checked too, also when they are stated without the address, such as `reference/`. Each is reported once, not once for every page that shows it.
+
 These are not reported, because something else publishes them:
 
 - other targets of the project, and the versions that a target or a [publication inventory](publication-versions.md) names;
@@ -561,7 +563,7 @@ These are not reported, because something else publishes them:
 - websites in `ga:siteRegistry`;
 - folders that the project names with `ga:publishedSeparately`.
 
-The specifications of a website are written after its pages. A link to one of them is known to be right, but a link to a page that a specification doesn't have is not reported.
+The specifications of a website, and their [further addresses](chapters.md#further-addresses), are written after its pages, so links to them are checked last. A page or heading that a specification doesn't have is the same warning. The build prints it with the issues of the specifications, but `quality-issues.html` doesn't list it, because that page is already written. For the same reason, `--fail-fast` then stops a build whose website is already replaced.
 
 Use `ga:publishedSeparately` for a folder that a later step adds to the published website:
 

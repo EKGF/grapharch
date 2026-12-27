@@ -45,14 +45,20 @@ impl SeparateFolder {
     }
 }
 
-/// The addresses beneath a website that its build does not publish.
+/// The addresses beneath a website that its build does not publish. Each is a
+/// path below the website's root, without a slash at the end.
 #[derive(Debug, Default)]
-pub(super) struct Beside(
-    /// Paths below the website's root, without a slash at the end.
-    // bounded: the statements of the project and its targets, and the
-    // versions of one publication inventory.
-    Vec<String>,
-);
+pub(super) struct Beside {
+    /// Folders that something else publishes.
+    // bounded: the statements of the project and the versions of one
+    // publication inventory.
+    folders: Vec<String>,
+    /// The targets that the website contains, and the addresses that targets
+    /// state for themselves. The build may publish one itself, such as a
+    /// specification that the website hosts.
+    // bounded: the targets of the project, each with TARGET_ADDRESSES.
+    targets: Vec<String>,
+}
 
 impl Beside {
     pub(super) async fn read(plan: &Plan, catalog: &Catalog) -> Result<Self> {
@@ -67,16 +73,16 @@ impl Beside {
                 bail!("ga:{property} must be a text")
             };
             ensure!(
-                beside.0.len() < MAX_FOLDERS,
+                beside.folders.len() < MAX_FOLDERS,
                 "a project names at most {MAX_FOLDERS} folders with \
                  ga:{property}"
             );
             let folder = SeparateFolder::try_new(value.value())
                 .with_context(|| format!("ga:{property}"))?;
-            beside.0.push(folder.0);
+            beside.folders.push(folder.0);
         }
         for nested in catalog.targets.nested() {
-            beside.add(nested);
+            Self::add_to(&mut beside.targets, nested);
         }
         beside.add_targets(plan, &catalog.bases).await?;
         beside.add_versions(plan, &catalog.bases).await?;
@@ -91,19 +97,19 @@ impl Beside {
     }
 
     /// Add `path`, unless it is the website itself.
-    fn add(&mut self, path: &str) {
+    fn add(&mut self, path: &str) { Self::add_to(&mut self.folders, path); }
+
+    fn add_to(paths: &mut Vec<String>, path: &str) {
         let path = path.trim_end_matches('/');
         if !path.is_empty() {
-            self.0.push(path.to_owned());
+            paths.push(path.to_owned());
         }
     }
 
-    fn add_url(&mut self, bases: &SiteBases, url: &str) {
-        if let Ok(url) = Url::parse(url) &&
-            let Some((_, path)) = bases.locate(&url)
-        {
-            self.add(path);
-        }
+    /// The path of `url`, if it is an address of the website.
+    fn path(bases: &SiteBases, url: &str) -> Option<String> {
+        let url = Url::parse(url).ok()?;
+        bases.locate(&url).map(|(_, path)| path.to_owned())
     }
 
     /// The addresses that the targets of the project state.
@@ -122,9 +128,10 @@ impl Beside {
         for target in targets {
             for property in TARGET_ADDRESSES {
                 if let Some(Term::NamedNode(url)) =
-                    plan.source.optional(&target, property).await?
+                    plan.source.optional(&target, property).await? &&
+                    let Some(path) = Self::path(bases, url.as_str())
                 {
-                    self.add_url(bases, url.as_str());
+                    Self::add_to(&mut self.targets, &path);
                 }
             }
         }
@@ -145,7 +152,9 @@ impl Beside {
         let inventory =
             Inventory::read(&plan.dataset, &plan.source, &job.subject).await?;
         for version in inventory.versions {
-            self.add_url(bases, &version.url);
+            if let Some(path) = Self::path(bases, &version.url) {
+                self.add(&path);
+            }
             if let Some(route) = &version.route {
                 self.add(route.trim_start_matches('/'));
             }
@@ -153,21 +162,41 @@ impl Beside {
         Ok(())
     }
 
+    /// Whether `path` is in a folder that something else publishes.
+    pub(super) fn states(&self, path: &str) -> bool {
+        self.folders.iter().any(|folder| Self::holds(folder, path))
+    }
+
+    /// Whether `path` is `folder`, or in it.
+    fn holds(folder: &str, path: &str) -> bool {
+        path.strip_prefix(folder)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+
     /// Whether something else publishes `path`, of which `missing` is the
     /// first part that the build does not have.
     pub(super) fn has(&self, path: &str, missing: &str) -> bool {
-        let stated = self.0.iter().any(|stated| {
-            path.strip_prefix(stated.as_str())
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        });
+        // What the build lacks within a target is a mistake, unless it lacks
+        // the whole target.
+        let target = |target: &String| {
+            let missing = missing.trim_end_matches('/');
+            Self::holds(target, path) &&
+                (missing == target || !Self::holds(target, missing))
+        };
+        self.states(path) ||
+            self.targets.iter().any(target) ||
+            Self::is_version(path, missing)
+    }
+
+    /// Whether `path` is in the folder of a version from `missing` on.
+    pub(super) fn is_version(path: &str, missing: &str) -> bool {
         let first = missing
             .trim_end_matches('/')
             .rfind('/')
             .map_or(0, |at| at + 1);
-        stated ||
-            path[first..]
-                .split('/')
-                .any(|name| FolderName::new(name).is_version())
+        path[first..]
+            .split('/')
+            .any(|name| FolderName::new(name).is_version())
     }
 }
 
@@ -216,6 +245,25 @@ mod tests {
             ("quay/", "quay/"),
             // The version itself is in the build.
             ("v1.2/quay/", "v1.2/quay/"),
+        ] {
+            assert!(!beside.has(path, missing), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_target_of_the_build_has_all_its_pages() {
+        let mut beside = Beside::default();
+        Beside::add_to(&mut beside.targets, "spec/quay/");
+        for (path, missing) in [
+            ("spec/quay/", "spec/"),
+            ("spec/quay/boats/", "spec/quay/"),
+            ("spec/quay", "spec/quay"),
+        ] {
+            assert!(beside.has(path, missing), "{path}");
+        }
+        for (path, missing) in [
+            ("spec/quay/boats/", "spec/quay/boats/"),
+            ("spec/quays/", "spec/quays/"),
         ] {
             assert!(!beside.has(path, missing), "{path}");
         }

@@ -14,13 +14,16 @@ use {
 pub(super) struct Links(Vec<(u32, String, SiteLink)>);
 
 impl Links {
-    pub async fn read(plan: &Plan, sources: &ChromeSources) -> Result<Self> {
-        let bases = SiteBases::read(plan).await?;
+    pub async fn read(
+        plan: &Plan,
+        sources: &ChromeSources,
+        bases: &SiteBases,
+    ) -> Result<Self> {
         let mut links = match sources.nearest_theme(plan, "headerLink").await? {
-            Some(theme) => Self::declared(plan, theme, &bases).await?,
+            Some(theme) => Self::declared(plan, theme, bases).await?,
             None => Vec::new(),
         };
-        links.extend(Self::declared(plan, sources.profile(), &bases).await?);
+        links.extend(Self::declared(plan, sources.profile(), bases).await?);
         ensure!(
             links.len() <= 16,
             "website header exceeds sixteen links"
