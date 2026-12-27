@@ -796,6 +796,17 @@ images are copies, since the programs that read them do not follow the redirect
 of a page. An alias of something else that the website publishes fails the
 build.
 
+An ontology with a page of its own can keep an earlier address of that page:
+
+```turtle
+<https://example.org/ontology/berth> ga:routeAlias "/spec/berth/" .
+```
+
+Links to `/spec/berth/` and `/spec/berth/#Berth` then lead to the page about the
+ontology. A value without a leading `/` is a folder of each version. The build
+fails when the specification has no page for the ontology, and when two versions
+would have the same address.
+
 A specification publishes an image under a name made from its content. Give the
 image a name that stays the same when others show it or link to it:
 

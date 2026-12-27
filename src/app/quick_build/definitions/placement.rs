@@ -1,6 +1,7 @@
 //! Where each rendered specification target lands in the website.
 use {
     super::{
+        aliases::AliasedPage,
         build::SpecificationBuild,
         places::TargetPlace,
         project::DefinedTarget,
@@ -28,6 +29,9 @@ pub(in crate::app::quick_build) struct PlacedBuild {
     pub(in crate::app::quick_build) targets: Vec<PlacedTarget>,
     /// The title and pages of the edition, when a target renders one.
     pub(in crate::app::quick_build) outline: Option<EditionOutline>,
+    /// The edition's pages of ontologies with a `ga:routeAlias`.
+    // bounded: read with a limit.
+    pub(super) pages: Vec<AliasedPage>,
 }
 
 /// One rendered target and its website folder.
@@ -75,14 +79,31 @@ impl PlacedBuild {
                 kept:   place.kept,
             });
         }
-        let mut placed = Self { build, slug, targets, outline: None };
+        let mut placed = Self {
+            build,
+            slug,
+            targets,
+            outline: None,
+            pages: Vec::new(),
+        };
         if let Some(edition) = placed.edition() {
+            // The plan's own snapshot has only the plan; what the sources
+            // state is in the revision that it was made from.
+            let plan = RevisionView::new(
+                dataset.clone(),
+                edition.plan.snapshot.clone(),
+            );
+            let view = RevisionView::new(
+                dataset.clone(),
+                plan.node(&edition.plan.id, "inputRevision").await?,
+            );
             let outline = edition_outline(
                 dataset,
                 edition.plan.clone(),
                 edition.target.renderer == Renderer::SpecificationPages,
             )
             .await?;
+            placed.pages = AliasedPage::read(&view, &outline).await?;
             placed.outline = Some(outline);
         }
         Ok(placed)
