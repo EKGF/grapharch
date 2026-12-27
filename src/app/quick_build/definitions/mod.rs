@@ -10,6 +10,7 @@ mod held;
 mod nested;
 mod own;
 mod placement;
+mod places;
 mod previews;
 mod project;
 mod publication;

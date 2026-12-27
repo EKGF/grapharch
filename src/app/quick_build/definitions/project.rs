@@ -32,6 +32,9 @@ pub(in crate::app::quick_build) struct DefinedTarget {
     pub(in crate::app::quick_build) slug:           Option<Slug>,
     /// See [`WebsiteAddress::formerly_stated_by`].
     pub(in crate::app::quick_build) former_address: Option<PublicationUrl>,
+    /// Where this very version of a specification is published,
+    /// `ga:thisVersion`.
+    pub(super) this_version:                        Option<url::Url>,
     /// Its own `ga:contentRevision`s, which replace the project's.
     revisions:                                      ContentRevisions,
 }
@@ -313,10 +316,16 @@ impl DefinedTarget {
         let renderer = view.renderer(iri).await?;
         let destination = view.text(iri, "destination").await?;
         let slug = Slug::declared(view, iri).await?;
-        let former_address = if renderer == Renderer::Website {
-            WebsiteAddress::formerly_stated_by(view, iri).await?
+        let (former_address, this_version) = if renderer == Renderer::Website {
+            (
+                WebsiteAddress::formerly_stated_by(view, iri).await?,
+                None,
+            )
         } else {
-            None
+            (
+                None,
+                published_address(view, iri, "thisVersion").await?,
+            )
         };
         Ok(Self {
             iri: iri.clone(),
@@ -324,7 +333,23 @@ impl DefinedTarget {
             destination,
             slug,
             former_address,
+            this_version,
             revisions: ContentRevisions::read(view, iri).await?,
         })
+    }
+}
+
+/// The address that `node` states with `field`.
+pub(super) async fn published_address(
+    view: &RevisionView,
+    node: &NamedNode,
+    field: &str,
+) -> Result<Option<url::Url>> {
+    match view.optional(node, field).await? {
+        None => Ok(None),
+        Some(Term::NamedNode(address)) => {
+            Ok(Some(url::Url::parse(address.as_str())?))
+        },
+        Some(_) => bail!("{node} ga:{field} must be an IRI"),
     }
 }

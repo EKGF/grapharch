@@ -180,6 +180,7 @@ ga:PublishedRevisionShape a sh:NodeShape ;
 ga:ContentRevisionShape a sh:NodeShape ;
     sh:description "A described content revision names one Git reference; every other fact is optional."@en ;
     sh:name "Content revision shape"@en ; sh:targetClass ga:ContentRevision ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:thisVersion ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:gitRef ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:definitions ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:publicationStatus ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxCount 1 ] ;

@@ -344,6 +344,9 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
             "{version} links its PDF"
         );
     }
+    for file in ["spec/finance/v1/index.html", "spec/finance/main/index.html"] {
+        assert!(this_version(&site, file), "{file}");
+    }
     let landing = page(&site, "spec");
     assert_eq!(texts(&landing, "main h3"), ["1.0", "Draft"]);
     let body = html(&site, "spec/index.html");
@@ -761,6 +764,127 @@ async fn versions_that_share_an_address_fail_the_build() -> Result<()> {
     let message = format!("{error:#}");
     for part in ["v1.0", "v10", "spec/finance/v10/"] {
         assert!(message.contains(part), "{message}");
+    }
+    Ok(())
+}
+
+/// The "This version" address of the specification page `file`.
+fn this_version(site: &Path, file: &str) -> bool {
+    html(site, file).contains(&format!(
+        "https://example.org/finance/{}",
+        file.trim_end_matches("index.html")
+    ))
+}
+
+#[tokio::test]
+async fn versions_keep_the_address_that_one_of_them_states() -> Result<()> {
+    let (root, source) = revisions(
+        "<urn:test:spec> ga:contentRevision \"main\", <urn:test:v1> .\n\
+         <urn:test:v1> a ga:ContentRevision ; ga:gitRef \"v1\" ;\n\
+         ga:thisVersion <https://example.org/finance/spec/v1/> .",
+    )
+    .await?;
+    let built = site_fixture::build_prepared(root, source).await?;
+    let site = built.site();
+    for file in ["spec/v1/index.html", "spec/main/index.html"] {
+        assert!(this_version(&site, file), "{file}");
+    }
+    assert!(!site.join("spec/finance").exists());
+    let cards = html(&site, "spec/index.html");
+    for version in ["v1", "main"] {
+        assert!(
+            cards.contains(&format!("href=\"../spec/{version}/index.html\"")),
+            "{cards}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_version_without_a_clear_place_fails_the_build() -> Result<()> {
+    let (root, source) = revisions(
+        "<urn:test:spec> ga:contentRevision \"main\", <urn:test:v1>, \
+         <urn:test:v2> .\n<urn:test:v1> a ga:ContentRevision ; ga:gitRef \
+         \"v1\" ;\nga:thisVersion <https://example.org/finance/spec/v1/> \
+         .\n<urn:test:v2> a ga:ContentRevision ; ga:gitRef \"v2\" \
+         ;\nga:thisVersion <https://example.org/finance/old/v2/> .",
+    )
+    .await?;
+    let error = site_fixture::build_prepared(root, source)
+        .await
+        .err()
+        .expect("main could be in either folder");
+    let message = format!("{error:#}");
+    for part in ["spec/", "old/", "place of main"] {
+        assert!(message.contains(part), "{message}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn two_versions_cannot_state_one_address() -> Result<()> {
+    let (root, source) = revisions(
+        "<urn:test:spec> ga:contentRevision <urn:test:v1>, <urn:test:v2> \
+         .\n<urn:test:v1> a ga:ContentRevision ; ga:gitRef \"v1\" \
+         ;\nga:thisVersion <https://example.org/finance/spec/now/> \
+         .\n<urn:test:v2> a ga:ContentRevision ; ga:gitRef \"main\" \
+         ;\nga:thisVersion <https://example.org/finance/spec/now/> .",
+    )
+    .await?;
+    let error = site_fixture::build_prepared(root, source)
+        .await
+        .err()
+        .expect("one version would replace the other");
+    let message = format!("{error:#}");
+    for part in ["v1", "main", "spec/now/"] {
+        assert!(message.contains(part), "{message}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_target_in_several_versions_has_no_single_address() -> Result<()> {
+    let (root, source) = revisions(
+        "<urn:test:spec> ga:contentRevision \"main\" \
+         .\n<urn:test:spec:specification> ga:thisVersion \
+         <https://example.org/finance/spec/main/> .",
+    )
+    .await?;
+    let error = site_fixture::build_prepared(root, source)
+        .await
+        .err()
+        .expect("every version would claim the address");
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("state it on the ga:ContentRevision"),
+        "{message}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_specification_is_published_at_the_address_it_states() -> Result<()> {
+    // An address elsewhere names no place in this website.
+    for (stated, place) in [
+        (
+            "https://example.org/finance/spec/draft/",
+            "spec/draft",
+        ),
+        (
+            "https://standards.example/finance/",
+            "spec/finance",
+        ),
+    ] {
+        let (root, source) = revisions(&format!(
+            "<urn:test:spec:specification> ga:thisVersion <{stated}> ."
+        ))
+        .await?;
+        let built = site_fixture::build_prepared(root, source).await?;
+        let site = built.site();
+        assert!(
+            html(&site, &format!("{place}/index.html")).contains(stated),
+            "{place}"
+        );
     }
     Ok(())
 }

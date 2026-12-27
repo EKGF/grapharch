@@ -3,6 +3,7 @@
 use {
     super::{
         held::HeldDataset,
+        places::TargetPlace,
         project::{DefinedProject, DefinedTarget, Pipeline},
         revision::ContentRevision,
     },
@@ -42,6 +43,18 @@ pub(in crate::app::quick_build) struct SpecificationBuild {
     pub(in crate::app::quick_build) plans:   Vec<ResolvedPlan>,
 }
 
+/// How the website publishes the edition that is collected.
+#[derive(Clone, Copy)]
+pub(super) struct PublishedEdition<'a> {
+    /// The folder of each target.
+    pub(super) places:  &'a [TargetPlace],
+    /// Where the website is published, which an exact-revision build needs to
+    /// derive the version of each target from its place.
+    pub(super) site:    Option<&'a url::Url>,
+    /// The edition of the content, which names its PDFs.
+    pub(super) edition: &'a Edition,
+}
+
 /// A revision at the exact commit that its reference names now.
 pub(super) struct PinnedRevision {
     revision: ContentRevision,
@@ -69,22 +82,19 @@ impl PinnedRevision {
 
 impl SpecificationBuild {
     /// Collect every target of `project` except the website the zero-
-    /// configuration site replaces. `address` is where the project's
-    /// specifications are published, which an exact-revision build needs to
-    /// derive each target's version.
+    /// configuration site replaces.
     pub(super) async fn collect(
         root: &Path,
         project: DefinedProject,
         version: Option<PinnedRevision>,
-        address: Option<&url::Url>,
-        edition: &Edition,
+        published: PublishedEdition<'_>,
         network: &grapharch_core::network::Network,
     ) -> Result<Option<Self>> {
-        let site = project.site().map(|site| site.iri.clone());
+        let replaced = project.site().map(|site| site.iri.clone());
         let selected: Vec<&DefinedTarget> = project
             .targets
             .iter()
-            .filter(|target| Some(&target.iri) != site.as_ref())
+            .filter(|target| Some(&target.iri) != replaced.as_ref())
             .collect(); // bounded: the project's capped targets.
         if !selected
             .iter()
@@ -96,23 +106,12 @@ impl SpecificationBuild {
             selected.iter().map(|target| target.iri.clone()).collect(); // bounded: as above.
         let (dataset, plans) = match project.pipeline {
             Pipeline::Configured => {
-                let address = address.with_context(|| {
-                    format!(
-                        "{} builds {} from its configured collectors, which \
-                         needs the address the website is published at: give \
-                         --site-url, or state ga:publicationUrl on the \
-                         ga:SiteOverlay or on the website target it is \
-                         published in",
-                        project.relative, project.iri
-                    )
-                })?;
                 Self::configured(
                     root,
                     &project,
                     version.as_ref(),
                     targets,
-                    address,
-                    edition,
+                    published,
                     network,
                 )
                 .await?
@@ -147,7 +146,7 @@ impl SpecificationBuild {
         Ok(Some(Self {
             project,
             version: version.map(|version| version.revision),
-            edition: edition.clone(),
+            edition: published.edition.clone(),
             dataset: HeldDataset::Memory(dataset),
             plans,
         }))
@@ -158,10 +157,18 @@ impl SpecificationBuild {
         project: &DefinedProject,
         version: Option<&PinnedRevision>,
         targets: Vec<oxrdf::NamedNode>,
-        address: &url::Url,
-        edition: &Edition,
+        published: PublishedEdition<'_>,
         network: &grapharch_core::network::Network,
     ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
+        let site = published.site.with_context(|| {
+            format!(
+                "{} builds {} from its configured collectors, which needs the \
+                 address the website is published at: give --site-url, or \
+                 state ga:publicationUrl on the ga:SiteOverlay or on the \
+                 website target it is published in",
+                project.relative, project.iri
+            )
+        })?;
         let current = || git::current_commit(root, project.iri.as_str());
         let content = match version {
             None => current().await?,
@@ -184,16 +191,21 @@ impl SpecificationBuild {
             )
         })?;
         ensure!(
-            address.path().ends_with('/'),
-            "the website address {address} must be a directory URL"
+            site.path().ends_with('/'),
+            "the website address {site} must be a directory URL"
         );
         Box::pin(revision_build::collect(RevisionInputs {
             content,
             definitions,
             project: project.iri.clone(),
             targets: revision_build::TargetSelection::targets(targets)?,
-            publication_url: PublicationUrl::try_new(address.as_str())?,
-            edition: Some(edition.clone()),
+            publication_url: PublicationUrl::try_new(site.as_str())?,
+            places: published
+                .places
+                .iter()
+                .map(|place| place.address(site))
+                .collect::<Result<_>>()?, // bounded: the capped targets.
+            edition: Some(published.edition.clone()),
             network: network.clone(),
         }))
         .await

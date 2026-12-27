@@ -1,6 +1,10 @@
 //! Where each rendered specification target lands in the website.
 use {
-    super::{build::SpecificationBuild, project::DefinedTarget},
+    super::{
+        build::SpecificationBuild,
+        places::TargetPlace,
+        project::DefinedTarget,
+    },
     anyhow::{Context, Result},
     grapharch_core::{
         definitions::Renderer,
@@ -37,19 +41,14 @@ pub(in crate::app::quick_build) struct PlacedTarget {
 }
 
 impl PlacedBuild {
-    /// Place the specification edition at `spec/<slug>/`, or
-    /// `spec/<slug>/<version>/` for a version build, and every other target
-    /// beneath it at its declared destination, except that a target declared
-    /// beneath the project's own website keeps its declared place relative
-    /// to that website.
-    pub(in crate::app::quick_build) async fn place(
+    /// The built targets in the folders that `places` gives them.
+    pub(super) async fn place(
         build: SpecificationBuild,
         slug: String,
+        places: &[TargetPlace],
     ) -> Result<Self> {
-        let site = build.project.site().map(|site| site.destination.clone());
         let dataset = build.dataset.open().await?;
         let mut targets = Vec::new();
-        let mut edition_placed = false;
         for plan in &build.plans {
             let view =
                 RevisionView::new(dataset.clone(), plan.snapshot.clone());
@@ -64,48 +63,16 @@ impl PlacedBuild {
                 .project
                 .targets
                 .iter()
-                .find(|target| target.iri == iri)
-                .with_context(|| format!("plan target {iri} is not declared"))?
-                .clone();
-            let version = build
-                .version
-                .as_ref()
-                .map(|version| format!("{}/", version.slug()))
-                .unwrap_or_default();
-            let mut kept = false;
-            let folder = match site.as_deref().and_then(|site| {
-                target.destination.strip_prefix(site)?.strip_prefix('/')
-            }) {
-                Some(within) if build.version.is_none() => {
-                    kept = true;
-                    format!("{}/", within.trim_end_matches('/'))
-                },
-                _ if !edition_placed &&
-                    matches!(
-                        target.renderer,
-                        Renderer::Specification | Renderer::SpecificationPages
-                    ) =>
-                {
-                    edition_placed = true;
-                    format!("{SPECS_FOLDER}{slug}/{version}")
-                },
-                _ => {
-                    format!(
-                        "{SPECS_FOLDER}{slug}/{version}{}/",
-                        target.destination.trim_end_matches('/')
-                    )
-                },
+                .find(|target| target.iri == iri);
+            let place = places.iter().find(|place| place.target == iri);
+            let (Some(target), Some(place)) = (target, place) else {
+                anyhow::bail!("plan target {iri} is not declared")
             };
             targets.push(PlacedTarget {
-                plan: plan.clone(),
-                route: EditionRoute::try_new(&folder).with_context(|| {
-                    format!(
-                        "place {} of {}",
-                        target.iri, build.project.relative
-                    )
-                })?,
-                target,
-                kept,
+                plan:   plan.clone(),
+                target: target.clone(),
+                route:  place.route.clone(),
+                kept:   place.kept,
             });
         }
         let mut placed = Self { build, slug, targets, outline: None };

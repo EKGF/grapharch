@@ -227,6 +227,7 @@ impl BuildRequest {
             definitions,
             project: project.clone(),
             targets: selection.clone(),
+            places: Vec::new(),
             publication_url: self.publication_url.clone(),
             edition: self.edition.clone(),
             network,

@@ -4,10 +4,11 @@
 use {
     super::{
         super::overlay::SiteOverlay,
-        build::{PinnedRevision, SpecificationBuild},
+        build::{PinnedRevision, PublishedEdition, SpecificationBuild},
         detect::DefinitionFiles,
         facts::SpecificationFacts,
-        placement::{PlacedBuild, SPECS_FOLDER},
+        placement::{PlacedBuild, PlacedTarget, SPECS_FOLDER},
+        places::{EditionPlaces, TargetPlace},
         previews::{
             ContentRepository,
             FailedPreview,
@@ -19,7 +20,7 @@ use {
         selection::DefinitionSelection,
     },
     crate::app::site_address::SettledAddress,
-    anyhow::{Context, Result, ensure},
+    anyhow::{Context, Result, bail, ensure},
     grapharch_collectors_repository::EditionEvidence,
     grapharch_core::{
         build_policy::Verdict,
@@ -144,39 +145,34 @@ impl DefinedPublication {
                  beneath {SPECS_FOLDER}",
                 project.iri
             );
-            let published = match address {
-                Some(address) => {
-                    Some(address.join(&format!("{SPECS_FOLDER}{slug}/"))?)
-                },
-                None => None,
-            };
             let revisions = project.content_revisions()?;
             let declared = if revisions.pull_requests {
                 previews.beside(revisions.declared, &mut report).await
             } else {
                 revisions.declared
             };
-            ContentRevision::check_places(&declared, &slug)?;
+            let places =
+                EditionPlaces::of(&project, &slug, &declared, address)?;
             if declared.is_empty() {
                 Self::release(&mut builds).await?;
-                if let Some(build) = SpecificationBuild::collect(
+                let folder = places.route(None)?;
+                let placed = Self::edition(
                     root,
                     project,
                     None,
-                    published.as_ref(),
+                    (&slug, &folder),
+                    address,
                     edition,
                     network,
                 )
-                .await?
-                {
-                    builds.push(PlacedBuild::place(build, slug).await?);
-                }
+                .await?;
+                builds.extend(placed);
                 continue;
             }
             let evidence = EditionEvidence::read(root).await;
             for version in declared {
                 Self::release(&mut builds).await?;
-                let place = version.slug();
+                let folder = places.route(Some(&version))?;
                 let pinned = match PinnedRevision::read(
                     root,
                     &project,
@@ -187,10 +183,7 @@ impl DefinedPublication {
                 {
                     Ok(pinned) => pinned,
                     Err(error) => {
-                        report.miss(
-                            format!("{SPECS_FOLDER}{slug}/{place}/"),
-                            &error,
-                        );
+                        report.miss(folder.as_str().to_owned(), &error);
                         continue;
                     },
                 };
@@ -202,21 +195,17 @@ impl DefinedPublication {
                 };
                 // Whatever is checked out, a version has its own edition.
                 let edition = match version.pull_request() {
-                    Some(_) => Edition::parse(&place)?,
+                    Some(_) => Edition::parse(&version.slug())?,
                     None => {
                         evidence.edition_at(root, version.reference()).await
                     },
                 };
-                let address = published
-                    .as_ref()
-                    .map(|address| address.join(&format!("{place}/")))
-                    .transpose()?;
-                let placed = Self::version(
+                let placed = Self::edition(
                     root,
                     project.at(&version, controlling),
-                    pinned,
-                    address.as_ref(),
-                    &slug,
+                    Some(pinned),
+                    (&slug, &folder),
+                    address,
                     &edition,
                     network,
                 )
@@ -229,10 +218,7 @@ impl DefinedPublication {
                         report.omit(number, &format!("{error:#}"));
                     },
                     (Err(error), Some(_)) => {
-                        report.miss(
-                            format!("{SPECS_FOLDER}{slug}/{place}/"),
-                            &error,
-                        );
+                        report.miss(folder.as_str().to_owned(), &error);
                     },
                     (Err(error), None) => return Err(error),
                 }
@@ -242,6 +228,7 @@ impl DefinedPublication {
         if builds.len() > 1 {
             Self::release(&mut builds).await?;
         }
+        Self::check_places(&builds)?;
         let collected: Vec<String> = builds
             .iter()
             .flat_map(|placed| placed.build.project.sources.iter().cloned())
@@ -249,27 +236,29 @@ impl DefinedPublication {
         Ok(Self { files, issues, collected, builds, report })
     }
 
-    async fn version(
+    /// Collect one edition of the specification `slug`, which is published
+    /// at `folder` of the website at `site`.
+    async fn edition(
         root: &Path,
         project: DefinedProject,
-        revision: PinnedRevision,
-        address: Option<&url::Url>,
-        slug: &str,
+        revision: Option<PinnedRevision>,
+        (slug, folder): (&str, &EditionRoute),
+        site: Option<&url::Url>,
         edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<Option<PlacedBuild>> {
+        let places = TargetPlace::all(&project, folder, revision.is_some())?;
         let build = SpecificationBuild::collect(
             root,
             project,
-            Some(revision),
-            address,
-            edition,
+            revision,
+            PublishedEdition { places: &places, site, edition },
             network,
         )
         .await?;
         Ok(match build {
             Some(build) => {
-                Some(PlacedBuild::place(build, slug.to_owned()).await?)
+                Some(PlacedBuild::place(build, slug.to_owned(), &places).await?)
             },
             None => None,
         })
@@ -299,6 +288,28 @@ impl DefinedPublication {
             .into_iter()
             .find(|candidate| candidate.iri == project.iri)
             .context("the file declares the project")
+    }
+
+    /// Two specifications need different folders.
+    fn check_places(builds: &[PlacedBuild]) -> Result<()> {
+        let mut taken: Vec<&PlacedTarget> = Vec::new(); // bounded: the placed builds.
+        for placed in builds {
+            let Some(edition) = placed.edition() else {
+                continue
+            };
+            if let Some(other) =
+                taken.iter().find(|other| other.route == edition.route)
+            {
+                bail!(
+                    "{} and {} would both be published at {}",
+                    other.target.iri,
+                    edition.target.iri,
+                    edition.route.as_str()
+                )
+            }
+            taken.push(edition);
+        }
+        Ok(())
     }
 
     /// Release the last build, the only one that is in memory.

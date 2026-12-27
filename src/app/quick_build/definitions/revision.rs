@@ -113,6 +113,9 @@ pub(in crate::app::quick_build) struct ContentRevision {
     /// the one that declares the revision when unset.
     pub(in crate::app::quick_build) definitions: Option<String>,
     pub(in crate::app::quick_build) label:       EditionLabel,
+    /// The resource that describes the revision, and where it says that the
+    /// version is published (`ga:thisVersion`).
+    pub(super) address:                          Option<(NamedNode, url::Url)>,
 }
 
 impl ContentRevision {
@@ -125,6 +128,7 @@ impl ContentRevision {
                 title: Self::title(reference),
                 ..EditionLabel::default()
             },
+            address:     None,
         }
     }
 
@@ -208,26 +212,14 @@ impl ContentRevision {
                 },
                 icon,
             },
+            address:     super::project::published_address(
+                view,
+                version,
+                "thisVersion",
+            )
+            .await?
+            .map(|address| (version.clone(), address)),
         })
-    }
-
-    /// Two versions of the specification `slug` need different folders.
-    pub(super) fn check_places(versions: &[Self], slug: &str) -> Result<()> {
-        for (index, version) in versions.iter().enumerate() {
-            let place = version.slug();
-            if let Some(other) =
-                versions[..index].iter().find(|other| other.slug() == place)
-            {
-                bail!(
-                    "the Git references {} and {} would both be published at \
-                     {}{slug}/{place}/",
-                    other.reference(),
-                    version.reference(),
-                    super::placement::SPECS_FOLDER
-                );
-            }
-        }
-        Ok(())
     }
 
     /// The version's folder name beneath its specification.
@@ -264,6 +256,7 @@ impl ContentRevision {
                 icon:        Some(("clock".to_owned(), "muted".to_owned())),
                 order:       None,
             },
+            address:     None,
         }
     }
 

@@ -87,6 +87,7 @@ pub async fn build(
         definitions,
         project,
         targets,
+        places: Vec::new(),
         publication_url,
         // The gallery publishes each showcase as its own deployment.
         edition: Some(grapharch_core::pdf_name::Edition::Default),

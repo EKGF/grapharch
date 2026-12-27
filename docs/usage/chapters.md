@@ -693,7 +693,9 @@ Every target renders in its own layout, the specification theme included.
 The specification edition is published at `/spec/<slug>/`, or
 `/spec/<slug>/<version>/` for one of several versions, where `<slug>` is the
 project's `ga:slug`; any other target of the project is published beneath it
-at its declared destination. A target declared beneath the
+at its declared destination. A specification target that states its
+`ga:thisVersion` beneath the address of the website is published there
+instead. A target declared beneath the
 project's own website destination keeps its declared place in the site. A
 website target that the definitions publish as its own site, other than the
 project's main website, is published there too. Specification pages carry a
@@ -753,6 +755,20 @@ cannot be read, the build publishes the rest and exits with an error, so a
 deployment stops; `grapharch serve` reports it and shows what it has. Two
 references with the same address, such as `v1.0` and `v10`, fail the build.
 Versions need definitions that name their collectors.
+
+A version that is already published somewhere else in the website keeps its
+address when you state it:
+
+```turtle
+<urn:example:v1> ga:thisVersion <https://example.org/finance/spec/main/> .
+```
+
+With the website at `https://example.org/finance/`, this version is published
+at `/spec/main/`. Its address ends in the name of its reference, so the other
+versions and the pull request previews follow it, at `/spec/<ref>/`. When the
+stated addresses do not share one folder, state the address of every version;
+otherwise the build fails. An address outside the website has no effect on the
+place.
 
 #### Pull request previews
 

@@ -202,6 +202,7 @@ impl RevisionFixture {
             definitions,
             project: oxrdf::NamedNode::new(PROJECT)?,
             targets,
+            places: Vec::new(),
             publication_url: PublicationUrl::try_new(publication_url)?,
             edition: Some(grapharch_core::pdf_name::Edition::Default),
             network: grapharch_core::network::Network::online(),
