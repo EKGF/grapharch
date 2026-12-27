@@ -15,6 +15,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostics::{Diagnostic, Severity},
@@ -55,8 +56,9 @@ impl MdBook {
     pub async fn new(
         root: &Path,
         path: &Path,
-        source: NamedNode,
+        source: impl Into<NamedNode>,
     ) -> Result<Self> {
+        let source = source.into();
         ensure!(
             async_fs_io::symlink_metadata(path).await?.is_file(),
             "book.toml must be a regular file"
@@ -153,6 +155,7 @@ impl Collector for MdBook {
             project:   self.project.as_str(),
             processor: "urn:grapharch:mdbook-configuration",
             source:    self.source.as_str(),
+            describes: Described::File(self.path.clone().into()),
         })
     }
 

@@ -10,8 +10,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -29,7 +29,7 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     let path = source.path().join("schedule.ttl");
     let original = include_str!("fixtures/shacl-sparql/dprod-schedule.ttl");
     async_fs_io::write_bytes(&path, (original).as_ref()).await?;

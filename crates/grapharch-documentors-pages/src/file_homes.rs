@@ -3,10 +3,11 @@
 //! records it as RDF; documentors place the file's page there, and any other
 //! listing of the file links to that page instead of repeating it.
 use {
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, anyhow, bail, ensure},
     grapharch_core::{
-        dataset::{Stage, identity},
+        dataset::Stage,
         namespace::{RDF_TYPE, term},
+        source_file::SourceFile,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -81,7 +82,8 @@ impl FileHome {
     }
 }
 
-/// The homes of a build's files, by repository path.
+/// The homes of a build's files, by their path from the directory that the
+/// website's paths start at.
 #[derive(Default)]
 pub struct FileHomes {
     // bounded: MAX_FILES.
@@ -133,6 +135,11 @@ impl FileHomes {
         self.homes.get(path).map(|(placement, _)| placement)
     }
 
+    /// The path of every file with a home.
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.homes.keys().map(String::as_str)
+    }
+
     /// The paths of files homed in Datasets.
     pub fn datasets(&self) -> impl Iterator<Item = &str> {
         self.homes
@@ -154,15 +161,13 @@ impl FileHomes {
             .map(|(path, _)| path.as_str())
     }
 
-    fn file(project: &str, path: &str) -> NamedNode {
-        identity("source-file", &[project, path])
-    }
-
     /// Record every home as one contribution, replacing earlier ones.
+    /// `files` has the file at each path.
     pub async fn write(
         &self,
         writer: &GraphWriter,
         project: &NamedNode,
+        files: &BTreeMap<String, SourceFile>,
         revision: &str,
     ) -> Result<()> {
         let mut stream = writer
@@ -178,7 +183,18 @@ impl FileHomes {
             Quad::new(s.clone(), p, o, GraphName::DefaultGraph)
         };
         for (path, (placement, home)) in &self.homes {
-            let file = Self::file(project.as_str(), path);
+            let identified = match files.get(path) {
+                Some(file) => writer.file(file).await,
+                None => Err(anyhow!("{path} has a home but is no source")),
+            };
+            let identified = match identified {
+                Ok(identified) => identified,
+                Err(error) => {
+                    stream.abort().await?;
+                    return Err(error);
+                },
+            };
+            let file = NamedNode::from(identified.iri);
             let facts = [
                 q(
                     &file,
@@ -188,6 +204,11 @@ impl FileHomes {
                 q(
                     &file,
                     term("filePath"),
+                    Literal::new_simple_literal(identified.path).into(),
+                ),
+                q(
+                    &file,
+                    term("sourcePath"),
                     Literal::new_simple_literal(path).into(),
                 ),
                 q(&file, term("homePage"), home.page.clone().into()),
@@ -222,7 +243,7 @@ impl FileHomes {
                     &format!(
                         "?file a {} ; {} ?path ; {} ?page",
                         term("SourceFile"),
-                        term("filePath"),
+                        term("sourcePath"),
                         term("homePage")
                     ),
                     0
@@ -275,7 +296,7 @@ impl FileHomes {
             &format!(
                 "?file a {} ; {} ?path ; {} ?home",
                 term("SourceFile"),
-                term("filePath"),
+                term("sourcePath"),
                 term("homePage")
             ),
             0,
@@ -335,29 +356,4 @@ impl FileHomes {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn placement_follows_content_precedence() {
-        let ontologies = term("OntologiesSection");
-        assert_eq!(
-            Placement::decide(true, Some(ontologies.clone()), true),
-            Placement::HomePage
-        );
-        assert_eq!(
-            Placement::decide(false, Some(ontologies.clone()), true),
-            Placement::Model(ontologies.clone())
-        );
-        assert_eq!(
-            Placement::decide(false, None, true),
-            Placement::Schema
-        );
-        assert_eq!(
-            Placement::decide(false, None, false),
-            Placement::Dataset
-        );
-        assert_eq!(Placement::HomePage.section(), None);
-        assert_eq!(Placement::Dataset.chapter(), term("DataChapter"));
-    }
-}
+mod tests;

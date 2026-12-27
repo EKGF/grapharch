@@ -790,6 +790,15 @@ ga:head a owl:ObjectProperty ;
     skos:scopeNote "Its interpretation depends on graph context: the control graph holds mutable current heads, while snapshot graphs retain immutable selections. Querying all graphs without snapshot selection can mix revisions."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:owner> ga:head <urn:version:one> ."@en .
 
+ga:describesFile a owl:ObjectProperty ;
+    rdfs:label "Described file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Associates a stable contribution owner with the one file that it describes, at any version of the file. Several contributions, each of another collector, describe one file when they have the same value."@en ;
+    dct:description "Associates a stable contribution owner with the one file that it describes, at any version of the file. Several contributions, each of another collector, describe one file when they have the same value."@en ;
+    rdfs:domain ga:Contribution ;
+    rdfs:range ga:SourceFile ;
+    skos:scopeNote "The control graph holds the link, beside the current head. A contribution about a web address or a whole project, and one that a documentor writes, has no such link."@en .
+
 ga:pending a owl:ObjectProperty ;
     rdfs:label "Pending contribution attempt"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
@@ -1517,7 +1526,7 @@ ga:contentDigest a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
     dct:description "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:RustSourceFile ga:UmbrellaSource ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:SourceFileVersion ga:UmbrellaSource ) ] ;
     rdfs:range xsd:string .
 
 ga:contentSize a owl:DatatypeProperty ;

@@ -16,6 +16,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::{Dataset, identity},
         namespace::term,
@@ -533,6 +534,7 @@ impl Collector for GitHubContributors {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.source,
+            describes: Described::Address,
         })
     }
 

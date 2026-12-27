@@ -6,7 +6,11 @@ use {
         registry::renderers::{PublishOutcome, Publisher},
     },
     grapharch_collectors_image::LocalImageFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     image::ImageEncoder,
 };
@@ -57,7 +61,7 @@ async fn photographic_size_png_survives_chunked_collection_and_restored_render()
     )
     .await?;
     let (writer, worker) =
-        GraphWriter::spawn(collected.dataset.clone(), 4, 1024 * 1024)?;
+        graph_writer(collected.dataset.clone(), 4, 1024 * 1024)?;
     let revision = Assembler::new(collected.dataset.clone())
         .assemble("urn:photo:project")
         .await?;
@@ -109,7 +113,7 @@ async fn encoded_image_limit_rejects_oversized_sources_before_retention()
     file.set_len(8 * 1024 * 1024 + 1).await?;
     drop(file);
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset, 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset, 2, 1024 * 1024)?;
     let result = LocalImageFile::new("urn:photo:project", source.path(), &path)
         .await?
         .collect(&writer)
@@ -136,7 +140,7 @@ async fn rejected_authored_svg_names_the_concrete_source_asset() -> Result<()> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     // An unsafe SVG is never published: the collector skips it and records
     // an invalid-image-skipped issue naming the concrete source file.
     LocalImageFile::new("urn:photo:project", source.path(), &path)

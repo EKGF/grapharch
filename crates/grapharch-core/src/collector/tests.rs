@@ -16,6 +16,7 @@ impl Collector for Berths {
             project:   PROJECT,
             processor: "urn:test:berths",
             source:    self.source,
+            describes: Described::Address,
         })
     }
 

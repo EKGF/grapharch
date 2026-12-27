@@ -153,13 +153,17 @@ async fn explicit_rdf_file_collection_accepts_self_contained_json_ld()
 -> Result<()> {
     use {
         grapharch_collectors_rdf::RdfFile,
-        grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            Collector,
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("example.jsonld");
     async_fs_io::write_bytes(&path, (r#"{"@context":{"ex":"https://example.org/"},"@id":"ex:term","ex:label":"Collected JSON-LD"}"#).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         "urn:features:project",
         "urn:features:jsonld",

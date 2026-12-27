@@ -15,6 +15,7 @@ use {
     files::{GitEvidence, ModulePaths},
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
@@ -84,6 +85,7 @@ impl Collector for RustSource {
             project:   self.project.as_str(),
             processor: PROCESSOR,
             source:    &self.source,
+            describes: Described::Project,
         })
     }
 
@@ -128,7 +130,7 @@ impl Collector for RustSource {
         scan.implementations().await?;
         scan.undocumented().await?;
         Ok(format!(
-            "rust-source-v1:{}",
+            "rust-source-v2:{}",
             hex::encode(scan.hash.finalize())
         ))
     }

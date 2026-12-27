@@ -297,7 +297,7 @@ impl Fetched {
                 project:    project.into(),
                 processor:  identity("family-source", &[project, relative])
                     .into_string(),
-                source:     self.origin.file(relative).into_string(),
+                file:       revision.file(relative)?,
                 base:       self.blob_url(relative)?,
                 relative:   relative.clone(),
                 repository: self.path.clone(),

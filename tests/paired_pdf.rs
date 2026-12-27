@@ -9,8 +9,8 @@ use {
         Collector,
         collect_all,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         pdf_name::Edition,
-        writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
@@ -42,8 +42,7 @@ async fn publish(extra: &str, output: &Path) -> Result<()> {
     .await?;
     let project = "urn:specification:project";
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     collect_all(
         vec![Arc::new(RdfFile::new(
             project,

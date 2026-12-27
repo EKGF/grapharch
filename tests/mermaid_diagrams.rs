@@ -17,7 +17,7 @@ async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
         grapharch_core::{
             Collector,
             documentor::Documentor,
-            writer::GraphWriter,
+            file_identity::testing::graph_writer,
         },
         grapharch_documentors_diagram::MermaidDocumentor,
         grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -36,8 +36,7 @@ async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
     .await?;
     async_fs_io::write_bytes(&path, (definitions).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     RdfFile::new(
         "urn:specification:project",
         "urn:specification:collector",
@@ -200,16 +199,15 @@ async fn removing_a_fence_retires_its_generated_assets_and_references()
         grapharch_core::{
             Collector,
             documentor::Documentor,
+            file_identity::testing::graph_writer,
             view::RevisionView,
-            writer::GraphWriter,
         },
         grapharch_documentors_diagram::MermaidDocumentor,
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("index.md");
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let collector = MarkdownFile::new(
         "urn:diagram:project",
         "urn:diagram:collector",

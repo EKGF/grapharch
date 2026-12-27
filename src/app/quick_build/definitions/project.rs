@@ -7,6 +7,7 @@ use {
         site_target::{MAX_TARGETS, SiteTarget},
     },
     anyhow::{Result, bail, ensure},
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -20,7 +21,7 @@ use {
         writer::GraphWriter,
     },
     oxrdf::{NamedNode, Term},
-    std::path::PathBuf,
+    std::{path::PathBuf, sync::Arc},
 };
 
 /// One target of a defined project.
@@ -84,9 +85,14 @@ impl DefinedProject {
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let inspection =
+            NamedNode::new_unchecked("urn:grapharch:definitions-inspection");
+        let writer = writer.identifying(Arc::new(
+            Checkouts::around(&inspection, file.file.path()).await?,
+        ));
         let collected = RdfFile::new(
-            "urn:grapharch:definitions-inspection",
-            "urn:grapharch:definitions-inspection",
+            inspection.as_str(),
+            inspection.as_str(),
             file.file.clone(),
         )?
         .collect(&writer)

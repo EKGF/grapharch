@@ -8,6 +8,7 @@ use {
         theme::UnbasedTheme,
     },
     anyhow::{Context, Result},
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_core::{
         dataset::{Dataset, Stage},
         namespace::term,
@@ -16,7 +17,7 @@ use {
         writer::GraphWriter,
     },
     oxrdf::{GraphName, NamedNode, Quad, vocab::rdf},
-    std::path::Path,
+    std::{path::Path, sync::Arc},
 };
 
 /// Owns the statements that refine the inferred publication.
@@ -34,6 +35,15 @@ impl Inspection {
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let writer = match files.first() {
+            Some(first) => {
+                let project = NamedNode::new_unchecked(PROCESSOR);
+                writer.identifying(Arc::new(
+                    Checkouts::around(&project, first.file.path()).await?,
+                ))
+            },
+            None => writer,
+        };
         let collected = async {
             // What a file is reported for names the project.
             let mut project = writer

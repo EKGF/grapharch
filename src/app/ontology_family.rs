@@ -5,7 +5,10 @@ use {
     anyhow::{Context, Result, ensure},
     futures::{StreamExt, TryStreamExt},
     grapharch_class_diagram::ClassDiagrams,
-    grapharch_collectors_git::git::{FamilyTargets, TargetSelection},
+    grapharch_collectors_git::{
+        checkouts::Checkouts,
+        git::{FamilyTargets, TargetSelection},
+    },
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -276,6 +279,25 @@ async fn collect_from_optional(
     let mut managed =
         ManagedFamily::begin(&dataset, &writer, project, target).await?;
     let result = async {
+        // Every file on this machine: those of the source, or the definitions
+        // of a source that is elsewhere. A source that is missing fails here,
+        // when the graph knows that this build has begun.
+        let project_id = NamedNode::new(project)?;
+        let files = match (&source, definitions.file()) {
+            (
+                FamilySource::Directory(path) |
+                FamilySource::LocalRepository(path),
+                _,
+            ) => Some(Checkouts::of(&project_id, path).await?),
+            (_, Some(file)) => {
+                Some(Checkouts::around(&project_id, file).await?)
+            },
+            (_, None) => None,
+        };
+        let writer = match files {
+            Some(files) => writer.clone().identifying(Arc::new(files)),
+            None => writer.clone(),
+        };
         let definitions = match definitions {
             definitions::FamilyDefinitions::File(path) => {
                 definitions::FamilyDefinitions::File(
@@ -551,6 +573,11 @@ async fn build(
     }
     managed.persist_inventory(writer, true).await?;
     if !website.collectors.is_empty() {
+        // The pages of a pinned commit are read from a copy of it.
+        let writer = match &website.files {
+            Some(files) => &writer.clone().identifying(files.clone()),
+            None => writer,
+        };
         collect_all(website.collectors.clone(), writer, concurrency).await?;
     }
     let target = NamedNode::new(target)?;

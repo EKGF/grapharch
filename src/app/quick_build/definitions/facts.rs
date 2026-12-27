@@ -7,6 +7,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
@@ -291,6 +292,7 @@ impl Collector for SpecificationFacts {
             project:   self.project.as_str(),
             processor: PROCESSOR,
             source:    PROCESSOR,
+            describes: Described::Project,
         })
     }
 

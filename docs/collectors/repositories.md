@@ -54,6 +54,48 @@ Configured Git Markdown, code, image, and legal collectors read pinned blobs wit
 commit and blob provenance. See [Markdown](markdown-files.md) and
 [images](images.md) and [code examples](code-examples.md) for those separate paths.
 
+## One identifier per file
+
+The graph has one resource for each file, a `ga:SourceFile`. It is made of two
+things: what tells the repository of the file from every other repository, and
+the path of the file in that repository.
+
+| The repository of the file | What stands for it |
+| --- | --- |
+| has a public Git remote `origin` | the address of the remote, whichever way it is written |
+| has no public remote, and definitions declare the project | the IRI of the project |
+| has no public remote and is inside the repository of such a project | the IRI of the project, and the place of the repository in it |
+| has no public remote and is elsewhere, such as beside that repository | the IRI of the project, and the way from its repository, such as `../quay` |
+| has no public remote, and no definitions declare the project | the name of its directory |
+
+A checkout in another directory, and a pinned commit of the same public
+repository, therefore give a file the same identifier. A file that is not
+committed yet has the identifier that it keeps after the commit. The content
+is not part of it, so a version of a file is another resource. A renamed file
+is a new file.
+
+- Every contribution of a collector that reads a file has a `ga:describesFile`
+  link to it in the control graph. Two collectors that read one file link to
+  the same resource, so their statements can be put together.
+- A `ga:fileVersion` is the content that a file had when it was read, with its
+  digest. The Rust collector states it for every Rust file.
+- A file belongs to the innermost repository that holds it, so a file of a
+  submodule belongs to the submodule.
+- `ga:filePath` is the path from the root of the repository, as Git spells it:
+  with the recorded case and Unicode form. `ga:sourcePath` is the path from the
+  directory that you build, from which GraphArch makes the routes of a website.
+- A file of the ontology that is part of the program belongs to the GraphArch
+  repository.
+- A symbolic link to a file is a file of its own, as it is in Git.
+- The name of a directory is not unique. Two directories with the same name,
+  without a public remote or a declared project, give files at the same path the
+  same identifier. Two copies of one repository in directories with different
+  names give the same file different identifiers. Add a remote or declare the
+  project before you combine their graphs.
+- The remote decides, also when the project states another `ga:repository`. A
+  file in a fork and the same file in the original repository therefore have
+  different identifiers, even when their content is the same.
+
 ## Collect one RDF file from Git
 
 A website project can explicitly collect one RDF file from a remote repository

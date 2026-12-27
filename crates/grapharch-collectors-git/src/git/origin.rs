@@ -4,7 +4,10 @@
 use {
     super::{identity, public_repository_url},
     anyhow::{Context, Result},
-    grapharch_core::repository::{forge::ForgeRepository, project::ProjectIri},
+    grapharch_core::{
+        file_identity::{FileIri, FileScope},
+        repository::{forge::ForgeRepository, project::ProjectIri},
+    },
     oxrdf::NamedNode,
     std::{
         fmt,
@@ -42,7 +45,7 @@ impl RepositoryOrigin {
 
     /// The identity of the repository checked out at `root`: its `origin`
     /// remote, else its directory.
-    pub(super) fn of_checkout(
+    pub(crate) fn of_checkout(
         repository: &gix::Repository,
         root: &Path,
     ) -> Result<Self> {
@@ -138,16 +141,36 @@ impl RepositoryOrigin {
     }
 
     /// The URL, when the repository has a public one.
-    pub(super) fn url(&self) -> Option<&url::Url> {
+    pub(crate) fn url(&self) -> Option<&url::Url> {
         match self {
             Self::Public(url) => Some(url),
             Self::Local(_) => None,
         }
     }
 
-    /// The identity of the file at the repository-relative path `relative`,
-    /// at any commit.
-    pub fn file(&self, relative: &str) -> NamedNode {
+    /// What the paths in this repository are unique in, for the files that
+    /// `project` takes from it.
+    pub fn scope(&self, project: &NamedNode) -> FileScope {
+        match self {
+            Self::Public(url) => FileScope::Repository(url.clone()),
+            Self::Local(name) => FileScope::without_address(project, name),
+        }
+    }
+
+    /// The identifier of the file at the repository-relative path
+    /// `relative`, at any commit, when no declared project is known.
+    pub fn file(&self, relative: &str) -> FileIri {
+        match self {
+            Self::Public(url) => FileScope::Repository(url.clone()),
+            Self::Local(name) => FileScope::Directory(name.clone()),
+        }
+        .file(relative)
+    }
+
+    /// What marks an output as made from the sources at `relative`. Outputs
+    /// that exist already have this mark, so it is not the identifier of a
+    /// file.
+    pub fn output_mark(&self, relative: &str) -> NamedNode {
         identity("git-file", &[self.as_str(), relative])
     }
 

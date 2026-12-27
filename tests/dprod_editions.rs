@@ -17,7 +17,7 @@ use {
         Collector,
         collect_all,
         dataset::Dataset,
-        writer::GraphWriter,
+        file_identity::testing::graph_writer,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
@@ -200,8 +200,7 @@ ex:edition-links a ga:MetadataRow ; ga:order 3 ; ga:field "custom" ;
     async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let project = "urn:specification:project";
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     collect_all(
         vec![Arc::new(RdfFile::new(
             project,

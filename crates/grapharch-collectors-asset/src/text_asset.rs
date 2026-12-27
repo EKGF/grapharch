@@ -5,6 +5,7 @@ use {
     grapharch_collector_support::source::FileInput,
     grapharch_core::{
         Collector,
+        file_identity::IdentifiedFile,
         namespace::term,
         source_file::SourceFile,
         writer::ContributionStream,
@@ -36,9 +37,9 @@ impl TextAssetFile {
         })
     }
 
-    pub fn with_source_identity(mut self, source: &str) -> Result<Self> {
-        self.input = self.input.with_source_identity(source)?;
-        Ok(self)
+    pub fn copied_from(mut self, source: &IdentifiedFile) -> Self {
+        self.input = self.input.copied_from(source);
+        self
     }
 
     pub fn with_repository_license(mut self) -> Self {

@@ -191,6 +191,7 @@ impl Collector for AbbreviationFile {
             project:   self.input.project.as_str(),
             processor: self.input.collector.as_str(),
             source:    self.input.source(),
+            describes: self.input.describes(),
         })
     }
 

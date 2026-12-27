@@ -100,7 +100,11 @@ async fn items(view: &RevisionView) -> Result<HashMap<NamedNode, Item>> {
     );
     let doc = term("rustDocComment");
     let details = [
-        format!("?file {} ?commit", term("rustSourceCommit")),
+        format!(
+            "?file {} ?version . ?version {} ?commit",
+            term("fileVersion"),
+            term("rustSourceCommit")
+        ),
         format!("?item {} ?status", term("rustModuleStatus")),
         format!("?item {} ?signature", term("rustSignature")),
         format!("?item {doc} ?itemDoc"),

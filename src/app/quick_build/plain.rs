@@ -84,9 +84,10 @@ pub(super) async fn plain(
     let target = identity("quick-target", &[project.as_str()]);
     let dataset = Dataset::memory()?.with_network(repository.network.clone());
     let mut clock = grapharch_core::stage_clock::StageClock::start();
+    let files = inventory.identifier(&project).await?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
-    let writer = writer.within(inventory.names.clone());
+    let writer = writer.within(inventory.names.clone()).identifying(files);
     let result = async {
         let names = Arc::new(
             SiteNames::read(&inventory.root, &inventory.files).await?,

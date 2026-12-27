@@ -4,9 +4,9 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         namespace::term,
         view::RevisionView,
-        writer::GraphWriter,
     },
 };
 
@@ -16,8 +16,7 @@ async fn real_native_maturity_pages_retain_authoritative_companions()
 -> Result<()> {
     let root = async_fs_io::canonicalize("../ekg-maturity").await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     RdfFile::new(
         "urn:ekg-maturity",
         "urn:definitions",

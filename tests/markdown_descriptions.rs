@@ -289,7 +289,7 @@ async fn owl_documentors_prefer_markdown_over_plain_comments() -> Result<()> {
         grapharch_core::{
             Collector,
             documentor::Documentor,
-            writer::GraphWriter,
+            file_identity::testing::graph_writer,
         },
         grapharch_documentors_vocabulary::OwlClassDocumentor,
     };
@@ -300,7 +300,7 @@ async fn owl_documentors_prefer_markdown_over_plain_comments() -> Result<()> {
         r###"<urn:class> a <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#comment> "A short plain definition." ; <https://ekgf.org/ontology/annotation#markdownDescription> "## Rich class explanation\n\nA **source-authored** explanation."@en ."###,
     )?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:test:project", "urn:test:collector", path)?
         .collect(&writer)
         .await?;

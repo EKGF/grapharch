@@ -1,6 +1,6 @@
 use {
     super::{super::Gallery, *},
-    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{dataset::Dataset, file_identity::testing::graph_writer},
     std::{collections::BTreeMap, fs},
 };
 
@@ -46,7 +46,7 @@ impl Fixture {
         let root = async_fs_io::canonicalize(self.0.path()).await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+            graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
         let build = memory.begin(&root, PROJECT).await?;
         let gallery = Gallery::read(&root, &dataset, &writer, PROJECT).await?;
         drop(writer);

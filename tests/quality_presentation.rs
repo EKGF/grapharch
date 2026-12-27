@@ -1,7 +1,11 @@
 use {
     grapharch::registry::renderers::{PublishOutcome, Publisher},
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
 };
 
@@ -16,6 +20,7 @@ impl Collector for RemoteIdentity {
             project:   "urn:specification:project",
             processor: &self.source,
             source:    &self.source,
+            describes: grapharch_core::Described::Address,
         })
     }
 
@@ -32,8 +37,7 @@ async fn competing_values_are_readable_after_kg_restore() -> anyhow::Result<()>
 {
     let sources = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     for (name, value) in [
         (
             "first",

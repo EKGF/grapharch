@@ -443,6 +443,7 @@ impl DiscoveredSpecification<'_> {
         let dataset = Dataset::memory()?.with_network(self.network.clone());
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let writer = writer.identifying_like(site_writer);
         let source = NamedNode::new(SOURCE)?;
         // A republished vendored copy names its publisher, source and
         // licence instead.

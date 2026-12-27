@@ -8,8 +8,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         resolved_plan::ResolvedPlan,
-        writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     std::path::Path,
@@ -66,8 +66,7 @@ async fn plans(
     let path = root.join("project.ttl");
     std::fs::write(&path, text)?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let result = async {
         RdfFile::new(PROJECT, "urn:specification:collector", path)?
             .collect(&writer)

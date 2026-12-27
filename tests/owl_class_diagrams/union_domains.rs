@@ -153,7 +153,7 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
  rdfs:domain [ a owl:Class; owl:unionOf (ex:Collector ex:Documentor) ]; rdfs:range ex:Core.
 "#).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:union:p", "urn:union:source", path)?
         .collect(&writer)
         .await?;

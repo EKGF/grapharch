@@ -4,6 +4,7 @@ use {
     super::showcase_configuration::ShowcaseConfiguration,
     crate::registry::renderers::{Publication, PublishOutcome, Publisher},
     anyhow::{Result, bail},
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_markdown::{MarkdownFile, SparqlFile},
     grapharch_collectors_rdf::RdfFile,
     grapharch_collectors_w3c::W3cSpecificationFile,
@@ -315,6 +316,9 @@ pub async fn authored(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let project = "urn:showcase:project";
+    let writer = writer.identifying(Arc::new(
+        Checkouts::around(&NamedNode::new(project)?, source).await?,
+    ));
     RdfFile::new(
         project,
         "urn:showcase:collector",
@@ -340,6 +344,9 @@ pub async fn specification(
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let project = "urn:specification:project";
+    let writer = writer.identifying(Arc::new(
+        Checkouts::around(&NamedNode::new(project)?, source).await?,
+    ));
     RdfFile::new(
         project,
         "urn:specification:collector",
@@ -379,6 +386,9 @@ pub async fn w3c(sources: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
             )
         })?;
     let project = "urn:w3c-example:project";
+    let writer = writer.identifying(Arc::new(
+        Checkouts::of(&NamedNode::new(project)?, sources).await?,
+    ));
     let collector = W3cSpecificationFile::new(
         project,
         "urn:w3c-example:collector",
@@ -407,6 +417,9 @@ pub async fn mixed(sources: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let writer = writer.identifying(Arc::new(
+        Checkouts::of(&NamedNode::new(project)?, sources).await?,
+    ));
     let names = SourceRoot::enclosing(sources).await?;
     let markdown = Arc::new(MarkdownFile::new(
         project,

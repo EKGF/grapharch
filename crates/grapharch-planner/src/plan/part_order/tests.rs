@@ -4,7 +4,7 @@ use {
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},
-        writer::GraphWriter,
+        file_identity::testing::graph_writer,
     },
 };
 
@@ -28,7 +28,7 @@ async fn view(directory: &tempfile::TempDir) -> Result<RevisionView> {
     let path = directory.path().join("parts.ttl");
     async_fs_io::write_bytes(&path, PARTS.as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, task) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, task) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:harbour", "urn:parts", path)?
         .collect(&writer)
         .await?;

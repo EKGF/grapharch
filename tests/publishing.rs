@@ -8,8 +8,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         resolved_plan::ResolvedPlan,
-        writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::{Literal, NamedNode},
@@ -55,7 +55,7 @@ async fn plans_declaring(
         (format!("{source_text}{titles}{extra}")).as_ref(),
     )
     .await?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let project = "urn:example:ontology-project";
     RdfFile::new(
         project,

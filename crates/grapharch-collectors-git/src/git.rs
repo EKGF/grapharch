@@ -11,10 +11,12 @@ use {
     },
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         SourceRole,
         dataset::identity,
         diagnostic_graph::Observer,
+        file_identity::IdentifiedFile,
         network::Network,
         writer::ContributionStream,
     },
@@ -106,6 +108,15 @@ impl RepositoryScan {
 }
 
 impl Revision {
+    /// The file at `path` in this revision, which is the same at every other.
+    fn file(&self, path: &str) -> Result<IdentifiedFile> {
+        let project = NamedNode::new(&self.project)?;
+        Ok(IdentifiedFile {
+            iri:  self.origin.scope(&project).file(path),
+            path: path.to_owned(),
+        })
+    }
+
     fn read(
         project: &str,
         origin: RepositoryOrigin,
@@ -385,7 +396,7 @@ enum RdfPart {
 struct GitRdfFile {
     pub project:    String,
     pub processor:  String,
-    pub source:     String,
+    pub file:       IdentifiedFile,
     pub base:       String,
     pub relative:   String,
     pub repository: PathBuf,
@@ -401,7 +412,8 @@ impl Collector for GitRdfFile {
         Ok(SourceIdentity {
             project:   &self.project,
             processor: &self.processor,
-            source:    &self.source,
+            source:    self.file.iri.as_str(),
+            describes: Described::Pinned(self.file.clone()),
         })
     }
 
@@ -454,7 +466,7 @@ impl Collector for GitRdfFile {
         let mut blanks = BlankNodes::new(
             &self.project,
             &self.processor,
-            &self.source,
+            self.file.iri.as_str(),
             &revision,
         );
         if self.retain {
@@ -484,7 +496,7 @@ impl Collector for GitRdfFile {
             Observer {
                 project:   &self.project,
                 processor: &self.processor,
-                source:    &self.source,
+                source:    self.file.iri.as_str(),
             },
             SourceRole::Content,
         )
@@ -505,7 +517,7 @@ impl Collector for GitRdfFile {
         }
         stream
             .write(Quad::new(
-                NamedNode::new(&self.source)?,
+                NamedNode::new(self.file.iri.as_str())?,
                 NamedNode::new("http://www.w3.org/ns/prov#wasDerivedFrom")?,
                 self.revision.entity(),
                 GraphName::DefaultGraph,
@@ -513,7 +525,7 @@ impl Collector for GitRdfFile {
             .await?;
         stream
             .write(Quad::new(
-                NamedNode::new(&self.source)?,
+                NamedNode::new(self.file.iri.as_str())?,
                 NamedNode::new("http://www.w3.org/ns/prov#atLocation")?,
                 NamedNode::new(&self.base)?,
                 GraphName::DefaultGraph,

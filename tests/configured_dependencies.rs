@@ -188,7 +188,7 @@ async fn rdf_url_rejects_unsupported_protocol_mismatched_format_invalid_rdf_and_
 -> Result<()> {
     use {
         grapharch_collectors_rdf::RdfUrl,
-        grapharch_core::{Collector, writer::GraphWriter},
+        grapharch_core::{Collector, file_identity::testing::graph_writer},
     };
     for source in [
         "file:///tmp/terms.ttl",
@@ -232,7 +232,7 @@ async fn rdf_url_rejects_unsupported_protocol_mismatched_format_invalid_rdf_and_
     ] {
         let (url, server) = serve(body, "200 OK", mime).await?;
         let dataset = Dataset::memory()?.with_network(Network::online());
-        let (writer, worker) = GraphWriter::spawn(dataset, 4, 4 * 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset, 4, 4 * 1024 * 1024)?;
         let collector = RdfUrl::new(
             "urn:deps:project",
             "urn:deps:url-source",

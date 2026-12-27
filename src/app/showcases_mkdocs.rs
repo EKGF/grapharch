@@ -118,7 +118,7 @@ pub async fn configured(
         root.clone(),
         root.join(&source.license),
     )?
-    .with_source_identity(license_blob.source())?;
+    .copied_from(license_blob.file());
     let extra_collectors: Vec<Arc<dyn Collector>> = vec![
         Arc::new(license),
         license_blob.provenance_collector(),

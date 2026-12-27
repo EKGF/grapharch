@@ -106,8 +106,8 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
             Collector,
             dataset::reasoning::ReasoningConfig,
             documentor::Documentor,
+            file_identity::testing::graph_writer,
             view::RevisionView,
-            writer::GraphWriter,
         },
         grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
         inference_engine::reasoning::RunLimits,
@@ -133,7 +133,7 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:p", "urn:c", source.clone())?
         .collect(&writer)
         .await?;
@@ -234,8 +234,7 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
             tokio_util::sync::CancellationToken::new(),
         )
         .await?;
-    let (writer, worker) =
-        GraphWriter::spawn(restored.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(restored.clone(), 4, 1024 * 1024)?;
     let documentor = AnnotatedTermDocumentor::new(
         restored.clone(),
         restored.snapshot_for("urn:p").await?,

@@ -2,6 +2,7 @@
 //! users.
 use {
     anyhow::{Result, ensure},
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -40,6 +41,9 @@ pub async fn use_cases(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let writer = writer.identifying(Arc::new(
+        Checkouts::of(&NamedNode::new(project)?, source).await?,
+    ));
     let result = async {
         let names = SourceRoot::enclosing(source).await?;
         let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: exactly two authored fixture inputs.

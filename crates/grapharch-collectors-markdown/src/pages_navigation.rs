@@ -6,6 +6,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         namespace::term,
@@ -34,6 +35,7 @@ impl Collector for PagesNavigation {
             project:   &self.project,
             processor: self.processor.as_str(),
             source:    &self.source,
+            describes: Described::Project,
         })
     }
 

@@ -1,7 +1,11 @@
 //! Every failure while collecting an authored file names that file.
 use {
     grapharch_collectors_markdown::MarkdownFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
 };
 
 async fn collection_error(name: &str, body: &str) -> anyhow::Result<String> {
@@ -9,7 +13,7 @@ async fn collection_error(name: &str, body: &str) -> anyhow::Result<String> {
     let path = dir.path().join(name);
     async_fs_io::write_bytes(&path, (body).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset, 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset, 2, 1024 * 1024)?;
     let collector = MarkdownFile::new("urn:project", "urn:collector", path)?;
     let error = collector
         .collect(&writer)
@@ -33,7 +37,7 @@ async fn large_readme_with_many_code_spans_and_no_object_collects()
     let body = "Run `make` with `FLAG=1` in `dir/`.\n".repeat(1300);
     async_fs_io::write_bytes(&path, body.as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset, 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset, 2, 1024 * 1024)?;
     MarkdownFile::new("urn:project", "urn:collector", path)?
         .collect(&writer)
         .await?;

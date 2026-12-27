@@ -111,7 +111,7 @@ async fn remote_mkdocs_showcase_retains_source_license_images_and_git_revision()
     assert!(graph.contains(&commit));
     assert!(graph.contains("Original author"));
     assert!(graph.contains("Redistribution permitted with this notice."));
-    assert!(graph.contains("git-file"));
+    assert!(graph.contains("<urn:grapharch:file:"));
     async_fs_io::remove_dir_all(source.path()).await?;
     async_fs_io::remove_dir_all(cache.path()).await?;
     async_fs_io::remove_file(configuration).await?;

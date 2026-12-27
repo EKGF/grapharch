@@ -7,8 +7,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         issue_kind::IssueKind,
-        writer::GraphWriter,
     },
     oxrdf::Term,
     std::{collections::BTreeSet, path::PathBuf, sync::Arc},
@@ -27,7 +27,7 @@ async fn collect(
     collector: Arc<dyn Collector>,
 ) -> anyhow::Result<(BTreeSet<String>, BTreeSet<String>)> {
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     collector.collect(&writer).await?;
     drop(writer);
     worker.await??;
@@ -126,7 +126,7 @@ async fn an_unreadable_owl_document_is_skipped_with_an_issue()
 async fn an_rdf_document_is_refused_by_the_owl_collector() -> anyhow::Result<()>
 {
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let error = OwlFile::new(
         "urn:project:test",
         "urn:collector:owl",

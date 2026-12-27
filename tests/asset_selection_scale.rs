@@ -5,7 +5,7 @@ use {
         Collector,
         collect_all,
         dataset::Dataset,
-        writer::GraphWriter,
+        file_identity::testing::graph_writer,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
@@ -49,8 +49,7 @@ ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
     }
     async_fs_io::write_bytes(&definitions, (configured).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let mut work: Vec<Arc<dyn Collector>> = vec![Arc::new(RdfFile::new(
         "urn:specification:project",
         "urn:asset-scale:definitions",
@@ -131,8 +130,7 @@ async fn empty_selection_work(contributions: usize) -> Result<u64> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let mut work: Vec<Arc<dyn Collector>> = vec![Arc::new(RdfFile::new(
         "urn:specification:project",
         "urn:empty-assets:definitions",

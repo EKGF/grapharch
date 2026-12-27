@@ -3,7 +3,11 @@ mod definitions;
 
 use {
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::assembly::Assembler,
     oxrdf::NamedNode,
 };
@@ -13,7 +17,7 @@ async fn validated_revision_is_repeatable_and_other_projects_are_isolated()
 -> anyhow::Result<()> {
     let dataset = Dataset::memory()?;
     let project = "urn:example:ontology-project";
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         project,
         "urn:collector:definitions",
@@ -51,7 +55,7 @@ async fn invalid_update_preserves_last_valid_revision_and_historical_content()
     let path = dir.path().join("project.ttl");
     let source = include_str!("fixtures/publication/projects.ttl");
     async_fs_io::write_bytes(&path, (source).as_ref()).await?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let collector =
         RdfFile::new(project, "urn:collector:definitions", path.clone())?;
     collector.collect(&writer).await?;

@@ -46,21 +46,28 @@ impl Scan<'_> {
         self.hash.update(relative.as_bytes());
         self.hash.update(observed.digest.as_bytes());
         self.hash.update(input.module.as_str().as_bytes());
-        let file = identity("rust-source-file", &[
-            self.project.as_str(),
-            &relative,
-            &observed.digest,
-        ]);
+        let identified = self.stream.file(&input.file.clone().into()).await?;
+        let file = NamedNode::from(identified.iri);
         let syntax = observed.syntax;
 
+        self.put_type(&file, "SourceFile").await?;
         self.put_type(&file, "RustSourceFile").await?;
+        self.put(&file, "filePath", text(identified.path)).await?;
         self.put(&file, "sourcePath", text(&relative)).await?;
-        self.put(&file, "contentDigest", text(&observed.digest))
+        let version =
+            identity("file-version", &[file.as_str(), &observed.digest]);
+        self.put(&file, "fileVersion", version.clone()).await?;
+        self.put_type(&version, "SourceFileVersion").await?;
+        self.put(&version, "contentDigest", text(&observed.digest))
             .await?;
         if let Some(commit) = observed.commit {
             self.hash.update(commit.as_str().as_bytes());
-            self.put(&file, "rustSourceCommit", text(commit.as_str()))
-                .await?;
+            self.put(
+                &version,
+                "rustSourceCommit",
+                text(commit.as_str()),
+            )
+            .await?;
         }
         self.put(&input.module, "rustModuleBody", file.clone())
             .await?;

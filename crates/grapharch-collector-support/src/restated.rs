@@ -7,6 +7,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         SourceRole,
         dataset::{CONTROL, Dataset, stated_graph},
@@ -75,6 +76,7 @@ impl Collector for RestatedContribution {
             project:   self.project.as_str(),
             processor: self.processor.as_str(),
             source:    &self.source,
+            describes: Described::Restated,
         })
     }
 

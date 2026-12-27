@@ -123,12 +123,20 @@ impl Source {
                 root.clone(),
                 root.join(path),
             )?
-            .with_source_identity(blob.source())?
+            .copied_from(blob.file())
             .with_repository_license();
             extra.push(Arc::new(license));
             extra.push(blob.provenance_collector());
         }
-        pinned::collect(&root, project, &source, extra, &self.licenses).await
+        pinned::collect(
+            &root,
+            repository.origin(),
+            project,
+            &source,
+            extra,
+            &self.licenses,
+        )
+        .await
     }
 }
 

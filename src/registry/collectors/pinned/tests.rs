@@ -87,11 +87,12 @@ async fn run_with(definitions: &str, page: &str) -> Result<Dataset> {
     let file = tempfile::NamedTempFile::with_suffix(".ttl")?;
     std::fs::write(file.path(), format!("{PREFIXES}{definitions}"))?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
-        dataset.clone(),
-        8,
-        4 * 1024 * 1024,
-    )?;
+    let (writer, worker) =
+        grapharch_core::file_identity::testing::graph_writer(
+            dataset.clone(),
+            8,
+            4 * 1024 * 1024,
+        )?;
     let result = async {
         RdfFile::new(PROJECT, DEFINITIONS, file.path().to_owned())?
             .collect(&writer)

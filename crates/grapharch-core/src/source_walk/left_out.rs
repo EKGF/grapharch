@@ -4,6 +4,7 @@ use {
     super::budget::{SETTING, SourceBudget},
     crate::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostic_graph::Observer,
@@ -106,6 +107,7 @@ impl Collector for LeftOutReport {
             project:   self.project.as_str(),
             processor: self.processor.as_str(),
             source:    self.project.as_str(),
+            describes: Described::Project,
         })
     }
 

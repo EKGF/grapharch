@@ -11,14 +11,17 @@ async fn preamble_collector_extracts_only_legal_content_and_rejects_executable_m
 -> anyhow::Result<()> {
     use {
         grapharch_collectors_git::HtmlPreambleFile,
-        grapharch_core::{Collector, view::RevisionView, writer::GraphWriter},
+        grapharch_core::{
+            Collector,
+            file_identity::testing::graph_writer,
+            view::RevisionView,
+        },
     };
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("template.html");
     async_fs_io::write_bytes(&path, (r#"<script>template machinery</script><details class="preamble-section"><summary>Preamble</summary><p>Complete copyright notice.</p><p class="section-title">LICENSES</p><ol><li>Keep all notices.</li></ol></details>{% for cls in classes %}"#).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let collector = HtmlPreambleFile::new(
         "urn:legal:project",
         "urn:legal:collector",

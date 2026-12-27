@@ -5,7 +5,7 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
-        writer::GraphWriter,
+        file_identity::testing::graph_writer,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,

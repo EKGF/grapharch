@@ -303,7 +303,11 @@ async fn review_warnings_do_not_push_a_full_page_over_its_limit() -> Result<()>
 async fn a_list_too_long_for_a_subject_is_reported() -> Result<()> {
     use {
         grapharch_collectors_rdf::RdfFile,
-        grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            Collector,
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
         grapharch_documentors_vocabulary::{
             AnnotatedTermDocumentor,
             skos::Decoration,
@@ -321,7 +325,7 @@ async fn a_list_too_long_for_a_subject_is_reported() -> Result<()> {
     )?;
     let project = "urn:example:project";
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 4 * MIB)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * MIB)?;
     RdfFile::new(project, "urn:example:quays", path)?
         .collect(&writer)
         .await?;
@@ -647,7 +651,10 @@ async fn an_ontology_larger_than_a_page_is_published_in_part() -> Result<()> {
 async fn an_oversized_git_blob_is_reported_and_never_a_hint() -> Result<()> {
     use {
         grapharch_collectors_git::git,
-        grapharch_core::{dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     let directory = tempfile::tempdir()?;
     let root = async_fs_io::canonicalize(directory.path()).await?;
@@ -683,7 +690,7 @@ async fn an_oversized_git_blob_is_reported_and_never_a_hint() -> Result<()> {
         .await?
         .rdf_collector("urn:example:berths", true)?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 4 * MIB)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * MIB)?;
     collector.collect(&writer).await?;
     drop(writer);
     worker.await??;

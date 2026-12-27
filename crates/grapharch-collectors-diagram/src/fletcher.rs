@@ -7,6 +7,7 @@ use {
     grapharch_collector_support::diagram_bindings::output_path,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
@@ -96,6 +97,7 @@ impl Collector for FletcherFile {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.source,
+            describes: Described::File(self.file.clone().into()),
         })
     }
 

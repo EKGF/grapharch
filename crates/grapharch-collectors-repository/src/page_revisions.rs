@@ -15,6 +15,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::{Dataset, identity},
         namespace::{RDF_TYPE, term},
@@ -152,6 +153,7 @@ impl Collector for PageRevisions {
             project:   self.project.as_str(),
             processor: PROCESSOR,
             source:    self.project.as_str(),
+            describes: Described::Project,
         })
     }
 

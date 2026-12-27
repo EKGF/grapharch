@@ -26,6 +26,7 @@ pub mod documentor_kind;
 pub mod exact_commit;
 pub mod family_arrangement;
 pub mod family_limits;
+pub mod file_identity;
 pub mod fonts;
 pub mod footnotes;
 mod generated_markdown;
@@ -104,6 +105,7 @@ pub mod writer;
 pub use {
     collector::{
         Collector,
+        Described,
         MissingSource,
         SourceIdentity,
         SourceRole,

@@ -4,7 +4,11 @@ mod specification_assertions;
 use {
     grapharch::registry::renderers::{PublishOutcome, Publisher},
     grapharch_collectors_w3c::W3cSpecificationFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
 };
 
@@ -18,8 +22,7 @@ async fn unsupported_published_markup_cannot_replace_a_collected_revision()
             .await?;
     async_fs_io::write_bytes(&source, original.as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let collector = W3cSpecificationFile::new(
         "urn:w3c:project",
         "urn:w3c:collector",
@@ -92,8 +95,7 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let project = "urn:w3c-rdf12:project";
     let collector = W3cSpecificationFile::new(
         project,

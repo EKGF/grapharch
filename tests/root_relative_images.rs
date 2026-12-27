@@ -8,8 +8,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         issue_kind::IssueKind,
-        writer::GraphWriter,
     },
 };
 #[tokio::test]
@@ -84,8 +84,7 @@ async fn root_relative_images_require_an_authorized_root_and_cannot_escape()
         )
         .await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         let collector = if explicit {
             MarkdownFile::in_site(
                 "urn:p",

@@ -4,8 +4,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         namespace::term,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::OwlClassDocumentor,
     oxrdf::{GraphName, NamedNode, Quad},
@@ -18,7 +18,7 @@ async fn owl_class_documentor_generates_source_linked_fragments_without_book_map
     let path = dir.path().join("ontology.ttl");
     async_fs_io::write_bytes(&path, ("@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . <urn:class> a owl:Class ; rdfs:label \"Example class\" ; rdfs:comment \"A documented class.\" .").as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector:rdf", path)?
         .collect(&writer)
         .await?;
@@ -66,7 +66,7 @@ async fn removed_class_does_not_leave_active_generated_fragments()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let collector =
         RdfFile::new("urn:project", "urn:collector:rdf", path.clone())?;
     collector.collect(&writer).await?;

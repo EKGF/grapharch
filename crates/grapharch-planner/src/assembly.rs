@@ -162,7 +162,11 @@ mod tests {
     use {
         super::*,
         grapharch_collectors_rdf::RdfFile,
-        grapharch_core::{Collector, dataset::Stage, writer::GraphWriter},
+        grapharch_core::{
+            Collector,
+            dataset::Stage,
+            file_identity::testing::graph_writer,
+        },
         oxrdf::Quad,
     };
 
@@ -235,8 +239,7 @@ mod tests {
     -> Result<()> {
         let project = "urn:example:ontology-project";
         let dataset = Dataset::memory()?;
-        let (writer, task) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, task) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         RdfFile::new(
             project,
             "urn:collector:definitions",

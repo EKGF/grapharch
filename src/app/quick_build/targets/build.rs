@@ -18,7 +18,7 @@ use {
         registry::collectors::configured,
     },
     anyhow::{Context, Result, ensure},
-    grapharch_collectors_git::git,
+    grapharch_collectors_git::{checkouts::Checkouts, git},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -236,6 +236,9 @@ impl TargetBuild {
         // before it starts.
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let writer = writer.identifying(Arc::new(
+            Checkouts::of(&target.project, build.root).await?,
+        ));
         let result = async {
             for definitions in
                 build.more_definitions(target.project.as_str()).await?
@@ -274,7 +277,9 @@ impl TargetBuild {
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
         let names = SourceRoot::enclosing(build.root).await?;
-        let writer = writer.within(names.clone());
+        let writer = writer.within(names.clone()).identifying(Arc::new(
+            Checkouts::of(&self.publishes[0].project, build.root).await?,
+        ));
         let result = async {
             RdfFile::new(
                 project,

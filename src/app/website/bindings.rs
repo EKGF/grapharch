@@ -389,7 +389,7 @@ mod tests {
         super::*,
         grapharch_collectors_markdown::MarkdownFile,
         grapharch_collectors_rdf::RdfFile,
-        grapharch_core::Collector,
+        grapharch_core::{Collector, file_identity::testing::graph_writer},
     };
 
     #[tokio::test]
@@ -418,7 +418,7 @@ mod tests {
         .await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+            graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
         RdfFile::new("urn:project", "urn:definitions", definitions)?
             .collect(&writer)
             .await?;
@@ -456,7 +456,7 @@ mod tests {
         let root = async_fs_io::canonicalize(directory.path()).await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+            graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
         let definitions = root.join("project.ttl");
         async_fs_io::write_bytes(
             &definitions,

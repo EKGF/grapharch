@@ -5,6 +5,7 @@ use {
     base64::{Engine, engine::general_purpose::STANDARD},
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
@@ -85,6 +86,16 @@ impl PublishedArtifactFile {
 
     pub fn id(&self) -> NamedNode { self.id.clone() }
 
+    /// A document of the project is a file. A graph and the output of a
+    /// showcase are what GraphArch itself made.
+    fn describes(&self) -> Described {
+        if self.pdf {
+            Described::File(self.path.clone().into())
+        } else {
+            Described::Project
+        }
+    }
+
     fn quad(
         &self,
         subject: &NamedNode,
@@ -110,6 +121,7 @@ impl Collector for PublishedArtifactFile {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.route,
+            describes: self.describes(),
         })
     }
 
@@ -253,13 +265,15 @@ mod tests {
     use super::*;
     #[tokio::test]
     async fn retained_publications_can_exceed_thirty_two_mib() -> Result<()> {
-        use grapharch_core::{dataset::Dataset, writer::GraphWriter};
+        use grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        };
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("large.html");
         std::fs::File::create(&path)?.set_len(33 * 1024 * 1024)?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
         let artifact = PublishedArtifactFile::new(
             "urn:large:project",
             path,
@@ -280,7 +294,10 @@ mod tests {
     /// The snapshot of a website that publishes the export of a dataset
     /// built for this call.
     async fn website_with_an_exported_graph() -> Result<NamedNode> {
-        use grapharch_core::{dataset::Dataset, writer::GraphWriter};
+        use grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        };
         let directory = tempfile::tempdir()?;
         let path = directory.path().join("documentation.nq");
         let inner = Dataset::memory()?;
@@ -299,8 +316,7 @@ mod tests {
         let snapshot = inner.snapshot().await?;
         inner.export(path.clone()).await?;
         let outer = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(outer.clone(), 2, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(outer.clone(), 2, 1024 * 1024)?;
         PublishedArtifactFile::graph(
             "urn:outer",
             path,

@@ -8,8 +8,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     grapharch_rdf_io::rdf::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
@@ -100,7 +100,7 @@ async fn body(
 ) -> Result<String> {
     let directory = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     let path = directory.path().join(file);
     async_fs_io::write_bytes(&path, (text).as_ref()).await?;
     RdfFile::new("urn:p", source, path)?

@@ -14,6 +14,13 @@ use {
 };
 
 const PREFIX: &str = "urn:grapharch:project:";
+/// The projects that a build names itself, because no definitions do: after
+/// the repository, or after an MkDocs or mdBook configuration.
+const INFERRED: [&str; 3] = [
+    PREFIX,
+    "urn:grapharch:mkdocs-project:",
+    "urn:grapharch:mdbook-project:",
+];
 /// The project of a repository without a remote.
 const LOCAL: &str = "local";
 /// What stays as it is in one segment of the name.
@@ -50,6 +57,14 @@ impl ProjectIri {
 
     /// The project of a repository that has no remote.
     pub fn local() -> Self { Self::named(LOCAL) }
+
+    /// Whether a build made up the name of `project`, which no definitions
+    /// declare.
+    pub fn is_inferred(project: &NamedNode) -> bool {
+        INFERRED
+            .iter()
+            .any(|prefix| project.as_str().starts_with(prefix))
+    }
 
     fn named(name: &str) -> Self {
         Self(NamedNode::new_unchecked(format!(

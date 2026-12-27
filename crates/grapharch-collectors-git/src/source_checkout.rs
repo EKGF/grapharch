@@ -4,6 +4,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         namespace::{RDF_TYPE, term},
         source_link::{CommitId, RepositoryPath, SourceCheckoutRecord},
@@ -48,6 +49,7 @@ impl Collector for SourceCheckout {
             project:   self.project.as_str(),
             processor: PROCESSOR,
             source:    self.node.as_str(),
+            describes: Described::Project,
         })
     }
 

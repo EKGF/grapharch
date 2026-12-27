@@ -220,3 +220,54 @@ async fn a_repository_without_a_remote_is_the_local_project() -> Result<()> {
     );
     Ok(())
 }
+
+/// The path of every file in the graph, by its identifier.
+fn placed(
+    files: &BTreeMap<PathBuf, Vec<u8>>,
+) -> Result<BTreeMap<String, String>> {
+    let path = regex::Regex::new(
+        "(?m)^<(urn:grapharch:file:[^>]+)> <[^>]+#filePath> \"([^\"]+)\"",
+    )?;
+    let text = std::str::from_utf8(&files[Path::new("documentation.nq")])?;
+    Ok(path
+        .captures_iter(text)
+        .map(|found| (found[1].to_owned(), found[2].to_owned()))
+        .collect())
+}
+
+#[tokio::test]
+async fn a_file_has_one_identifier_in_every_build_of_its_repository()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let remote = Some("https://git.example.org/o/harbour.git");
+    let checkout = Checkout::create(root.path().join("one"), remote).await?;
+    std::fs::create_dir(checkout.0.join("data"))?;
+    std::fs::write(
+        checkout.0.join("data/fees.csv"),
+        "berth,fee\n1,2\n",
+    )?;
+    std::fs::copy(
+        checkout.0.join("berth.ttl"),
+        checkout.0.join("data/quay.ttl"),
+    )?;
+    let whole = placed(&checkout.build().await?)?;
+    let paths: BTreeSet<_> = whole.values().map(String::as_str).collect();
+    assert_eq!(
+        paths,
+        BTreeSet::from([
+            "README.md",
+            "berth.ttl",
+            "data/fees.csv",
+            "data/quay.ttl",
+            "guide.md",
+        ])
+    );
+    assert_eq!(whole.len(), paths.len());
+    // A build of one directory describes the same files, not other ones.
+    let part = placed(&Checkout(checkout.0.join("data")).build().await?)?;
+    assert_eq!(part.len(), 2, "{part:?}");
+    for (file, path) in part {
+        assert_eq!(whole.get(&file), Some(&path));
+    }
+    Ok(())
+}

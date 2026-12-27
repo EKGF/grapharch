@@ -104,6 +104,7 @@ impl Collector for AuthoredUseCase {
             project:   self.page.input.project.as_str(),
             processor: self.page.input.collector.as_str(),
             source:    self.page.input.source(),
+            describes: self.page.input.describes(),
         })
     }
 
