@@ -10,6 +10,7 @@ pub mod module_hints;
 pub mod oversized;
 pub mod rdf_contribution;
 pub mod reference_facts;
+mod reference_lines;
 pub mod restated;
 pub mod retained_text;
 pub mod source;

@@ -11,6 +11,7 @@ use {
         RemoteImageAccess,
         RemoteImageState,
     },
+    crate::diagnostics::SourceLocation,
     anyhow::Result,
     url::Url,
 };
@@ -284,7 +285,7 @@ fn broken_references_are_text_with_a_located_issue() {
         );
         assert!(classification.href.is_none());
         let issue = classification
-            .issue(value, "docs/guide.md")
+            .issue(value, SourceLocation::file("docs/guide.md"))
             .expect("a broken reference is an issue");
         assert_eq!(issue.code, "unresolved-reference");
         assert_eq!(issue.reference, value);
@@ -296,7 +297,7 @@ fn broken_references_are_text_with_a_located_issue() {
     }
     assert!(
         classify("guide.md", false)
-            .issue("guide.md", "x.md")
+            .issue("guide.md", SourceLocation::file("x.md"))
             .is_none()
     );
 }
@@ -320,14 +321,20 @@ fn allowed_remote_images_keep_their_query_and_disallowed_ones_have_no_href() {
     // A disallowed remote image is an issue; an allowed one is not.
     assert_eq!(
         disallowed
-            .issue("https://elsewhere.example/a.png", "docs/guide.md")
+            .issue(
+                "https://elsewhere.example/a.png",
+                SourceLocation::file("docs/guide.md")
+            )
             .map(|issue| issue.code)
             .as_deref(),
         Some("remote-image-disallowed")
     );
     assert!(
         allowed
-            .issue("https://photos.example/a.png", "docs/guide.md")
+            .issue(
+                "https://photos.example/a.png",
+                SourceLocation::file("docs/guide.md")
+            )
             .is_none()
     );
 }

@@ -7,7 +7,11 @@
 //! tree of a copy without Git. The renderer's classifier then knows whether
 //! a repository-file link is real or broken without reading sources.
 use {
-    super::{source::FileInput, tracked_files::TrackedFiles},
+    super::{
+        reference_lines::{AuthoredText, can_fail},
+        source::FileInput,
+        tracked_files::TrackedFiles,
+    },
     anyhow::Result,
     grapharch_core::{
         anchor,
@@ -258,17 +262,19 @@ fn local_path(root: &Path, source: &Path, value: &str) -> Option<PathBuf> {
     resolved.starts_with(root).then_some(resolved)
 }
 
-/// The `ga:Reference` records of one source.
+/// The `ga:Reference` records of one source: of `body`, the Markdown made from
+/// `authored`, whose lines a link that a build can report gets.
 pub async fn describe(
     input: &FileInput,
     root: &Path,
     relative: &str,
-    body: &str,
+    (authored, body): (&str, &str),
     files: &RepositoryFiles,
     repository_readme: bool,
 ) -> Result<Vec<Quad>> {
     let mut quads = Vec::new(); // bounded: MAX_REFERENCES references.
     let mut badge_destinations = BTreeSet::new(); // bounded: MAX_REFERENCES.
+    let authored = AuthoredText::new(authored);
     for (context, value) in find_with_badges(body, &mut badge_destinations) {
         let node = identity("reference", &[relative, &value]);
         quads.extend([
@@ -315,12 +321,14 @@ pub async fn describe(
             }
             quads.push(input.quad(&node, "linkedRegistryListing", listing));
         }
+        let mut found = None;
         if let Some(path) =
             local_path(files.boundary(root), input.path(), &value)
         {
             // A copy of GraphArch's own ontology is passed over.
             let exists =
                 files.exists(&path) && !ontology::is_copy(&path).await?;
+            found = Some(exists);
             quads.push(input.quad(
                 &node,
                 "repositoryFileExists",
@@ -336,6 +344,18 @@ pub async fn describe(
                     Literal::new_simple_literal(path),
                 ));
             }
+        }
+        if can_fail(&value, found) &&
+            let Some(line) = authored.line(&value)
+        {
+            quads.push(input.quad(
+                &node,
+                "sourceLine",
+                Literal::new_typed_literal(
+                    line.to_string(),
+                    oxrdf::vocab::xsd::POSITIVE_INTEGER,
+                ),
+            ));
         }
     }
     Ok(quads)

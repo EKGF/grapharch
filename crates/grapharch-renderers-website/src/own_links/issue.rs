@@ -23,20 +23,19 @@ pub(super) enum Problem {
 pub(super) struct DeadAddress {
     address: String,
     problem: Problem,
-    /// The source of the first page with such a link.
-    source:  String,
+    /// The first such link.
+    place:   SourceLocation,
     links:   usize,
 }
 
 impl DeadAddress {
     /// An address that no link is counted for yet.
-    pub(super) fn new(address: String, problem: Problem, source: &str) -> Self {
-        Self {
-            address,
-            problem,
-            source: source.to_owned(),
-            links: 0,
-        }
+    pub(super) fn new(
+        address: String,
+        problem: Problem,
+        place: SourceLocation,
+    ) -> Self {
+        Self { address, problem, place, links: 0 }
     }
 
     pub(super) fn count(&mut self) { self.links += 1; }
@@ -98,7 +97,7 @@ impl DeadAddress {
             self.message(),
             &self.address,
         )
-        .at(SourceLocation::file(&self.source))
+        .at(self.place.clone())
         .suggest(self.suggestion())
     }
 }

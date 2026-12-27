@@ -147,7 +147,11 @@ impl Classification {
     /// source `source`, if this classification is one: a reference without a
     /// destination renders as text, a disallowed remote image as its
     /// alternative text.
-    pub fn issue(&self, original: &str, source: &str) -> Option<Diagnostic> {
+    pub fn issue(
+        &self,
+        original: &str,
+        place: SourceLocation,
+    ) -> Option<Diagnostic> {
         let (severity, code, message, fix) = match &self.kind {
             ReferenceKind::Undocumented(reason) => {
                 (
@@ -197,7 +201,7 @@ impl Classification {
             .map_or(original, |(reference, _)| reference);
         Some(
             Diagnostic::new(severity, code, message, original)
-                .at(SourceLocation::file(source))
+                .at(place)
                 .suggest(fix),
         )
     }

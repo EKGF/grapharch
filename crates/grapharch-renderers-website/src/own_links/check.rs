@@ -112,7 +112,9 @@ impl<'a> OwnLinks<'a> {
                     DeadAddress::new(
                         format!("{base}{place}"),
                         problem,
-                        &link.source,
+                        self.catalog
+                            .reference_lines
+                            .place(&link.source, &link.original),
                     )
                 })
                 .count();

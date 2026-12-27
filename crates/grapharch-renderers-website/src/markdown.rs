@@ -2,7 +2,6 @@ use {
     super::catalog::{Catalog, Page},
     anyhow::{Result, ensure},
     grapharch_core::{
-        diagnostics::SourceLocation,
         markdown::heading_ids::HeadingIds,
         reference::{ReferenceClassifier, ReferenceForm},
         unresolved_image::UnresolvedImage,
@@ -135,9 +134,11 @@ fn render_content(
                     // The image's collector reported the file; this names
                     // the page that shows it.
                     catalog.issues.report(
-                        UnresolvedImage::NotPublished
-                            .issue(dest_url)
-                            .at(SourceLocation::file(&page.source)),
+                        UnresolvedImage::NotPublished.issue(dest_url).at(
+                            catalog
+                                .reference_lines
+                                .place(&page.source, dest_url),
+                        ),
                     )?;
                     unlinked.push(index);
                     continue;
@@ -346,8 +347,10 @@ fn resolve_link(
                 let classification = ReferenceClassifier::new(&lookup)
                     .classify(value, &page.source, &page.route, false)?;
                 if record &&
-                    let Some(issue) =
-                        classification.issue(value, &page.source)
+                    let Some(issue) = classification.issue(
+                        value,
+                        catalog.reference_lines.place(&page.source, value),
+                    )
                 {
                     catalog.issues.report_link(issue, value)?;
                 }
