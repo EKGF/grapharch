@@ -113,7 +113,7 @@ cross references, tables, code, a glossary, references, and an appendix.
 Run the mixed-source showcase with `cargo run --example publish_showcase -- --mixed`.
 It collects separate Markdown, SPARQL, and OWL files, generates an OWL class
 description, and publishes HTML and PDF. Both showcases share their execution
-code with `tests/showcases.rs`. See the [showcase catalog](examples.md)
+code with `tests/website/showcases.rs`. See the [showcase catalog](examples.md)
 for assertions, explicit fixture wiring, and current limits.
 
 Profiles select named themes with IRIs, such as `ga:theme ga:SpecificationTheme`

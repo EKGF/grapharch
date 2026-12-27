@@ -126,7 +126,7 @@ version metadata and npm package versions. `python3 packaging/distribute.py chec
 rejects version drift before distribution. Synchronising these files does not
 publish a release or change the namespace.
 
-`tests/publication_ontology.rs` checks ontology metadata, term definitions,
+`tests/documentation/publication_ontology.rs` checks ontology metadata, term definitions,
 implementation vocabulary coverage, embedded RDF examples, and property kinds in
 a collected dataset. Executable publication fixtures live in
 `tests/fixtures/publication/projects.ttl`; pipeline interfaces live in

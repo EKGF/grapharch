@@ -73,11 +73,18 @@ Plain `cargo build`, `test` and `clippy` cover every member; use
 `cargo test --locked -p grapharch-core`. A crate's unit tests run with that
 crate's directory as working directory.
 
+The integration tests are a few programs, one for each directory of `tests/`
+with a `main.rs`. The comment at the top of that file says what belongs in the
+program. Put a new test file in one of these directories and add it to its
+`main.rs`; CI rejects a file that no program declares. Commands below use
+[cargo-nextest](https://nexte.st), whose filters choose tests by name.
+
 Write a reproducing regression before correcting a defect. Run the affected
-integration target first, for example:
+test file first, or a single test of it:
 
 ```sh
-cargo test --locked --test self_documentation
+cargo nextest run --locked --test documentation -E 'test(self_documentation::)'
+cargo nextest run --locked --test website -E 'test(back_to_top::)'
 ```
 
 For shared pipeline changes, run the broader graph used by release validation:

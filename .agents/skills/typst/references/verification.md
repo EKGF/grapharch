@@ -7,19 +7,19 @@ change. Add a regression to the closest existing suite for a demonstrated defect
 
 | Behavior | Starting integration suite |
 |---|---|
-| Profile skins, long ribbon, preface, paired PDF | `tests/pdf_presentation.rs` |
-| Community and OMG editions from a restored KG | `tests/dprod_editions.rs` |
-| Release metadata and authority requirements | `tests/standards_profiles.rs` |
-| Legal front matter | `tests/publication_preamble.rs` |
-| Anchors and footnotes | `tests/explicit_anchors.rs`, `tests/footnotes.rs` |
-| Retained images without original files | `tests/collected_images.rs` |
-| Code and Mermaid diagrams | `tests/code_examples.rs`, `tests/mermaid_diagrams.rs` |
+| Profile skins, long ribbon, preface, paired PDF | `tests/publishing/pdf_presentation.rs` |
+| Community and OMG editions from a restored KG | `tests/publishing/dprod_editions.rs` |
+| Release metadata and authority requirements | `tests/publishing/standards_profiles.rs` |
+| Legal front matter | `tests/publishing/publication_preamble.rs` |
+| Anchors and footnotes | `tests/website/explicit_anchors.rs`, `tests/website/footnotes.rs` |
+| Retained images without original files | `tests/platform/collected_images.rs` |
+| Code and Mermaid diagrams | `tests/website/code_examples.rs`, `tests/collecting/mermaid_diagrams.rs` |
 
 For example, from the repository root:
 
 ```sh
-cargo test --test pdf_presentation
-cargo test --test dprod_editions
+cargo nextest run --test publishing -E 'test(pdf_presentation::)'
+cargo nextest run --test publishing -E 'test(dprod_editions::)'
 ```
 
 Run only suites relevant to the change, then the repository-required checks.

@@ -527,7 +527,7 @@ rather than the classes and properties defining the Use Case Ontology.
 
 ```sh
 cargo run --example publish_showcase -- --use-cases
-cargo test --test taxonomy_use_case_showcases
+cargo nextest run --test documentation -E 'test(taxonomy_use_case_showcases::)'
 ```
 
 The output root is `output/pdf/grapharch-use-cases`: `website/index.html`,

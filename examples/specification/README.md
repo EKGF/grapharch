@@ -8,7 +8,7 @@ No invented logo or W3C mark is substituted for EKGF.
 
 ```bash
 cargo run --example publish_showcase -- --specification
-cargo test --test showcases specification
+cargo nextest run --test website -E 'test(showcases::specification)'
 ```
 
 The output is `output/pdf/grapharch-specification/specification/index.html`.

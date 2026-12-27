@@ -84,7 +84,7 @@ The gallery runs it automatically. To verify this example independently against
 the current OMG sources:
 
 ```sh
-cargo test --test commons_showcase live_commons_showcase_from_restored_kg -- --ignored --nocapture
+cargo nextest run --test publishing --run-ignored only --no-capture -E 'test(commons_showcase::live_commons_showcase_from_restored_kg)'
 ```
 
 This acceptance run exports and restores the KG before rendering HTML and PDF in
@@ -95,7 +95,7 @@ removed. The generated KG can be inspected at
 
 ## Acceptance against the formal specification
 
-`tests/commons_acceptance.rs` compares this edition with OMG's formal/26-06-05 PDF. The test fetches that PDF from <https://www.omg.org/spec/Commons/1.3/PDF> and pins it by SHA-256. It checks:
+`tests/publishing/commons_acceptance.rs` compares this edition with OMG's formal/26-06-05 PDF. The test fetches that PDF from <https://www.omg.org/spec/Commons/1.3/PDF> and pins it by SHA-256. It checks:
 
 - cover text and type
 - page size, text margin and footer position
@@ -111,5 +111,5 @@ removed. The generated KG can be inspected at
 It also renders ten corresponding pages side by side. It writes `output/commons-acceptance/report.md` and `output/commons-acceptance/pages/*.png`. A criterion the edition does not meet yet stays in the test's `OPEN` list, with the work or decision that will meet it. When a criterion is met, the test fails until that entry is removed.
 
 ```sh
-cargo test --test commons_acceptance -- --ignored --nocapture
+cargo nextest run --test publishing --run-ignored only --no-capture -E 'test(commons_acceptance::)'
 ```

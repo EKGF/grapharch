@@ -1,5 +1,5 @@
 //! The Fletcher engine; the restored-graph pipeline test lives in the app's
-//! `tests/fletcher_pipeline.rs`, because it needs the registries.
+//! `tests/collecting/fletcher_pipeline.rs`, because it needs the registries.
 use super::*;
 
 #[tokio::test]

@@ -61,7 +61,7 @@ The acceptance test collects all sources, exports the KG, deletes its local
 configuration, restores into a fresh dataset, and renders HTML and PDF:
 
 ```sh
-cargo test --test fibo_showcase fibo_be_renders -- --ignored --nocapture
+cargo nextest run --test publishing --run-ignored only --no-capture -E 'test(fibo_showcase::fibo_be_renders)'
 ```
 
 It requires the configured PlantUML executable, just like the other ontology
