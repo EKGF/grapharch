@@ -157,9 +157,8 @@ impl WebsiteImport {
         origin: &RepositoryOrigin,
         hints: &SiteHints,
     ) -> Result<Option<Self>> {
-        let source = |path: &Path| -> NamedNode {
-            origin.file(inventory.names.file(path).name()).into()
-        };
+        let source =
+            |path: &Path| origin.file(inventory.names.file(path).name());
         Ok(if let Some(path) = &inventory.mkdocs {
             let import = MkDocs::new(&inventory.root, path, source(path))
                 .await?

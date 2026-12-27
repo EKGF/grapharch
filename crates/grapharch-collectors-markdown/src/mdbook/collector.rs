@@ -55,8 +55,9 @@ impl MdBook {
     pub async fn new(
         root: &Path,
         path: &Path,
-        source: NamedNode,
+        source: impl Into<NamedNode>,
     ) -> Result<Self> {
+        let source = source.into();
         ensure!(
             async_fs_io::symlink_metadata(path).await?.is_file(),
             "book.toml must be a regular file"
