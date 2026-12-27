@@ -8,8 +8,8 @@ use {
     },
     anyhow::{Result, ensure},
     async_trait::async_trait,
-    oxrdf::NamedNode,
-    std::sync::Arc,
+    oxrdf::{NamedNode, Quad},
+    std::{fmt, sync::Arc},
     tokio::task::JoinSet,
 };
 
@@ -35,6 +35,32 @@ pub enum SourceRole {
     Definition,
 }
 
+/// The cause of a [`Collector::produce`] that could not read a source kept
+/// elsewhere, such as a Git repository, that the project names. Without it
+/// the website would lose pages, perhaps only because its host is down for a
+/// moment. So it ends a build whatever the role of the source is, and only a
+/// preview goes on.
+#[derive(Debug)]
+pub struct MissingSource {
+    /// The source, as the project names it.
+    pub source:    String,
+    /// The resource that names it.
+    pub reference: NamedNode,
+    /// The file that describes `reference`, when a file does.
+    pub file:      Option<String>,
+}
+
+impl fmt::Display for MissingSource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { source, reference, file } = self;
+        write!(f, "cannot read {source}, which {reference}")?;
+        if let Some(file) = file {
+            write!(f, " in {file}")?;
+        }
+        f.write_str(" names")
+    }
+}
+
 /// A specialized source adapter. Implementations never choose publication
 /// placement.
 #[async_trait]
@@ -44,6 +70,9 @@ pub trait Collector: Send + Sync {
     /// What the build loses when this source cannot be read. Documented
     /// content by default, so no single file can cost the rest of the site.
     fn role(&self) -> SourceRole { SourceRole::Content }
+    /// What a preview states in place of a [`MissingSource`].
+    // bounded: a few fixed statements.
+    fn in_place_of_missing(&self) -> Vec<Quad> { Vec::new() }
     /// Stream normalized assertions and return the observed
     /// source/configuration revision.
     async fn produce(&self, output: &mut ContributionStream) -> Result<String>;
@@ -97,6 +126,14 @@ async fn collect_as_role(
         return Ok(());
     };
     let identity = collector.identity()?;
+    if failure.is_missing() {
+        return if writer.network().is_preview() {
+            let instead = collector.in_place_of_missing();
+            failure.preview(writer, &identity, instead).await
+        } else {
+            failure.stop(writer, &identity).await
+        };
+    }
     match collector.role() {
         SourceRole::Content => failure.report(writer, &identity).await,
         SourceRole::Definition => failure.stop(writer, &identity).await,
@@ -110,6 +147,11 @@ impl SourceFailure {
     /// Most text of a cause that one issue repeats.
     const MESSAGE_BYTES: usize = 4096;
 
+    /// Whether the source itself could not be read.
+    fn is_missing(&self) -> bool {
+        self.0.downcast_ref::<MissingSource>().is_some()
+    }
+
     fn diagnostic(source: &str, mut message: String) -> Diagnostic {
         if message.len() > Self::MESSAGE_BYTES {
             message.truncate(message.floor_char_boundary(Self::MESSAGE_BYTES));
@@ -122,6 +164,25 @@ impl SourceFailure {
             source,
         )
         .at(SourceLocation::file(source))
+    }
+
+    /// Leave the source out of a preview, which `instead` stands in for.
+    async fn preview(
+        self,
+        writer: &GraphWriter,
+        identity: &SourceIdentity<'_>,
+        instead: Vec<Quad>,
+    ) -> Result<()> {
+        let mut issue = Self::diagnostic(
+            identity.source,
+            format!(
+                "The preview goes on without this source, but a build ends \
+                 here: {}",
+                writer.relative(&format!("{:#}", self.0))
+            ),
+        );
+        issue.severity = Severity::Warning;
+        Self::leave_out(writer, identity, issue, instead).await
     }
 
     /// Leave the source out of the build: its contribution is this issue
@@ -138,6 +199,16 @@ impl SourceFailure {
                 writer.relative(&format!("{:#}", self.0))
             ),
         );
+        Self::leave_out(writer, identity, issue, Vec::new()).await
+    }
+
+    /// Contribute `issue` and `instead` in place of the source.
+    async fn leave_out(
+        writer: &GraphWriter,
+        identity: &SourceIdentity<'_>,
+        issue: Diagnostic,
+        instead: Vec<Quad>,
+    ) -> Result<()> {
         let revision = crate::dataset::identity("failed-source", &[
             identity.source,
             &issue.message,
@@ -161,6 +232,9 @@ impl SourceFailure {
             issue,
         )
         .await?;
+        for quad in instead {
+            stream.write(quad).await?;
+        }
         stream.complete().await
     }
 

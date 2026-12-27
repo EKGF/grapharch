@@ -713,3 +713,76 @@ async fn another_branch_is_another_edition() -> Result<()> {
         .until_page_shows("", "pdf/example-spec-pdf.pdf")
         .await
 }
+
+/// A preview goes on without a repository that cannot be read, says so, and
+/// asks for it again at the next change.
+#[tokio::test]
+async fn a_repository_that_cannot_be_read_is_asked_again() -> Result<()> {
+    let elsewhere = tempfile::tempdir()?;
+    let repository = elsewhere.path().join("berths");
+    let sources = tempfile::tempdir()?;
+    write(sources.path(), "index.md", "# Harbour\n");
+    let named =
+        oxrdf::Literal::new_simple_literal(repository.to_string_lossy());
+    write(
+        sources.path(),
+        "grapharch.ttl",
+        &format!(
+            r#"@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix ex: <https://example.org/harbour#> .
+ex:site a ga:Project ; dct:title "Harbour" ; ga:scope ex:scope ;
+  ga:target ex:website ; ga:collector ex:berths .
+ex:scope a ga:Scope .
+ex:profile a ga:Profile ; ga:theme ga:EkgfProjectTheme ;
+  ga:umbrellaSource ex:family .
+ex:website a ga:Target ; dct:title "Harbour" ; ga:scope ex:scope ;
+  ga:profile ex:profile ; ga:renderer ga:WebsiteRenderer ;
+  ga:destination "site" .
+ex:berths a ga:CollectorUse ; ga:collectorType ga:GitRdfFileCollector ;
+  ga:source {named} ; ga:sourcePath "berths.ttl" ; ga:gitRef "main" .
+ex:family a ga:UmbrellaSource ; ga:source ".grapharch/umbrella.ttl" .
+"#
+        ),
+    );
+    let serving = Serving::of(sources).await?;
+    assert!(serving.page("").await?.contains("Harbour"));
+    let issues = serving.page("quality-issues.html").await?;
+    assert!(
+        issues.contains("The preview goes on without"),
+        "{issues}"
+    );
+    assert!(issues.contains("harbour#berths"), "{issues}");
+    assert!(issues.contains("harbour#family"), "{issues}");
+
+    write(
+        &repository,
+        "berths.ttl",
+        "<urn:harbour:berth> a <urn:harbour:Berth> .",
+    );
+    for arguments in [
+        vec!["init", "-b", "main"],
+        vec!["config", "user.name", "Fixture"],
+        vec!["config", "user.email", "fixture@example.org"],
+        vec!["add", "."],
+        vec!["commit", "-m", "fixture"],
+    ] {
+        let done = Command::new("git")
+            .arg("-C")
+            .arg(&repository)
+            .args(arguments)
+            .output()
+            .await?;
+        assert!(done.status.success(), "fixture git failed");
+    }
+    write(
+        serving.sources.path(),
+        "index.md",
+        "# Harbour\n\nOpen.\n",
+    );
+    serving.until_page_shows("", "Open.").await?;
+    let issues = serving.page("quality-issues.html").await?;
+    assert!(!issues.contains("harbour#berths"), "{issues}");
+    assert!(issues.contains("harbour#family"), "{issues}");
+    Ok(())
+}

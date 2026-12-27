@@ -1,13 +1,13 @@
 //! An RDF file of another Git repository that a project depends on.
 use {
-    anyhow::Result,
+    anyhow::{Context, Result},
     async_trait::async_trait,
     grapharch_collectors_git::git,
     grapharch_collectors_rdf::unavailable::Unavailable,
     grapharch_core::{
         Collector,
+        MissingSource,
         SourceIdentity,
-        SourceRole,
         diagnostic_graph::Observer,
         network::NetworkError,
         writer::ContributionStream,
@@ -22,6 +22,23 @@ pub(super) struct GitRdfDependency {
     pub(super) source:    String,
     pub(super) path:      PathBuf,
     pub(super) reference: String,
+    /// The file of the definitions that names the repository.
+    pub(super) named_in:  Option<String>,
+}
+
+impl GitRdfDependency {
+    fn missing(&self) -> MissingSource {
+        MissingSource {
+            source:    format!(
+                "{} at {} of {}",
+                self.path.display(),
+                self.reference,
+                self.source
+            ),
+            reference: self.processor.clone(),
+            file:      self.named_in.clone(),
+        }
+    }
 }
 
 #[async_trait]
@@ -33,8 +50,6 @@ impl Collector for GitRdfDependency {
             source:    &self.source,
         })
     }
-
-    fn role(&self) -> SourceRole { SourceRole::Definition }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let scanned = git::remote_repository(
@@ -50,7 +65,7 @@ impl Collector for GitRdfDependency {
             Err(error) => {
                 let Some(NetworkError::Offline(url)) = NetworkError::of(&error)
                 else {
-                    return Err(error);
+                    return Err(error.context(self.missing()));
                 };
                 let observer = Observer {
                     project:   &self.project,
@@ -64,7 +79,8 @@ impl Collector for GitRdfDependency {
         repository.provenance.produce(output).await?;
         repository
             .blob(&self.path)
-            .await?
+            .await
+            .with_context(|| self.missing())?
             .rdf_data_collector(self.processor.as_str())?
             .produce(output)
             .await

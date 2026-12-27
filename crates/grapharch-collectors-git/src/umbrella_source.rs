@@ -17,6 +17,7 @@ use {
     grapharch_collectors_rdf::{http_rdf, unavailable::Unavailable},
     grapharch_core::{
         Collector,
+        MissingSource,
         SourceIdentity,
         collect_all,
         dataset::Dataset,
@@ -33,7 +34,7 @@ use {
     std::{
         collections::HashSet,
         fmt,
-        path::{Component, Path},
+        path::{Component, Path, PathBuf},
         sync::Arc,
     },
 };
@@ -82,13 +83,13 @@ enum Location {
     /// A credential-free HTTP(S) URL, fetched at build time.
     Remote(url::Url),
     /// A Turtle file inside the project root, for offline builds and tests.
-    Local { declared: String, file: SourceFile },
+    Local { declared: String, root: PathBuf },
 }
 
 impl Location {
     /// Interpret `ga:source`: an `http:` or `https:` URL, else a path relative
     /// to the project root without traversal.
-    async fn parse(source: &str, root: &Path) -> Result<Self> {
+    fn parse(source: &str, root: &Path) -> Result<Self> {
         if source.starts_with("http://") || source.starts_with("https://") {
             return Ok(Self::Remote(http_rdf::checked_url(source)?));
         }
@@ -101,15 +102,20 @@ impl Location {
             "umbrella source {source:?} must be an HTTP(S) URL or a path \
              relative to the project without traversal"
         );
-        let path = async_fs_io::canonicalize(root.join(relative))
-            .await
-            .with_context(|| format!("umbrella source {source}"))?;
+        Ok(Self::Local {
+            declared: source.to_owned(),
+            root:     root.to_owned(),
+        })
+    }
+
+    /// The file `declared` beneath `root`.
+    async fn local(declared: &str, root: &Path) -> Result<SourceFile> {
+        let path = async_fs_io::canonicalize(root.join(declared)).await?;
         ensure!(
             path.starts_with(root),
-            "umbrella source {source} escapes the project root"
+            "umbrella source {declared} escapes the project root"
         );
-        let file = SourceRoot::enclosing(root).await?.file(path);
-        Ok(Self::Local { declared: source.to_owned(), file })
+        Ok(SourceRoot::enclosing(root).await?.file(path))
     }
 
     /// The source identity recorded in provenance.
@@ -139,7 +145,8 @@ impl Location {
                 http_rdf::keep(network, url, &base, &bytes).await;
                 Ok((base.into(), bytes))
             },
-            Self::Local { file, .. } => {
+            Self::Local { declared, root } => {
+                let file = Self::local(declared, root).await?;
                 let bytes = async_fs_io::read_bounded(file.path(), MAX_BYTES)
                     .await
                     .context(
@@ -289,6 +296,8 @@ struct UmbrellaSource {
     /// The umbrella the reference names, required when the document holds
     /// several.
     named:     Option<NamedNode>,
+    /// The file that describes the reference.
+    named_in:  Option<String>,
 }
 
 impl UmbrellaSource {
@@ -303,8 +312,7 @@ impl UmbrellaSource {
             "{reference} is not a declared ga:UmbrellaSource"
         );
         let location =
-            Location::parse(&view.text(reference, "source").await?, root)
-                .await?;
+            Location::parse(&view.text(reference, "source").await?, root)?;
         let pin = match view.optional(reference, "contentDigest").await? {
             None => None,
             Some(Term::Literal(text)) => {
@@ -323,6 +331,7 @@ impl UmbrellaSource {
             location,
             pin,
             named,
+            named_in: view.described_in(reference).await?,
         })
     }
 }
@@ -343,14 +352,9 @@ impl UmbrellaSource {
             };
             Unavailable::report(&observer, url, error, output).await?;
         }
-        output
-            .write(Quad::new(
-                self.reference.clone(),
-                NamedNode::new_unchecked(RDF_TYPE),
-                term("UnavailableUmbrellaSource"),
-                GraphName::DefaultGraph,
-            ))
-            .await?;
+        for quad in self.in_place_of_missing() {
+            output.write(quad).await?;
+        }
         Ok("umbrella-source-not-kept-v1".into())
     }
 }
@@ -369,6 +373,16 @@ impl Collector for UmbrellaSource {
         grapharch_core::SourceRole::Definition
     }
 
+    /// Renderers then know that the document was asked for.
+    fn in_place_of_missing(&self) -> Vec<Quad> {
+        vec![Quad::new(
+            self.reference.clone(),
+            NamedNode::new_unchecked(RDF_TYPE),
+            term("UnavailableUmbrellaSource"),
+            GraphName::DefaultGraph,
+        )]
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let (base, bytes) = match self.location.read(output.network()).await {
             // An offline build without a copy publishes the websites without
@@ -379,7 +393,15 @@ impl Collector for UmbrellaSource {
             {
                 return self.unavailable(&error, output).await;
             },
-            read => read?,
+            read => {
+                read.with_context(|| {
+                    MissingSource {
+                        source:    self.location.identity().to_owned(),
+                        reference: self.reference.clone(),
+                        file:      self.named_in.clone(),
+                    }
+                })?
+            },
         };
         let digest = ContentDigest::of(&bytes);
         if let Some(pin) = &self.pin {

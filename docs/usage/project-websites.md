@@ -232,6 +232,8 @@ The rules are:
 
 A failed download, a non-2xx response, invalid Turtle, a document without
 an umbrella, a digest mismatch or invalid umbrella data fails the build.
+Only `grapharch serve` goes on when the document cannot be read: it warns, shows
+the website without the umbrella header and tries again at the next change.
 GraphArch never falls back to a built-in umbrella. The build's knowledge
 graph records the document as a contribution of the reference. Its source is
 the URL or path, and its revision is `umbrella-source-v1:sha256:<digest>`.
