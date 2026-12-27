@@ -208,3 +208,29 @@ async fn repository_showcase_rejects_a_movable_reference() -> Result<()> {
     assert!(error.to_string().contains("immutable"), "{error}");
     Ok(())
 }
+
+#[tokio::test]
+async fn the_website_accepts_a_showcase_with_two_licenses() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    tokio::fs::create_dir_all(&source).await?;
+    tokio::fs::write(source.join("README.md"), "# Harbour\n").await?;
+    showcase(
+        &source,
+        &url::Url::parse("https://example.org/harbour")?,
+        &"a".repeat(40),
+        "\"LICENSE-MIT\", \"LICENSE-APACHE\"",
+        "\"LICENSE-MIT\", \"LICENSE-APACHE\"",
+    )
+    .await?;
+    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--verbose", "--output"])
+        .arg(root.path().join("output"))
+        .arg(&source)
+        .output()
+        .await?;
+    let messages = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{messages}");
+    assert!(!messages.contains("licensePath"), "{messages}");
+    Ok(())
+}
