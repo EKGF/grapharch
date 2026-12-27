@@ -88,7 +88,8 @@ pub async fn discover(
         .await
 }
 
-fn website_source(path: &Path) -> bool {
+/// Whether a website has a page, an image or a download of the file at `path`.
+pub fn website_source(path: &Path) -> bool {
     path.file_name().is_some_and(|name| name == "CNAME") ||
         path.extension().is_some_and(|ext| {
             matches!(ext.to_str(), Some("md" | "mdx" | "ttl" | "txt"))

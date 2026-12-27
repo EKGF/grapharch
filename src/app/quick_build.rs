@@ -47,7 +47,7 @@ mod use_case_files;
 pub(crate) use {
     claim::output_claim,
     data_chapter::{ConfiguredSpecifications, DataSources},
-    discover::is_configured,
+    discover::{is_configured, is_python},
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
     published::BuiltSite,

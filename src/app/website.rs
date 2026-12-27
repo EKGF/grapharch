@@ -16,7 +16,7 @@ use {
     super::{
         gallery::GalleryMemory,
         own_ontology::OwnOntology,
-        quick_build::DataSources,
+        quick_build::{DataSources, is_python},
         site_address::SiteAddress,
     },
     crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
@@ -307,7 +307,13 @@ pub(crate) async fn collect_with_configuration(
             .map(Arc::new);
         let shows_data = omitted.shows(&ChapterIri::data());
         let mut left_out = Vec::new(); // bounded: one per discovery.
-        let data = if shows_data || omitted.shows(&ChapterIri::use_cases()) {
+        let python = configuration.data_root == DataRoot::SourceTree &&
+            omitted.shows(&ChapterIri::code()) &&
+            is_python(&source).await?;
+        let data = if shows_data ||
+            python ||
+            omitted.shows(&ChapterIri::use_cases())
+        {
             let (sources, reports) = pages::SitePages {
                 source:          &source,
                 repository:      configuration.repository.as_deref(),
@@ -321,6 +327,7 @@ pub(crate) async fn collect_with_configuration(
                 project,
                 configuration.data_root,
                 own_ontology.clone(),
+                python,
             )
             .await?;
             left_out = reports;
@@ -328,7 +335,7 @@ pub(crate) async fn collect_with_configuration(
                 if shows_data {
                     sources
                 } else {
-                    sources.without_data()
+                    sources.without_data()?
                 },
             )
         } else {

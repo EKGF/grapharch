@@ -104,6 +104,23 @@ impl Reader {
         readers
     }
 
+    /// Whether a build collects the file at `relative` as something besides a
+    /// download: every website finds these files.
+    pub fn collects(relative: &Path, python: bool) -> bool {
+        Self::of(relative, python)
+            .iter()
+            .any(|reader| *reader != Self::Download)
+    }
+
+    /// Whether what the file holds has a home in the Data or the Code
+    /// chapter, not only as a page, an image or a download.
+    pub fn is_data(self) -> bool {
+        matches!(
+            self,
+            Self::Graph | Self::Data | Self::Schema | Self::Python
+        )
+    }
+
     /// Whether the website publishes the file at its own address. A `CNAME`
     /// decides the domain of the website, so only the one at its root counts.
     fn is_download(relative: &Path) -> bool {
