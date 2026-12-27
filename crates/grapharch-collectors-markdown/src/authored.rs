@@ -34,14 +34,24 @@ pub struct MarkdownFile(
     // The page is the website's home page; its own route stays an alias.
     bool,
     Option<RepositoryInput>,
-    // A route the build assigns in place of the conventional one, such as
-    // the README's when another page is the home page.
-    Option<String>,
+    // An address that the build gives in place of the one that the page
+    // states.
+    Option<GivenAddress>,
     /// Whether the page is one topic, whatever its headings.
     bool,
     /// The names that the components of the site's MDX pages have.
     Option<Arc<SiteNames>>,
 );
+
+/// The address that a build gives a page.
+enum GivenAddress {
+    /// This route, such as the README's when another page is the home page.
+    Route(String),
+    /// That of its file. The addresses that the page states, its former ones
+    /// too, are those of another website.
+    OfFile,
+}
+
 /// A conventional input selected by the zero-configuration repository build.
 #[derive(Clone, Copy)]
 pub enum RepositoryInput {
@@ -226,7 +236,16 @@ impl MarkdownFile {
     /// instead of its conventional route, when `condition` holds.
     pub fn with_route_if(mut self, condition: bool, route: &str) -> Self {
         if condition {
-            self.10 = Some(route.to_owned());
+            self.10 = Some(GivenAddress::Route(route.to_owned()));
+        }
+        self
+    }
+
+    /// Publish this page at the address of its file, whatever address it
+    /// states, when `condition` holds.
+    pub fn with_address_of_file_if(mut self, condition: bool) -> Self {
+        if condition {
+            self.10 = Some(GivenAddress::OfFile);
         }
         self
     }
@@ -432,8 +451,15 @@ impl Collector for MarkdownFile {
             frontmatter.title = Some(title.clone());
             frontmatter.page.permalink = Some(route.clone());
         }
-        if let Some(route) = &self.10 {
-            frontmatter.page.permalink = Some(route.clone());
+        match &self.10 {
+            Some(GivenAddress::Route(route)) => {
+                frontmatter.page.permalink = Some(route.clone());
+            },
+            Some(GivenAddress::OfFile) => {
+                frontmatter.page.permalink = None;
+                frontmatter.page.aliases.clear();
+            },
+            None => {},
         }
         if let (true, Some(root)) = (self.8, &self.1) {
             let own = grapharch_core::page::route(

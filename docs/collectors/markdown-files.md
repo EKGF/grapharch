@@ -170,6 +170,23 @@ For repository selection and caching, see the
 [Repository Publication Collector](repository-publications.md). All modes retain
 content in the KG; renderers do not reopen Markdown files to reconstruct it.
 
+## Websites of examples
+
+A repository can contain the source of other websites, such as that of an
+example. A page there with `permalink: /` is the home page of that website, and
+not of yours. When GraphArch builds the whole repository, it publishes the pages
+of such a project at the addresses of their files:
+`examples/pier/content/index.md` is at `/examples/pier/content/`. Their
+`permalink`, former addresses and `grapharch: site:` count only when you build
+the project itself.
+
+These folders are projects of their own if one of their pages has
+`permalink: /`:
+
+- a folder in one named `examples` or `example`
+- another Git repository, such as a submodule
+- a folder with a `.grapharch` folder
+
 ## Two files with one address
 
 Files such as `quay.md` and `quay/index.md`, or two pages with the same
