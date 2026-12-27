@@ -5,6 +5,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         ImageAsset,
         SourceIdentity,
         dataset::identity,
@@ -152,6 +153,7 @@ impl Collector for HttpImage {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.url,
+            describes: Described::Address,
         })
     }
 

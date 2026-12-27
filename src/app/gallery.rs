@@ -6,6 +6,7 @@ use {
     crate::registry::renderers::Publisher,
     anyhow::{Context, Result, ensure},
     grapharch_collectors_asset::published_artifact::PublishedArtifactFile,
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_people::person::PERSON_SERVICE_UNAVAILABLE,
     grapharch_collectors_rdf::{RdfFile, unavailable::REMOTE_RDF_UNAVAILABLE},
     grapharch_collectors_repository::repository_publications::REPOSITORY_PUBLICATIONS_UNAVAILABLE,
@@ -144,6 +145,9 @@ pub async fn verify(
     async_fs_io::create_dir(&stage).await?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
+    let writer = writer.identifying(Arc::new(
+        Checkouts::of(&NamedNode::new(project)?, &root).await?,
+    ));
     let result = async {
         let gallery = Gallery::read(&root, &dataset, &writer, project).await?;
         let showcases = Showcases::build(

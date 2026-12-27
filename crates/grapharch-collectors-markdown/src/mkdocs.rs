@@ -23,6 +23,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostics::{Diagnostic, Severity},
@@ -81,6 +82,7 @@ impl Collector for MkDocs {
             project:   self.project.as_str(),
             processor: "urn:grapharch:mkdocs-configuration",
             source:    self.source.as_str(),
+            describes: Described::File(self.path.clone().into()),
         })
     }
 

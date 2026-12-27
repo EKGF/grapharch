@@ -6,8 +6,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
@@ -40,7 +40,7 @@ pub(super) async fn diagram_with_prefixes(
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:diagram:project", "urn:diagram:source", path)?
         .collect(&writer)
         .await?;

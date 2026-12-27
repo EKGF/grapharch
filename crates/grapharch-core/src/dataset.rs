@@ -313,10 +313,11 @@ impl Dataset {
             let query = format!(
                 "DELETE {{ GRAPH <{CONTROL}> {{ {owner} ?state ?value }} }} \
                  WHERE {{ GRAPH <{CONTROL}> {{ {owner} ?state ?value VALUES \
-                 ?state {{ {} {} {} }} }} }}",
+                 ?state {{ {} {} {} {} }} }} }}",
                 term("head"),
                 term("pending"),
-                term("failed")
+                term("failed"),
+                term("describesFile")
             );
             store.update(query.as_str())?;
             Ok(())

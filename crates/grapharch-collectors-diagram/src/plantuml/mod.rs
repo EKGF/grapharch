@@ -9,6 +9,7 @@ use {
     grapharch_collector_support::diagram_bindings::output_path,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         view::RevisionView,
@@ -95,6 +96,7 @@ impl Collector for PlantUmlFile {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.source,
+            describes: Described::File(self.path.clone().into()),
         })
     }
 
@@ -141,7 +143,10 @@ mod tests {
     use {
         super::*,
         grapharch_collectors_rdf::RdfFile,
-        grapharch_core::{dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     #[tokio::test]
     async fn configured_sources_retain_original_includes_and_predeclare_absent_outputs()
@@ -165,8 +170,7 @@ mod tests {
 <urn:uml:project> a ga:Project; ga:contentSource "docs"; ga:collector <urn:uml:collector> .
 <urn:uml:collector> a ga:CollectorUse; ga:collectorType ga:PlantUmlFileCollector; ga:source "docs/diagram.puml"; ga:destination "docs/diagrams/out/diagram.svg" ."#).as_ref()).await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         RdfFile::new(
             "urn:uml:project",
             "urn:uml:definitions",

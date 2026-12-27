@@ -4,8 +4,12 @@
 use {
     crate::app::website::SitePages,
     anyhow::{Result, bail, ensure},
-    grapharch_collectors_git::git::RepositoryScan,
-    grapharch_core::{Collector, view::RevisionView},
+    grapharch_collectors_git::{checkouts::PinnedTree, git::RepositoryScan},
+    grapharch_core::{
+        Collector,
+        file_identity::FileIdentifier,
+        view::RevisionView,
+    },
     oxrdf::{NamedNode, Term},
     std::{
         collections::BTreeMap,
@@ -27,6 +31,8 @@ pub(super) enum SiteSource {
 pub(super) struct FamilySite {
     pub(super) websites:   Vec<NamedNode>,
     pub(super) collectors: Vec<Arc<dyn Collector>>,
+    /// Identifies the files of a materialized tree.
+    pub(super) files:      Option<Arc<dyn FileIdentifier>>,
     _tree:                 Option<tempfile::TempDir>,
 }
 
@@ -72,7 +78,12 @@ impl FamilySite {
             }
         }
         if websites.is_empty() {
-            return Ok(Self { websites, collectors: Vec::new(), _tree: None });
+            return Ok(Self {
+                websites,
+                collectors: Vec::new(),
+                files: None,
+                _tree: None,
+            });
         }
         let project_id = NamedNode::new(project)?;
         let Some(content) = view.optional(&project_id, "contentSource").await?
@@ -93,7 +104,7 @@ impl FamilySite {
                 websites[0]
             )
         };
-        let (collectors, tree) = match source {
+        let (collectors, files, tree) = match source {
             SiteSource::Directory(root) => {
                 let pages = SitePages {
                     source:          root,
@@ -104,7 +115,7 @@ impl FamilySite {
                     configured:      Some(configured),
                     hints:           None,
                 };
-                (pages.collectors(view, project).await?, None)
+                (pages.collectors(view, project).await?, None, None)
             },
             SiteSource::Repository(scan) => {
                 let tree = tempfile::tempdir()?;
@@ -130,7 +141,10 @@ impl FamilySite {
                 let collectors =
                     Self::pinned(&root, scan, view, project, configured)
                         .await?;
-                (collectors, Some(tree))
+                let files: Arc<dyn FileIdentifier> = Arc::new(
+                    PinnedTree::of(&project_id, scan.origin(), &root).await?,
+                );
+                (collectors, Some(files), Some(tree))
             },
         };
         ensure!(
@@ -138,7 +152,7 @@ impl FamilySite {
             "ga:contentSource {} of {project} contains no website pages",
             content.value()
         );
-        Ok(Self { websites, collectors, _tree: tree })
+        Ok(Self { websites, collectors, files, _tree: tree })
     }
 
     async fn pinned(

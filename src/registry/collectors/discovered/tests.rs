@@ -67,11 +67,12 @@ async fn collected(
     }
     let count = work.len();
     let dataset = Dataset::memory()?;
-    let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
-        dataset.clone(),
-        8,
-        4 * 1024 * 1024,
-    )?;
+    let (writer, worker) =
+        grapharch_core::file_identity::testing::graph_writer(
+            dataset.clone(),
+            8,
+            4 * 1024 * 1024,
+        )?;
     let result = grapharch_core::collect_all(work, &writer, 2).await;
     drop(writer);
     worker.await??;

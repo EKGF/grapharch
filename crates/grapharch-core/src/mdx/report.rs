@@ -3,6 +3,7 @@ use {
     super::SiteNames,
     crate::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostic_graph::Observer,
@@ -38,6 +39,7 @@ impl Collector for UnresolvedNames {
             project:   self.project.as_str(),
             processor: self.processor.as_str(),
             source:    self.project.as_str(),
+            describes: Described::Project,
         })
     }
 

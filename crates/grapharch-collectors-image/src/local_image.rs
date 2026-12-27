@@ -4,6 +4,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         ImageAsset,
         SourceIdentity,
         dataset::identity,
@@ -164,6 +165,7 @@ impl Collector for LocalImageFile {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.source,
+            describes: Described::File(self.path.clone().into()),
         })
     }
 

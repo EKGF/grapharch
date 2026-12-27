@@ -252,7 +252,7 @@ impl SitePages<'_> {
                     markdown = markdown.with_home_route();
                 }
                 if let Some(blob) = blob {
-                    markdown = markdown.with_source_identity(blob.source())?;
+                    markdown = markdown.copied_from(blob.file());
                 }
                 work.push(Arc::new(markdown));
             } else if grapharch_collectors_asset::published_artifact::PublishedArtifactFile::is_pdf(&path) {
@@ -285,7 +285,7 @@ impl SitePages<'_> {
                     files.file(path),
                 )?;
                 if let Some(blob) = blob {
-                    asset = asset.with_source_identity(blob.source())?;
+                    asset = asset.copied_from(blob.file());
                 }
                 work.push(Arc::new(asset));
             }

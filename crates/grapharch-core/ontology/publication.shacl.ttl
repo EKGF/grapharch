@@ -237,7 +237,8 @@ ga:ContributionShape a sh:NodeShape ;
     sh:property [ sh:path ga:processor ; sh:nodeKind sh:IRI ; sh:or ( [ sh:class ga:CollectorUse ] [ sh:class ga:DocumentorUse ] [ sh:class ga:Processor ] ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:project ; sh:nodeKind sh:IRI ; sh:class ga:Project ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:source ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:revision ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path ga:revision ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:describesFile ; sh:nodeKind sh:IRI ; sh:class ga:SourceFile ; sh:maxCount 1 ] .
 
 
 # Conditional specification requirements. Runtime rendering additionally checks

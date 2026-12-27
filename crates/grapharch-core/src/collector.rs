@@ -4,6 +4,8 @@ use {
     crate::{
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        file_identity::IdentifiedFile,
+        source_file::SourceFile,
         writer::{ContributionStream, GraphWriter},
     },
     anyhow::{Result, ensure},
@@ -21,6 +23,27 @@ pub struct SourceIdentity<'a> {
     pub processor: &'a str,
     /// Source identity, independent of its current contents.
     pub source:    &'a str,
+    /// What the source is, which every collector has to say.
+    pub describes: Described,
+}
+
+/// What a collector describes. A contribution made from one file is linked to
+/// that file, whichever collector makes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Described {
+    /// One file on this machine, which the writer identifies.
+    File(SourceFile),
+    /// One file of a pinned commit, whose identifier the collector knows.
+    Pinned(IdentifiedFile),
+    /// Something with an address of its own, such as a file or a service on
+    /// the web. The source is that address.
+    Address,
+    /// The project, or what GraphArch derives from several of its files.
+    Project,
+    /// Something that could not be read, so that nothing is known to be there.
+    Unread,
+    /// What this contribution already describes: it is restated.
+    Restated,
 }
 
 /// What a source that cannot be read costs a build.
@@ -101,7 +124,16 @@ async fn attempt<C: Collector + ?Sized>(
             identity.source,
         )
         .await?;
-    match collector.produce(&mut stream).await {
+    let described = match stream.describe(identity.describes).await {
+        Ok(described) => described,
+        Err(error) => {
+            stream.abort().await?;
+            return Err(error);
+        },
+    };
+    // What the collector says about a file that is not there comes first.
+    let produced = collector.produce(&mut stream).await;
+    match produced.and_then(|revision| described.map(|()| revision)) {
         Ok(revision) => {
             if let Err(error) = stream.set_revision(&revision).await {
                 stream.abort().await?;
@@ -303,6 +335,7 @@ impl Collector for UnreadableSource {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.source,
+            describes: Described::Unread,
         })
     }
 
@@ -342,5 +375,7 @@ pub async fn collect_all(
     Ok(())
 }
 
+#[cfg(test)]
+mod links_tests;
 #[cfg(test)]
 mod tests;

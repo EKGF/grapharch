@@ -9,6 +9,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         namespace::term,
         source_file::SourceFile,
@@ -63,6 +64,7 @@ impl Collector for UseCaseFile {
             project:   self.file.project.as_str(),
             processor: PROCESSOR,
             source:    self.file.file.name(),
+            describes: Described::File(self.file.file.clone()),
         })
     }
 

@@ -65,6 +65,7 @@ the path of the file in that repository.
 | has a public Git remote `origin` | the address of the remote, whichever way it is written |
 | has no public remote, and definitions declare the project | the IRI of the project |
 | has no public remote and is inside the repository of such a project | the IRI of the project, and the place of the repository in it |
+| has no public remote and is elsewhere, such as beside that repository | the IRI of the project, and the way from its repository, such as `../quay` |
 | has no public remote, and no definitions declare the project | the name of its directory |
 
 A checkout in another directory, and a pinned commit of the same public
@@ -73,6 +74,9 @@ committed yet has the identifier that it keeps after the commit. The content
 is not part of it, so a version of a file is another resource. A renamed file
 is a new file.
 
+- Every contribution of a collector that reads a file has a `ga:describesFile`
+  link to it in the control graph. Two collectors that read one file link to
+  the same resource, so their statements can be put together.
 - A file belongs to the innermost repository that holds it, so a file of a
   submodule belongs to the submodule.
 - `ga:filePath` is the path from the root of the repository, as Git spells it:

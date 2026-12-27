@@ -6,8 +6,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         namespace::term,
-        writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::{Literal, NamedNode},
@@ -18,7 +18,7 @@ async fn website_and_pdf_reuse_the_same_fragment_with_independent_positions()
 -> anyhow::Result<()> {
     let project = "urn:example:ontology-project";
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         project,
         "urn:collector:definitions",
@@ -92,8 +92,7 @@ async fn missing_references_and_overlapping_destinations_fail_explicitly()
         }
         async_fs_io::write_bytes(&path, (source).as_ref()).await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         RdfFile::new(project, "urn:collector:definitions", path)?
             .collect(&writer)
             .await?;
@@ -131,7 +130,7 @@ async fn a_reference_to_profile_content_excluded_by_scope_is_rejected()
     );
     async_fs_io::write_bytes(&path, (source).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(project, "urn:collector:definitions", path)?
         .collect(&writer)
         .await?;
@@ -174,8 +173,7 @@ async fn ambiguous_placement_and_fragment_order_are_rejected()
         )
         .await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         RdfFile::new(project, "urn:collector:definitions", path)?
             .collect(&writer)
             .await?;

@@ -12,8 +12,8 @@ use {
         Collector,
         dataset::{Dataset, identity},
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_diagram::FletcherDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -98,7 +98,7 @@ ex:fletcher-reference a ga:ExternalReference; dct:identifier "{route}"; ga:url "
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(project, "urn:fletcher:definitions", definitions)?
         .collect(&writer)
         .await?;

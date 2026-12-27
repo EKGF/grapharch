@@ -5,7 +5,11 @@ use {
         registry::renderers::{PublishOutcome, Publisher},
     },
     grapharch_collectors_markdown::MarkdownFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
@@ -51,8 +55,7 @@ permalink: /
     async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:s> a ga:Scope. <urn:f> a ga:Profile. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:ps> a ga:Scope;ga:include <urn:detail>. <urn:pf> a ga:Profile;ga:placement <urn:placement>. <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1. <urn:component> a ga:Component;ga:fragment <urn:detail>."#).as_ref()).await?;
     let built =
         website::collect(input.path(), &config, "urn:p", "urn:t", 2).await?;
-    let (writer, worker) =
-        GraphWriter::spawn(built.dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(built.dataset.clone(), 4, 1024 * 1024)?;
     let revision = Assembler::new(built.dataset.clone())
         .assemble("urn:p")
         .await?;
@@ -127,7 +130,7 @@ async fn includes_fail_on_cycles_and_root_escape() -> Result<()> {
         )
         .await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) = GraphWriter::spawn(dataset, 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset, 4, 1024 * 1024)?;
         let result = MarkdownFile::in_site(
             "urn:p",
             "urn:c",
@@ -171,7 +174,7 @@ async fn nested_includes_use_explicit_roots_and_track_unselected_source_changes(
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let collector = MarkdownFile::in_site("urn:p", "urn:c", docs, path)?
         .with_include_roots(vec![root.path().to_path_buf()])?;
     collector.collect(&writer).await?;

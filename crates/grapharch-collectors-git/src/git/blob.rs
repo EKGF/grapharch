@@ -11,7 +11,7 @@ pub struct PinnedGitBlob {
     relative:   String,
     blob:       gix::hash::ObjectId,
     revision:   Arc<Revision>,
-    source:     String,
+    file:       IdentifiedFile,
     location:   String,
 }
 impl RepositoryScan {
@@ -90,7 +90,7 @@ impl PinnedGitBlob {
         let Some(blob) = blob else { return Ok(None) };
         Ok(Some(PinnedGitBlob {
             repository: root.clone(),
-            source: revision.origin.file(&relative).into_string(),
+            file: revision.file(&relative)?,
             location: revision.origin.blob_url(&revision.commit, &relative)?,
             relative,
             blob,
@@ -117,7 +117,10 @@ impl PinnedGitBlob {
     /// What a publication calls the pinned repository.
     pub fn origin(&self) -> &RepositoryOrigin { &self.revision.origin }
 
-    pub fn source(&self) -> &str { &self.source }
+    /// The file that this blob is a version of.
+    pub fn file(&self) -> &IdentifiedFile { &self.file }
+
+    pub fn source(&self) -> &str { self.file.iri.as_str() }
 
     pub fn location(&self) -> &str { &self.location }
 
@@ -194,7 +197,7 @@ impl PinnedGitBlob {
             part,
             project: self.revision.project.clone(),
             processor: processor.into(),
-            source: self.source.clone(),
+            file: self.file.clone(),
             base: self.location.clone(),
             relative: self.relative.clone(),
             repository: self.repository.clone(),
@@ -347,7 +350,7 @@ impl PinnedGitBlob {
         ] {
             stream
                 .write(Quad::new(
-                    NamedNode::new(&self.source)?,
+                    NamedNode::new(self.source())?,
                     NamedNode::new(predicate)?,
                     object,
                     GraphName::DefaultGraph,
@@ -456,7 +459,8 @@ impl Collector for GitMarkdownFile {
         Ok(SourceIdentity {
             project:   &self.blob.revision.project,
             processor: &self.processor,
-            source:    &self.blob.source,
+            source:    self.blob.source(),
+            describes: Described::Pinned(self.blob.file.clone()),
         })
     }
 
@@ -477,7 +481,7 @@ impl Collector for GitMarkdownFile {
             &self.blob.revision.project,
             &self.processor,
             PathBuf::from(&self.blob.relative),
-            self.blob.source.clone(),
+            &self.blob.file,
             self.fragment.clone(),
             text.clone(),
             revision,
@@ -666,12 +670,12 @@ impl GitImageFile {
         Self {
             processor: identity("git-image-collector", &[
                 &blob.revision.project,
-                &blob.source,
+                blob.source(),
             ])
             .into_string(),
             id: identity("image-asset", &[
                 &blob.revision.project,
-                &blob.source,
+                blob.source(),
             ]),
             blob,
         }
@@ -683,7 +687,8 @@ impl Collector for GitImageFile {
         Ok(SourceIdentity {
             project:   &self.blob.revision.project,
             processor: &self.processor,
-            source:    &self.blob.source,
+            source:    self.blob.source(),
+            describes: Described::Pinned(self.blob.file.clone()),
         })
     }
 
@@ -706,7 +711,7 @@ impl Collector for GitImageFile {
         let revision = grapharch_core::ImageAsset {
             project:   &self.blob.revision.project,
             processor: &self.processor,
-            source:    &self.blob.source,
+            source:    self.blob.source(),
             id:        &self.id,
         }
         .write(&bytes, mime, stream)
@@ -727,6 +732,7 @@ impl Collector for BlobProvenance {
             project:   &self.0.revision.project,
             processor: "urn:grapharch:git-blob-provenance",
             source:    self.0.source(),
+            describes: Described::Pinned(self.0.file.clone()),
         })
     }
 

@@ -5,6 +5,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostic_graph::Observer,
@@ -156,6 +157,7 @@ impl Collector for Report {
             project:   &self.of.project,
             processor: self.of.processor.as_str(),
             source:    &self.source,
+            describes: Described::Address,
         })
     }
 

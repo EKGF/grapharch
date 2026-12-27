@@ -7,6 +7,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity},
@@ -218,6 +219,7 @@ impl Collector for RepositoryPublications {
             project:   &self.project,
             processor: self.processor.as_str(),
             source:    &self.source,
+            describes: Described::Address,
         })
     }
 

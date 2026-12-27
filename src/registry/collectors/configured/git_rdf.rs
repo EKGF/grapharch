@@ -6,6 +6,7 @@ use {
     grapharch_collectors_rdf::unavailable::Unavailable,
     grapharch_core::{
         Collector,
+        Described,
         MissingSource,
         SourceIdentity,
         diagnostic_graph::Observer,
@@ -48,6 +49,7 @@ impl Collector for GitRdfDependency {
             project:   &self.project,
             processor: self.processor.as_str(),
             source:    &self.source,
+            describes: Described::Address,
         })
     }
 

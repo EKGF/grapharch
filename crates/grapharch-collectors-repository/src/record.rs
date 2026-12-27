@@ -10,6 +10,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostics::Diagnostic,
@@ -478,6 +479,7 @@ impl Collector for RepositoryRecord {
             project:   self.project.as_str(),
             processor: PROCESSOR,
             source:    &self.source,
+            describes: Described::Project,
         })
     }
 

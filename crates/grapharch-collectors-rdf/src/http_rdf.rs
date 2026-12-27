@@ -16,6 +16,7 @@ use {
     },
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::identity,
         diagnostic_graph::Observer,
@@ -215,6 +216,7 @@ impl Collector for RdfUrl {
             project:   self.project.as_str(),
             processor: self.processor.as_str(),
             source:    self.url.as_str(),
+            describes: Described::Address,
         })
     }
 

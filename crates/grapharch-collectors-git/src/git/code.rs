@@ -4,7 +4,12 @@ use {
     anyhow::{Result, ensure},
     async_trait::async_trait,
     grapharch_collector_support::source::{FileInput, MAX_AUTHORED_BYTES},
-    grapharch_core::{Collector, SourceIdentity, writer::ContributionStream},
+    grapharch_core::{
+        Collector,
+        Described,
+        SourceIdentity,
+        writer::ContributionStream,
+    },
     oxrdf::NamedNode,
     std::path::PathBuf,
 };
@@ -60,6 +65,7 @@ impl Collector for GitCodeFile {
             project:   &self.project,
             processor: &self.processor,
             source:    self.blob.source(),
+            describes: Described::Pinned(self.blob.file().clone()),
         })
     }
 
@@ -81,7 +87,7 @@ impl Collector for GitCodeFile {
             &self.project,
             &self.processor,
             PathBuf::from(self.blob.location()),
-            self.blob.source().into(),
+            self.blob.file(),
             self.fragment.clone(),
             body.clone(),
             revision.clone(),

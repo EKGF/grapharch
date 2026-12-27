@@ -6,6 +6,7 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -56,8 +57,7 @@ impl Fixture {
     async fn new() -> Result<Self> {
         let source = tempfile::tempdir()?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
         for (name, text) in [
             (
                 "schedule.ttl",

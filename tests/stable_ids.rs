@@ -221,7 +221,7 @@ async fn a_repository_without_a_remote_is_the_local_project() -> Result<()> {
     Ok(())
 }
 
-/// The path of every file that the graph places, by its identifier.
+/// The path of every file in the graph, by its identifier.
 fn placed(
     files: &BTreeMap<PathBuf, Vec<u8>>,
 ) -> Result<BTreeMap<String, String>> {
@@ -254,7 +254,13 @@ async fn a_file_has_one_identifier_in_every_build_of_its_repository()
     let paths: BTreeSet<_> = whole.values().map(String::as_str).collect();
     assert_eq!(
         paths,
-        BTreeSet::from(["berth.ttl", "data/fees.csv", "data/quay.ttl"])
+        BTreeSet::from([
+            "README.md",
+            "berth.ttl",
+            "data/fees.csv",
+            "data/quay.ttl",
+            "guide.md",
+        ])
     );
     assert_eq!(whole.len(), paths.len());
     // A build of one directory describes the same files, not other ones.

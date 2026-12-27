@@ -4,7 +4,11 @@ mod recorded_images;
 use {
     anyhow::Result,
     grapharch_collectors_markdown::MarkdownFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     oxrdf::Term,
 };
 
@@ -13,7 +17,7 @@ async fn regular_markdown_records_deduplicable_image_inputs_without_fetching_the
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     for name in ["first", "second"] {
         let path = source.path().join(format!("{name}.md"));
         std::fs::write(&path, format!("---\ntitle: {name}\ngrapharch:\n  subject: urn:page:{name}\n---\n# {name}\n\n![Shared badge](https://example.org/badge.svg)\n"))?;
@@ -218,8 +222,7 @@ async fn publish_image_from(
             .await?
         },
     };
-    let (writer, worker) =
-        GraphWriter::spawn(built.dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(built.dataset.clone(), 4, 1024 * 1024)?;
     let revision = Assembler::new(built.dataset.clone())
         .assemble("urn:test:project")
         .await?;
@@ -401,7 +404,7 @@ async fn regular_markdown_never_requests_non_https_images() -> Result<()> {
         "![Unsafe image](http://example.org/unsafe.svg)",
     )?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     MarkdownFile::new("urn:test:project", "urn:test:collector", path)?
         .collect(&writer)
         .await?;

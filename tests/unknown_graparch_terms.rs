@@ -7,7 +7,7 @@ use {
         Collector,
         collect_all,
         dataset::Dataset,
-        writer::GraphWriter,
+        file_identity::testing::graph_writer,
     },
     grapharch_planner::assembly::Assembler,
     std::sync::Arc,
@@ -27,8 +27,7 @@ async fn assemble(definitions: &str) -> Result<()> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     collect_all(
         vec![Arc::new(RdfFile::new(PROJECT, "urn:test:collector", path)?)
             as Arc<dyn Collector>],

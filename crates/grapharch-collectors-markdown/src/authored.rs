@@ -6,6 +6,7 @@ use {
         Collector,
         GeneratedMarkdown,
         GeneratedPage,
+        file_identity::IdentifiedFile,
         mdx::{MdxPage, NamesOn, SiteNames},
         namespace::term,
         page::PageFormat,
@@ -269,9 +270,9 @@ impl MarkdownFile {
         self
     }
 
-    pub fn with_source_identity(mut self, source: &str) -> Result<Self> {
-        self.0 = self.0.with_source_identity(source)?;
-        Ok(self)
+    pub fn copied_from(mut self, source: &IdentifiedFile) -> Self {
+        self.0 = self.0.copied_from(source);
+        self
     }
 
     /// Stable identity of the authored fragment.

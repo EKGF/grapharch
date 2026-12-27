@@ -4,8 +4,8 @@ use {
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
+        file_identity::testing::graph_writer,
         placed_address::PlacedAddress,
-        writer::GraphWriter,
     },
 };
 
@@ -29,8 +29,7 @@ async fn outputs(facts: &str) -> Result<Vec<String>> {
     async_fs_io::write_bytes(&file, format!("{PREFIXES}{facts}").as_bytes())
         .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     RdfFile::new("urn:p", "urn:collector", file)?
         .collect(&writer)
         .await?;

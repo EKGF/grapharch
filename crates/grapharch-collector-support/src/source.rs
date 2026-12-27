@@ -2,7 +2,9 @@ use {
     anyhow::{Context, Result, ensure},
     async_fs_io::AsyncFile as File,
     grapharch_core::{
+        Described,
         dataset::identity,
+        file_identity::IdentifiedFile,
         namespace::term,
         source_file::SourceFile,
     },
@@ -24,6 +26,7 @@ pub struct FileInput {
     pub file:      SourceFile,
     supplied:      Option<(String, String)>,
     source_uri:    Option<String>,
+    describes:     Described,
     fragment:      Option<NamedNode>,
 }
 
@@ -33,13 +36,15 @@ impl FileInput {
         collector: &str,
         file: impl Into<SourceFile>,
     ) -> Result<Self> {
+        let file = file.into().checked()?;
         Ok(Self {
-            project:    NamedNode::new(project)?,
-            collector:  NamedNode::new(collector)?,
-            file:       file.into().checked()?,
-            supplied:   None,
+            project: NamedNode::new(project)?,
+            collector: NamedNode::new(collector)?,
+            describes: Described::File(file.clone()),
+            file,
+            supplied: None,
             source_uri: None,
-            fragment:   None,
+            fragment: None,
         })
     }
 
@@ -60,15 +65,17 @@ impl FileInput {
         let mut input = Self::new(project, collector, file)?;
         input.supplied = Some((body, revision));
         input.source_uri = Some(source);
+        input.describes = Described::Project;
         input.fragment = Some(fragment);
         Ok(input)
     }
 
+    /// The text of `source`, a file of a pinned commit.
     pub fn supplied(
         project: &str,
         collector: &str,
         file: impl Into<SourceFile>,
-        source: String,
+        source: &IdentifiedFile,
         fragment: NamedNode,
         body: String,
         revision: String,
@@ -77,9 +84,17 @@ impl FileInput {
             body.len() as u64 <= MAX_AUTHORED_BYTES,
             "authored Git blob exceeds byte budget"
         );
-        Self::generated(
-            project, collector, file, source, fragment, body, revision,
-        )
+        let mut input = Self::generated(
+            project,
+            collector,
+            file,
+            source.iri.as_str().to_owned(),
+            fragment,
+            body,
+            revision,
+        )?;
+        input.describes = Described::Pinned(source.clone());
+        Ok(input)
     }
 
     /// The identity of the source: its own IRI when it has one, else the
@@ -101,17 +116,22 @@ impl FileInput {
         )
     }
 
-    pub fn with_source_identity(mut self, source: &str) -> Result<Self> {
-        NamedNode::new(source)?;
-        self.source_uri = Some(source.to_owned());
-        Ok(self)
+    /// The file is a copy of `source`, a file of a pinned commit.
+    pub fn copied_from(mut self, source: &IdentifiedFile) -> Self {
+        self.source_uri = Some(source.iri.as_str().to_owned());
+        self.describes = Described::Pinned(source.clone());
+        self
     }
+
+    /// What a contribution made from this input describes.
+    pub fn describes(&self) -> Described { self.describes.clone() }
 
     pub fn identity(&self) -> Result<grapharch_core::SourceIdentity<'_>> {
         Ok(grapharch_core::SourceIdentity {
             project:   self.project.as_str(),
             processor: self.collector.as_str(),
             source:    self.source(),
+            describes: self.describes(),
         })
     }
 

@@ -62,6 +62,12 @@ enum Command {
         revision:  String,
         reply:     oneshot::Sender<Result<Attempt>>,
     },
+    Describe {
+        attempt: Attempt,
+        file:    Option<IdentifiedFile>,
+        _permit: OwnedSemaphorePermit,
+        reply:   oneshot::Sender<Result<()>>,
+    },
     Chunk {
         attempt: Attempt,
         quads:   Vec<Quad>,
@@ -104,6 +110,13 @@ impl GraphWriter {
         self
     }
 
+    /// Identify files as `other` does, so that a graph made for a part of a
+    /// build names them as the graph of the whole does.
+    pub fn identifying_like(mut self, other: &Self) -> Self {
+        self.files.clone_from(&other.files);
+        self
+    }
+
     /// The identifier of the existing `file`, which is the same for every
     /// contribution. A writer that cannot tell one repository from another
     /// refuses to make one up.
@@ -111,11 +124,13 @@ impl GraphWriter {
         if file.is_built_in() {
             return IdentifiedFile::built_in(file.name());
         }
+        self.identifier()?.identify(file.path()).await
+    }
+
+    fn identifier(&self) -> Result<&Arc<dyn FileIdentifier>> {
         self.files
             .as_ref()
-            .context("this graph writer cannot identify files")?
-            .identify(file.path())
-            .await
+            .context("this graph writer cannot identify files")
     }
 
     /// The network access of the build this writer belongs to.
@@ -204,6 +219,9 @@ impl GraphWriter {
                             )
                             .await;
                         let _ = reply.send(result);
+                    },
+                    Command::Describe { attempt, file, _permit, reply } => {
+                        let _ = reply.send(attempt.describe(file).await);
                     },
                     Command::Chunk { attempt, quads, _permit, reply } => {
                         let result = attempt.push(quads).await;

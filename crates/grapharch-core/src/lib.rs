@@ -105,6 +105,7 @@ pub mod writer;
 pub use {
     collector::{
         Collector,
+        Described,
         MissingSource,
         SourceIdentity,
         SourceRole,

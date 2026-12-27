@@ -1,7 +1,11 @@
 use {
     grapharch::registry::renderers::{PublishOutcome, Publisher},
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
 };
 
@@ -24,8 +28,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     .await?;
     async_fs_io::write_bytes(&secondary, ("<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Alternate label\"@en ; <http://purl.org/dc/terms/description> \"Alternate definition\"@en .").as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     for (id, path) in [
         ("urn:quality:primary", primary),
         ("urn:quality:secondary", secondary),
@@ -282,8 +285,7 @@ async fn selected_quality_scope_excludes_unpublished_resources()
 <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> "Chosen one"@en, "Chosen two"@en .
 "#, include_str!("../examples/specification/project.ttl"))).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     RdfFile::new(
         "urn:specification:project",
         "urn:quality:source",

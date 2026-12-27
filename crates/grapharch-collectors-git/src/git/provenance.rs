@@ -4,6 +4,7 @@ use {
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
+        Described,
         namespace::RDF_TYPE,
         rfc3339::Rfc3339,
         writer::ContributionStream,
@@ -103,6 +104,7 @@ impl Collector for Revision {
             project:   &self.project,
             processor: self.processor,
             source:    &self.source,
+            describes: Described::Project,
         })
     }
 

@@ -1,6 +1,9 @@
 use {
     super::{Command, ContributionStream},
-    crate::dataset::{CommittedContribution, MAX_CHUNK_BYTES, MAX_CHUNK_QUADS},
+    crate::{
+        collector::Described,
+        dataset::{CommittedContribution, MAX_CHUNK_BYTES, MAX_CHUNK_QUADS},
+    },
     anyhow::{Result, ensure},
     oxrdf::Quad,
     tokio::sync::oneshot,
@@ -15,6 +18,55 @@ impl ContributionStream {
     /// a copy of an exported graph. Its revision then identifies the content
     /// without the run, and the first record of a revision stands.
     pub fn records_run(&mut self) { self.attempt.records_run(); }
+
+    /// Link this contribution to the file that it describes, if it describes
+    /// one. The inner error is about the file, the outer one is about the
+    /// graph or about a writer that cannot identify files.
+    pub(crate) async fn describe(
+        &self,
+        described: Described,
+    ) -> Result<Result<()>> {
+        let file = match described {
+            Described::File(file) => {
+                if !file.is_built_in() {
+                    self.writer.identifier()?;
+                }
+                match self.writer.file(&file).await {
+                    Ok(file) => Some(file),
+                    Err(error) => return Ok(Err(error)),
+                }
+            },
+            Described::Pinned(file) => Some(file),
+            Described::Address | Described::Project | Described::Unread => None,
+            Described::Restated => return Ok(Ok(())),
+        };
+        let size = file.as_ref().map_or(0, |file| 2 * file.path.len()) + 1024;
+        ensure!(
+            size <= MAX_CHUNK_BYTES && size <= self.writer.byte_limit,
+            "file metadata exceeds byte limit"
+        );
+        let permit = self
+            .writer
+            .bytes
+            .clone()
+            .acquire_many_owned(size as u32)
+            .await?;
+        let (reply, response) = oneshot::channel();
+        self.writer
+            .sender
+            .send(Command::Describe {
+                attempt: self.attempt.clone(),
+                file,
+                _permit: permit,
+                reply,
+            })
+            .await
+            .map_err(|_| anyhow::anyhow!("graph writer closed"))?;
+        response.await.map_err(|_| {
+            anyhow::anyhow!("graph writer stopped before file acknowledgement")
+        })??;
+        Ok(Ok(()))
+    }
 
     /// Send and acknowledge a bounded chunk; the mutable receiver enforces
     /// producer ordering.

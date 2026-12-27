@@ -12,7 +12,7 @@ use {
         Collector,
         build_policy::BuildPolicy,
         dataset::Dataset,
-        writer::GraphWriter,
+        file_identity::testing::graph_writer,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
@@ -40,8 +40,7 @@ async fn authored(renderer: &str) -> Result<String> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 4 * 1024 * 1024)?;
     RdfFile::new(
         "urn:specification:project",
         "urn:quality-variants:source",

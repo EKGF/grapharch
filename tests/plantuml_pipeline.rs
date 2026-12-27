@@ -10,8 +10,8 @@ use {
         Collector,
         dataset::{Dataset, identity},
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_diagram::PlantUmlDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -69,7 +69,7 @@ ex:intro-body ga:asset {asset}; ga:reference ex:uml-reference .
 ex:uml-reference a ga:ExternalReference; dct:identifier "diagrams/out/diagram.svg"; ga:url "{asset_url}"; ga:asset {asset} .
 "#, asset_url=asset.as_str())).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         "urn:specification:project",
         "urn:uml:definitions",

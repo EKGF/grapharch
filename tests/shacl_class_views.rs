@@ -6,8 +6,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -24,7 +24,7 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let class = "https://ekgf.org/dprod/spec/develop/Schedule";
     let shape =
         "https://ekgf.org/dprod/spec/develop/contracts/shapes/ScheduleShape";
@@ -212,7 +212,7 @@ ex:Core a owl:Class .
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         "urn:shacl:project",
         "urn:shacl:source",

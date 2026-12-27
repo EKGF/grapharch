@@ -10,6 +10,7 @@ use {
     },
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         SourceRole,
         diagnostic_graph::Observer,
@@ -123,6 +124,7 @@ impl Collector for SparqlEndpointSource {
             project:   self.project.as_str(),
             processor: self.collector.as_str(),
             source:    &self.config.endpoint,
+            describes: Described::Address,
         })
     }
 

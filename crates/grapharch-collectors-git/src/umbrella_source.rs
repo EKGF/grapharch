@@ -17,6 +17,7 @@ use {
     grapharch_collectors_rdf::{http_rdf, unavailable::Unavailable},
     grapharch_core::{
         Collector,
+        Described,
         MissingSource,
         SourceIdentity,
         collect_all,
@@ -87,6 +88,16 @@ enum Location {
 }
 
 impl Location {
+    fn describes(&self) -> Described {
+        match self {
+            Self::Remote(_) => Described::Address,
+            // The file may not be there, which `read` finds out.
+            Self::Local { declared, root } => {
+                Described::File(root.join(declared).into())
+            },
+        }
+    }
+
     /// Interpret `ga:source`: an `http:` or `https:` URL, else a path relative
     /// to the project root without traversal.
     fn parse(source: &str, root: &Path) -> Result<Self> {
@@ -366,6 +377,7 @@ impl Collector for UmbrellaSource {
             project:   self.project.as_str(),
             processor: self.reference.as_str(),
             source:    self.location.identity(),
+            describes: self.location.describes(),
         })
     }
 

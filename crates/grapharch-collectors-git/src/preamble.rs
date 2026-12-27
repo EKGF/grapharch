@@ -7,6 +7,7 @@ use {
     grapharch_collector_support::source::{FileInput, MAX_AUTHORED_BYTES},
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         native_html,
         source_file::SourceFile,
@@ -82,6 +83,10 @@ impl Collector for HtmlPreambleFile {
                 Some(blob) => blob.source(),
                 None => self.input.source(),
             },
+            describes: match &self.blob {
+                Some(blob) => Described::Pinned(blob.file().clone()),
+                None => self.input.describes(),
+            },
         })
     }
 
@@ -92,7 +97,7 @@ impl Collector for HtmlPreambleFile {
                     self.input.project.as_str(),
                     self.input.collector.as_str(),
                     self.input.file.clone(),
-                    blob.source().into(),
+                    blob.file(),
                     self.fragment_id(),
                     String::from_utf8(blob.bytes(MAX_AUTHORED_BYTES).await?)?,
                     blob.revision(),

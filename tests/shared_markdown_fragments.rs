@@ -8,8 +8,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
@@ -81,8 +81,7 @@ async fn one_canonical_edit_updates_html_and_pdf_from_shared_restored_fragments(
             view.node(&section, "derivedFrom").await?.as_str(),
             "urn:shared:whole"
         );
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         let revision = Assembler::new(dataset.clone())
             .assemble("urn:project")
             .await?;
@@ -164,7 +163,7 @@ async fn invalid_fragment_selections_fail_explicitly() -> Result<()> {
         );
         async_fs_io::write_bytes(&path, (body).as_ref()).await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) = GraphWriter::spawn(dataset, 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset, 4, 1024 * 1024)?;
         let result = MarkdownFile::new("urn:project", "urn:collector", path)?
             .collect(&writer)
             .await;
@@ -186,7 +185,7 @@ async fn standalone_and_website_collectors_keep_the_same_fragment_identities()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     MarkdownFile::new(
         "urn:standalone",
         "urn:standalone:collector",

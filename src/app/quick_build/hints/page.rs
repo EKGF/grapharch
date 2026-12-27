@@ -6,6 +6,7 @@ use {
     grapharch_collectors_markdown::{Exclusion, PageHead, SiteFrontmatter},
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         SourceRole,
         dataset::identity,
@@ -167,6 +168,7 @@ impl Collector for SitePage {
             project:   &self.project,
             processor: &self.processor,
             source:    self.file.name(),
+            describes: Described::File(self.file.clone()),
         })
     }
 

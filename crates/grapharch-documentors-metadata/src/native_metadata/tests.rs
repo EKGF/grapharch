@@ -1,4 +1,8 @@
-use {super::*, grapharch_collectors_rdf::RdfFile, grapharch_core::Collector};
+use {
+    super::*,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{Collector, file_identity::testing::graph_writer},
+};
 
 const PROJECT: &str = "urn:test:project";
 const PREFIXES: &str = "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n\
@@ -24,7 +28,7 @@ async fn run(
     related: &str,
 ) -> Result<Fixture> {
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     let directory = tempfile::tempdir()?;
     for (processor, body) in [
         ("urn:test:definitions", definitions),

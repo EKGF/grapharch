@@ -6,6 +6,7 @@ use {
     anyhow::{Context, Result, ensure},
     clap::{Args, Subcommand, ValueEnum},
     grapharch_collectors_data::TabularFile,
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_markdown::{MarkdownFile, SparqlFile},
     grapharch_collectors_rdf::RdfFile,
     grapharch_collectors_w3c::W3cSpecificationFile,
@@ -31,7 +32,10 @@ use {
     grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxigraph::store::Store,
     oxrdf::{NamedNode, Term},
-    std::path::{Path, PathBuf},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// Exactly one store location is selected for every independent pipeline stage.
@@ -600,6 +604,9 @@ pub async fn run(
             let dataset = store.open().await?;
             let (writer, task) =
                 GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+            let writer = writer.identifying(Arc::new(
+                Checkouts::around(&NamedNode::new(project)?, source).await?,
+            ));
             let file = SourceFile::in_repository(source).await?;
             let result = match kind {
                 SourceKind::W3cSpecification => {

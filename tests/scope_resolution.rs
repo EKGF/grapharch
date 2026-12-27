@@ -3,8 +3,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         namespace::term,
-        writer::GraphWriter,
     },
     grapharch_planner::scope::ScopeResolver,
     oxrdf::{NamedNode, Quad},
@@ -14,7 +14,7 @@ use {
 async fn generic_scopes_have_expected_members_and_exclusions()
 -> anyhow::Result<()> {
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         "urn:project:fixtures",
         "urn:collector:definitions",
@@ -102,7 +102,7 @@ async fn traversal_respects_depth_instead_of_following_an_entire_chain()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector", path)?
         .collect(&writer)
         .await?;
@@ -161,7 +161,7 @@ async fn cyclic_scope_composition_fails_without_publishing_a_partial_plan()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector", path)?
         .collect(&writer)
         .await?;

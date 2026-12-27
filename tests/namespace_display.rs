@@ -14,8 +14,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
@@ -31,7 +31,7 @@ async fn compact_identifiers_use_the_most_specific_namespace() -> Result<()> {
     let file = source.path().join("term.ttl");
     async_fs_io::write_bytes(&file, (r#"<https://example.org/vocab/shapes/Thing> <http://www.w3.org/2000/01/rdf-schema#label> "Thing" ; <http://purl.org/dc/terms/description> "A shape." ."#).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:names:project", "urn:names:collector", file)?
         .collect(&writer)
         .await?;

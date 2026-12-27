@@ -4,8 +4,8 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        file_identity::testing::graph_writer,
         source_file::SourceRoot,
-        writer::GraphWriter,
     },
     oxigraph::model::{GraphName, Literal, NamedNode, Quad},
 };
@@ -23,7 +23,7 @@ async fn markdown_frontmatter_is_normalized_and_repeated_collection_is_unchanged
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let collector =
         MarkdownFile::new("urn:project:test", "urn:collector:markdown", path)?;
     collector.collect(&writer).await?;
@@ -61,7 +61,7 @@ async fn malformed_rdf_does_not_publish_a_partial_contribution()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     assert!(
         RdfFile::new("urn:project:test", "urn:collector:rdf", path)?
             .collect(&writer)
@@ -81,7 +81,7 @@ async fn sparql_is_documented_and_never_executed() -> anyhow::Result<()> {
     let query = "# grapharch:subject urn:domain:example\nDROP ALL";
     async_fs_io::write_bytes(&path, (query).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let collector =
         SparqlFile::new("urn:project:test", "urn:collector:sparql", path)?;
     collector.collect(&writer).await?;
@@ -115,7 +115,7 @@ async fn anonymous_rdf_nodes_are_stable_across_recollection()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let collector =
         RdfFile::new("urn:project:test", "urn:collector:rdf", path)?;
     collector.collect(&writer).await?;
@@ -146,7 +146,7 @@ async fn equivalent_frontmatter_and_sparql_hints_select_the_same_subject()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let markdown =
         MarkdownFile::new("urn:project:test", "urn:collector:md", md)?;
     let sparql = SparqlFile::new("urn:project:test", "urn:collector:rq", rq)?;
@@ -190,7 +190,7 @@ async fn rdf_chunks_split_on_bytes_as_well_as_quad_count() -> anyhow::Result<()>
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector", path)?
         .collect(&writer)
         .await?;
@@ -208,7 +208,7 @@ async fn invalid_edit_is_recorded_even_when_parsing_fails_before_any_output()
     async_fs_io::write_bytes(&path, ("Initial valid content.").as_ref())
         .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let collector =
         MarkdownFile::new("urn:project", "urn:collector", path.clone())?;
     collector.collect(&writer).await?;
@@ -236,7 +236,7 @@ async fn blank_node_identity_is_isolated_by_project() -> anyhow::Result<()> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     for project in ["urn:project:a", "urn:project:b"] {
         RdfFile::new(project, "urn:collector:shared", path.clone())?
             .collect(&writer)
@@ -268,7 +268,7 @@ async fn rdf_resolves_relative_references_the_same_in_every_checkout()
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let mut snapshots = Vec::new();
     for checkout in ["first", "second"] {
         let root = dir.path().join(checkout);
@@ -317,7 +317,7 @@ async fn fibo_modules_are_normalized_without_reclassifying_arbitrary_parts()
 "#,
     )?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let collector = RdfFile::new("urn:project", "urn:collector", path)?;
     collector.collect(&writer).await?;
     let snapshot = dataset.snapshot().await?;

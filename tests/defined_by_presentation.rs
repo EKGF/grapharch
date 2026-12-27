@@ -5,8 +5,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
@@ -26,7 +26,7 @@ async fn body(definitions: &str, context: Option<&str>) -> Result<String> {
  rdfs:label "Example"@en ; dct:description "Example description."@en {definitions} .
 "#)).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:test:project", "urn:test:collector", file)?
         .collect(&writer)
         .await?;

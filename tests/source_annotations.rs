@@ -5,10 +5,10 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         issue_kind::IssueKind,
         namespace::shacl,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::{NamedNode, Term},
@@ -24,7 +24,7 @@ async fn document(
 ) -> Result<(String, Vec<String>)> {
     let root = tempfile::tempdir()?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     for (index, source) in sources.iter().enumerate() {
         let path = root.path().join(format!("source-{index}.ttl"));
         async_fs_io::write_bytes(&path, (format!("@prefix sh:<http://www.w3.org/ns/shacl#> . @prefix dct:<http://purl.org/dc/terms/> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . {source}")).as_ref()).await?;

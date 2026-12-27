@@ -9,7 +9,10 @@ use {
         identity,
         original_graph,
     },
-    crate::namespace::term,
+    crate::{
+        file_identity::IdentifiedFile,
+        namespace::{RDF_TYPE, term},
+    },
     anyhow::{Result, ensure},
     oxigraph::sparql::QueryResults,
     oxrdf::{GraphName, Literal, NamedNode, NamedNodeRef, Quad, QuadRef},
@@ -111,6 +114,53 @@ impl Attempt {
         transaction
             .insert(control(&physical, "original", original).as_ref())?;
         Ok(physical)
+    }
+
+    /// Link the contribution to the file it is made from, if it is made from
+    /// one. This is about the contribution, so it is no part of what the
+    /// contribution states and does not depend on the revision of the file.
+    pub(crate) async fn describe(
+        &self,
+        file: Option<IdentifiedFile>,
+    ) -> Result<()> {
+        // bounded: the link, and the type and path of one file.
+        let stated: Vec<Quad> = file
+            .into_iter()
+            .flat_map(|file| {
+                let iri = NamedNode::from(file.iri);
+                [
+                    control(&self.owner, "describesFile", iri.clone()),
+                    Quad::new(
+                        iri.clone(),
+                        NamedNode::new_unchecked(RDF_TYPE),
+                        term("SourceFile"),
+                        NamedNode::new_unchecked(CONTROL),
+                    ),
+                    control(
+                        &iri,
+                        "filePath",
+                        Literal::new_simple_literal(file.path),
+                    ),
+                ]
+            })
+            .collect();
+        let attempt = self.clone();
+        self.dataset
+            .run(move |store| {
+                store.transaction::<_, io::Error>(|mut transaction| {
+                    attempt.check_pending(&transaction)?;
+                    transaction.restate(
+                        NamedNodeRef::new_unchecked(CONTROL),
+                        &[(
+                            attempt.owner.as_ref(),
+                            term("describesFile").as_ref(),
+                        )],
+                        &stated,
+                    )
+                })?;
+                Ok(())
+            })
+            .await
     }
 
     fn check_pending(

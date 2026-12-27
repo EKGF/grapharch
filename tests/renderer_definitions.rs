@@ -100,9 +100,9 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
         grapharch_core::{
             Collector,
             dataset::Dataset,
+            file_identity::testing::graph_writer,
             namespace::term,
             view::RevisionView,
-            writer::GraphWriter,
         },
         grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     };
@@ -113,7 +113,7 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
         .replace("#TypstRenderer>", "#HtmlRenderer>");
     async_fs_io::write_bytes(&file, (fixture).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
         "urn:example:ontology-project",
         "urn:definitions",

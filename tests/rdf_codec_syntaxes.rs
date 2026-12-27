@@ -2,7 +2,11 @@
 //! contributes the same statements as the Turtle original.
 use {
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     oxigraph::model::{GraphName, Literal, NamedNode, Quad},
     std::path::PathBuf,
 };
@@ -15,7 +19,7 @@ async fn collect(file: &str) -> anyhow::Result<(u64, bool)> {
         .join(FIXTURES)
         .join(file);
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     RdfFile::new("urn:project:test", "urn:collector:rdf", path)?
         .as_content()
         .collect(&writer)
@@ -80,7 +84,7 @@ async fn an_owl_syntax_is_refused_by_the_rdf_collector() -> anyhow::Result<()> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     let error = RdfFile::new("urn:project:test", "urn:collector:rdf", path)?
         .collect(&writer)
         .await

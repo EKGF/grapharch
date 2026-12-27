@@ -14,6 +14,8 @@ use {
     url::Url,
 };
 
+pub mod testing;
+
 /// The identifier of one file, at any version of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FileIri(NamedNode);

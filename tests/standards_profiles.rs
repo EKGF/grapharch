@@ -1,6 +1,10 @@
 use {
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
 };
 
@@ -20,7 +24,7 @@ async fn resolve(
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     RdfFile::new(
         "urn:example:ontology-project",
         "urn:test:standards",

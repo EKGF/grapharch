@@ -68,7 +68,10 @@ async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
 -> anyhow::Result<()> {
     use {
         grapharch_collectors_git::git::remote_repository,
-        grapharch_core::{dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     let origin = repository()?;
     let url = url::Url::from_directory_path(origin.path())
@@ -136,7 +139,7 @@ async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
         "explicit commit IDs must stay pinned"
     );
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     first.files[0].collect(&writer).await?;
     first.provenance.collect(&writer).await?;
     drop(writer);
@@ -272,8 +275,8 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
         grapharch_core::{
             Collector,
             dataset::Dataset,
+            file_identity::testing::graph_writer,
             view::RevisionView,
-            writer::GraphWriter,
         },
         oxrdf::NamedNode,
     };
@@ -394,8 +397,7 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
         .contains("revision two")
     );
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 4 * 1024 * 1024)?;
     first.provenance.collect(&writer).await?;
     GitMarkdownFile::new(
         blob.clone(),
@@ -473,7 +475,11 @@ async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
 -> anyhow::Result<()> {
     use {
         grapharch_collectors_git::git::remote_repository,
-        grapharch_core::{collect_all, dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            collect_all,
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     let repo = repository()?;
     std::fs::write(repo.path().join("modules.ttl"),"<urn:module> a <https://spec.edmcouncil.org/fibo/ontology/FND/Utilities/AnnotationVocabulary/Module>; <http://purl.org/dc/terms/hasPart> <urn:ontology> .")?;
@@ -492,7 +498,7 @@ async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 2, 1024 * 1024)?;
     collect_all(scan.files, &writer, 2).await?;
     let snapshot = dataset.snapshot().await?;
     assert!(
@@ -518,7 +524,10 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
 -> anyhow::Result<()> {
     use {
         grapharch_collectors_git::git::{local_repository, remote_repository},
-        grapharch_core::{dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     let origin = repository()?;
     for i in 1..7 {
@@ -557,8 +566,7 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
     >|
            -> anyhow::Result<(usize, Vec<String>)> {
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
         collector.collect(&writer).await?;
         drop(writer);
         worker.await??;
@@ -610,7 +618,7 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
     ])?;
     let local = local_repository(origin.path(), "urn:test:project").await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     local.provenance.collect(&writer).await?;
     drop(writer);
     worker.await??;
@@ -627,7 +635,10 @@ async fn shallow_local_provenance_stops_at_the_recorded_shallow_boundary()
 -> anyhow::Result<()> {
     use {
         grapharch_collectors_git::git::local_repository,
-        grapharch_core::{dataset::Dataset, writer::GraphWriter},
+        grapharch_core::{
+            dataset::Dataset,
+            file_identity::testing::graph_writer,
+        },
     };
     let origin = repository()?;
     git(origin.path(), &[
@@ -652,7 +663,7 @@ async fn shallow_local_provenance_stops_at_the_recorded_shallow_boundary()
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 8, 1024 * 1024)?;
     scan.provenance.collect(&writer).await?;
     drop(writer);
     worker.await??;
@@ -683,11 +694,12 @@ async fn local_origin_paths_are_resolved_from_the_checkout_not_the_process_direc
     let expected = upstream.path().file_name().unwrap().to_str().unwrap();
     assert_eq!(scan.origin().as_str(), expected);
     let dataset = grapharch_core::dataset::Dataset::memory()?;
-    let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
-        dataset.clone(),
-        8,
-        1024 * 1024,
-    )?;
+    let (writer, worker) =
+        grapharch_core::file_identity::testing::graph_writer(
+            dataset.clone(),
+            8,
+            1024 * 1024,
+        )?;
     scan.provenance.collect(&writer).await?;
     drop(writer);
     worker.await??;

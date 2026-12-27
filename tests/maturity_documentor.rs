@@ -5,8 +5,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        file_identity::testing::graph_writer,
         view::RevisionView,
-        writer::GraphWriter,
     },
     grapharch_documentors_maturity::MaturityModelDocumentor,
     oxrdf::NamedNode,
@@ -30,7 +30,7 @@ async fn maturity_hierarchy_is_generated_from_restored_kg_without_sources()
     let source = temp.path().join("model.ttl");
     async_fs_io::write_bytes(&source, (SOURCE).as_ref()).await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector", source.clone())?
         .collect(&writer)
         .await?;
@@ -42,8 +42,7 @@ async fn maturity_hierarchy_is_generated_from_restored_kg_without_sources()
     async_fs_io::remove_file(source).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
-    let (writer, worker) =
-        GraphWriter::spawn(restored.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(restored.clone(), 4, 1024 * 1024)?;
     let doc =
         MaturityModelDocumentor::new(restored.clone(), pinned, "urn:project")?;
     assert_eq!(doc.subjects().await?.len(), 5);
@@ -113,8 +112,7 @@ async fn invalid_maturity_hierarchy_fails_before_fragments_are_written()
         let source = temp.path().join("model.ttl");
         async_fs_io::write_bytes(&source, (invalid).as_ref()).await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+        let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
         RdfFile::new("urn:project", "urn:collector", source)?
             .collect(&writer)
             .await?;
@@ -154,7 +152,7 @@ async fn removed_maturity_subjects_retire_and_numeric_order_is_preserved()
     async_fs_io::write_bytes(&source, (format!("{SOURCE}{extra}")).as_ref())
         .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let collector =
         RdfFile::new("urn:project", "urn:collector", source.clone())?;
     collector.collect(&writer).await?;
@@ -203,7 +201,7 @@ async fn removed_maturity_subjects_retire_and_numeric_order_is_preserved()
 async fn real_maturity_metadata_is_documented_from_a_restored_snapshot()
 -> Result<()> {
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let mut files = tokio::fs::read_dir("../ekg-maturity/metadata").await?;
     let mut count = 0;
     while let Some(file) = files.next_entry().await? {
@@ -227,8 +225,7 @@ async fn real_maturity_metadata_is_documented_from_a_restored_snapshot()
     dataset.export(archive.clone()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
-    let (writer, worker) =
-        GraphWriter::spawn(restored.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(restored.clone(), 4, 1024 * 1024)?;
     let doc = MaturityModelDocumentor::new(
         restored.clone(),
         pinned,

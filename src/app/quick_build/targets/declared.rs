@@ -3,6 +3,7 @@
 use {
     super::super::edition::StatedEdition,
     anyhow::{Result, bail, ensure},
+    grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -14,12 +15,18 @@ use {
         writer::GraphWriter,
     },
     oxrdf::{NamedNode, Term},
-    std::path::{Path, PathBuf},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// Most targets one definitions file may declare.
 const MAX_TARGETS: usize = 64;
 const DCT_TITLE: &str = "http://purl.org/dc/terms/title";
+
+/// The project and collector of definitions that are read in isolation.
+const INSPECTION: &str = "urn:grapharch:configuration-inspection";
 
 /// One target registered by a project.
 #[derive(Clone, Debug)]
@@ -125,16 +132,15 @@ impl DeclaredTargets {
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let project = NamedNode::new_unchecked(INSPECTION);
+        let writer =
+            writer.identifying(Arc::new(Checkouts::of(&project, root).await?));
         let names = SourceRoot::enclosing(root).await?;
         let result = async {
             for file in definitions {
-                RdfFile::new(
-                    "urn:grapharch:configuration-inspection",
-                    "urn:grapharch:configuration-inspection",
-                    names.file(file),
-                )?
-                .collect(&writer)
-                .await?;
+                RdfFile::new(INSPECTION, INSPECTION, names.file(file))?
+                    .collect(&writer)
+                    .await?;
             }
             anyhow::Ok(())
         }

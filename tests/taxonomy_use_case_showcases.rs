@@ -248,8 +248,8 @@ async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
         grapharch_core::{
             Collector,
             documentor::Documentor,
+            file_identity::testing::graph_writer,
             namespace::term,
-            writer::GraphWriter,
         },
         grapharch_documentors_use_cases::UseCaseDocumentor,
         oxrdf::{GraphName, NamedNode, Quad},
@@ -268,7 +268,7 @@ async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
     let collector = RdfFile::new(
         "urn:test:cases",
         "urn:test:collector",

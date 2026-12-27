@@ -6,6 +6,7 @@ use {
     async_trait::async_trait,
     grapharch_core::{
         Collector,
+        Described,
         SourceIdentity,
         dataset::Dataset,
         namespace::term,
@@ -323,6 +324,7 @@ impl Collector for OrcidPerson {
             project:   &self.project,
             processor: &self.processor,
             source:    &self.source,
+            describes: Described::Address,
         })
     }
 
