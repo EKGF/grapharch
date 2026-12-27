@@ -27,6 +27,7 @@ impl SiteFooter {
     pub async fn read(
         plan: &Plan,
         sources: &super::ChromeSources,
+        bases: &SiteBases,
     ) -> Result<Option<Self>> {
         let Some(subject) = sources.nearest(plan, "siteFooter").await? else {
             return Ok(None);
@@ -40,7 +41,6 @@ impl SiteFooter {
             plan.source.has_type(&footer, "SiteFooter").await?,
             "{footer} is not a declared ga:SiteFooter"
         );
-        let bases = SiteBases::read(plan).await?;
         let mut groups = Vec::new();
         let mut rows = plan.source.objects(&footer, "footerGroup").await?;
         while let Some(row) = rows.next().await? {
@@ -48,7 +48,7 @@ impl SiteFooter {
                 groups.len() < MAX_GROUPS,
                 "footer exceeds {MAX_GROUPS} groups"
             );
-            groups.push(FooterGroup::read(plan, &row["value"], &bases).await?);
+            groups.push(FooterGroup::read(plan, &row["value"], bases).await?);
         }
         ensure!(
             !groups.is_empty(),
@@ -59,14 +59,14 @@ impl SiteFooter {
             groups.iter().map(|group| group.order),
             "footer groups",
         )?;
-        let social = SocialLinks::read(plan, sources, &bases).await?;
+        let social = SocialLinks::read(plan, sources, bases).await?;
         if social.is_empty() {
             groups.retain(|group| !matches!(group.body, GroupBody::Social));
         }
         let license =
-            super::footer_license::FooterLicense::read(plan, &footer, &bases)
+            super::footer_license::FooterLicense::read(plan, &footer, bases)
                 .await?;
-        let notes = FooterNotes::read(plan, &footer, &bases).await?;
+        let notes = FooterNotes::read(plan, &footer, bases).await?;
         Ok(Some(Self { groups, notes, social, license }))
     }
 

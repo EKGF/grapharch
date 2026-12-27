@@ -5,7 +5,7 @@
 //! follows the hosting mount without naming it. Host-relative paths would name
 //! the mount and are rejected, as are targets that could leave the website.
 use {
-    super::site_base::SiteBases,
+    super::{site_base::SiteBases, stated_links::StatedLink},
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::href::Href,
 };
@@ -40,8 +40,24 @@ impl SiteLink {
 
     /// Validates an authored target of a link `kind` permitting `schemes`.
     /// An absolute URL beneath one of the website's own `bases` is a page of
-    /// this website and renders relative to the linking page.
+    /// this website and renders relative to the linking page. A link to this
+    /// website is kept with `bases`, to be checked once it is written.
     pub fn authored(
+        value: &str,
+        schemes: &[&str],
+        kind: &'static str,
+        bases: &SiteBases,
+    ) -> Result<Self> {
+        let link = Self::parse(value, schemes, kind, bases)?;
+        if link.placement == Placement::Root {
+            bases
+                .stated
+                .add(StatedLink { target: link.target.clone(), kind });
+        }
+        Ok(link)
+    }
+
+    fn parse(
         value: &str,
         schemes: &[&str],
         kind: &str,
@@ -65,7 +81,7 @@ impl SiteLink {
                     if local.is_empty() {
                         return Ok(Self::page(local));
                     }
-                    return Self::authored(
+                    return Self::parse(
                         &local,
                         schemes,
                         kind,

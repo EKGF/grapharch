@@ -1,8 +1,9 @@
 //! What a build says about links to its own address that lead nowhere.
 use {
-    super::beside::SeparateFolder,
+    super::{beside::SeparateFolder, link::Origin},
     grapharch_core::diagnostics::{Diagnostic, Severity, SourceLocation},
     oxrdf::NamedNode,
+    std::collections::BTreeSet,
 };
 
 const CODE: &str = "own-address-not-found";
@@ -23,28 +24,63 @@ pub(super) enum Problem {
 pub(super) struct DeadAddress {
     address: String,
     problem: Problem,
-    /// The first such link.
-    place:   SourceLocation,
+    /// The first page with such a link.
+    place:   Option<SourceLocation>,
+    /// How many different links the pages have.
     links:   usize,
+    /// What else has one, such as the header.
+    // bounded: the kinds of link that definitions state.
+    stated: BTreeSet<&'static str>,
 }
 
 impl DeadAddress {
     /// An address that no link is counted for yet.
-    pub(super) fn new(
-        address: String,
-        problem: Problem,
-        place: SourceLocation,
-    ) -> Self {
-        Self { address, problem, place, links: 0 }
+    pub(super) fn new(address: String, problem: Problem) -> Self {
+        Self {
+            address,
+            problem,
+            place: None,
+            links: 0,
+            stated: BTreeSet::new(),
+        }
     }
 
-    pub(super) fn count(&mut self) { self.links += 1; }
+    pub(super) fn count(&mut self, origin: Origin) {
+        match origin {
+            Origin::Page(place) => {
+                self.links += 1;
+                self.place.get_or_insert(place);
+            },
+            Origin::Definitions(kind) => {
+                self.stated.insert(kind);
+            },
+        }
+    }
+
+    /// What leads to the address.
+    fn sources(&self) -> String {
+        let mut sources = Vec::new(); // bounded: `stated` and one more.
+        match self.links {
+            0 => {},
+            1 => sources.push("1 link".to_owned()),
+            links => sources.push(format!("{links} different links")),
+        }
+        sources.extend(self.stated.iter().map(|kind| format!("a {kind}")));
+        let verb = if self.links < 2 && sources.len() == 1 {
+            "leads"
+        } else {
+            "lead"
+        };
+        let last = sources.pop().unwrap_or_default();
+        if sources.is_empty() {
+            format!("{last} {verb} there")
+        } else {
+            format!("{} and {last} {verb} there", sources.join(", "))
+        }
+    }
 
     fn message(&self) -> String {
-        let links = match self.links {
-            1 => "1 link leads there".to_owned(),
-            links => format!("{links} different links lead there"),
-        };
+        let links = self.sources();
         let address = &self.address;
         match &self.problem {
             Problem::Missing(_) => {
@@ -91,13 +127,16 @@ impl DeadAddress {
 
     /// The quality issue. The links stay as they are, so it is a warning.
     pub(super) fn diagnostic(&self) -> Diagnostic {
-        Diagnostic::new(
+        let issue = Diagnostic::new(
             Severity::Warning,
             CODE,
             self.message(),
             &self.address,
         )
-        .at(self.place.clone())
-        .suggest(self.suggestion())
+        .suggest(self.suggestion());
+        match &self.place {
+            Some(place) => issue.at(place.clone()),
+            None => issue,
+        }
     }
 }

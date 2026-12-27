@@ -1,4 +1,5 @@
-//! Links that spell out the public address of the website itself.
+//! Links that spell out the public address of the website itself, and those of
+//! its header, footer and navigation.
 //!
 //! Such a link leads to a page, file or heading of the website, so the build
 //! can check it without any network. It is checked once the website is
@@ -9,6 +10,7 @@ mod anchors;
 mod beside;
 mod check;
 mod issue;
+mod link;
 mod published;
 mod version_folder;
 

@@ -270,3 +270,41 @@ fn a_specification_of_the_website_is_no_issue() -> Result<()> {
     );
     Ok(())
 }
+
+/// The header, the footer and the navigation are on every page, so what they
+/// link to is reported once, also when it is stated without the address.
+#[test]
+fn a_dead_link_of_the_header_footer_or_navigation_is_one_issue() -> Result<()> {
+    let root = harbour(
+        &["harbour/gallery/"],
+        "; ga:publishedSeparately \"stories/\" .\n<urn:x:overlay> a \
+         ga:SiteOverlay ; ga:headerLink <urn:x:gallery>, <urn:x:quay> ; \
+         ga:footerGroup <urn:x:more> .\n\
+         <urn:x:gallery> dct:title \"Gallery\" ; ga:order 1 ; ga:url \
+         \"https://example.org/harbour/gallery/\" .\n<urn:x:quay> dct:title \
+         \"Quay\" ; ga:order 2 ; ga:url \"quay/#deep-water\" .\n<urn:x:more> \
+         dct:title \"More\" ; ga:order 1 ; ga:footerLink \
+         <urn:x:tides>, <urn:x:stories> .\n<urn:x:tides> dct:title \
+         \"Tides\" ; ga:order 1 ; ga:url \"tides/\" .\n<urn:x:stories> \
+         dct:title \"Stories\" ; ga:order 2 ; ga:url \"stories/one/\"",
+    )?;
+    let log = build(root.path())?;
+    let issues: Vec<_> =
+        log.lines().filter(|line| line.contains(CODE)).collect();
+    assert_eq!(issues.len(), 2, "{log}");
+    assert!(
+        issues.iter().any(|issue| {
+            issue.contains("README.md:3: ") &&
+                issue.contains("1 link and a header link lead there")
+        }),
+        "{log}"
+    );
+    assert!(
+        issues.iter().any(|issue| {
+            issue.contains("harbour/tides/") &&
+                issue.contains("a footer link leads there")
+        }),
+        "{log}"
+    );
+    Ok(())
+}

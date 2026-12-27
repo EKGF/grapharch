@@ -554,6 +554,8 @@ Links to absolute URLs beneath the website's `ga:publicationUrl`, or beneath the
 
 A build checks links that spell out the website's own address, without using the network. A link that leads to no page, file, redirect or heading of the build is an `own-address-not-found` warning. The link stays as it is, and links into one missing folder are reported together.
 
+Links to the website in its header, footer and navigation are checked too, also when they are stated without the address, such as `reference/`. Each is reported once, not once for every page that shows it.
+
 These are not reported, because something else publishes them:
 
 - other targets of the project, and the versions that a target or a [publication inventory](publication-versions.md) names;

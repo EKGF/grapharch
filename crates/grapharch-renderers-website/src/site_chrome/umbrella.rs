@@ -41,6 +41,7 @@ impl Umbrella {
     pub async fn read(
         plan: &Plan,
         sources: &ChromeSources,
+        bases: &SiteBases,
     ) -> Result<Option<Self>> {
         let Some(subject) = sources
             .nearest_of(plan, &["umbrella", "umbrellaSource"])
@@ -79,7 +80,7 @@ impl Umbrella {
             },
             (None, None) => unreachable!("the subject declares one of both"),
         };
-        Self::of(plan, &umbrella).await.map(Some)
+        Self::of(plan, &umbrella, bases).await.map(Some)
     }
 
     /// The subject's only IRI value of `property`, if it declares one.
@@ -101,7 +102,11 @@ impl Umbrella {
         }
     }
 
-    async fn of(plan: &Plan, umbrella: &NamedNode) -> Result<Self> {
+    async fn of(
+        plan: &Plan,
+        umbrella: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<Self> {
         if !plan.source.has_type(umbrella, "Umbrella").await? {
             return Err(UmbrellaError::Untyped(umbrella.clone()).into());
         }
@@ -118,12 +123,11 @@ impl Umbrella {
             },
             _ => return Err(missing("dct:title").into()),
         };
-        let bases = SiteBases::read(plan).await?;
-        let identity = SiteIdentity::of(plan, umbrella, &bases)
+        let identity = SiteIdentity::of(plan, umbrella, bases)
             .await?
             .ok_or_else(|| missing("ga:brandLogo"))?;
-        let links = Links::of(plan, umbrella, &bases).await?;
-        let members = Self::members(plan, umbrella, &bases).await?;
+        let links = Links::of(plan, umbrella, bases).await?;
+        let members = Self::members(plan, umbrella, bases).await?;
         let repository =
             match plan.source.optional(&plan.project, "repository").await? {
                 None => None,

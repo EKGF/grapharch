@@ -128,9 +128,11 @@ pub async fn write(
     )
     .await?;
     let sources = site_chrome::ChromeSources::read(plan).await?;
-    let identity = site_chrome::SiteIdentity::read(plan, &sources).await?;
+    let identity =
+        site_chrome::SiteIdentity::read(plan, &sources, &catalog.bases).await?;
     identity.assets(stage, &mut files).await?;
-    let umbrella = site_chrome::Umbrella::read(plan, &sources).await?;
+    let umbrella =
+        site_chrome::Umbrella::read(plan, &sources, &catalog.bases).await?;
     if let Some(umbrella) = &umbrella {
         if !theme.umbrella_header() {
             return Err(site_chrome::UmbrellaError::UnsupportedSkin(
@@ -213,12 +215,14 @@ pub async fn write(
         repository: repository::link(plan, theme).await?,
         theme,
         identity,
-        links: header_links::Links::read(plan, &sources).await?,
+        links: header_links::Links::read(plan, &sources, &catalog.bases)
+            .await?,
         metadata: metadata::Metadata::read(plan).await?,
         navigation: navigation::Navigations::read(plan, &catalog).await?,
         chrome,
-        footer: site_chrome::SiteFooter::read(plan, &sources).await?,
-        favicon: site_chrome::Favicon::read(plan).await?,
+        footer: site_chrome::SiteFooter::read(plan, &sources, &catalog.bases)
+            .await?,
+        favicon: site_chrome::Favicon::read(plan, &catalog.bases).await?,
         tagline: tagline(plan).await?,
         footer_additions: super::footer_additions::FooterAdditions::read(
             plan, &catalog,

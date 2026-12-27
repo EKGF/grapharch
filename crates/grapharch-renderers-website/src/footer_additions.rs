@@ -4,7 +4,6 @@
 use {
     super::{
         catalog::Catalog,
-        site_base::SiteBases,
         site_chrome::{ChromeSources, FooterGroup, FooterNotes, SocialLinks},
     },
     anyhow::{Result, bail, ensure},
@@ -58,7 +57,7 @@ impl FooterAdditions {
                 title = esc(&title)
             )
         };
-        let bases = SiteBases::read(plan).await?;
+        let bases = &catalog.bases;
         let mut groups = Vec::new();
         let mut rows =
             plan.source.objects(&plan.profile, "footerGroup").await?;
@@ -67,7 +66,7 @@ impl FooterAdditions {
                 groups.len() < MAX_GROUPS,
                 "profile footer groups exceed {MAX_GROUPS}"
             );
-            groups.push(FooterGroup::read(plan, &row["value"], &bases).await?);
+            groups.push(FooterGroup::read(plan, &row["value"], bases).await?);
         }
         groups.sort_by_key(FooterGroup::order);
         for pair in groups.windows(2) {
@@ -82,10 +81,10 @@ impl FooterAdditions {
             social: SocialLinks::read(
                 plan,
                 &ChromeSources::read(plan).await?,
-                &bases,
+                bases,
             )
             .await?,
-            notes: FooterNotes::read(plan, &plan.profile, &bases).await?,
+            notes: FooterNotes::read(plan, &plan.profile, bases).await?,
         })
     }
 

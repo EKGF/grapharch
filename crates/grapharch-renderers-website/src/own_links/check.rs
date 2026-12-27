@@ -5,12 +5,12 @@ use {
         anchors::AnchoredPage,
         beside::Beside,
         issue::{DeadAddress, Problem},
+        link::OwnLink,
         published::{Place, Published},
     },
     anyhow::Result,
-    grapharch_core::{output::OutputAddress, reference::ReferenceForm},
+    grapharch_core::output::OutputAddress,
     grapharch_render_engine::model::Plan,
-    percent_encoding::percent_decode_str,
     std::{collections::BTreeMap, path::Path},
 };
 
@@ -48,7 +48,7 @@ impl<'a> OwnLinks<'a> {
         redirects: impl Iterator<Item = &'f str>,
         stage: &Path,
     ) -> Result<()> {
-        let links = self.catalog.recorder.own_site_links()?;
+        let links = OwnLink::all(self.catalog)?;
         if links.is_empty() {
             return Ok(());
         }
@@ -58,30 +58,17 @@ impl<'a> OwnLinks<'a> {
         let mut dead = Dead::new();
         // The anchors that links name, by the file of the page.
         let mut anchors = BTreeMap::<String, Dead>::new(); // bounded: as `Dead`.
-        for link in &links {
-            let (ReferenceForm::Absolute(url) |
-            ReferenceForm::SchemeRelative(url)) =
-                ReferenceForm::parse(&link.original)
-            else {
-                continue;
-            };
-            let Some((base, path)) = self.catalog.bases.locate(&url) else {
-                continue;
-            };
-            let path = percent_decode_str(path).decode_utf8_lossy();
+        for OwnLink { base, path, fragment, origin } in links {
             let (group, key, place, problem) = match published.at(&path) {
                 Place::Redirect | Place::Planned => continue,
                 Place::File(file) => {
-                    let anchor =
-                        percent_decode_str(url.fragment().unwrap_or_default())
-                            .decode_utf8_lossy();
-                    if !AnchoredPage::is_named(&anchor) {
+                    if !AnchoredPage::is_named(&fragment) {
                         continue;
                     }
-                    let place = format!("{path}#{anchor}");
+                    let place = format!("{path}#{fragment}");
                     (
                         anchors.entry(file).or_default(),
-                        anchor.into_owned(),
+                        fragment,
                         place,
                         Problem::Heading,
                     )
@@ -91,7 +78,7 @@ impl<'a> OwnLinks<'a> {
                         (
                             &mut dead,
                             target.as_str().to_owned(),
-                            path.into_owned(),
+                            path,
                             Problem::Unbuilt(target.clone()),
                         )
                     } else if self.beside.has(&path, &missing) {
@@ -109,15 +96,9 @@ impl<'a> OwnLinks<'a> {
             group
                 .entry(key)
                 .or_insert_with(|| {
-                    DeadAddress::new(
-                        format!("{base}{place}"),
-                        problem,
-                        self.catalog
-                            .reference_lines
-                            .place(&link.source, &link.original),
-                    )
+                    DeadAddress::new(format!("{base}{place}"), problem)
                 })
-                .count();
+                .count(origin);
         }
         for (file, mut named) in anchors {
             Self::retain_missing(&stage.join(&file), &mut named).await?;
