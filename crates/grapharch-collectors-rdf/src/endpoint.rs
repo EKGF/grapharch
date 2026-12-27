@@ -17,7 +17,7 @@ use {
         sparql::{HttpPolicy, endpoint, http_error, status},
         writer::ContributionStream,
     },
-    grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds},
+    grapharch_rdf_io::rdf::{ContentType, ReadBounds},
     oxrdf::{GraphName, NamedNode},
     serde::Deserialize,
     sha2::{Digest, Sha256},
@@ -164,7 +164,7 @@ impl Collector for SparqlEndpointSource {
                 .is_none_or(|size| size <= byte_limit),
             "SPARQL source exceeds configured byte limit"
         );
-        let mime = response
+        let content_type = response
             .headers()
             .get("Content-Type")
             .and_then(|v| v.to_str().ok())
@@ -172,12 +172,8 @@ impl Collector for SparqlEndpointSource {
                 anyhow::anyhow!(
                     "SPARQL source response requires an RDF Content-Type"
                 )
-            })?
-            .split(';')
-            .next()
-            .unwrap()
-            .trim();
-        let format = RdfSyntax::from_media_type(mime).ok_or_else(|| {
+            })?;
+        let format = ContentType::parse(content_type)?.ok_or_else(|| {
             anyhow::anyhow!(
                 "SPARQL source response is not a supported RDF serialization"
             )
@@ -196,7 +192,7 @@ impl Collector for SparqlEndpointSource {
         let mut writer = BufWriter::new(file);
         let mut hash = Sha256::new();
         hash.update(format!(
-            "{}\n{}\n{:?}\n{:?}\n{:?}\n{format:?}",
+            "{}\n{}\n{:?}\n{:?}\n{:?}\n{format}",
             self.config.endpoint,
             self.config.query,
             self.config.default_graphs,
@@ -228,9 +224,8 @@ impl Collector for SparqlEndpointSource {
             &self.config.endpoint,
             &revision,
         );
-        let mut parser = QuadReader::new(
+        let mut parser = format.reader(
             tokio::io::BufReader::new(file),
-            format,
             &self.config.endpoint,
             ReadBounds::for_document(
                 std::num::NonZeroUsize::new(
