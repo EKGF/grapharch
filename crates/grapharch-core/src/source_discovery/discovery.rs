@@ -2,6 +2,7 @@
 use {
     super::exclusions::SourceExclusions,
     crate::{
+        repository::resources::Document,
         source_format,
         source_walk::{SourceSelection, SourceWalk},
         view::RevisionView,
@@ -81,11 +82,23 @@ pub async fn discover(
     view: &RevisionView,
     project: &NamedNode,
 ) -> Result<SourceSelection> {
-    SourceWalk::new(root, website_source)
-        .configured(view, project)
-        .await?
-        .select()
-        .await
+    let base = root.to_owned();
+    SourceWalk::new(root, move |path| {
+        website_source(path) ||
+            path.strip_prefix(&base).is_ok_and(plain_license)
+    })
+    .configured(view, project)
+    .await?
+    .select()
+    .await
+}
+
+/// Whether the file at `relative`, a path below the content root, is a
+/// license that only its name makes a page, such as `LICENSE`. One with an
+/// extension is a page or a text file already.
+pub fn plain_license(relative: &Path) -> bool {
+    !website_source(relative) &&
+        matches!(Document::at(relative), Some(Document::License))
 }
 
 /// Whether a website has a page, an image or a download of the file at `path`.

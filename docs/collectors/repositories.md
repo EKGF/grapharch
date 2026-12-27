@@ -103,6 +103,10 @@ places their content in canonical repository information pages. Plain-text licen
 keep their formatting. License documents and a manifest's SPDX
 expression can both appear, including for projects with dual licenses.
 
+A website with a `ga:Project` does the same for a license file without an
+extension at the root of its content. A `LICENSE.md` there is an ordinary page,
+and a `LICENSE.txt` is a text file at its own address.
+
 The build also retains candidate registry listings from manifests and
 from the destinations of linked badges in the root README. Ordinary
 links to dependencies remain references. README recognition covers package URLs on crates.io, npmjs.com
