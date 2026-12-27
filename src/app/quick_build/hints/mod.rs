@@ -15,5 +15,6 @@ mod refining;
 mod requested;
 mod rules;
 mod statement;
+mod uncollected;
 
 pub(super) use {merge::Publication, reader::SiteHints, requested::Requested};

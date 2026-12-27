@@ -52,7 +52,7 @@ impl Inspection {
                 .await?;
             project.complete().await?;
             for file in files {
-                file.collector(PROCESSOR, PROCESSOR)?
+                file.collector(PROCESSOR, PROCESSOR, None)?
                     .collect(&writer)
                     .await
                     .with_context(|| format!("read {}", file.file.name()))?;
