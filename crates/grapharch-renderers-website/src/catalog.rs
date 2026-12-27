@@ -7,6 +7,7 @@ mod navigation_labels;
 mod order;
 mod page_summary;
 mod parents;
+mod reference_lines;
 mod references;
 mod repository_sections;
 pub(super) mod revisions;
@@ -15,6 +16,7 @@ mod source_aliases;
 mod unbuilt_targets;
 pub(super) use sidebar::TOP_PAGES;
 use {
+    self::reference_lines::ReferenceLines,
     anyhow::{Result, ensure},
     grapharch_core::{
         markdown::heading_ids::{AnchorLetters, HeadingIds, HeadingRule},
@@ -118,6 +120,8 @@ pub struct Catalog {
     /// only file each can mean.
     // bounded: the capacity for references.
     pub(super) missing_files: HashMap<(String, String), Option<String>>,
+    /// The lines that have the references a build can report.
+    pub(super) reference_lines:    ReferenceLines,
     /// The specifications of this website that could not be built.
     pub(super) unbuilt:            unbuilt_targets::UnbuiltTargets,
     /// The decision for each recorded reference, made before rendering.
@@ -211,6 +215,7 @@ impl Catalog {
             ),
             recorder:           Default::default(),
             missing_files:      HashMap::new(),
+            reference_lines:    ReferenceLines::default(),
             unbuilt:            unbuilt_targets::UnbuiltTargets::default(),
             decisions:          HashMap::new(),
             last_updated:       HashMap::new(),

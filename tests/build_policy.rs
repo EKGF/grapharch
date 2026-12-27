@@ -414,6 +414,7 @@ async fn images_that_cannot_be_published_leave_their_alternative_text()
         (7, "photo.webp"),
         (9, "https://[broken/a.png"),
         (11, "data:image/png;base64,AAAA"),
+        (15, "drawing.svg"),
         (19, "thumb.png"),
         (21, "untitled.png"),
     ] {
@@ -426,14 +427,6 @@ async fn images_that_cannot_be_published_leave_their_alternative_text()
             "{image}: {stderr}"
         );
     }
-    assert!(
-        stderr.lines().any(|issue| {
-            issue.contains("image-unresolved") &&
-                issue.contains("guide/pictures.md: ") &&
-                issue.contains("drawing.svg")
-        }),
-        "an unreadable image names the page that shows it: {stderr}"
-    );
     assert!(
         !stderr.contains(&*root.path().to_string_lossy()) ||
             !stderr.lines().any(|issue| {

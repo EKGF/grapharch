@@ -724,7 +724,7 @@ impl Collector for MarkdownFile {
                     &input,
                     root,
                     &relative,
-                    body,
+                    (&source, body),
                     &files,
                     matches!(self.9, Some(RepositoryInput::Readme)),
                 )

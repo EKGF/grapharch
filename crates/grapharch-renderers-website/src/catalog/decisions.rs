@@ -20,20 +20,22 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
     let pattern = plan.source.pattern(
         &format!(
             "?reference a {} ; {} ?source ; {} ?original . OPTIONAL {{ \
-             ?reference {} ?exists }} OPTIONAL {{ ?reference {} ?elsewhere }}",
+             ?reference {} ?exists }} OPTIONAL {{ ?reference {} ?elsewhere }} \
+             OPTIONAL {{ ?reference {} ?line }}",
             term("Reference"),
             term("referenceSource"),
             term("originalReference"),
             term("repositoryFileExists"),
-            term("repositoryFileElsewhere")
+            term("repositoryFileElsewhere"),
+            term("sourceLine")
         ),
         0,
     );
     let mut rows = plan
         .dataset
         .select(format!(
-            "SELECT DISTINCT ?source ?original ?exists ?elsewhere WHERE {{ \
-             {pattern} }}"
+            "SELECT DISTINCT ?source ?original ?exists ?elsewhere ?line WHERE \
+             {{ {pattern} }}"
         ))
         .await?;
     // bounded: the capacity for references. A reference beyond it is decided
@@ -49,6 +51,13 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
             source.value().to_owned(),
             original.value().to_owned(),
         );
+        if let Some(Term::Literal(line)) = row.get("line") {
+            catalog.reference_lines.keep(
+                &key,
+                line.value().parse()?,
+                plan.capacity.references,
+            );
+        }
         let missing = matches!(
             row.get("exists"),
             Some(Term::Literal(exists)) if exists.value() != "true"
@@ -108,7 +117,10 @@ fn decide(
     ) else {
         return Ok(None);
     };
-    if let Some(issue) = classification.issue(original, &page.source) {
+    if let Some(issue) = classification.issue(
+        original,
+        catalog.reference_lines.place(&page.source, original),
+    ) {
         let unbuilt = catalog
             .missing_files
             .contains_key(&(source.clone(), original.clone())) &&

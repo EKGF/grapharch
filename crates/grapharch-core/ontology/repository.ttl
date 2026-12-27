@@ -950,7 +950,7 @@ ga:sourceLine a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based line of the source observation."@en ;
     dct:description "The one-based line of the source observation."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ga:MermaidDiagram sh:ValidationResult ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ga:MermaidDiagram ga:Reference sh:ValidationResult ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:arrowCrossings a owl:DatatypeProperty ;

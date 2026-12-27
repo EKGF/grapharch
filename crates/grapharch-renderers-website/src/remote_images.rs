@@ -5,7 +5,7 @@ use {
     super::catalog::{Catalog, Page},
     anyhow::Result,
     grapharch_core::{
-        diagnostics::{Diagnostic, Severity, SourceLocation},
+        diagnostics::{Diagnostic, Severity},
         reference::{ReferenceClassifier, ReferenceKind, RemoteImageState},
     },
 };
@@ -41,7 +41,10 @@ impl RemoteImageUse {
             &page.route,
             true,
         )?;
-        if let Some(issue) = classification.issue(value, &page.source) {
+        if let Some(issue) = classification.issue(
+            value,
+            catalog.reference_lines.place(&page.source, value),
+        ) {
             catalog.issues.report(issue)?;
         }
         catalog
@@ -68,7 +71,7 @@ impl RemoteImageUse {
                         ),
                         value,
                     )
-                    .at(SourceLocation::file(&page.source))
+                    .at(catalog.reference_lines.place(&page.source, value))
                     .suggest("Build once with network access to cache it"),
                 )?;
                 Self::Omitted
