@@ -6,10 +6,7 @@
 use {
     super::{
         definitions::OwnDefinitions,
-        discover::{
-            Inventory,
-            {self},
-        },
+        discover::Inventory,
         graph_source::GraphSource,
         ontology_home::OntologyHome,
         ontology_membership::PageNote,
@@ -17,9 +14,17 @@ use {
         unusable_resources::CollectedData,
         use_case_files::UseCaseFiles,
     },
-    crate::app::own_ontology::{OntologySource, OwnOntology},
+    crate::{
+        app::own_ontology::{OntologySource, OwnOntology},
+        registry::collectors::discovered::Reader,
+    },
     anyhow::{Result, bail},
     grapharch_class_diagram::ClassDiagrams,
+    grapharch_collectors_data::{
+        data_file::DataFile,
+        data_schema::SchemaFile,
+        python::PythonFile,
+    },
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},
@@ -63,6 +68,7 @@ impl DataSources {
         skip: Option<&Path>,
         configured: &ConfiguredSpecifications,
         ontology: Option<Arc<OwnOntology>>,
+        python: bool,
     ) -> Result<Self> {
         let mut files = Vec::new(); // bounded: the discovery source budget.
         let mut collected = Vec::new(); // bounded: the discovery source budget.
@@ -83,6 +89,7 @@ impl DataSources {
                 SourceRoot::enclosing(root).await?,
                 skip.map(Path::to_owned),
                 files,
+                python,
             ))
             .await?;
         inventory.files.extend(collected);
@@ -90,12 +97,12 @@ impl DataSources {
             inventory.files.extend(ontology.paths().cloned());
             inventory.ontology = Some(ontology);
         }
-        inventory.files.retain(|path| discover::rdf(path));
-        let mut files = inventory
-            .files
-            .iter()
-            .map(|path| Ok((inventory.relative(path)?, path.clone())))
-            .collect::<Result<Vec<_>>>()?; // bounded: the inventory.
+        let mut files = Vec::new(); // bounded: the inventory.
+        for path in &inventory.files {
+            if inventory.readers(path)?.into_iter().any(Reader::is_data) {
+                files.push((inventory.relative(path)?, path.clone()));
+            }
+        }
         files.sort();
         inventory.files = files.into_iter().map(|(_, path)| path).collect();
         Ok(Self { inventory, use_cases })
@@ -110,15 +117,23 @@ impl DataSources {
                 SourceRoot::enclosing(root).await?,
                 Some(definitions.to_owned()),
                 Vec::new(),
+                false,
             ),
             use_cases: UseCaseFiles::default(),
         })
     }
 
-    /// Only the use case files, for a website without a Data chapter.
-    pub(crate) fn without_data(mut self) -> Self {
-        self.inventory.files.clear();
-        self
+    /// Without the files of the Data chapter, for a website that has none:
+    /// the use case files and the code.
+    pub(crate) fn without_data(mut self) -> Result<Self> {
+        let mut code = Vec::new(); // bounded: the inventory.
+        for path in &self.inventory.files {
+            if self.inventory.readers(path)?.contains(&Reader::Python) {
+                code.push(path.clone());
+            }
+        }
+        self.inventory.files = code;
+        Ok(self)
     }
 
     /// Whether `path` is collected here rather than as a page or download.
@@ -127,7 +142,8 @@ impl DataSources {
             self.inventory.files.iter().any(|file| file == path)
     }
 
-    /// The distribution and RDF collectors of every file. A file a
+    /// The collectors of every file: its distribution, the schema or code it
+    /// holds, and its statements. A file a
     /// configured collector use already reads keeps only its distribution:
     /// collecting it twice would credit its statements to two sources.
     pub(crate) async fn collectors(
@@ -139,26 +155,40 @@ impl DataSources {
         let configured =
             ConfiguredSpecifications::from_view(dataset, view, project).await?;
         let own = OwnDefinitions::read(view, &self.inventory).await?;
-        // bounded: the discovery source budget, two collectors per file.
+        // bounded: the discovery source budget, a few collectors per file.
         let mut work =
             self.use_cases.collectors(&self.inventory, project).await?;
         for path in &self.inventory.files {
-            if let Some(data) =
-                grapharch_collectors_data::data_file::DataFile::new(
-                    project,
-                    self.inventory.root_of(path),
-                    self.inventory.file(path),
-                )?
+            let readers = self.inventory.readers(path)?;
+            let root = self.inventory.root_of(path);
+            let file = self.inventory.file(path);
+            if readers.contains(&Reader::Data) &&
+                let Some(data) = DataFile::new(project, root, file.clone())?
             {
                 work.push(Arc::new(data));
             }
-            let relative = self.inventory.relative(path)?;
-            if configured.collected.contains(&relative) {
-                continue;
+            if readers.contains(&Reader::Schema) &&
+                let Some(schema) =
+                    SchemaFile::new(project, root, file.clone())?
+            {
+                work.push(Arc::new(schema));
             }
+            let relative = self.inventory.relative(path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
-            let file = self.inventory.file(path);
+            if readers.contains(&Reader::Python) {
+                work.push(Arc::new(PythonFile::new(
+                    project,
+                    &collector,
+                    file.clone(),
+                    relative.clone(),
+                )?));
+            }
+            if !readers.contains(&Reader::Graph) ||
+                configured.collected.contains(&relative)
+            {
+                continue;
+            }
             let defines = own.contains(file.name());
             let source =
                 GraphSource::new(project.as_str(), collector.as_str(), file)
@@ -352,17 +382,19 @@ impl ConfiguredSpecifications {
         }
         let mut rows = dataset
             .select(format!(
-                "SELECT DISTINCT ?source WHERE {{ {} }} ORDER BY ?source",
+                "SELECT DISTINCT ?source WHERE {{ {} FILTER(?kind IN ({}, \
+                 {})) }} ORDER BY ?source",
                 view.pattern(
                     &format!(
-                        "{project} {} ?use . ?use {} {} ; {} ?source",
+                        "{project} {} ?use . ?use {} ?kind ; {} ?source",
                         term("collector"),
                         term("collectorType"),
-                        term("RdfFileCollector"),
                         term("source")
                     ),
                     0
-                )
+                ),
+                term("RdfFileCollector"),
+                term("OwlFileCollector"),
             ))
             .await?;
         // bounded: one per configured collector use.

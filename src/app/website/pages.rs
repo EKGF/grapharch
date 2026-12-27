@@ -2,9 +2,12 @@
 //! root, shared by website builds and family builds that publish a website.
 use {
     super::discovery,
-    crate::app::{
-        own_ontology::OwnOntology,
-        quick_build::{ConfiguredSpecifications, DataSources},
+    crate::{
+        app::{
+            own_ontology::OwnOntology,
+            quick_build::{ConfiguredSpecifications, DataSources},
+        },
+        registry::collectors::discovered::Reader,
     },
     anyhow::{Result, bail, ensure},
     grapharch_collectors_asset::TextAssetFile,
@@ -85,12 +88,24 @@ impl SitePages<'_> {
         project: &str,
         root: super::DataRoot,
         ontology: Option<Arc<OwnOntology>>,
+        python: bool,
     ) -> Result<(DataSources, Vec<LeftOutReport>)> {
         let project = NamedNode::new(project)?;
         let content =
             discovery::content_root(self.source, view, &project).await?;
-        let discovered =
-            discovery::discover(self.source, view, &project).await?;
+        let base = self.source.to_owned();
+        let discovered = SourceWalk::new(self.source, move |path| {
+            discovery::website_source(path) ||
+                path.strip_prefix(&base).is_ok_and(|relative| {
+                    Reader::of(relative, python)
+                        .into_iter()
+                        .any(Reader::is_data)
+                })
+        })
+        .configured(view, &project)
+        .await?
+        .select()
+        .await?;
         // Query files are no pages; a use case takes the ones it names.
         let queries = SourceWalk::new(
             self.source,
@@ -120,6 +135,7 @@ impl SitePages<'_> {
             self.skip,
             &configured,
             ontology,
+            python,
         )
         .await?;
         Ok((sources, left_out))

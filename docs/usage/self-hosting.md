@@ -408,6 +408,11 @@ a `.git` directory exists, so a `git archive` copy or a CI tarball selects the
 same sources as the clone. Hidden and `_`-prefixed names are skipped and
 symbolic links are never followed.
 
+A website has the same Data and Code chapters with a `ga:Project` as without
+one: RDF and OWL files in every supported format, data files such as CSV and
+JSON, schemas, and the code of a Python project. Leave files out with
+`ga:excludeSourcePattern`, or a whole chapter with `ga:omitChapter`.
+
 `.dockerignore`, `.npmignore` and similar files are deliberately not read: they
 describe what to leave out of a container or package, and documentation is
 usually exactly what they leave out. Use `.grapharchignore` for

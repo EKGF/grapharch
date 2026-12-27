@@ -4,11 +4,13 @@ use {
         hints::SiteHints,
         overlay::SiteOverlay,
     },
-    crate::app::own_ontology::OwnOntology,
+    crate::{
+        app::own_ontology::OwnOntology,
+        registry::collectors::discovered::Reader,
+    },
     anyhow::{Result, ensure},
     grapharch_core::{
         page::PageFormat,
-        repository::resources::Document,
         source_file::{SourceFile, SourceRoot},
         source_walk::{
             LeftOutSources,
@@ -48,6 +50,7 @@ impl Inventory {
         names: SourceRoot,
         defined: Option<PathBuf>,
         files: Vec<PathBuf>,
+        python: bool,
     ) -> Self {
         Self {
             root,
@@ -56,10 +59,18 @@ impl Inventory {
             files,
             mkdocs: None,
             mdbook: None,
-            python: false,
+            python,
             left_out: None,
             ontology: None,
         }
+    }
+
+    /// How the file at `path` is read.
+    pub fn readers(&self, path: &Path) -> Result<Vec<Reader>> {
+        Ok(Reader::of(
+            Path::new(&self.relative(path)?),
+            self.python,
+        ))
     }
 
     /// The path that a publication gives the file at `path`, with `/`
@@ -218,50 +229,27 @@ impl Inventory {
                 ontology: None,
             });
         }
-        let collect_python =
-            match async_fs_io::symlink_metadata(source.join("pyproject.toml"))
-                .await
-            {
-                Ok(metadata) => metadata.is_file(),
-                Err(error)
-                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
-                {
-                    false
-                },
-                Err(error) => return Err(error.into()),
-            };
+        let collect_python = is_python(source).await?;
         let root = source.to_owned();
         // The project's own definitions are never a page or data.
         let own = hints.own_paths();
-        let SourceSelection { files, left_out } = SourceWalk::new(source, move |path| {
-            if own.iter().any(|own| own == path) {
-                return false;
-            }
-            quick_source(path) || grapharch_collectors_use_cases::companion(path) || grapharch_collectors_data::api::supported(path) ||
-                path.strip_prefix(&root).ok().is_some_and(|relative| {
-                    Document::at(relative).is_some() ||
-                        grapharch_collectors_data::data_file::DataFormat::of(
-                            relative,
-                        )
-                        .is_some() ||
-                        grapharch_collectors_data::data_schema::SchemaLanguage::of(
-                            relative,
-                        )
-                        .is_some() ||
-                        (collect_python &&
-                            grapharch_collectors_data::python::supported(
-                                relative,
-                            ))
+        let SourceSelection { files, left_out } =
+            SourceWalk::new(source, move |path| {
+                if own.iter().any(|own| own == path) {
+                    return false;
+                }
+                path.strip_prefix(&root).is_ok_and(|relative| {
+                    Reader::collects(relative, collect_python)
                 })
-        })
-        .skipping(excluded)
-        .with_exclusions(
-            settings.map(SiteOverlay::exclusions).unwrap_or_default(),
-        )
-        .with_budget(budget)
-        .with_definitions(PublicationDefinitions)
-        .select()
-        .await?;
+            })
+            .skipping(excluded)
+            .with_exclusions(
+                settings.map(SiteOverlay::exclusions).unwrap_or_default(),
+            )
+            .with_budget(budget)
+            .with_definitions(PublicationDefinitions)
+            .select()
+            .await?;
         Ok(Self {
             defined: None,
             root: source.to_owned(),
@@ -275,6 +263,18 @@ impl Inventory {
         })
     }
 }
+/// Whether the directory `source` is a Python project, whose code is
+/// documented.
+pub(crate) async fn is_python(source: &Path) -> Result<bool> {
+    match async_fs_io::symlink_metadata(source.join("pyproject.toml")).await {
+        Ok(metadata) => Ok(metadata.is_file()),
+        Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {
+            Ok(false)
+        },
+        Err(error) => Err(error.into()),
+    }
+}
+
 /// The configuration files of a Docusaurus site.
 const DOCUSAURUS: [&str; 6] = [
     "docusaurus.config.js",
@@ -376,10 +376,4 @@ pub(super) fn rdf(path: &Path) -> bool {
 }
 fn supported(path: &Path) -> bool {
     rdf(path) || PageFormat::of(path).is_some()
-}
-fn quick_source(path: &Path) -> bool {
-    supported(path) || grapharch_collectors_image::LocalImageFile::supported(path) ||
-        grapharch_collectors_asset::published_artifact::PublishedArtifactFile::is_pdf(
-            path,
-        )
 }
