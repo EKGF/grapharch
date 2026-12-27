@@ -116,11 +116,16 @@ async fn recorded_answers_are_verified() -> Result<()> {
     let url = Url::parse("https://api.example.org/users/a")?;
     let base = Url::parse("https://api.example.org/users/b")?;
     assert_eq!(cache.lookup(&url).await?, None);
-    cache.store(&url, &base, b"answer").await?;
+    let latin_1 = "text/plain; charset=ISO-8859-1";
+    cache.store(&url, &base, Some(latin_1), b"answer").await?;
     let found = cache.lookup(&url).await?.expect("a recorded answer");
     assert_eq!(
-        (found.body.as_slice(), found.base),
-        (&b"answer"[..], base)
+        (
+            found.body.as_slice(),
+            found.base,
+            found.content_type.as_deref()
+        ),
+        (&b"answer"[..], base, Some(latin_1))
     );
     let path = cache.record(&url);
     let record =

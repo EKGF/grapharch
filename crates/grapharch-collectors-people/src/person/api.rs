@@ -93,7 +93,10 @@ pub(super) async fn read<T>(
     let error = match asked.await {
         Ok(found) => {
             let kept = async {
-                network.responses()?.store(url, url, &found.body).await
+                network
+                    .responses()?
+                    .store(url, url, None, &found.body)
+                    .await
             };
             if let Err(error) = kept.await {
                 tracing::warn!(

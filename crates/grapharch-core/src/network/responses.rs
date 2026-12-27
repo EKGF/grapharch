@@ -22,19 +22,23 @@ pub struct ResponseCache(PathBuf);
 /// One recorded answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordedResponse {
-    pub body:    Vec<u8>,
+    pub body:         Vec<u8>,
+    /// The `Content-Type` of the answer, when it says how to read the body.
+    pub content_type: Option<String>,
     /// The URL that answered, after redirects.
-    pub base:    Url,
-    pub fetched: Timestamp,
+    pub base:         Url,
+    pub fetched:      Timestamp,
 }
 
 #[derive(Deserialize, Serialize)]
 struct Record {
-    url:     Url,
-    base:    Url,
-    fetched: Timestamp,
-    sha256:  String,
-    body:    String,
+    url:          Url,
+    base:         Url,
+    fetched:      Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    content_type: Option<String>,
+    sha256:       String,
+    body:         String,
 }
 
 impl ResponseCache {
@@ -77,25 +81,30 @@ impl ResponseCache {
         );
         Ok(Some(RecordedResponse {
             body,
+            content_type: record.content_type,
             base: record.base,
             fetched: record.fetched,
         }))
     }
 
-    /// Keep `body`, which `base` answered to a request of `url` now.
+    /// Keep `body`, which `base` answered to a request of `url` now, and its
+    /// `content_type` when that says how to read it.
     pub async fn store(
         &self,
         url: &Url,
         base: &Url,
+        content_type: Option<&str>,
         body: &[u8],
     ) -> Result<()> {
         async_fs_io::ensure_dir(&self.0).await?;
         let record = serde_json::to_vec(&Record {
-            url:     url.clone(),
-            base:    base.clone(),
-            fetched: Timestamp::now(),
-            sha256:  hex::encode(Sha256::digest(body)),
-            body:    base64::engine::general_purpose::STANDARD.encode(body),
+            url:          url.clone(),
+            base:         base.clone(),
+            fetched:      Timestamp::now(),
+            content_type: content_type.map(str::to_owned),
+            sha256:       hex::encode(Sha256::digest(body)),
+            body:         base64::engine::general_purpose::STANDARD
+                .encode(body),
         })?;
         async_fs_io::atomic_write(self.record(url), record.as_slice()).await?;
         Ok(())
