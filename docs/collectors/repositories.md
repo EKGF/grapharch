@@ -77,6 +77,8 @@ is a new file.
 - Every contribution of a collector that reads a file has a `ga:describesFile`
   link to it in the control graph. Two collectors that read one file link to
   the same resource, so their statements can be put together.
+- A `ga:fileVersion` is the content that a file had when it was read, with its
+  digest. The Rust collector states it for every Rust file.
 - A file belongs to the innermost repository that holds it, so a file of a
   submodule belongs to the submodule.
 - `ga:filePath` is the path from the root of the repository, as Git spells it:

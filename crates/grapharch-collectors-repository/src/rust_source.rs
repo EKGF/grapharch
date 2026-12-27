@@ -130,7 +130,7 @@ impl Collector for RustSource {
         scan.implementations().await?;
         scan.undocumented().await?;
         Ok(format!(
-            "rust-source-v1:{}",
+            "rust-source-v2:{}",
             hex::encode(scan.hash.finalize())
         ))
     }

@@ -759,10 +759,11 @@ ga:RustDeclaration a owl:Class ;
     dct:description "A Rust declaration whose visibility is public, including members of collected public types and traits. This does not assert that the item is reachable from the public crate API."@en .
 
 ga:RustSourceFile a owl:Class ;
+    rdfs:subClassOf ga:SourceFile ;
     rdfs:label "Rust source file"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A collected repository-relative Rust file at a particular content digest. Locations use one-based lines and columns in the observed source."@en ;
-    dct:description "A collected repository-relative Rust file at a particular content digest. Locations use one-based lines and columns in the observed source."@en .
+    skos:definition "A source file with Rust code. Locations use one-based lines and columns in the version of the file that was read, which ga:fileVersion gives."@en ;
+    dct:description "A source file with Rust code. Locations use one-based lines and columns in the version of the file that was read, which ga:fileVersion gives."@en .
 
 ga:rustModule a owl:ObjectProperty ;
     rdfs:label "Rust module"@en ;
@@ -799,8 +800,8 @@ ga:rustDeclaration a owl:ObjectProperty ;
 ga:rustSourceFile a owl:ObjectProperty ;
     rdfs:label "Rust declaration source file"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the exact observed input file where a module or declaration was declared."@en ;
-    dct:description "Identifies the exact observed input file where a module or declaration was declared."@en ;
+    skos:definition "Identifies the file where a module or declaration was declared. The version of the file that was read is its ga:fileVersion."@en ;
+    dct:description "Identifies the file where a module or declaration was declared. The version of the file that was read is its ga:fileVersion."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range ga:RustSourceFile .
 
@@ -974,7 +975,7 @@ ga:rustSourceCommit a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the Git commit whose file blob matches the observed Rust source bytes at the recorded path."@en ;
     dct:description "Identifies the Git commit whose file blob matches the observed Rust source bytes at the recorded path."@en ;
-    rdfs:domain ga:RustSourceFile ;
+    rdfs:domain ga:SourceFileVersion ;
     rdfs:range xsd:string .
 
 

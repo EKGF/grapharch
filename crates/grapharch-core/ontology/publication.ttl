@@ -1526,7 +1526,7 @@ ga:contentDigest a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
     dct:description "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:RustSourceFile ga:UmbrellaSource ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:SourceFileVersion ga:UmbrellaSource ) ] ;
     rdfs:range xsd:string .
 
 ga:contentSize a owl:DatatypeProperty ;

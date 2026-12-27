@@ -3,6 +3,8 @@ use {
     crate::{
         collector::Described,
         dataset::{CommittedContribution, MAX_CHUNK_BYTES, MAX_CHUNK_QUADS},
+        file_identity::IdentifiedFile,
+        source_file::SourceFile,
     },
     anyhow::{Result, ensure},
     oxrdf::Quad,
@@ -18,6 +20,12 @@ impl ContributionStream {
     /// a copy of an exported graph. Its revision then identifies the content
     /// without the run, and the first record of a revision stands.
     pub fn records_run(&mut self) { self.attempt.records_run(); }
+
+    /// The identifier of the existing `file`, for a contribution about many
+    /// files.
+    pub async fn file(&self, file: &SourceFile) -> Result<IdentifiedFile> {
+        self.writer.file(file).await
+    }
 
     /// Link this contribution to the file that it describes, if it describes
     /// one. The inner error is about the file, the outer one is about the

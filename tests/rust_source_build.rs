@@ -1,7 +1,7 @@
 //! The quick-start publication retains and documents source evidence.
 use {
     anyhow::Result,
-    std::path::Path,
+    std::{collections::BTreeSet, path::Path},
     tokio::{fs, process::Command},
 };
 
@@ -125,7 +125,7 @@ async fn cargo_workspace_source_becomes_a_linked_documentation_page()
     let digests: Vec<_> = graph
         .lines()
         .filter(|line| {
-            line.starts_with("<urn:grapharch:rust-source-file:") &&
+            line.starts_with("<urn:grapharch:file-version:") &&
                 line.contains("#contentDigest>")
         })
         .map(|line| line.split('"').nth(1).unwrap())
@@ -137,7 +137,68 @@ async fn cargo_workspace_source_becomes_a_linked_documentation_page()
                 .bytes()
                 .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
     }));
+    let files: BTreeSet<_> = graph
+        .lines()
+        .filter(|line| {
+            line.contains(
+                "#type> <https://ekgf.org/ontology/grapharch#RustSourceFile>",
+            )
+        })
+        .map(|line| line.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(files.len(), 3, "{files:?}");
+    assert!(
+        files
+            .iter()
+            .all(|file| file.starts_with("<urn:grapharch:file:")),
+        "{files:?}"
+    );
     assert!(!graph.contains("private_helper"));
+    Ok(())
+}
+
+/// The identifier of the file at `path`, and of its version.
+fn versioned<'a>(graph: &'a str, path: &str) -> (&'a str, &'a str) {
+    let part = |line: &'a str, index| line.split(' ').nth(index).unwrap();
+    let named = format!("#filePath> \"{path}\"");
+    let file = graph
+        .lines()
+        .find(|line| line.contains(&named))
+        .map(|line| part(line, 0))
+        .unwrap();
+    let version = graph
+        .lines()
+        .find(|line| line.starts_with(file) && line.contains("#fileVersion>"))
+        .map(|line| part(line, 2))
+        .unwrap();
+    (file, version)
+}
+
+#[tokio::test]
+async fn an_edited_file_is_another_version_of_the_same_file() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let output = tempfile::tempdir()?;
+    write(root.path(), "README.md", "# Catalog\n").await?;
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[package]\nname = \"catalog\"\nversion = \"1.0.0\"\n",
+    )
+    .await?;
+    let mut graphs = Vec::new();
+    for (name, code) in [
+        ("before", "pub struct Berth;\n"),
+        ("after", "pub struct Berth;\npub struct Quay;\n"),
+    ] {
+        write(root.path(), "src/lib.rs", code).await?;
+        let site = output.path().join(name);
+        build(root.path(), &site).await?;
+        graphs.push(fs::read_to_string(site.join("documentation.nq")).await?);
+    }
+    let before = versioned(&graphs[0], "src/lib.rs");
+    let after = versioned(&graphs[1], "src/lib.rs");
+    assert_eq!(before.0, after.0);
+    assert_ne!(before.1, after.1);
     Ok(())
 }
 
