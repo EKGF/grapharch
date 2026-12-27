@@ -341,6 +341,70 @@ fn a_page_that_a_specification_lacks_is_a_warning() -> Result<()> {
     Ok(())
 }
 
+/// What the harbour project states to publish a website that hosts the
+/// specification of `quay.ttl`. The last statement stays open.
+const HOSTED: &str = r##"; ga:target <urn:x:site>, <urn:x:spec> .
+<urn:x:scope> a ga:Scope .
+<urn:x:profile> a ga:Profile .
+<urn:x:site> a ga:Target ; dct:title "Harbour" ;
+    ga:scope <urn:x:scope> ; ga:profile <urn:x:profile> ;
+    ga:renderer ga:WebsiteRenderer ; ga:destination "site" .
+<urn:x:spec-scope> a ga:Scope .
+<urn:x:spec-profile> a ga:Profile .
+<urn:x:spec> a ga:Target ; dct:title "Quay" ;
+    ga:ontologySource "quay.ttl" ;
+    ga:scope <urn:x:spec-scope> ; ga:profile <urn:x:spec-profile> ;
+    ga:renderer ga:SpecificationRenderer ;
+    ga:documentType ga:SpecificationDocument ;
+    ga:slug "quay" ; ga:destination "spec/quay" ;
+    ga:publisher <urn:x:authority> ; ga:publicationStatus "Draft" ;
+    ga:publicationDate "2026-01-01"^^<http://www.w3.org/2001/XMLSchema#date> ;
+    ga:thisVersion <https://example.org/harbour/spec/quay/> ;
+    ga:latestVersion <https://example.org/harbour/spec/quay/> .
+<urn:x:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Harbour office" ;
+    ga:slug "harbour" ; ga:shortName "HO" ; ga:accentColor "#123456""##;
+
+const QUAY: &str = r##"@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+<https://example.org/quay#> a owl:Ontology ; rdfs:label "Quay"@en ;
+    dct:description "The quay." ; rdfs:comment "Quays." ;
+    skos:scopeNote "Draft." ;
+    vann:preferredNamespaceUri "https://example.org/quay#" ;
+    vann:preferredNamespacePrefix "quay" .
+<https://example.org/quay#Berth> a owl:Class ; rdfs:label "Berth"@en ;
+    dct:description "A place for a ship."@en ;
+    rdfs:isDefinedBy <https://example.org/quay#> .
+"##;
+
+/// A declared website publishes the specifications of its ontologies itself,
+/// also when they state their own addresses.
+#[test]
+fn a_page_that_a_hosted_specification_lacks_is_a_warning() -> Result<()> {
+    let root = harbour(
+        &["harbour/spec/quay/", "harbour/spec/quay/boats/"],
+        HOSTED,
+    )?;
+    // A project with targets needs a name.
+    let definitions = root.path().join("source/.grapharch/grapharch.ttl");
+    let text = std::fs::read_to_string(&definitions)?
+        .replace("[] a ga:Project", "<urn:x:harbour> a ga:Project");
+    std::fs::write(&definitions, text)?;
+    write(root.path(), "quay.ttl", QUAY)?;
+    let log = build(root.path())?;
+    let issues: Vec<_> =
+        log.lines().filter(|line| line.contains(CODE)).collect();
+    assert_eq!(issues.len(), 1, "{log}");
+    assert!(
+        issues[0].contains("harbour/spec/quay/boats/"),
+        "{log}"
+    );
+    Ok(())
+}
+
 /// The header, the footer and the navigation are on every page, so what they
 /// link to is reported once, also when it is stated without the address.
 #[test]
