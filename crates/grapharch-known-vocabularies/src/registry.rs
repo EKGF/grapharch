@@ -122,6 +122,19 @@ impl Registry {
             .flat_map(|vocabulary| &vocabulary.annotations)
     }
 
+    /// The prefixed name of a known vocabulary's term, such as
+    /// `skos:definition`; `None` for any other IRI.
+    pub fn prefixed_name(&self, term: &str) -> Option<String> {
+        self.vocabularies.iter().find_map(|vocabulary| {
+            vocabulary
+                .namespaces
+                .iter()
+                .filter_map(|namespace| term.strip_prefix(namespace.as_str()))
+                .find(|name| !name.is_empty() && !name.contains(['#', '/']))
+                .map(|name| format!("{}:{name}", vocabulary.prefix))
+        })
+    }
+
     pub(crate) fn vocabularies(&self) -> &[KnownVocabulary] {
         &self.vocabularies
     }

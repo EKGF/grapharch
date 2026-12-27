@@ -8,6 +8,7 @@ use {
         diagnostics::{Diagnostic, Severity, SourceLocation},
         rdf_target::SourceText,
     },
+    grapharch_known_vocabularies::Registry,
     grapharch_rdf_io::rdf::{OwlSyntax, RdfSyntax, SourceSyntax},
     grapharch_render_engine::{
         artifact_budget::ONTOLOGY_DOWNLOAD_PAGES,
@@ -46,6 +47,8 @@ pub(super) struct OntologyDownloads {
     /// bounded: at most `ONTOLOGY_DOWNLOAD_PAGES`.
     sources:      BTreeMap<String, NamedNode>,
     declarations: OntologyDeclarations,
+    /// Names the declared properties on the page.
+    registry:     Registry,
     /// Files published so far, for the website's artifact budget.
     published:    AtomicUsize,
 }
@@ -63,8 +66,7 @@ impl OntologyDownloads {
     /// ontology, one retained file at a time.
     pub(super) async fn read(plan: &Plan, catalog: &Catalog) -> Result<Self> {
         let mut sources = BTreeMap::new();
-        let registry =
-            grapharch_known_vocabularies::Registry::shipped().await?;
+        let registry = Registry::shipped().await?;
         let mut declarations = OntologyDeclarations::with_known_annotations(
             registry.declared_annotations(),
             registry.customary_annotations(),
@@ -114,6 +116,7 @@ impl OntologyDownloads {
         Ok(Self {
             sources,
             declarations,
+            registry,
             published: AtomicUsize::new(0),
         })
     }
@@ -194,7 +197,7 @@ impl OntologyDownloads {
         }
         self.published
             .fetch_add(downloads.files.len(), Ordering::Relaxed);
-        Ok(Some(Self::section(page, &downloads)))
+        Ok(Some(self.section(page, &downloads)))
     }
 
     /// How many files the ontology pages published.
@@ -203,7 +206,7 @@ impl OntologyDownloads {
     }
 
     /// The downloads section and head links of a page's published files.
-    fn section(page: &Page, downloads: &Downloads) -> Published {
+    fn section(&self, page: &Page, downloads: &Downloads) -> Published {
         let mut html = String::from(
             "<section class=\"ontology-downloads\" \
              aria-labelledby=\"ontology-downloads\"><h2 \
@@ -245,7 +248,9 @@ impl OntologyDownloads {
                 properties
                     .iter()
                     .map(|property| {
-                        format!("<code>{}</code>", esc(property))
+                        let name = self.registry.prefixed_name(property);
+                        let name = name.as_deref().unwrap_or(property);
+                        format!("<code>{}</code>", esc(name))
                     })
                     .collect::<Vec<_>>()
                     .join(", ")

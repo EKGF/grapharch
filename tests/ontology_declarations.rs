@@ -114,7 +114,14 @@ async fn the_owl_formats_declare_known_annotation_properties() -> Result<()> {
     assert!(!read(&directory, "nt").await?.contains("AnnotationProperty"));
     // The page states the difference.
     assert!(html.contains("without declaring"), "{html}");
-    assert!(html.contains("<code>http://purl.org/dc/terms/license</code>"));
+    assert!(
+        html.contains("<code>dcterms:license</code>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<code>skos:definition</code>"),
+        "{html}"
+    );
     Ok(())
 }
 
