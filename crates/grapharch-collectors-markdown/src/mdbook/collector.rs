@@ -6,6 +6,11 @@ use {
         summary::{MAX_SUMMARY_BYTES, Summary},
         warning::MdBookWarning,
     },
+    crate::import_refinement::{
+        ImportRefinement,
+        ImportStream,
+        ImportedWebsite,
+    },
     anyhow::{Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
@@ -29,9 +34,19 @@ const SUMMARY_FILE: &str = "SUMMARY.md";
 pub struct MdBook {
     pub project: NamedNode,
     pub target:  NamedNode,
+    pub profile: NamedNode,
     root:        PathBuf,
     path:        PathBuf,
     source:      NamedNode,
+    refinement:  ImportRefinement,
+}
+
+/// The pages of a book.
+pub struct BookContent {
+    /// Their directory, relative to `book.toml`.
+    pub directory: String,
+    /// The home page, relative to that directory, unless it is `README.md`.
+    pub home:      Option<String>,
 }
 
 impl MdBook {
@@ -49,11 +64,42 @@ impl MdBook {
         let project = identity("mdbook-project", &[source.as_str()]);
         Ok(Self {
             target: identity("mdbook-target", &[project.as_str()]),
+            profile: identity("mdbook-profile", &[project.as_str()]),
             project,
             root: root.to_owned(),
             path: path.to_owned(),
             source,
+            refinement: ImportRefinement::default(),
         })
+    }
+
+    /// Leave out what hints about the website replace.
+    pub fn refined_by(mut self, refinement: ImportRefinement) -> Self {
+        self.refinement = refinement;
+        self
+    }
+
+    /// The pages of the book at `path`, without those that `refinement`
+    /// leaves out.
+    pub async fn content(
+        root: &Path,
+        path: &Path,
+        refinement: &ImportRefinement,
+    ) -> Result<BookContent> {
+        let body = Self::read(path, MAX_CONFIG_BYTES).await?;
+        let config = BookConfig::parse(&body)?;
+        let docs = grapharch_core::source_discovery::discovery::directory(
+            root,
+            &config.source,
+        )
+        .await?;
+        let outline =
+            Self::read(&docs.join(SUMMARY_FILE), MAX_SUMMARY_BYTES).await?;
+        let home = Summary::parse(&outline)?
+            .without_excluded(&docs, refinement)
+            .home(&docs, refinement)
+            .await?;
+        Ok(BookContent { directory: config.source, home })
     }
 
     async fn read(path: &Path, limit: u64) -> Result<String> {
@@ -78,7 +124,7 @@ impl MdBook {
 
     async fn diagnose(
         &self,
-        stream: &mut ContributionStream,
+        stream: &mut ImportStream<'_>,
         source: &NamedNode,
         warning: &MdBookWarning,
     ) -> Result<()> {
@@ -115,6 +161,16 @@ impl Collector for MdBook {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
+        let mut stream = ImportStream {
+            stream,
+            website: ImportedWebsite {
+                project: &self.project,
+                target:  &self.target,
+                profile: &self.profile,
+            },
+            refinement: &self.refinement,
+        };
+        let stream = &mut stream;
         let body = Self::read(&self.path, MAX_CONFIG_BYTES).await?;
         let config = BookConfig::parse(&body)?;
         let docs = grapharch_core::source_discovery::discovery::directory(
@@ -128,8 +184,9 @@ impl Collector for MdBook {
         );
         let outline =
             Self::read(&docs.join(SUMMARY_FILE), MAX_SUMMARY_BYTES).await?;
-        let summary = Summary::parse(&outline)?;
-        let profile = identity("mdbook-profile", &[self.project.as_str()]);
+        let summary =
+            Summary::parse(&outline)?.without_excluded(&docs, &self.refinement);
+        let profile = self.profile.clone();
         let scope = identity("mdbook-scope", &[self.project.as_str()]);
         let source = self.source.clone();
         let renderer = grapharch_core::definitions::Renderer::Website.iri();
@@ -187,7 +244,7 @@ impl Collector for MdBook {
                 ))
                 .await?;
         }
-        if let Some(home) = summary.home(&docs).await? {
+        if let Some(home) = summary.home(&docs, &self.refinement).await? {
             stream
                 .write(q(&self.project, "homeSourcePath", lit(&home)))
                 .await?;
@@ -195,15 +252,17 @@ impl Collector for MdBook {
         for warning in &config.warnings {
             self.diagnose(stream, &source, warning).await?;
         }
-        summary.write(stream, &profile, &docs).await?;
+        if !self.refinement.replaces(&term("navigation")) {
+            summary.write(stream, &profile, &docs).await?;
+        }
         let mut digest = Sha256::new();
         digest.update(body.as_bytes());
         digest.update([0]);
         digest.update(outline.as_bytes());
-        Ok(format!(
+        Ok(self.refinement.revision(format!(
             "mdbook-v1:{}",
             hex::encode(digest.finalize())
-        ))
+        )))
     }
 }
 

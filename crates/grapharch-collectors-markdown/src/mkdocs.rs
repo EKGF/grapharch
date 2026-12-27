@@ -9,10 +9,16 @@ mod paths;
 mod plantuml_hint;
 mod plugins;
 mod presentation;
+mod refinement;
 mod site_presentation;
 mod warning;
 mod yaml_tags;
 use {
+    crate::import_refinement::{
+        ImportRefinement,
+        ImportStream,
+        ImportedWebsite,
+    },
     anyhow::{Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
@@ -27,15 +33,16 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::path::{Path, PathBuf},
-    tokio::io::AsyncReadExt,
 };
 
 pub struct MkDocs {
     pub project: NamedNode,
     pub target:  NamedNode,
+    pub profile: NamedNode,
     root:        PathBuf,
     path:        PathBuf,
     source:      NamedNode,
+    refinement:  ImportRefinement,
 }
 impl MkDocs {
     /// The project of the configuration that `source` identifies.
@@ -57,10 +64,12 @@ impl MkDocs {
         let project = Self::project_for_source(&source);
         Ok(Self {
             target: identity("mkdocs-target", &[project.as_str()]),
+            profile: identity("mkdocs-profile", &[project.as_str()]),
             project,
             root: root.to_owned(),
             path: path.to_owned(),
             source,
+            refinement: ImportRefinement::default(),
         })
     }
 }
@@ -79,16 +88,17 @@ impl Collector for MkDocs {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        ensure!(
-            async_fs_io::metadata(&self.path).await?.len() <= 128 * 1024,
-            "MkDocs configuration exceeds 128 KiB"
-        );
-        let mut body = String::new(); // bounded: read at most128KiB plus one byte to detect overflow.
-        async_fs_io::AsyncFile::open(&self.path)
-            .await?
-            .take(128 * 1024 + 1)
-            .read_to_string(&mut body)
-            .await?;
+        let mut stream = ImportStream {
+            stream,
+            website: ImportedWebsite {
+                project: &self.project,
+                target:  &self.target,
+                profile: &self.profile,
+            },
+            refinement: &self.refinement,
+        };
+        let stream = &mut stream;
+        let body = Self::read(&self.path).await?;
         let config = config::Config::parse(&body)?;
         let docs = grapharch_core::source_discovery::discovery::directory(
             &self.root,
@@ -99,7 +109,7 @@ impl Collector for MkDocs {
             docs != self.root,
             "MkDocs docs_dir must be a child directory of the project"
         );
-        let profile = identity("mkdocs-profile", &[self.project.as_str()]);
+        let profile = self.profile.clone();
         let scope = identity("mkdocs-scope", &[self.project.as_str()]);
         let source = self.source.clone();
         for quad in [
@@ -320,7 +330,12 @@ impl Collector for MkDocs {
                 stream.write(quad).await?;
             }
         }
-        if let Some(nav) = config.nav {
+        let nav = config.nav.and_then(|nav| {
+            navigation::without_excluded(nav, &docs, &self.refinement)
+        });
+        if self.refinement.replaces(&term("navigation")) {
+            // A hint has the whole navigation.
+        } else if let Some(nav) = nav {
             navigation::write(stream, &profile, &docs, &nav).await?;
         } else {
             let collector = identity("mkdocs-directory-navigation", &[self
@@ -340,10 +355,10 @@ impl Collector for MkDocs {
                 stream.write(quad).await?;
             }
         }
-        Ok(format!(
+        Ok(self.refinement.revision(format!(
             "mkdocs-v1:{}",
             hex::encode(Sha256::digest(body.as_bytes()))
-        ))
+        )))
     }
 }
 fn path_text(path: &Path) -> Result<String> {

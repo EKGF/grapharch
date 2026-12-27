@@ -10,7 +10,7 @@ use {
     },
     grapharch_core::site_issue::SiteIssue,
     oxrdf::{NamedNode, Quad, Term},
-    std::collections::BTreeMap,
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 /// The statements that count, and what was wrong with the others.
@@ -32,10 +32,12 @@ pub(in crate::app::quick_build) struct Publication<'a> {
 impl Merged {
     /// Decide between `statements`. `targeted` says that one of them comes
     /// from a project with a website target, which may also say how that
-    /// website is collected.
+    /// website is collected. `content_rule` says what another tool decides
+    /// about that, when one configures the website.
     pub(super) fn decide(
         statements: Vec<HintStatement>,
         targeted: bool,
+        content_rule: Option<&str>,
     ) -> Self {
         let mut merged = Self::default();
         let mut stated: BTreeMap<NamedNode, Vec<HintStatement>> =
@@ -57,7 +59,9 @@ impl Merged {
             if rule.needs_a_target() {
                 merged.refuse(
                     &statement,
-                    if targeted {
+                    if let Some(rule) = content_rule {
+                        rule
+                    } else if targeted {
                         "the website is made from the whole directory; leave \
                          files out with ga:excludeSourcePath or \
                          ga:excludeSourcePattern"
@@ -139,7 +143,7 @@ impl Merged {
     }
 
     /// `value` as a message shows it.
-    fn shown(value: &Term) -> String {
+    pub(super) fn shown(value: &Term) -> String {
         match value {
             Term::NamedNode(node)
                 if node.as_str().starts_with("urn:grapharch:skolem:") =>
@@ -153,7 +157,7 @@ impl Merged {
 
     /// The files that a statement in use comes from, in order.
     pub(super) fn files(&self) -> impl Iterator<Item = &str> {
-        let files: std::collections::BTreeSet<&str> = self
+        let files: BTreeSet<&str> = self
             .statements
             .iter()
             .map(|statement| statement.file.as_str())
@@ -179,6 +183,39 @@ impl Merged {
         self.statements.iter().any(|statement| {
             statement.property == *property && statement.value == *value
         })
+    }
+
+    /// The properties that hints decide alone, so that no value of the tool
+    /// that configures the website counts beside theirs.
+    pub(super) fn replaced(&self) -> BTreeSet<NamedNode> {
+        self.statements
+            .iter()
+            .filter(|statement| {
+                let rule = Rule::of(&statement.property);
+                !rule.is_additive() &&
+                    (!rule.is_defining() || rule.is_address())
+            })
+            .map(|statement| statement.property.clone())
+            .collect() // bounded: `self.statements`.
+    }
+
+    /// The statements in use that leave out sources.
+    pub(super) fn exclusions(&self) -> Vec<HintStatement> {
+        self.statements
+            .iter()
+            .filter(|statement| {
+                Rule::of(&statement.property).exclusion().is_some()
+            })
+            .cloned()
+            .collect() // bounded: `self.statements`.
+    }
+
+    /// The value of `property` in use, of a property that has one.
+    pub(super) fn value(&self, property: &NamedNode) -> Option<&Term> {
+        self.statements
+            .iter()
+            .find(|statement| statement.property == *property)
+            .map(|statement| &statement.value)
     }
 
     /// Every statement in use, about the one resource `node`.

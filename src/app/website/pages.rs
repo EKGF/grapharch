@@ -5,7 +5,11 @@ use {
     crate::{
         app::{
             own_ontology::OwnOntology,
-            quick_build::{ConfiguredSpecifications, DataSources},
+            quick_build::{
+                ConfiguredSpecifications,
+                DataSources,
+                ImportedHints,
+            },
         },
         registry::collectors::discovered::Reader,
     },
@@ -25,6 +29,7 @@ use {
         dataset::identity,
         mdx::SiteNames,
         repository::resources::Document,
+        source_discovery::exclusions::SourceExclusions,
         source_file::SourceRoot,
         source_link::{
             CommitId,
@@ -59,9 +64,23 @@ pub(crate) struct SitePages<'a> {
     /// beneath `source`, with their declared assets. Pages show them as those
     /// assets and they are not retained a second time.
     pub(crate) configured:      Option<&'a BTreeMap<PathBuf, NamedNode>>,
+    /// The hints that refine the website of another tool.
+    pub(crate) hints:           Option<ImportedHints<'a>>,
 }
 
 impl SitePages<'_> {
+    /// What the hints leave out.
+    fn excluded(&self) -> SourceExclusions {
+        self.hints
+            .map(|hints| hints.exclusions())
+            .unwrap_or_default()
+    }
+
+    /// Whether the file at `path` only configures the website.
+    fn configures(&self, path: &Path) -> bool {
+        self.hints.is_some_and(|hints| hints.claims(path))
+    }
+
     /// The page a source format designates as the home page, if any.
     async fn home(
         view: &RevisionView,
@@ -105,6 +124,7 @@ impl SitePages<'_> {
         })
         .configured(view, &project)
         .await?
+        .excluding(self.excluded())
         .select()
         .await?;
         // Query files are no pages; a use case takes the ones it names.
@@ -114,6 +134,7 @@ impl SitePages<'_> {
         )
         .configured(view, &project)
         .await?
+        .excluding(self.excluded())
         .select()
         .await?;
         let left_out = [discovered.left_out, queries.left_out]
@@ -124,7 +145,8 @@ impl SitePages<'_> {
         let mut paths = discovered.files;
         paths.extend(queries.files);
         paths.retain(|path| {
-            root == super::DataRoot::SourceTree || path.starts_with(&content)
+            (root == super::DataRoot::SourceTree || path.starts_with(&content)) &&
+                !self.configures(path)
         });
         paths.sort();
         let configured =
@@ -168,7 +190,8 @@ impl SitePages<'_> {
             .await?;
         let home = Self::home(view, &project_id).await?;
         let discovered =
-            discovery::discover(&content, view, &project_id).await?;
+            discovery::discover(&content, view, &project_id, self.excluded())
+                .await?;
         // bounded: the discovery source budget, each source with at most one
         // provenance record.
         let files = SourceRoot::enclosing(self.source).await?;
@@ -191,6 +214,7 @@ impl SitePages<'_> {
         }
         for path in discovered.files {
             if self.skip == Some(path.as_path()) ||
+                self.configures(&path) ||
                 self.data.is_some_and(|data| data.contains(&path))
             {
                 continue;

@@ -12,6 +12,7 @@ mod file_placement;
 mod folder_groups;
 mod generated_names;
 mod hints;
+mod imported;
 mod model_routes;
 mod ontology_home;
 mod ontology_membership;
@@ -49,6 +50,7 @@ pub(crate) use {
     claim::output_claim,
     data_chapter::{ConfiguredSpecifications, DataSources},
     discover::{is_configured, is_python},
+    imported::ImportedHints,
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
     published::BuiltSite,

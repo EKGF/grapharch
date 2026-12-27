@@ -106,6 +106,12 @@ impl SourceWalk {
         self
     }
 
+    /// Leave out what `further` excludes too, whatever the project states.
+    pub fn excluding(mut self, further: SourceExclusions) -> Self {
+        self.authored = self.authored.and(further);
+        self
+    }
+
     pub(crate) fn with_inclusions(
         mut self,
         inclusions: Vec<SourcePattern>,

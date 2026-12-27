@@ -110,12 +110,31 @@ pub struct SourceExclusions {
     root:    PathBuf,
     // bounded: at most MAX_EXCLUSIONS authored exclusions.
     entries: Vec<SourceExclusion>,
+    /// Exclusions relative to another root.
+    also:    Option<Box<Self>>,
 }
 
 impl SourceExclusions {
     #[cfg(test)]
     pub(crate) fn new(root: &Path, entries: Vec<SourceExclusion>) -> Self {
-        Self { root: root.to_owned(), entries }
+        Self { root: root.to_owned(), entries, also: None }
+    }
+
+    /// The one exclusion of a file or directory subtree beneath `root`.
+    pub async fn of_path(root: &Path, value: &str) -> Result<Self> {
+        let mut exclusions = Self { root: root.to_owned(), ..Self::default() };
+        let path = exclusions.path(value).await?;
+        exclusions.push(SourceExclusion::Path(path))?;
+        Ok(exclusions)
+    }
+
+    /// The one exclusion of what matches a glob beneath `root`.
+    pub fn of_pattern(root: &Path, value: &str) -> Result<Self> {
+        let mut exclusions = Self { root: root.to_owned(), ..Self::default() };
+        exclusions.push(SourceExclusion::Pattern(SourcePattern::parse(
+            value,
+        )?))?;
+        Ok(exclusions)
     }
 
     /// Read both exclusion forms declared on `project`.
@@ -124,8 +143,7 @@ impl SourceExclusions {
         view: &RevisionView,
         project: &NamedNode,
     ) -> Result<Self> {
-        let mut exclusions =
-            Self { root: root.to_owned(), entries: Vec::new() };
+        let mut exclusions = Self { root: root.to_owned(), ..Self::default() };
         let mut rows = view.objects(project, "excludeSourcePath").await?;
         while let Some(row) = rows.next().await? {
             let Term::Literal(value) = &row["value"] else {
@@ -185,6 +203,15 @@ impl SourceExclusions {
         Ok(self.root.join(path))
     }
 
+    /// These exclusions and `others`, which can have another root.
+    pub fn and(mut self, others: Self) -> Self {
+        self.also = Some(Box::new(match self.also.take() {
+            None => others,
+            Some(also) => also.and(others),
+        }));
+        self
+    }
+
     /// Whether discovery skips `path`, an entry of the documentation tree.
     pub fn excludes(&self, path: &Path, kind: EntryKind) -> bool {
         let relative = path.strip_prefix(&self.root).ok().and_then(|path| {
@@ -208,7 +235,10 @@ impl SourceExclusions {
                     })
                 },
             }
-        })
+        }) || self
+            .also
+            .as_ref()
+            .is_some_and(|also| also.excludes(path, kind))
     }
 }
 
@@ -292,6 +322,17 @@ mod tests {
             "generated-not/a.md",
             EntryKind::File
         ));
+    }
+
+    #[test]
+    fn exclusions_of_another_root_add_up() {
+        let set = exclusions(&["**/tests/"]).and(
+            SourceExclusions::of_pattern(Path::new("/"), "docs/drafts/")
+                .unwrap(),
+        );
+        assert!(excluded(&set, "a/tests/b.md", EntryKind::File));
+        assert!(excluded(&set, "drafts/a.md", EntryKind::File));
+        assert!(!excluded(&set, "a/drafts/a.md", EntryKind::File));
     }
 
     #[test]

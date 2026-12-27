@@ -286,8 +286,15 @@ impl TargetBuild {
             for definitions in build.more_definitions(project).await? {
                 definitions.collect(&writer).await?;
             }
-            configured::collect(build.root, &dataset, &writer, project, 4)
-                .await?;
+            configured::collect(
+                build.root,
+                &dataset,
+                &writer,
+                project,
+                4,
+                &Default::default(),
+            )
+            .await?;
             DataSources::none(build.root, build.first()?)
                 .await?
                 .collected(&dataset, &NamedNode::new(project)?)

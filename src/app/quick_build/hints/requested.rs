@@ -1,6 +1,7 @@
 //! What the project's own definitions ask a build for.
 use {
     super::{
+        super::imported::ImportedSite,
         files::{HintFile, HintFiles},
         inspection::Inspection,
         reader::SiteHints,
@@ -27,7 +28,7 @@ impl Requested {
     pub(in crate::app::quick_build) async fn read(
         source: &Path,
         output: PathBuf,
-        imported: bool,
+        imported: Option<ImportedSite>,
     ) -> Result<Self> {
         if !async_fs_io::metadata(source).await?.is_dir() {
             return Ok(Self::Website(Box::default()));

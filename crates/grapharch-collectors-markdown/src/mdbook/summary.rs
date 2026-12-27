@@ -1,6 +1,7 @@
 //! `SUMMARY.md` parsed as an outline: prefix/suffix chapters, part titles,
 //! nested numbered chapters and draft chapters. Links are read as text only.
 use {
+    crate::import_refinement::ImportRefinement,
     anyhow::{Result, ensure},
     std::path::{Component, Path},
 };
@@ -118,9 +119,60 @@ impl Summary {
         Ok(summary)
     }
 
+    /// The outline without the chapters beneath `root` that a hint leaves
+    /// out. A chapter with others beneath it stays as their group, and a
+    /// group that becomes empty goes too.
+    pub(super) fn without_excluded(
+        mut self,
+        root: &Path,
+        refinement: &ImportRefinement,
+    ) -> Self {
+        // bounded: as `entries`, one for each.
+        let mut emptied = vec![false; self.entries.len()];
+        let mut filled = vec![false; self.entries.len()];
+        for index in (0..self.entries.len()).rev() {
+            let entry = &mut self.entries[index];
+            if entry.destination.as_ref().is_some_and(|chapter| {
+                refinement.excludes(&root.join(&chapter.path))
+            }) {
+                entry.destination = None;
+                emptied[index] = true;
+            }
+            let gone = emptied[index] && !filled[index];
+            emptied[index] = gone;
+            if let Some(parent) = entry.parent {
+                if gone {
+                    emptied[parent] |= entry_is_group(&self.entries[parent]);
+                } else {
+                    filled[parent] = true;
+                }
+            }
+        }
+        if !emptied.contains(&true) {
+            return self;
+        }
+        let mut places = Vec::new(); // bounded: as `entries`.
+        let mut kept: Vec<SummaryEntry> = Vec::new(); // bounded: as above.
+        for (mut entry, gone) in self.entries.into_iter().zip(emptied) {
+            places.push(kept.len());
+            if !gone {
+                entry.parent = entry.parent.map(|parent| places[parent]);
+                kept.push(entry);
+            }
+        }
+        Self { entries: kept }
+    }
+
     /// mdBook publishes `README.md` as the home page, else the first chapter.
-    pub(super) async fn home(&self, root: &Path) -> Result<Option<String>> {
-        if async_fs_io::try_exists(root.join("README.md")).await? {
+    pub(super) async fn home(
+        &self,
+        root: &Path,
+        refinement: &ImportRefinement,
+    ) -> Result<Option<String>> {
+        let readme = root.join("README.md");
+        if !refinement.excludes(&readme) &&
+            async_fs_io::try_exists(readme).await?
+        {
             return Ok(None);
         }
         Ok(self
@@ -168,9 +220,37 @@ impl Summary {
     }
 }
 
+/// Whether `entry` is only the title of the chapters beneath it.
+fn entry_is_group(entry: &SummaryEntry) -> bool { entry.destination.is_none() }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_excluded_chapter_goes_with_the_group_it_empties() -> Result<()> {
+        let summary = Summary::parse(
+            "# Summary\n\n- [A](a.md)\n  - [B](drafts/b.md)\n- \
+             [C](drafts/c.md)\n  - [D](d.md)\n\n# Later\n\n- \
+             [E](drafts/e.md)\n- [Soon]()\n\n# Never\n\n- [F](drafts/f.md)\n",
+        )?;
+        let root = Path::new("/book/src");
+        let refinement = ImportRefinement::new(
+            Default::default(),
+            grapharch_core::source_discovery::exclusions::SourceExclusions::of_pattern(
+                Path::new("/book"),
+                "src/drafts/",
+            )?,
+        );
+        let kept = summary.without_excluded(root, &refinement);
+        let titles: Vec<_> =
+            kept.entries.iter().map(|e| e.title.as_str()).collect();
+        assert_eq!(titles, ["A", "C", "D", "Later", "Soon"]);
+        let parents: Vec<_> = kept.entries.iter().map(|e| e.parent).collect();
+        assert_eq!(parents, [None, None, Some(1), None, Some(3)]);
+        assert_eq!(kept.entries[1].destination, None);
+        Ok(())
+    }
 
     #[test]
     fn outline_keeps_parts_nesting_and_drafts() -> Result<()> {

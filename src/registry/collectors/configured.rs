@@ -25,6 +25,7 @@ use {
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
+        source_discovery::exclusions::SourceExclusions,
         source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
@@ -48,6 +49,7 @@ pub async fn collect(
     writer: &GraphWriter,
     project: &str,
     concurrency: usize,
+    excluded: &SourceExclusions,
 ) -> Result<()> {
     let view = RevisionView::new(
         dataset.clone(),
@@ -121,7 +123,8 @@ pub async fn collect(
                         &view,
                         &project_id,
                     )
-                    .await?;
+                    .await?
+                    .and(excluded.clone());
                 Arc::new(markdown::pages_navigation::PagesNavigation {
                     exclusions,
                     project: project.into(),

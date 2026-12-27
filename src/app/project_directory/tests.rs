@@ -32,6 +32,24 @@ async fn a_deleted_configuration_does_not_come_back() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_site_of_another_tool_gets_a_configuration_too() -> Result<()> {
+    for (path, text) in [
+        ("mkdocs.yml", "site_name: Harbour\n"),
+        ("book.toml", "[book]\ntitle = \"Harbour\"\n"),
+        ("docusaurus.config.js", ""),
+    ] {
+        let root = tempfile::tempdir()?;
+        write(root.path(), path, text);
+        assert_eq!(
+            prepared(root.path()).await?,
+            [".gitignore", "grapharch.ttl"],
+            "{path}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_configured_repository_gets_no_configuration() -> Result<()> {
     const PROJECT: &str =
         "<urn:example:project> a \
@@ -40,9 +58,6 @@ async fn a_configured_repository_gets_no_configuration() -> Result<()> {
         ("grapharch.ttl", PROJECT),
         ("publication/site.ttl", PROJECT),
         ("docs/.grapharch/project.ttl", PROJECT),
-        // GraphArch takes no configuration beside that of another tool.
-        ("mkdocs.yml", "site_name: Harbour\n"),
-        ("docusaurus.config.js", ""),
     ] {
         let root = tempfile::tempdir()?;
         write(root.path(), path, text);

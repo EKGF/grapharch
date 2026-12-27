@@ -732,3 +732,28 @@ fn a_named_project_with_targets_leaves_sources_out() -> Result<()> {
     }
     Ok(())
 }
+
+/// A theme says what is different, and needs no base for the rest.
+#[test]
+fn a_theme_without_a_base_refines_the_standard_theme() -> Result<()> {
+    let theme = |base: &str| {
+        harbour(&[(
+            ".grapharch/grapharch.ttl",
+            &format!(
+                "[] a ga:Project ; ga:theme <urn:example:brand> \
+                 .\n<urn:example:brand> a ga:Theme ; {base} ga:accent \
+                 \"#0b6e4f\" .\n"
+            ),
+        )])
+    };
+    let unbased = theme("");
+    build(unbased.path())?;
+    let standard = theme("ga:baseTheme ga:RepositoryTheme ;");
+    build(standard.path())?;
+    let style = |root: &Path| {
+        std::fs::read_to_string(root.join("output/site/style.css")).unwrap()
+    };
+    assert!(style(unbased.path()).contains("#0b6e4f"));
+    assert_eq!(style(unbased.path()), style(standard.path()));
+    Ok(())
+}

@@ -77,20 +77,31 @@ pub async fn exclusions(
     SourceExclusions::read(root, view, project).await
 }
 
+/// The files in the content directory `root` that a website uses, without
+/// those that `project` or `further` leaves out.
 pub async fn discover(
     root: &Path,
     view: &RevisionView,
     project: &NamedNode,
+    further: SourceExclusions,
 ) -> Result<SourceSelection> {
-    let base = root.to_owned();
-    SourceWalk::new(root, move |path| {
-        website_source(path) ||
-            path.strip_prefix(&base).is_ok_and(plain_license)
-    })
-    .configured(view, project)
-    .await?
-    .select()
-    .await
+    SourceWalk::new(root, content_source(root.to_owned()))
+        .configured(view, project)
+        .await?
+        .excluding(further)
+        .select()
+        .await
+}
+
+/// Whether a website uses a file as content of the directory `root`.
+pub fn content_source(
+    root: PathBuf,
+) -> impl Fn(&Path) -> bool + Send + Sync + 'static {
+    move |path| {
+        path.strip_prefix(&root).is_ok_and(|relative| {
+            website_source(relative) || plain_license(relative)
+        })
+    }
 }
 
 /// Whether the file at `relative`, a path below the content root, is a

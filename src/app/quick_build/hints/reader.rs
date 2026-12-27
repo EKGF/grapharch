@@ -1,26 +1,31 @@
 //! Read everything that refines a website, before its sources are found.
+mod stating;
 use {
     super::{
-        super::{definitions::DefinitionFiles, overlay::SiteOverlay},
+        super::{
+            definitions::DefinitionFiles,
+            imported::{ImportedPages, ImportedSite},
+            overlay::SiteOverlay,
+        },
         files::{HintFile, HintFiles, HintPlace},
         inspection::{Inspection, PROCESSOR},
-        merge::{Merged, Publication},
+        merge::Merged,
         page::SitePages,
         refining::Refining,
-        uncollected::Uncollected,
+        statement::HintStatement,
+        unmatched::UsedFiles,
     },
     anyhow::Result,
+    grapharch_collectors_markdown::ImportRefinement,
     grapharch_core::{
         Collector,
-        dataset::Stage,
         namespace::term,
         site_issue::SiteIssue,
         source_file::SourceRoot,
-        view::RevisionView,
-        writer::GraphWriter,
     },
     oxrdf::NamedNode,
     std::{
+        collections::BTreeSet,
         path::{Path, PathBuf},
         sync::Arc,
     },
@@ -38,6 +43,14 @@ pub(in crate::app::quick_build) struct SiteHints {
     settings:    Option<Box<SiteOverlay>>,
     collects:    bool,
     issues:      Vec<SiteIssue>,
+    /// The configuration of another tool that they refine.
+    imported:    Option<ImportedSite>,
+    /// The properties of the website that they decide.
+    // bounded: the statements in use.
+    replaced: BTreeSet<NamedNode>,
+    /// What they leave out.
+    // bounded: the statements in use.
+    exclusions: Vec<HintStatement>,
 }
 
 impl SiteHints {
@@ -47,26 +60,47 @@ impl SiteHints {
         own: HintFiles,
         inspection: Inspection,
         output: PathBuf,
-        imported: bool,
+        imported: Option<ImportedSite>,
     ) -> Result<Self> {
+        let rule = imported.as_ref().map(ImportedSite::content_rule);
         let refining =
             Refining::of(&inspection.view, &inspection.places).await?;
         let merged = refining
-            .merged(&inspection.view, &inspection.places)
+            .merged(
+                &inspection.view,
+                &inspection.places,
+                rule.as_deref(),
+            )
             .await?;
         let refined = !refining.nodes.is_empty();
         let settings = inspection.settings(&merged, source).await?;
-        let definitions = if imported {
-            DefinitionFiles::default()
-        } else {
-            own.elsewhere(source, settings.exclusions(), output.clone())
-                .await?
-        };
-        let pages = if imported {
-            SitePages::default()
-        } else {
-            SitePages::read(source, names, settings.exclusions(), output)
-                .await?
+        let exclusions = settings.exclusions();
+        let definitions = own
+            .elsewhere(source, exclusions.clone(), output.clone())
+            .await?;
+        let mut directory = None;
+        let pages = match &imported {
+            None => {
+                SitePages::read(source, names, exclusions, output.clone(), None)
+                    .await?
+            },
+            Some(site) => {
+                match site.pages(source, exclusions.clone()).await {
+                    None => SitePages::default(),
+                    Some(ImportedPages { directory: found, home }) => {
+                        let pages = SitePages::read(
+                            &found,
+                            names,
+                            exclusions,
+                            output.clone(),
+                            home.as_deref(),
+                        )
+                        .await?;
+                        directory = Some(found);
+                        pages
+                    },
+                }
+            },
         };
         let named = settings.definitions().to_vec();
         let mut hints = Self {
@@ -75,6 +109,9 @@ impl SiteHints {
             settings: refined.then(|| Box::new(settings)),
             collects: merged.states(&term("collector")),
             issues: own.issues,
+            imported,
+            replaced: merged.replaced(),
+            exclusions: merged.exclusions(),
         };
         let found: Vec<HintFile> = hints
             .definitions
@@ -98,6 +135,15 @@ impl SiteHints {
             hints.add(source, found).await?;
         }
         hints.issues.extend(pages.issues);
+        if let (Some(site), Some(pages)) = (&hints.imported, directory) &&
+            !hints.exclusions.is_empty()
+        {
+            let unmatched = UsedFiles::of(source, site, pages, output)
+                .await?
+                .unmatched(source, site, &hints.exclusions)
+                .await?;
+            hints.issues.extend(unmatched);
+        }
         Ok(hints)
     }
 
@@ -141,7 +187,11 @@ impl SiteHints {
         let refining =
             Refining::of(&inspection.view, &inspection.places).await?;
         let merged = refining
-            .merged(&inspection.view, &inspection.places)
+            .merged(
+                &inspection.view,
+                &inspection.places,
+                self.content_rule().as_deref(),
+            )
             .await?;
         let refined = !refining.nodes.is_empty();
         // The website's graph is validated as a whole, so a stranger's file
@@ -156,6 +206,8 @@ impl SiteHints {
         self.files = files.to_vec();
         self.keep_used(&merged);
         self.collects = merged.states(&term("collector"));
+        self.replaced = merged.replaced();
+        self.exclusions = merged.exclusions();
         self.issues
             .retain(|issue| matches!(issue, SiteIssue::UnreadableHints { .. }));
         self.issues.extend(Self::unusable(&settings, &merged));
@@ -181,6 +233,32 @@ impl SiteHints {
         self.files.retain(|file| {
             file.place == HintPlace::Own || used.contains(&file.file.name())
         });
+    }
+
+    /// What the tool that configures the website decides about its pages.
+    fn content_rule(&self) -> Option<String> {
+        self.imported.as_ref().map(ImportedSite::content_rule)
+    }
+
+    /// What the importer of the website leaves to the hints.
+    pub(in crate::app::quick_build) fn refinement(&self) -> ImportRefinement {
+        ImportRefinement::new(
+            self.replaced.clone(),
+            self.settings
+                .as_deref()
+                .map(SiteOverlay::exclusions)
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Whether `path` only configures the website, so it is no page and no
+    /// data of it.
+    pub(in crate::app::quick_build) fn claims(&self, path: &Path) -> bool {
+        self.files.iter().any(|file| {
+            file.file.path() == path &&
+                file.place != HintPlace::Page &&
+                file.part.is_none()
+        })
     }
 
     /// The decisions that discovery and documentation take.
@@ -260,52 +338,4 @@ impl SiteHints {
     /// Whether the project's own definitions name collectors, which add to
     /// the sources that a build finds.
     pub(in crate::app::quick_build) fn collects(&self) -> bool { self.collects }
-
-    /// State the hints about the inferred `publication`, whose sources and
-    /// hint files `view` holds. `content` is what the website collects as
-    /// content.
-    pub(in crate::app::quick_build) async fn refine(
-        &self,
-        view: &RevisionView,
-        writer: &GraphWriter,
-        publication: Publication<'_>,
-        content: &[PathBuf],
-    ) -> Result<()> {
-        let places = HintFile::places(&self.files);
-        let merged = Refining::of(view, &places)
-            .await?
-            .merged(view, &places)
-            .await?;
-        let project = publication.project.as_str();
-        let uncollected = Uncollected::of(view, &merged).await?;
-        if !uncollected.is_empty() {
-            for file in self.collected(content) {
-                file.collector(
-                    project,
-                    PROCESSOR,
-                    Some(uncollected.resources()),
-                )?
-                .collect(writer)
-                .await?;
-            }
-        }
-        let quads = merged.refining(publication, &uncollected);
-        // A website without hints has the same graph as it had.
-        if quads.is_empty() {
-            return Ok(());
-        }
-        let mut stream = writer
-            .begin_stage(
-                project,
-                PROCESSOR,
-                project,
-                "site-hints-v1",
-                Stage::Collect,
-            )
-            .await?;
-        for quad in quads {
-            stream.write(quad).await?;
-        }
-        stream.complete().await
-    }
 }
