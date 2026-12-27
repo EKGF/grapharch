@@ -5,12 +5,13 @@ mod stream;
 use {
     super::{
         dataset::{Attempt, Dataset, MAX_CHUNK_BYTES, Stage},
+        file_identity::{FileIdentifier, IdentifiedFile},
         network::Network,
         source_file::SourceRoot,
     },
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     oxrdf::{NamedNode, Quad},
-    std::sync::Arc,
+    std::{path::Path, sync::Arc},
     tokio::{
         sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
         task::JoinHandle,
@@ -24,6 +25,7 @@ pub struct GraphWriter {
     bytes:      Arc<Semaphore>,
     byte_limit: usize,
     root:       Option<SourceRoot>,
+    files:      Option<Arc<dyn FileIdentifier>>,
     network:    Network,
 }
 
@@ -94,6 +96,23 @@ impl GraphWriter {
     pub fn within(mut self, root: SourceRoot) -> Self {
         self.root = Some(root);
         self
+    }
+
+    /// Let `files` identify the files that contributions describe.
+    pub fn identifying(mut self, files: Arc<dyn FileIdentifier>) -> Self {
+        self.files = Some(files);
+        self
+    }
+
+    /// The identifier of the existing file at `path`, which is the same for
+    /// every contribution. A writer that cannot tell one repository from
+    /// another refuses to make one up.
+    pub async fn file(&self, path: &Path) -> Result<IdentifiedFile> {
+        self.files
+            .as_ref()
+            .context("this graph writer cannot identify files")?
+            .identify(path)
+            .await
     }
 
     /// The network access of the build this writer belongs to.
@@ -200,7 +219,14 @@ impl GraphWriter {
             Ok(())
         });
         Ok((
-            Self { sender, bytes, byte_limit, root: None, network },
+            Self {
+                sender,
+                bytes,
+                byte_limit,
+                root: None,
+                files: None,
+                network,
+            },
             handle,
         ))
     }
@@ -417,6 +443,7 @@ mod tests {
             bytes: Arc::new(Semaphore::new(size)),
             byte_limit: size,
             root: None,
+            files: None,
             network: Network::offline(),
         };
         let mut first = ContributionStream {
