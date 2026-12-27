@@ -1,8 +1,14 @@
 //! Upstream vocabularies with annotation gaps still publish: an empty
 //! literal, as W3C publishes `rdfs:comment ""@en` in PROV-O, reads as absent,
 //! and a project or site overlay can declare the severity of an issue code so
-//! such gaps do not trip a strict build.
-use {anyhow::Result, std::path::Path, tokio::process::Command};
+//! such gaps do not trip a strict build. Missing labels and definitions are
+//! reported for the project's own terms only: not for those of a vocabulary
+//! it uses, nor for resources whose only name is a UUID.
+use {
+    anyhow::Result,
+    std::{collections::BTreeSet, path::Path},
+    tokio::process::Command,
+};
 
 fn write(root: &Path, path: &str, body: &str) {
     let path = root.join(path);
@@ -86,5 +92,88 @@ async fn an_overlay_declares_the_severity_of_an_issue_code() -> Result<()> {
         "{stderr}"
     );
     assert!(root.path().join("output/site/index.html").is_file());
+    Ok(())
+}
+
+const PREFIXES: &str = "\
+    @prefix dc: <http://purl.org/dc/elements/1.1/> .\n\
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .\n\
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+    @prefix wind: <https://example.org/wind/> .\n\
+    @prefix kite: <https://example.org/kite#> .\n";
+
+const KITE: &str = "\
+    <https://example.org/kite> a owl:Ontology ; rdfs:label \"Kites\"@en ;\n\
+    rdfs:comment \"Kites and their makers.\"@en ;\n\
+    owl:imports <https://example.org/wind/> .\n\
+    dc:creator a owl:AnnotationProperty .\n\
+    wind:Gust a owl:Class .\n\
+    kite:Tail a owl:Class ; rdfs:isDefinedBy <https://example.org/kite> .\n\
+    kite:Maker a owl:Class ; rdfs:label \"Maker\"@en ;\n\
+    rdfs:comment \"Makes kites.\"@en ;\n\
+    rdfs:isDefinedBy <https://example.org/kite> .\n";
+
+const MAKERS: &str = "\
+    <urn:uuid:0c0f5b0e-3f0f-4d57-9b7e-0a2f6a1f4d11> a kite:Maker .\nkite:anna \
+                      a kite:Maker .\n";
+
+const WIND: &str = "\
+    <https://example.org/wind/> a owl:Ontology ; rdfs:label \"Wind\"@en \
+                    ;\nrdfs:comment \"Wind.\"@en .\n";
+
+/// Build the website of `files` and return the resources each kind of
+/// missing annotation is reported for.
+async fn gaps(files: &[(&str, &str)]) -> Result<[BTreeSet<String>; 2]> {
+    let root = tempfile::tempdir()?;
+    for (name, body) in files {
+        write(
+            root.path(),
+            &format!("source/{name}"),
+            &format!("{PREFIXES}{body}"),
+        );
+    }
+    let result = build(root.path(), &["--verbose"]).await?;
+    let report = String::from_utf8(result.stderr)?;
+    assert!(result.status.success(), "{report}");
+    Ok(
+        ["missing-source-label", "missing-source-definition"].map(|code| {
+            let start = format!("info: {code}: [");
+            report
+                .lines()
+                .filter_map(|line| line.strip_prefix(&start))
+                .filter_map(|line| line.split(']').next())
+                .map(str::to_owned)
+                .collect()
+        }),
+    )
+}
+
+fn iris(iris: &[&str]) -> BTreeSet<String> {
+    iris.iter().map(|iri| (*iri).to_owned()).collect()
+}
+
+#[tokio::test]
+async fn only_the_projects_own_terms_miss_an_annotation() -> Result<()> {
+    let own = iris(&[
+        "https://example.org/kite#Tail",
+        "https://example.org/kite#anna",
+    ]);
+    let [labels, definitions] =
+        gaps(&[("kite.ttl", KITE), ("makers.ttl", MAKERS)]).await?;
+    assert_eq!(labels, own);
+    assert_eq!(definitions, own);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_collected_vocabulary_is_the_projects_own() -> Result<()> {
+    let own = iris(&[
+        "https://example.org/kite#Tail",
+        "https://example.org/wind/Gust",
+    ]);
+    let [labels, definitions] =
+        gaps(&[("kite.ttl", KITE), ("wind.ttl", WIND)]).await?;
+    assert_eq!(labels, own);
+    assert_eq!(definitions, own);
     Ok(())
 }

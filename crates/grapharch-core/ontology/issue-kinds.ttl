@@ -250,13 +250,13 @@ ga:MissingSiteTitle a owl:NamedIndividual , ekg-data-quality:IssueKind ;
 
 ga:MissingSourceDefinition a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Term without a description"@en ;
-    rdfs:comment "A term has no description in its sources, so its documentation cannot say what it means."@en ;
+    rdfs:comment "A term of the project has no description in its sources, so its documentation cannot say what it means."@en ;
     skos:notation "missing-source-definition" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:MissingSourceLabel a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Term without a label"@en ;
-    rdfs:comment "A term has no label in its sources, so it is shown by its IRI or local name."@en ;
+    rdfs:comment "A term of the project has no label in its sources, so it is shown by its IRI or local name."@en ;
     skos:notation "missing-source-label" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 

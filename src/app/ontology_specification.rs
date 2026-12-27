@@ -498,7 +498,7 @@ impl SpecificationBuild<'_> {
                     documentor
                 };
                 let documentor = if external_set.contains(&subject) {
-                    documentor
+                    documentor.with_foreign_term()
                 } else {
                     documentor.with_ontology_context(ontology.clone())
                 };
