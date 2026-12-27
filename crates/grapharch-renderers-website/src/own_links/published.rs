@@ -77,20 +77,24 @@ impl<'a> Published<'a> {
             .extend(path.match_indices('/').map(|(end, _)| &path[..=end]));
     }
 
-    /// What a static host serves at `path`, below the website's root: the
-    /// index of a folder, also without the slash, and a page without its
-    /// extension.
+    /// The files that a static host looks for at `path`, below the website's
+    /// root: the index of a folder, also without the slash, and a page without
+    /// its extension.
+    // bounded: three.
+    pub(super) fn names(path: &str) -> Vec<String> {
+        if path.is_empty() || path.ends_with('/') {
+            return vec![format!("{path}index.html")];
+        }
+        vec![
+            path.to_owned(),
+            format!("{path}/index.html"),
+            format!("{path}.html"),
+        ]
+    }
+
+    /// What a static host serves at `path`.
     pub(super) fn at(&self, path: &str) -> Place {
-        let names = if path.is_empty() || path.ends_with('/') {
-            vec![format!("{path}index.html")]
-        } else {
-            vec![
-                path.to_owned(),
-                format!("{path}/index.html"),
-                format!("{path}.html"),
-            ]
-        };
-        if let Some(file) = names.into_iter().find(|name| {
+        if let Some(file) = Self::names(path).into_iter().find(|name| {
             self.files.contains(name.as_str()) || WebsiteFile::generated(name)
         }) {
             return Place::File(file);

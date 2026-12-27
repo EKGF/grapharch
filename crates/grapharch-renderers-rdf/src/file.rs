@@ -123,6 +123,7 @@ impl RdfRenderer {
                 source: destination.clone(),
                 directory: destination.clone(),
                 manifest,
+                later_links: None,
             })))
         }
         .await;

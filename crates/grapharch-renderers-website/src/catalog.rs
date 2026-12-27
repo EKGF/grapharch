@@ -23,6 +23,7 @@ use {
         page::PageFormat,
     },
     grapharch_render_engine::{
+        later_links::LaterLinks,
         markup::html_escape as esc,
         model::{Plan, node, title},
     },
@@ -124,6 +125,8 @@ pub struct Catalog {
     pub(super) reference_lines:    ReferenceLines,
     /// The specifications of this website that could not be built.
     pub(super) unbuilt:            unbuilt_targets::UnbuiltTargets,
+    /// The links to what the build writes after this website.
+    pub later_links:               Option<LaterLinks>,
     /// The decision for each recorded reference, made before rendering.
     pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
@@ -217,6 +220,7 @@ impl Catalog {
             missing_files:      HashMap::new(),
             reference_lines:    ReferenceLines::default(),
             unbuilt:            unbuilt_targets::UnbuiltTargets::default(),
+            later_links:        None,
             decisions:          HashMap::new(),
             last_updated:       HashMap::new(),
             remote_images:

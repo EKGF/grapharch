@@ -27,6 +27,7 @@ pub mod identity;
 pub mod image_data;
 pub(crate) mod image_variants;
 pub mod job_subject;
+pub mod later_links;
 pub mod legal_text;
 pub mod markdown_html;
 pub mod markup;

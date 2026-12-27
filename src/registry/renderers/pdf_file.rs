@@ -123,6 +123,7 @@ impl Publisher {
             )
             .await?;
             Ok(PublishOutcome::Published(Box::new(Publication {
+                later_links: None,
                 source,
                 directory: destination.clone(),
                 manifest,

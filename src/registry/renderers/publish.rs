@@ -198,7 +198,9 @@ impl Publisher {
                 }
             }
             let mut manifest = plan.manifest(job);
-            if let Some((files, _)) = website_files {
+            let mut later_links = None;
+            if let Some((files, catalog)) = website_files {
+                later_links = catalog.later_links;
                 manifest.files = files;
                 manifest.files.extend(plan.pdf_file.iter().cloned());
                 manifest.files.extend(plan.pdf_copy.iter().cloned());
@@ -244,6 +246,7 @@ impl Publisher {
                 source: destination.clone(),
                 directory: destination,
                 manifest,
+                later_links,
             })))
         }
         .await;

@@ -20,9 +20,13 @@ use {
         theme,
     },
     anyhow::{Result, ensure},
-    grapharch_core::placed_address::PlacedAddress,
+    grapharch_core::{
+        build_policy::IssueLedger,
+        placed_address::PlacedAddress,
+    },
     grapharch_render_engine::{
         content::Entries,
+        later_links::LaterLinks,
         model::{Plan, title},
     },
     std::{collections::HashMap, path::Path, time::Instant},
@@ -347,7 +351,7 @@ pub async fn write(
     pages.write_assets(&mut assets).await?;
     let aliases = Aliases::read(plan, &catalog).await?;
     let external_redirects = ExternalRedirects::read(plan, &catalog).await?;
-    OwnLinks::read(plan, &catalog)
+    let later = OwnLinks::read(plan, &catalog)
         .await?
         .check(
             files
@@ -469,6 +473,11 @@ pub async fn write(
         elapsed_ms = started.elapsed().as_millis(),
         files = files.len()
     );
+    catalog.later_links = LaterLinks::keep(
+        later.into_iter(),
+        IssueLedger::new(plan.policy, plan.issue_severities.clone()),
+    )
+    .await?;
     Ok((files, catalog))
 }
 

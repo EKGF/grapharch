@@ -1,9 +1,10 @@
 //! What a build says about links to its own address that lead nowhere.
 use {
-    super::{beside::SeparateFolder, link::Origin},
+    super::beside::SeparateFolder,
     grapharch_core::diagnostics::{Diagnostic, Severity, SourceLocation},
+    grapharch_render_engine::later_links::LinkOrigin,
     oxrdf::NamedNode,
-    std::collections::BTreeSet,
+    std::{borrow::Cow, collections::BTreeSet},
 };
 
 const CODE: &str = "own-address-not-found";
@@ -30,7 +31,7 @@ pub(super) struct DeadAddress {
     links:   usize,
     /// What else has one, such as the header.
     // bounded: the kinds of link that definitions state.
-    stated: BTreeSet<&'static str>,
+    stated: BTreeSet<Cow<'static, str>>,
 }
 
 impl DeadAddress {
@@ -45,13 +46,13 @@ impl DeadAddress {
         }
     }
 
-    pub(super) fn count(&mut self, origin: Origin) {
+    pub(super) fn count(&mut self, origin: LinkOrigin) {
         match origin {
-            Origin::Page(place) => {
+            LinkOrigin::Page(place) => {
                 self.links += 1;
                 self.place.get_or_insert(place);
             },
-            Origin::Definitions(kind) => {
+            LinkOrigin::Definitions(kind) => {
                 self.stated.insert(kind);
             },
         }

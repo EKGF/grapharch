@@ -563,7 +563,7 @@ These are not reported, because something else publishes them:
 - websites in `ga:siteRegistry`;
 - folders that the project names with `ga:publishedSeparately`.
 
-The specifications of a website are written after its pages. A link to one of them is known to be right, but a link to a page that a specification doesn't have is not reported.
+The specifications of a website, and their [further addresses](chapters.md#further-addresses), are written after its pages, so links to them are checked last. A page or heading that a specification doesn't have is the same warning. The build prints it with the issues of the specifications, but `quality-issues.html` doesn't list it, because that page is already written. For the same reason, `--fail-fast` then stops a build whose website is already replaced.
 
 Use `ga:publishedSeparately` for a folder that a later step adds to the published website:
 

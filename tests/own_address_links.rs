@@ -53,9 +53,13 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
 fn build(root: &Path) -> Result<String> { build_with(root, &[]) }
 
 fn build_with(root: &Path, arguments: &[&str]) -> Result<String> {
+    build_at(root, "--strict", arguments)
+}
+
+fn build_at(root: &Path, strict: &str, arguments: &[&str]) -> Result<String> {
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .args(["--verbose", "build", "source", "--output", "output"])
-        .args(["--offline", "--strict"])
+        .args(["--offline", strict])
         .args(arguments)
         .current_dir(root)
         .output()?;
@@ -268,6 +272,72 @@ fn a_specification_of_the_website_is_no_issue() -> Result<()> {
         report.contains("quay/pdf/unknown.pdf"),
         "{report}"
     );
+    Ok(())
+}
+
+/// A specification is written after the pages that link to it, so those links
+/// are checked at the end, and fail no more builds than the others.
+#[test]
+fn a_page_that_a_specification_lacks_is_a_warning() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/chapters/specs-single");
+    for name in ["model/finance.ttl", "site-config/publication.ttl"] {
+        let mut text = std::fs::read_to_string(fixture.join(name))?;
+        if name.ends_with("publication.ttl") {
+            text.push_str(
+                "\n<urn:test:specification> ga:routeAlias \"/former/\" .\n",
+            );
+        }
+        write(root.path(), name, &text)?;
+    }
+    let links: String = [
+        "spec/finance/",
+        "spec/finance/style.css",
+        "spec/finance/boats/red/",
+        "spec/finance/boats/blue/",
+        "spec/finance/#no-such-heading",
+        "former/#moved",
+        "former/boats.html",
+    ]
+    .iter()
+    .map(|link| format!("- [to](https://example.org/quay/{link})\n"))
+    .collect();
+    write(
+        root.path(),
+        "README.md",
+        &format!("# Finance\n\n{links}"),
+    )?;
+    let site = ["--site-url", "https://example.org/quay/"];
+    let log = build_with(root.path(), &site)?;
+    let issues: Vec<_> =
+        log.lines().filter(|line| line.contains(CODE)).collect();
+    for (line, address, links) in [
+        (
+            5,
+            "quay/spec/finance/boats/",
+            "2 different links lead",
+        ),
+        (
+            7,
+            "quay/spec/finance/#no-such-heading",
+            "1 link leads",
+        ),
+        (9, "quay/former/boats.html", "1 link leads"),
+    ] {
+        assert!(
+            issues.iter().any(|issue| {
+                issue.contains(&format!("README.md:{line}: ")) &&
+                    issue.contains(address) &&
+                    issue.contains(links)
+            }),
+            "{address}: {log}"
+        );
+    }
+    assert_eq!(issues.len(), 3, "{log}");
+    let failure = build_at(root.path(), "--strict=warning", &site)
+        .expect_err("warnings fail this build");
+    assert!(failure.to_string().contains(CODE), "{failure}");
     Ok(())
 }
 

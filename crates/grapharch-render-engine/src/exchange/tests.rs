@@ -144,9 +144,10 @@ impl Site {
         )
         .await?;
         let mut website = Publication {
-            directory: self.destination.clone(),
-            manifest:  grapharch_yaml::from_slice(&bytes)?,
-            source:    self.destination.clone(),
+            directory:   self.destination.clone(),
+            manifest:    grapharch_yaml::from_slice(&bytes)?,
+            source:      self.destination.clone(),
+            later_links: None,
         };
         website.adopt(ADDED.map(str::to_owned)).await?;
         for file in &ADDED[..written] {

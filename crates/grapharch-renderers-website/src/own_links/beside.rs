@@ -153,21 +153,29 @@ impl Beside {
         Ok(())
     }
 
+    /// Whether `path` is in a stated folder.
+    pub(super) fn states(&self, path: &str) -> bool {
+        self.0.iter().any(|stated| {
+            path.strip_prefix(stated.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    }
+
     /// Whether something else publishes `path`, of which `missing` is the
     /// first part that the build does not have.
     pub(super) fn has(&self, path: &str, missing: &str) -> bool {
-        let stated = self.0.iter().any(|stated| {
-            path.strip_prefix(stated.as_str())
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        });
+        self.states(path) || Self::is_version(path, missing)
+    }
+
+    /// Whether `path` is in the folder of a version from `missing` on.
+    pub(super) fn is_version(path: &str, missing: &str) -> bool {
         let first = missing
             .trim_end_matches('/')
             .rfind('/')
             .map_or(0, |at| at + 1);
-        stated ||
-            path[first..]
-                .split('/')
-                .any(|name| FolderName::new(name).is_version())
+        path[first..]
+            .split('/')
+            .any(|name| FolderName::new(name).is_version())
     }
 }
 
