@@ -34,7 +34,7 @@ pub(crate) async fn output_claim(source: &Path) -> Result<OutputClaim> {
     let mut earlier = Vec::new(); // bounded: spellings times kinds.
     for origin in RepositoryOrigin::enclosing(directory).await?.earlier() {
         for (kind, file) in &named {
-            let file = origin.file(file.name());
+            let file = origin.output_mark(file.name());
             let project =
                 identity(&format!("{kind}-project"), &[file.as_str()]);
             let target =
@@ -46,6 +46,6 @@ pub(crate) async fn output_claim(source: &Path) -> Result<OutputClaim> {
         }
     }
     let checkout = RepositoryOrigin::of_directory(names.directory())?;
-    let source = checkout.file(place.name()).into_string();
+    let source = checkout.output_mark(place.name()).into_string();
     Ok(OutputClaim::of_source(source, earlier))
 }

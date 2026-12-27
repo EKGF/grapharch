@@ -2,6 +2,7 @@
 //! Git dependencies, umbrella sources, source checkouts and the HTML legal
 //! preamble read from a pinned blob.
 
+pub mod checkouts;
 pub mod git;
 pub(crate) mod preamble;
 pub mod source_checkout;
