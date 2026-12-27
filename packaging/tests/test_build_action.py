@@ -140,6 +140,30 @@ class BuildActionTest(unittest.TestCase):
             self.assertIn("pdf-path=\n", outputs)
             self.assertIn(f"kg-path={output / 'documentation.site.nq'}\n", outputs)
 
+    def test_build_mode_names_the_website_around_a_version_and_a_preview(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            output = root / "out"
+            (output / "site").mkdir(parents=True)
+            (output / "site/index.html").write_text("content")
+            # A version and a pull request preview, each with its own website.
+            self.graph(output / "documentation.nq", [
+                ("site/spec/develop/website/", "WebsiteOutput"),
+                ("site/", "WebsiteOutput"),
+                ("site/spec/pr-7/website/", "WebsiteOutput"),
+            ])
+            _, outputs = self.run_build(root)
+            self.assertIn(f"publication-path={output / 'site'}\n", outputs)
+
+    def test_build_mode_needs_one_website_to_name(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.graph(root / "out/documentation.nq", [
+                ("site/", "WebsiteOutput"), ("site-2/", "WebsiteOutput"),
+            ])
+            with self.assertRaisesRegex(ValueError, "published 2 .*target"):
+                self.run_build(root)
+
     def test_build_mode_needs_one_publication_to_name(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
