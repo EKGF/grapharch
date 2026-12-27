@@ -19,11 +19,12 @@ use {
         source_checkout::SourceCheckout,
     },
     grapharch_collectors_image::LocalImageFile,
-    grapharch_collectors_markdown::MarkdownFile,
+    grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
     grapharch_core::{
         Collector,
         dataset::identity,
         mdx::SiteNames,
+        repository::resources::Document,
         source_file::SourceRoot,
         source_link::{
             CommitId,
@@ -205,7 +206,9 @@ impl SitePages<'_> {
             if let Some(blob) = &blob {
                 work.push(blob.provenance_collector());
             }
-            if grapharch_core::page::PageFormat::of(&path).is_some() {
+            let license = discovery::plain_license(Path::new(&relative));
+            if license || grapharch_core::page::PageFormat::of(&path).is_some()
+            {
                 let mut markdown = MarkdownFile::in_site(
                     project,
                     collector.as_str(),
@@ -215,6 +218,10 @@ impl SitePages<'_> {
                 .with_default_title()
                 .with_mdx_names(names.clone())
                 .with_mkdocs_metadata(self.mkdocs_metadata)
+                .with_repository_input(
+                    license
+                        .then_some(RepositoryInput::Document(Document::License)),
+                )
                 .with_image_bindings(image_bindings.clone())
                 .with_include_roots(include_roots.clone())?;
                 if home.as_deref() == Some(relative.as_str()) {
