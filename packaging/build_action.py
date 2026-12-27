@@ -113,6 +113,16 @@ def build_report(output_root):
         *found["SpecificationOutput"],
         *found["FamilyOutput"],
     ]
+    # A version of a specification can have a website of its own, which is
+    # part of the website around it.
+    pages = [
+        page
+        for page in pages
+        if not any(
+            page[0] != around and page[0].startswith(around)
+            for around, _, _ in pages
+        )
+    ]
     if len(pages) != 1:
         raise ValueError(
             f"the build published {len(pages)} websites or specifications; "
