@@ -163,9 +163,14 @@ async fn restored_diagrams_share_one_final_note_per_document() -> Result<()> {
                          hit regions"
                     );
                     assert!(
-                        typst.contains("#link(label(\"urn-grapharch-anchor-"),
-                        "{renderer}: diagram links resolve to internal PDF \
-                         labels"
+                        typst.contains("#link(label(\"example-Parent\"))"),
+                        "{renderer}: diagram links lead to the anchor of the \
+                         term"
+                    );
+                    assert_eq!(
+                        typst.matches("]#label(\"example-Parent\")").count(),
+                        1,
+                        "{renderer}: the heading of the term has its anchor"
                     );
                     documents += 1;
                     assert!(
