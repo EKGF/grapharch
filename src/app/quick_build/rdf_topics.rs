@@ -17,6 +17,7 @@ use {
         stable_route::TermAnchors,
         writer::GraphWriter,
     },
+    grapharch_documentors_things::ThingPages,
     grapharch_documentors_vocabulary::{
         AnnotatedTermDocumentor,
         skos::Decoration,
@@ -42,6 +43,8 @@ pub(super) struct Topics<'a> {
     pub(super) prefixes:       &'a Arc<BTreeMap<String, String>>,
     pub(super) class_diagrams: &'a ClassDiagrams,
     pub(super) home:           &'a PageHome,
+    /// The instances with a page of their own.
+    pub(super) things:         &'a ThingPages,
 }
 
 /// One subject and how its topic is arranged on the page.
@@ -65,7 +68,15 @@ impl Topics<'_> {
         let mut page = RdfPage::new(
             source.relative.clone(),
             self.home.clone(),
-            source.instances.len(),
+            source.instances.len() +
+                source
+                    .repeated
+                    .iter()
+                    .filter(|instance| self.things.has(instance))
+                    .count(),
+        )
+        .with_things(
+            self.things.list(source.all_instances(), source.directory()),
         );
         let mut entries = source
             .terms
@@ -75,6 +86,7 @@ impl Topics<'_> {
                 source
                     .instances
                     .iter()
+                    .filter(|instance| !self.things.has(instance))
                     .map(|subject| Entry { subject, instance: true }),
             );
         while let Some(entry) = entries.next() {

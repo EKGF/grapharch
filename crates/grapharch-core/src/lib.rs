@@ -94,6 +94,7 @@ pub mod target_links;
 pub mod temporal;
 pub mod theme;
 pub mod theme_builtin;
+pub mod thing_limit;
 pub mod unresolved_image;
 pub mod use_cases;
 pub mod validated_revision;

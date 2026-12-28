@@ -35,6 +35,7 @@ grapharch-documentors-inventory = { path = "crates/grapharch-documentors-invento
 grapharch-documentors-maturity = { path = "crates/grapharch-documentors-maturity", version = "=0.3.77" }
 grapharch-documentors-metadata = { path = "crates/grapharch-documentors-metadata", version = "=0.3.77" }
 grapharch-documentors-pages = { path = "crates/grapharch-documentors-pages", version = "=0.3.77" }
+grapharch-documentors-things = { path = "crates/grapharch-documentors-things", version = "=0.3.77" }
 grapharch-documentors-use-cases = { path = "crates/grapharch-documentors-use-cases", version = "=0.3.77" }
 grapharch-documentors-vocabulary = { path = "crates/grapharch-documentors-vocabulary", version = "=0.3.77" }
 grapharch-planner = { path = "crates/grapharch-planner", version = "=0.3.77" }
@@ -181,6 +182,7 @@ grapharch-documentors-inventory.workspace = true
 grapharch-documentors-maturity.workspace = true
 grapharch-documentors-metadata.workspace = true
 grapharch-documentors-pages.workspace = true
+grapharch-documentors-things.workspace = true
 grapharch-documentors-use-cases.workspace = true
 grapharch-documentors-vocabulary.workspace = true
 grapharch-planner.workspace = true

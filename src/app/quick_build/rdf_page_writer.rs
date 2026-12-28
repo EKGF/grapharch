@@ -107,6 +107,11 @@ impl PageWriter<'_> {
         if !page.parts().is_divided() {
             return self.show(stream, &generated, page, home, &page.shown).await;
         }
+        for ((key, text), order) in
+            page.things.iter().zip(PageOpening::TERMS + 1..)
+        {
+            generated.add(stream, home, key, text, order).await?;
+        }
         for (index, part) in page.parts().iter().enumerate() {
             let id = page.part_page(index);
             for fact in Self::part(page, index, &id) {
@@ -153,7 +158,8 @@ impl PageWriter<'_> {
         facts
     }
 
-    /// Place `shown` on the page `id`, the instances beneath their heading.
+    /// Place `shown` on the page `id`: the terms, the list of things when it
+    /// is the file's page, and the instances beneath their heading.
     async fn show(
         &self,
         stream: &mut ContributionStream,
@@ -163,16 +169,27 @@ impl PageWriter<'_> {
         shown: &[ShownSubject],
     ) -> Result<()> {
         let mut orders = PageOpening::TERMS..;
-        let mut heading = page.heading();
-        for shown in shown {
-            if shown.instance &&
-                let Some(heading) = heading.take()
-            {
+        let terms = shown.partition_point(|shown| !shown.instance);
+        let (terms, instances) = shown.split_at(terms);
+        for shown in terms {
+            let order = orders.next().expect("a page is bounded");
+            self.place(stream, id, &shown.subject, order).await?;
+        }
+        if *id == page.home.page {
+            for (key, text) in &page.things {
                 let order = orders.next().expect("a page is bounded");
-                generated
-                    .add(stream, id, INSTANCES, &heading, order)
-                    .await?;
+                generated.add(stream, id, key, text, order).await?;
             }
+        }
+        if !instances.is_empty() &&
+            let Some(heading) = page.heading()
+        {
+            let order = orders.next().expect("a page is bounded");
+            generated
+                .add(stream, id, INSTANCES, &heading, order)
+                .await?;
+        }
+        for shown in instances {
             let order = orders.next().expect("a page is bounded");
             self.place(stream, id, &shown.subject, order).await?;
         }

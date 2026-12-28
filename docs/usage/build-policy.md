@@ -162,6 +162,9 @@ or subject and the limit; the rest of the file and of the site is published.
 | `rdf-pages-too-large` | All pages of one site together hold at most 128 MiB of Markdown in 131,072 parts, of which each subject is one | Every other page, and the subjects of the files that come first in path order; every later file's page counts the subjects it leaves out |
 | `rdf-subjects-not-linked` | Links lead to at most 196,608 subjects of RDF files | Every page; other subjects are named by their IRI, without a link |
 | `rdf-terms-not-listed` (a `warning`) | The list of terms on the page of a large file holds at most 8,192 terms and less than 1 MiB of Markdown | Every term, on the pages beneath the file's page; only the addresses of the unlisted terms on the file's page do not lead on |
+| `things-without-pages` | A website has at most 34,816 pages, of which those of authors, code and use cases have their room first | The pages of the things of all other classes. The classes with the most things have none, and their files' pages document the things that fit |
+| `thing-pages-shortened` | The pages of all things together hold at most 96 MiB of Markdown | Every page, with labels, types and definitions first, and the number of the facts left out |
+| `thing-addresses-left-out` (a `warning`) | At most 65,536 addresses beneath `/iri/`, each of at most 200 bytes | Every page at its own address; links within the website still lead there |
 | `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts, with blank nodes nested at most 24 deep, and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
 | `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
 | `references-not-recorded` (a `warning`) | `references.nq` records at most 262,144 references of a website | Every page and every link; the other links have no record, and a broken one is still reported |
@@ -178,7 +181,9 @@ file's page, such as `#term:Berth`: a new term can move others to the next page,
 and that address still leads to them.
 
 A link to a subject that is not shown leads to the section of its file's page
-that counts the subjects left out. To document every instance, split the file. To
+that counts the subjects left out. The limits of one page leave out only things
+without [a page of their own](chapters.md#a-page-for-every-thing): those that
+`ga:omitOutput` leaves out, or that the website has no room for. To
 leave a file out, use `ga:excludeSourcePath` or `ga:excludeSourcePattern` on the
 [site overlay](site-overlays.md).
 

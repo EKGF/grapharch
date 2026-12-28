@@ -38,6 +38,10 @@ impl OutputKind {
 
     /// The kind of every output that no author declared, whatever else it is.
     pub fn inferred() -> NamedNode { term("InferredOutput") }
+
+    /// The kind that covers the pages of all things. These are parts of a
+    /// website, not outputs with a path of their own.
+    pub fn things() -> NamedNode { term("ThingPages") }
 }
 
 #[cfg(test)]
@@ -50,7 +54,7 @@ mod tests {
         for kind in OutputKind::ALL
             .into_iter()
             .map(OutputKind::iri)
-            .chain([OutputKind::inferred()])
+            .chain([OutputKind::inferred(), OutputKind::things()])
         {
             assert!(vocabulary.declares(kind.as_str()), "{kind}");
         }

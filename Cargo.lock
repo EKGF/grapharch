@@ -3015,6 +3015,7 @@ dependencies = [
  "grapharch-documentors-maturity",
  "grapharch-documentors-metadata",
  "grapharch-documentors-pages",
+ "grapharch-documentors-things",
  "grapharch-documentors-use-cases",
  "grapharch-documentors-vocabulary",
  "grapharch-known-vocabularies",
@@ -3496,6 +3497,17 @@ dependencies = [
  "serde",
  "sha2 0.11.3",
  "tokio",
+]
+
+[[package]]
+name = "grapharch-documentors-things"
+version = "0.3.77"
+dependencies = [
+ "anyhow",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "grapharch-documentors-vocabulary",
+ "oxrdf",
 ]
 
 [[package]]

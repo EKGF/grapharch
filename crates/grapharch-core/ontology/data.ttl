@@ -120,6 +120,20 @@ ga:usageCount a owl:DatatypeProperty ;
     rdfs:domain ga:TermUsage ;
     rdfs:range xsd:nonNegativeInteger .
 
+ga:ThingPage a owl:Class ;
+    rdfs:label "Thing page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated page of one thing that the RDF files describe, with what all of them state about it."@en ;
+    dct:description "The generated page of one thing that the RDF files describe, with what all of them state about it."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:ThingClassPage a owl:Class ;
+    rdfs:label "Thing class page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated page that lists the things of one class."@en ;
+    dct:description "The generated page that lists the things of one class."@en ;
+    rdfs:subClassOf ga:Page .
+
 ga:DatasetPage a owl:Class ;
     rdfs:label "Dataset page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

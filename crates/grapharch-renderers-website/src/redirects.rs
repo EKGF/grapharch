@@ -1,8 +1,8 @@
 //! Explicit retained route aliases preserve published URLs on static hosts.
 use {
-    super::{catalog::Catalog, website_file::WebsiteFile},
+    super::{budget::ALIASES, catalog::Catalog, website_file::WebsiteFile},
     anyhow::{Result, ensure},
-    grapharch_core::site_issue::SiteIssue,
+    grapharch_core::{limits::THING_NAMES, site_issue::SiteIssue},
     grapharch_render_engine::{
         markup::html_escape as esc,
         model::{Plan, node},
@@ -17,28 +17,57 @@ struct Destination {
     owner:  NamedNode,
     anchor: Option<String>,
 }
-/// The artifact file of a redirect at `route`, once it is known not to
-/// collide with a published artifact.
-pub(super) fn free_file(route: &str, files: &[String]) -> Result<String> {
-    let file = format!("{route}index.html");
-    ensure!(
-        !super::social_card::owns(route) && !super::page_parts::owns(route),
-        "route alias collides with reserved artifact directory: {route}"
-    );
-    grapharch_render_engine::files::validate_artifact_path(&file)?;
-    for other in files
-        .iter()
-        .map(String::as_str)
-        .chain(std::iter::once("manifest.yaml"))
-    {
+/// The files that a website has, and the addresses they leave for redirects.
+pub(super) struct FreeFiles {
+    // bounded: the artifact budget.
+    files:       HashSet<String>,
+    /// Every directory that one of `files` is in.
+    // bounded: the artifact budget.
+    directories: HashSet<String>,
+}
+
+impl FreeFiles {
+    pub(super) fn beside(files: &[String]) -> Self {
+        let mut free = Self {
+            files:       HashSet::new(),
+            directories: HashSet::new(),
+        };
+        for file in files {
+            free.add(file);
+        }
+        free.add("manifest.yaml");
+        free
+    }
+
+    fn add(&mut self, file: &str) {
+        self.files.insert(file.to_owned());
+        self.directories
+            .extend(Self::directories(file).map(str::to_owned));
+    }
+
+    fn directories(file: &str) -> impl Iterator<Item = &str> {
+        file.match_indices('/').map(move |(end, _)| &file[..end])
+    }
+
+    /// The artifact file of a redirect at `route`, once it is known not to
+    /// collide with a published artifact.
+    pub(super) fn take(&mut self, route: &str) -> Result<String> {
+        let file = format!("{route}index.html");
         ensure!(
-            file != other &&
-                !file.starts_with(&format!("{other}/")) &&
-                !other.starts_with(&format!("{file}/")),
+            !super::social_card::owns(route) && !super::page_parts::owns(route),
+            "route alias collides with reserved artifact directory: {route}"
+        );
+        grapharch_render_engine::files::validate_artifact_path(&file)?;
+        ensure!(
+            !self.files.contains(&file) &&
+                !self.directories.contains(&file) &&
+                !Self::directories(&file)
+                    .any(|directory| self.files.contains(directory)),
             "route alias collides with publication artifact: {file}"
         );
+        self.add(&file);
+        Ok(file)
     }
-    Ok(file)
 }
 
 /// A static page that sends its reader to `target`, keeping the query and
@@ -77,7 +106,7 @@ fn report(
 
 /// The former addresses of pages and sections, each with where it leads.
 pub(super) struct Aliases(
-    // bounded: at most 2048 explicit publication aliases.
+    // bounded: ALIASES.
     BTreeMap<String, Destination>,
 );
 
@@ -93,7 +122,7 @@ impl Aliases {
             .keys()
             .map(|r| r.to_ascii_lowercase())
             .collect(); // bounded: the website's pages and assets.
-        let mut former = Vec::new(); // bounded: 2048 aliases, as `aliases`.
+        let mut former = Vec::new(); // bounded: ALIASES, as `aliases`.
         let mut seen = HashSet::new(); // bounded: selected pages and fragments, same link-index budget.
         let mut entries = plan.entries().await?;
         while let Some(row) = entries.next().await? {
@@ -113,7 +142,10 @@ impl Aliases {
                 let mut count = 0;
                 while let Some(row) = rows.next().await? {
                     count += 1;
-                    ensure!(count <= 64, "resource exceeds 64 route aliases");
+                    ensure!(
+                        count <= THING_NAMES,
+                        "resource exceeds {THING_NAMES} route aliases"
+                    );
                     let Term::Literal(value) = &row["value"] else {
                         anyhow::bail!("route alias must be a literal")
                     };
@@ -126,8 +158,8 @@ impl Aliases {
                         Some(value.value()),
                     )?;
                     ensure!(
-                        aliases.len() + former.len() < super::budget::ALIASES,
-                        "website exceeds 2048 route aliases"
+                        aliases.len() + former.len() < ALIASES,
+                        "website exceeds {ALIASES} route aliases"
                     );
                     if resource == &owner {
                         former.push((
@@ -184,8 +216,9 @@ impl Aliases {
         catalog: &Catalog,
         files: &mut Vec<String>,
     ) -> Result<()> {
+        let mut free = FreeFiles::beside(files);
         for (route, destination) in self.0 {
-            let Ok(file) = free_file(&route, files) else {
+            let Ok(file) = free.take(&route) else {
                 // The website reports the addresses of its fixed files when it
                 // places its pages. This one is of another file, such as a page
                 // of the Repository chapter.
@@ -227,5 +260,22 @@ impl Aliases {
             files.push(file);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FreeFiles;
+
+    #[test]
+    fn a_redirect_never_takes_the_place_of_a_file() {
+        let files = ["a/index.html", "b.html", "c/index.html/d.txt"];
+        let mut free = FreeFiles::beside(&files.map(str::to_owned));
+        assert_eq!(free.take("d/").unwrap(), "d/index.html");
+        // Beneath a page there is room.
+        assert_eq!(free.take("a/e/").unwrap(), "a/e/index.html");
+        for taken in ["a/", "b.html/", "c/", "d/", "manifest.yaml/"] {
+            assert!(free.take(taken).is_err(), "{taken}");
+        }
     }
 }

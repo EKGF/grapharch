@@ -41,6 +41,7 @@ mod rdf_page_parts;
 mod rdf_page_writer;
 mod rdf_pages;
 mod rdf_sources;
+mod rdf_things;
 mod rdf_topics;
 mod reference_limits;
 mod request;

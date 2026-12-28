@@ -464,6 +464,24 @@ ga:RdfPagesTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "rdf-pages-too-large" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ThingsWithoutPages a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Things without pages"@en ;
+    rdfs:comment "A website has no room for a page for every thing its RDF files describe. The things of the largest classes are documented on the pages of their files instead."@en ;
+    skos:notation "things-without-pages" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ThingPagesShortened a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Pages of things shortened"@en ;
+    rdfs:comment "The pages of a website together hold as much text as one website may. Some pages of things show only a part of their facts."@en ;
+    skos:notation "thing-pages-shortened" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ThingAddressesLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Addresses of things left out"@en ;
+    rdfs:comment "The IRIs of some things have no address that leads to their page, because the address would be too long or the website has too many."@en ;
+    skos:notation "thing-addresses-left-out" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RdfCyclicValue a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Anonymous value that contains itself"@en ;
     rdfs:comment "Following the blank nodes of a value leads back to the value. It is shown once, with a mark where it would repeat."@en ;

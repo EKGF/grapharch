@@ -145,13 +145,15 @@ impl<'a> Overview<'a> {
 
 impl Row<'_> {
     /// The entries column: the pages, or every listed entry and how many of
-    /// them have a page in this section.
+    /// them have a page in this section. A section whose lists have pages of
+    /// their own as well counts only what they list.
     fn count(&self) -> String {
         match self.listed {
-            Some(listed) if listed != self.entries as u64 => {
+            Some(listed) if listed > self.entries as u64 => {
                 format!("{listed} ({} with their own page)", self.entries)
             },
-            _ => self.entries.to_string(),
+            Some(listed) => listed.to_string(),
+            None => self.entries.to_string(),
         }
     }
 }

@@ -17,13 +17,16 @@ use {
         rdf_page::PageHome,
         rdf_page_limits::RdfPageLimits,
         rdf_sources::{RdfSource, RdfSources},
+        rdf_things::RdfThings,
         reference_limits::ReferenceLimits,
     },
     anyhow::{Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
+    grapharch_collectors_markdown::GeneratedMarkdownFiles,
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
         namespace::term,
+        publication_capacity::PublicationCapacity,
         site_issue::SiteIssue,
         stable_route::SourcePath,
         view::RevisionView,
@@ -38,6 +41,7 @@ use {
         file_homes::{FileHomes, Placement},
         file_labels::FileLabels,
     },
+    grapharch_documentors_things::{Output, ThingPages},
     oxrdf::{Literal, NamedNode},
     std::{
         collections::{BTreeMap, BTreeSet, HashSet},
@@ -70,6 +74,8 @@ struct Context<'a> {
     membership:     OntologyMembership,
     /// Which ontologies are vendored copies of known vocabularies.
     provenance:     ProvenanceDecisions,
+    /// The pages of the instances that have one.
+    things:         ThingPages,
 }
 
 /// The pages one build wrote for its RDF files.
@@ -237,6 +243,15 @@ pub(super) async fn rdf_pages(
     // documents: not to terms other collectors contributed, nor to those a
     // specification documents instead.
     let mut page_limits = RdfPageLimits::new(limits.capacity, sources.iter());
+    let things = RdfThings {
+        dataset,
+        project,
+        view: &view,
+        prefixes: &prefixes,
+        capacity: limits.capacity,
+    }
+    .plan(&sources)
+    .await?;
     let known = page_limits.linked().clone();
     let routes = ModelRoutes::read(
         &sources,
@@ -261,6 +276,7 @@ pub(super) async fn rdf_pages(
         routes,
         membership,
         provenance,
+        things,
     };
     let mut models = ModelIndexes::default();
     // bounded: one per ontology page, within the model index budget.
@@ -274,6 +290,7 @@ pub(super) async fn rdf_pages(
         written.push(page);
     }
     models.write(writer, project).await?;
+    let things = context.things(limits.capacity).await?;
     // Each issue is reported against the page of the file it is about.
     let issues = context
         .routes
@@ -290,6 +307,7 @@ pub(super) async fn rdf_pages(
                 .map_or_else(|| project.clone(), |source| source.page(project));
             (issue.clone(), page)
         })
+        .chain(things)
         .collect::<Vec<_>>(); // bounded: a few per collected RDF file.
     SiteIssue::record(
         grapharch_core::site_issue::IssueRecorder::RdfPages,
@@ -354,6 +372,35 @@ async fn report(
 }
 
 impl Context<'_> {
+    /// Write the pages of things, and return the limits they reached.
+    async fn things(
+        &self,
+        capacity: PublicationCapacity,
+    ) -> Result<Vec<(SiteIssue, NamedNode)>> {
+        let limits = Output {
+            dataset: self.dataset,
+            writer: self.writer,
+            project: self.project,
+            snapshot: &self.snapshot,
+            prefixes: &self.prefixes,
+            known: &self.known,
+            foreign: &|iri: &NamedNode| self.foreign.contains(iri),
+            markdown: &GeneratedMarkdownFiles,
+            capacity,
+        }
+        .write(&self.things)
+        .await?;
+        Ok(limits
+            .into_iter()
+            .map(|limit| {
+                (
+                    SiteIssue::LimitedThings(limit),
+                    self.project.clone(),
+                )
+            })
+            .collect())
+    }
+
     /// Whether `relative` belongs to a vendored ontology the site links
     /// rather than republishes.
     fn linked_vendored(&self, relative: &str) -> bool {
@@ -592,6 +639,9 @@ impl Context<'_> {
                     relative,
                     (&title, &route),
                     &source.aliases,
+                    self.things
+                        .list(source.all_instances(), source.directory())
+                        .as_ref(),
                 )
                 .await?;
             } else {
@@ -645,6 +695,7 @@ impl Context<'_> {
                             .find(|fact| fact.predicate == term("section"))
                             .map(|fact| fact.object.clone()),
                     },
+                    things:         &self.things,
                 }
                 .write(source, limits)
                 .await?;

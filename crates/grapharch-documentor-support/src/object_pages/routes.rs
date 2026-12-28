@@ -26,6 +26,25 @@ impl Segment {
             .unwrap_or_else(|| Self(digest(iri)))
     }
 
+    /// The segment the name in the IRI spells, else the one `title` does,
+    /// else one that only identifies the IRI. A changed title leaves the
+    /// address of a thing with a name as it is.
+    pub fn named(iri: &NamedNode, title: Option<&str>) -> Self {
+        local_name(iri)
+            .and_then(|name| Self::spelled(&words(name)))
+            .unwrap_or_else(|| Self::of(None, title, iri))
+    }
+
+    /// This segment with a part that tells `iri` from other things with the
+    /// same name; `attempt` gives another part when that one is taken.
+    pub fn apart(&self, iri: &NamedNode, attempt: usize) -> Self {
+        let digest = match attempt {
+            0 => hexadecimal(iri.as_str()),
+            more => hexadecimal(&format!("{}\n{more}", iri.as_str())),
+        };
+        Self(format!("{}-{}", self.0, &digest[..8]))
+    }
+
     fn spelled(text: &str) -> Option<Self> {
         let words = text
             .to_lowercase()

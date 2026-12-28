@@ -22,6 +22,10 @@ pub const FLETCHER_MAX_SOURCE: usize = 128 * 1024;
 /// default, so that a repository it accepts has room for its pages.
 pub const AUTHORED_MAX_PAGES: usize =
     crate::family_limits::DISCOVERED_SOURCES as usize / 4;
+/// Most names of one thing, its other IRIs, that lead to its page.
+pub const THING_NAMES: usize = 256;
+/// Most addresses at which the IRIs of things lead to their pages.
+pub const THING_ADDRESSES: usize = 65_536;
 /// Maximum generated code-reference pages of one project.
 pub const CODE_MAX_PAGES: usize = 8192;
 /// Most generated pages of the use cases of one project and of their

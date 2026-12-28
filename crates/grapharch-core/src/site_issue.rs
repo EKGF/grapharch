@@ -8,6 +8,7 @@ use {
         diagnostics::{Diagnostic, Severity},
         quality_result::QualityResult,
         subject_limit::SubjectLimit,
+        thing_limit::ThingLimit,
         writer::GraphWriter,
     },
     anyhow::Result,
@@ -135,6 +136,8 @@ pub enum SiteIssue {
     /// Links do not lead to some subjects of the RDF files: `linked` is as
     /// many as a website's link index holds.
     UnlinkedSubjects { linked: usize, unlinked: usize },
+    /// The pages of things reached a limit of the website.
+    LimitedThings(ThingLimit),
     /// A website has no room for some pages, `first` and those after it.
     OmittedPages {
         published: usize,
@@ -290,6 +293,7 @@ impl SiteIssue {
             Self::OmittedSubjects { limit, .. } => limit.code(),
             Self::UnlistedTerms { .. } => "rdf-terms-not-listed",
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
+            Self::LimitedThings(limit) => limit.code(),
             Self::OmittedPages { .. } => "website-too-many-pages",
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
@@ -316,6 +320,9 @@ impl SiteIssue {
             Self::UnreadableHints { .. } |
             Self::CompetingProjects { .. } |
             Self::OmittedSubjects { .. } |
+            Self::LimitedThings(
+                ThingLimit::Pages { .. } | ThingLimit::Text { .. },
+            ) |
             Self::OmittedPages { .. } |
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
@@ -355,6 +362,7 @@ impl SiteIssue {
             Self::MisplacedWebsiteAddress { .. } |
             Self::MissingSiteTitle { .. } |
             Self::UnlinkedSubjects { .. } |
+            Self::LimitedThings(_) |
             Self::OmittedPages { .. } |
             Self::GroupedPdfFailed { .. } |
             Self::UnknownSiteAddress { .. } => None,
@@ -441,6 +449,7 @@ impl SiteIssue {
                 "Leave files whose subjects need no pages out with \
                  ga:excludeSourcePath or ga:excludeSourcePattern"
             },
+            Self::LimitedThings(limit) => limit.suggestion(),
             Self::OmittedPages { .. } => {
                 "Leave pages out with a .grapharchignore file, \
                  ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
@@ -600,6 +609,7 @@ impl fmt::Display for SiteIssue {
                     linked + unlinked
                 )
             },
+            Self::LimitedThings(limit) => write!(formatter, "{limit}"),
             Self::OmittedPages { published, omitted, first } => {
                 write!(
                     formatter,

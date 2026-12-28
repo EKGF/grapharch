@@ -15,20 +15,10 @@ use {
         source_file::SourceFile,
         view::RevisionView,
     },
+    grapharch_documentors_things::Instance,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet, HashSet},
 };
-
-/// Namespaces whose classes make a subject a vocabulary term, not an
-/// instance.
-const VOCABULARY_NAMESPACES: [&str; 5] = [
-    "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-    "http://www.w3.org/2000/01/rdf-schema#",
-    "http://www.w3.org/2002/07/owl#",
-    "http://www.w3.org/2004/02/skos/core#",
-    "http://www.w3.org/ns/shacl#",
-];
-const NAMED_INDIVIDUAL: &str = "http://www.w3.org/2002/07/owl#NamedIndividual";
 
 /// One collected RDF file.
 pub(super) struct RdfSource {
@@ -43,6 +33,8 @@ pub(super) struct RdfSource {
     /// The subjects that the page leaves to another document, such as the
     /// ontology's specification.
     pub(super) elsewhere: Vec<NamedNode>,
+    /// Instances of other classes that another file documents first.
+    pub(super) repeated:  Vec<NamedNode>,
     /// Files that already document this file's other subjects.
     pub(super) aliases:   BTreeSet<String>,
     pub(super) model:     Option<(ModelKind, Option<NamedNode>)>,
@@ -98,6 +90,7 @@ impl RdfSource {
                 terms: Vec::new(),
                 instances: Vec::new(),
                 elsewhere: Vec::new(),
+                repeated: Vec::new(),
                 aliases: BTreeSet::new(),
                 model: None,
                 home_page: false,
@@ -105,6 +98,9 @@ impl RdfSource {
             for (subject, term) in source.subjects().await? {
                 if let Some(owner) = documented.get(&subject) {
                     source.aliases.insert(owner.clone());
+                    if !term {
+                        source.repeated.push(subject);
+                    }
                     continue;
                 }
                 if !bound.admits(documented.len()) {
@@ -155,10 +151,7 @@ impl RdfSource {
             };
             let term = matches!(
                 &row["kind"],
-                Term::NamedNode(kind) if kind.as_str() != NAMED_INDIVIDUAL &&
-                    VOCABULARY_NAMESPACES
-                        .iter()
-                        .any(|namespace| kind.as_str().starts_with(namespace))
+                Term::NamedNode(kind) if Instance::is_term_class(kind)
             );
             match subjects.last_mut() {
                 Some((last, known)) if last == subject => *known |= term,
@@ -203,6 +196,11 @@ impl RdfSource {
         self.terms.iter().chain(&self.instances)
     }
 
+    /// The instances the file describes, whichever file documents them.
+    pub(super) fn all_instances(&self) -> impl Iterator<Item = &NamedNode> {
+        self.instances.iter().chain(&self.repeated)
+    }
+
     /// How many subjects of its own the file has, here or elsewhere.
     pub(super) fn subject_count(&self) -> usize {
         self.terms.len() + self.instances.len() + self.elsewhere.len()
@@ -215,6 +213,13 @@ impl RdfSource {
     /// files that document them.
     pub(super) fn has_page(&self) -> bool {
         self.has_subjects() || !self.aliases.is_empty()
+    }
+
+    /// The directory of the file, which its page's links start from.
+    pub(super) fn directory(&self) -> &str {
+        self.relative
+            .rsplit_once('/')
+            .map_or("", |(directory, _)| directory)
     }
 
     /// The file's page.

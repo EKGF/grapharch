@@ -14,6 +14,16 @@ use {
 
 const DESCRIPTION: &str = "http://purl.org/dc/terms/description";
 
+/// What a page is called, and what its social preview says.
+pub(super) struct Titles<'a> {
+    page: &'a str,
+    card: &'a str,
+}
+
+impl<'a> From<&'a str> for Titles<'a> {
+    fn from(title: &'a str) -> Self { Self { page: title, card: title } }
+}
+
 pub(super) struct Metadata {
     base:        Option<url::Url>,
     description: Option<Term>,
@@ -47,10 +57,21 @@ impl Metadata {
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<String> {
+        // Thousands of things would need as many images, which are most of
+        // what a small page takes. Those of one class share the image of
+        // their class.
+        let card = match &page.parent_title {
+            Some(class)
+                if plan.source.has_type(&page.id, "ThingPage").await? =>
+            {
+                class
+            },
+            _ => &page.title,
+        };
         let mut head = self
             .route_head(
                 project,
-                &page.title,
+                Titles { page: &page.title, card },
                 &page.route,
                 None,
                 stage,
@@ -85,17 +106,18 @@ impl Metadata {
     pub(super) async fn route_head(
         &self,
         project: &str,
-        title: &str,
+        title: impl Into<Titles<'_>>,
         route: &str,
         description: Option<&str>,
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<String> {
+        let title = title.into();
         let mut head = format!(
             "<meta property=\"og:type\" content=\"website\"><meta \
              property=\"og:title\" content=\"{}\"><meta \
              property=\"og:site_name\" content=\"{}\">",
-            esc(title),
+            esc(title.page),
             esc(project)
         );
         if let Some(base) = &self.base {
@@ -105,7 +127,10 @@ impl Metadata {
                  property=\"og:url\" content=\"{canonical}\">"
             ));
             head.push_str(
-                &self.cards.write(stage, base, project, title, files).await?,
+                &self
+                    .cards
+                    .write(stage, base, project, title.card, files)
+                    .await?,
             );
         }
         if let Some(description) = description {

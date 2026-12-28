@@ -69,6 +69,7 @@ impl Site {
                 source.join(".grapharch/project.ttl"),
                 b"@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n\
                   <urn:example:overlay> a ga:SiteOverlay ; \
+                  ga:omitOutput ga:ThingPages ; \
                   ga:disableRenderer ga:TypstRenderer .\n",
             )
             .await?;
@@ -160,6 +161,30 @@ async fn a_site_beyond_its_text_counts_what_it_leaves_out() -> Result<()> {
     // Whatever the split between pages, the last one gives room first.
     let last = site?.page("data/datasets/berths-2.ttl/index.html").await?;
     assert!(last.contains("not shown"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn things_beyond_the_pages_of_a_site_stay_with_their_files() -> Result<()>
+{
+    let capacity = PublicationCapacity {
+        thing_pages: 10,
+        ..PublicationCapacity::default()
+    };
+    let site = reports(capacity, "things-without-pages", 1, true).await?;
+    let first = site.page("data/datasets/berths-0.ttl/index.html").await?;
+    assert!(first.contains("Berth 0-19") && first.contains("A quiet berth."));
+    assert!(site.page("berth/b0-0/index.html").await.is_err());
+    // With room for all, each berth has a page.
+    let whole =
+        Site::build(3, PublicationCapacity::default(), STRICT, true).await?;
+    assert!(whole.result.is_ok(), "{:?}", whole.result);
+    assert!(
+        whole
+            .page("berth/b0-0/index.html")
+            .await?
+            .contains("A quiet berth.")
+    );
     Ok(())
 }
 

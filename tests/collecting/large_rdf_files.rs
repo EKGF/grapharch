@@ -18,11 +18,12 @@ use {
 const PREFIXES: &str =
     "@prefix ex: <https://example.org/v#> .\n@prefix rdfs: \
      <http://www.w3.org/2000/01/rdf-schema#> .\n";
-/// No PDFs and diagrams: these tests are about the website.
+/// No PDFs and diagrams: these tests are about the website, and about the
+/// pages of files, which document what has no page of its own.
 const OVERLAY: &str = "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
                        .\n<urn:example:overlay> a ga:SiteOverlay ;\n    \
-                       ga:disableRenderer ga:OwlClassDiagramRenderer, \
-                       ga:TypstRenderer .\n";
+                       ga:omitOutput ga:ThingPages ;\n    ga:disableRenderer \
+                       ga:OwlClassDiagramRenderer, ga:TypstRenderer .\n";
 const MIB: usize = 1024 * 1024;
 
 struct Built {

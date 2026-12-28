@@ -7,6 +7,7 @@ mod applied;
 mod beneath;
 mod body;
 mod budget;
+mod classes;
 mod clause;
 mod contents;
 mod contributions;
@@ -54,4 +55,4 @@ mod tree;
 mod vocabulary;
 mod write;
 
-pub use write::UseCasePagesDocumentor;
+pub use {classes::ClassesWithPages, write::UseCasePagesDocumentor};

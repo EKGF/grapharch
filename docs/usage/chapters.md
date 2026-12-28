@@ -107,6 +107,7 @@ graph, so a site rendered from an exported graph has the same chapters.
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
 | Data | Datasets | 10 | one page per data file homed there, see [one home per file](#one-home-per-file) |
+| Data | Things | 15 | one page per thing that the RDF files describe, by class, see [a page for every thing](#a-page-for-every-thing) |
 | Data | Data Elements | 20 | one page per declared data element, at `/data-element/` |
 | Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology`, or classes or properties without one |
 | Data | Taxonomies | 40 | one page per RDF file that declares a `skos:ConceptScheme` |
@@ -151,6 +152,78 @@ are one dataset with one page, `data/datasets/use-cases/`, which lists them.
 A preview records at most 256 fields; `ga:previewTruncated` marks one that
 stopped at its budget. The vocabulary is in
 [`data.ttl`](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/data.ttl/).
+
+## A page for every thing
+
+RDF files describe things as well as vocabularies: berths, contracts, countries.
+Each thing with an IRI and a type gets a page of its own, whatever its class.
+The page shows what all files together state about it, the files that describe it,
+and under **Referred to by** what refers to it. Links to the IRI anywhere on the
+website lead to that page.
+
+Terms of a vocabulary, such as classes, properties, concepts and shapes, stay on
+the page of their ontology, taxonomy or shapes. Use cases, stories, outcomes,
+personas and data elements have their pages in the chapters above. An instance
+that a published specification documents stays there.
+
+### Where they are
+
+`/data/things/` lists the classes, and each class has a page that lists its
+things. The page of a file lists the things it describes, with links. The address
+of a thing is made of its class and its name:
+
+| IRI | Class | Address |
+| --- | --- | --- |
+| `https://harbour.example/id/NorthQuay` | `h:Berth`, labelled "Berth" | `/berth/north-quay/` |
+| `urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01`, labelled "Day rate" | `h:Tariff` | `/tariff/day-rate/` |
+
+- The name is the last part of the IRI. When that is only a number or a hash, it
+  is the label.
+- A thing with several classes is at the address of its narrowest one, and on the
+  list of each of the narrowest. Of several, the first by IRI counts. A thing that
+  is only an `owl:NamedIndividual` is under `/named-individual/`.
+- When several things of one class have the same name, each address ends in a
+  part made of the IRI, such as `/berth/north-quay-1f3a90c2/`. The plain address
+  then lists them all, so a reader who types it still gets there.
+- A page that you wrote keeps its address; the thing beside it gets such a part.
+- `/iri/` followed by the IRI without its scheme leads to the page as well, such as
+  `/iri/harbour.example/id/NorthQuay/`. Use it to link from elsewhere when you know
+  only the IRI. A website has at most 65,536 of these addresses, and none for an
+  IRI that makes one of more than 200 bytes.
+
+### Several IRIs for one thing
+
+Things that `owl:sameAs` connects share one page, at the address of the one that
+states the most. Links to each of their IRIs lead there. An IRI that states nothing
+else is listed as another name of the thing. One that states more, even only a
+label, has a section on the page with what it states.
+
+### Leave them out
+
+A project says which pages it doesn't want: all of them, those of a class and the
+classes beneath it, or those of one thing.
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix h: <https://harbour.example/> .
+
+[] a ga:Project ;
+    ga:omitOutput h:Measurement, <https://harbour.example/id/OldQuay> .
+```
+
+`ga:omitOutput ga:ThingPages` leaves out all pages of things. What is left out is
+documented on the page of its file instead.
+
+### Many things
+
+A website holds at most 34,816 pages, and pages of authors, code and use cases
+have their room first. When the pages of all things don't fit, the classes with
+the most things have none, so that all other classes are complete. The build
+[reports](build-policy.md#large-rdf-files) how many things that is and what to do.
+A list of more than 1,000 things is on several pages. When the pages of all things
+hold more than 4 MiB of Markdown, the PDF of the website leaves them out, because
+a PDF that large takes too much memory to make. The preview image for social media
+is the one of the class: an image for each thing would be most of the website.
 
 ## One home per file
 
