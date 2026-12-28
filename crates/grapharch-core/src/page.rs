@@ -34,6 +34,14 @@ pub fn is_generated(id: &NamedNode) -> bool {
         })
 }
 
+/// The placement that a build makes for `page` on the website `target`.
+pub fn website_placement(target: &NamedNode, page: &NamedNode) -> NamedNode {
+    crate::dataset::identity("website-placement", &[
+        target.as_str(),
+        page.as_str(),
+    ])
+}
+
 pub fn source_path(root: &Path, path: &Path) -> Result<String> {
     let relative = path.strip_prefix(root)?;
     ensure!(

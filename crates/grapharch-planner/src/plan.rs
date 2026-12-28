@@ -5,6 +5,7 @@ mod books;
 mod constraints;
 mod files;
 mod part_order;
+mod placed_pages;
 mod placement_order;
 mod quality;
 mod requirements;
@@ -13,7 +14,7 @@ use {
     anyhow::{Result, bail, ensure},
     constraints::{destination, destination_path, integer},
     grapharch_core::{
-        dataset::{Dataset, Rows, Stage, identity},
+        dataset::{Dataset, Rows, Stage, identity, is_identity},
         namespace::{RDF_TYPE, term},
         resolved_plan::ResolvedPlan,
         view::RevisionView,
@@ -21,6 +22,7 @@ use {
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
     part_order::{PartOrder, UndecidedOrder},
+    placed_pages::PlacedPages,
     placement_order::PlacementOrder,
     std::collections::{HashMap, HashSet},
 };
@@ -88,6 +90,35 @@ impl Selection<'_> {
         }
         Ok(())
     }
+}
+
+/// The fragments of `component` that the scope selects, each with its order.
+async fn numbered_fragments(
+    selection: &Selection<'_>,
+    component: &NamedNode,
+) -> Result<Vec<(Option<u32>, NamedNode)>> {
+    let view = selection.view;
+    // Sort only this component's bounded fragment IDs, never its bodies.
+    let mut rows = view.objects(component, "fragment").await?;
+    let mut selected = Vec::new();
+    while let Some(row) = rows.next().await? {
+        let Term::NamedNode(fragment) = &row["value"] else {
+            bail!("fragment must have a stable IRI")
+        };
+        if !selection.scoped(fragment).await? {
+            continue;
+        }
+        ensure!(
+            selected.len() <
+                grapharch_core::family_limits::PUBLICATION_ENTRIES as usize,
+            "component exceeds publication entry budget"
+        );
+        selected.push((
+            selection.orders.get(fragment).copied(),
+            fragment.clone(),
+        ));
+    }
+    Ok(selected)
 }
 
 impl TargetPlanner {
@@ -243,7 +274,8 @@ impl TargetPlanner {
                 placement.clone(),
             ));
         }
-        let placements = PlacementOrder::of(&profile, numbered)?;
+        let pages = PlacedPages::read(&selection, target, &numbered).await?;
+        let placements = PlacementOrder::of(&profile, numbered, &pages)?;
         for (order, placement) in &placements.into_placements() {
             let order = *order;
             let component = view.node(placement, "component").await?;
@@ -254,6 +286,7 @@ impl TargetPlanner {
                     &mut stream,
                     &mut requirements,
                     &mut undecided,
+                    &pages,
                 )
                 .await?;
             if renderer_kind == grapharch_core::definitions::Renderer::Bookshelf &&
@@ -584,30 +617,11 @@ impl TargetPlanner {
         stream: &mut ContributionStream,
         requirements: &mut requirements::Requirements,
         undecided: &mut Vec<UndecidedOrder>,
+        pages: &PlacedPages,
     ) -> Result<Option<NamedNode>> {
         let view = selection.view;
         let plan = selection.plan;
-        // Sort only this component's bounded fragment IDs, never its bodies.
-        let mut rows = view.objects(component, "fragment").await?;
-        let mut selected = Vec::new();
-        while let Some(row) = rows.next().await? {
-            let Term::NamedNode(fragment) = &row["value"] else {
-                bail!("fragment must have a stable IRI")
-            };
-            if !selection.scoped(fragment).await? {
-                continue;
-            }
-            ensure!(
-                selected.len() <
-                    grapharch_core::family_limits::PUBLICATION_ENTRIES
-                        as usize,
-                "component exceeds publication entry budget"
-            );
-            selected.push((
-                selection.orders.get(fragment).copied(),
-                fragment.clone(),
-            ));
-        }
+        let selected = numbered_fragments(selection, component).await?;
         let selected = PartOrder::new(view, component, selected);
         undecided.extend(selected.check().await?);
         let selected = selected.into_parts();
@@ -616,6 +630,9 @@ impl TargetPlanner {
             requirements
                 .selected(view, role.as_deref(), fragment)
                 .await?;
+            if !is_identity(placement) && pages.has(fragment) {
+                continue;
+            }
             self.references(selection, fragment).await?;
             let entry = identity("plan-entry", &[
                 plan.as_str(),
