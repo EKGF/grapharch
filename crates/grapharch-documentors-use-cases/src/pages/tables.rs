@@ -291,7 +291,7 @@ pub(super) fn description(
 ) -> Result<()> {
     let (facts, iri) = (site.facts, &object.iri);
     let markdown = facts.markdown(iri).filter(|text| !text.trim().is_empty());
-    let lead = object.lead(site);
+    let lead = site.lead(object);
     // bounded: the paragraphs of the texts of one thing.
     let mut shown: BTreeSet<String> =
         markdown.into_iter().flat_map(paragraphs).collect();

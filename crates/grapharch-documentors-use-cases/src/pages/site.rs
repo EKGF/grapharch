@@ -1,20 +1,16 @@
 //! What every use case page is written from.
 use {
     super::{
-        address::destination,
-        authored::Authored,
         beneath::Beneath,
         contents::{Contents, implementations},
         evidence,
         facts::{Facts, anonymous},
-        kind::{Kind, Part},
-        layout::Layout,
+        kind::{Kind, Part, ROOT},
         model::Model,
         object::Object,
         order::Order,
         profiles::Profiles,
         reach::Reach,
-        routes::{ROOT, relative},
         sentence::Sentence,
         standing::Standing,
         text::{LinkTargets, cell},
@@ -33,6 +29,13 @@ use {
         namespace::term,
         source_link::SourceLinks,
         view::RevisionView,
+    },
+    grapharch_documentor_support::object_pages::{
+        address::destination,
+        authored::Authored,
+        kind::ObjectPart,
+        layout::Layout,
+        routes::relative,
     },
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
@@ -178,7 +181,7 @@ impl<'a> Site<'a> {
 
     /// Give the things that `layout` has room for their pages, and lead the
     /// links to a file to the page of what it defines or describes.
-    pub(super) fn place(&mut self, layout: &Layout) {
+    pub(super) fn place(&mut self, layout: &Layout<Kind>) {
         self.together = layout.together().collect();
         for short in layout.short() {
             let mut things: Vec<&NamedNode> = match short.kind {

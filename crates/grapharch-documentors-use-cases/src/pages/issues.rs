@@ -1,12 +1,13 @@
 //! What is wrong with the use cases, reported without failing the build.
 use {
-    super::{facts::Facts, kind::Kind, routes::Address},
+    super::{facts::Facts, kind::Kind},
     anyhow::Result,
     grapharch_core::{
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity},
         writer::ContributionStream,
     },
+    grapharch_documentor_support::object_pages::routes::Address,
     oxrdf::NamedNode,
     std::collections::BTreeMap,
 };

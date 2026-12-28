@@ -2,53 +2,48 @@
 //! With room for all, each part of a thing has a page. With less, the parts
 //! of some kinds share the page of their thing; with less still, the last
 //! things of the largest kinds have none.
-use {
-    super::kind::Kind,
-    std::collections::{BTreeMap, BTreeSet},
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How many things of a kind there are, and pages when each part has one.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Size {
-    pub(super) things: usize,
-    pub(super) pages:  usize,
+pub struct Size {
+    /// How many things there are.
+    pub things: usize,
+    /// Their pages when each part has one.
+    pub pages:  usize,
 }
 
 /// The things of one kind that have a page, of all there are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Shown {
-    pub(super) kind:   Kind,
-    pub(super) things: usize,
-    pub(super) of:     usize,
+pub struct Shown<K> {
+    /// The kind of the things.
+    pub kind:   K,
+    /// How many of them have a page.
+    pub things: usize,
+    /// How many there are.
+    pub of:     usize,
 }
 
-pub(super) struct Layout {
+/// Which parts and which things of each kind have a page.
+pub struct Layout<K> {
     /// The pages there is room for.
-    pub(super) room: usize,
+    pub room: usize,
     // bounded: the kinds.
-    together:        BTreeSet<Kind>,
+    together: BTreeSet<K>,
     /// The kinds of which not every thing has a page.
     // bounded: the kinds.
-    short: Vec<Shown>,
+    short: Vec<Shown<K>>,
 }
 
-impl Layout {
-    /// The kinds, the one whose pages matter most first.
-    const ORDER: [Kind; 5] = [
-        Kind::UseCase,
-        Kind::Story,
-        Kind::Persona,
-        Kind::Outcome,
-        Kind::DataElement,
-    ];
-
-    /// The layout of the things of all `sizes` on at most `room` pages. The
-    /// kinds a reader opens least give way first.
-    pub(super) fn new(sizes: &BTreeMap<Kind, Size>, room: usize) -> Self {
-        let size = |kind| sizes.get(&kind).copied().unwrap_or_default();
+impl<K: Copy + Ord> Layout<K> {
+    /// The layout of the things of all `sizes` on at most `room` pages.
+    /// `kinds` has the one whose pages matter most first, and those that a
+    /// reader opens least, which give way first, last.
+    pub fn new(kinds: &[K], sizes: &BTreeMap<K, Size>, room: usize) -> Self {
+        let size = |kind: K| sizes.get(&kind).copied().unwrap_or_default();
         let mut pages: usize = sizes.values().map(|size| size.pages).sum();
         let mut together = BTreeSet::new(); // bounded: the kinds.
-        for kind in Self::ORDER.into_iter().rev() {
+        for kind in kinds.iter().copied().rev() {
             if pages <= room {
                 break;
             }
@@ -60,20 +55,21 @@ impl Layout {
         }
         let mut short = Vec::new(); // bounded: the kinds.
         if pages > room {
-            // By now every thing has at most one page. The use cases, which
-            // hold everything together, come first. The other kinds share
+            // By now every thing has at most one page. The first kind, which
+            // holds everything together, comes first. The other kinds share
             // what is left; what a small kind does not need is for the rest.
-            let mut kinds = Self::ORDER;
-            kinds.sort_by_key(|kind| {
-                (*kind != Kind::UseCase, size(*kind).things)
-            });
+            let first = kinds.first().copied();
+            let mut kinds = kinds.to_vec(); // bounded: the kinds.
+            kinds
+                .sort_by_key(|kind| (Some(*kind) != first, size(*kind).things));
+            let count = kinds.len();
             let mut left = room;
             for (index, kind) in kinds.into_iter().enumerate() {
                 let of = size(kind).things;
-                let share = if kind == Kind::UseCase {
+                let share = if Some(kind) == first {
                     left
                 } else {
-                    left / (Self::ORDER.len() - index)
+                    left / (count - index)
                 };
                 let things = of.min(share);
                 left -= things;
@@ -86,20 +82,37 @@ impl Layout {
     }
 
     /// Whether each part of a thing of `kind` has a page of its own.
-    pub(super) fn apart(&self, kind: Kind) -> bool {
-        !self.together.contains(&kind)
-    }
+    pub fn apart(&self, kind: K) -> bool { !self.together.contains(&kind) }
 
-    pub(super) fn together(&self) -> impl Iterator<Item = Kind> + '_ {
+    /// The kinds of which each thing has all its parts on one page.
+    pub fn together(&self) -> impl Iterator<Item = K> + '_ {
         self.together.iter().copied()
     }
 
-    pub(super) fn short(&self) -> &[Shown] { &self.short }
+    /// The kinds of which not every thing has a page.
+    pub fn short(&self) -> &[Shown<K>] { &self.short }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    enum Kind {
+        UseCase,
+        Story,
+        Outcome,
+        Persona,
+        DataElement,
+    }
+
+    const KINDS: [Kind; 5] = [
+        Kind::UseCase,
+        Kind::Story,
+        Kind::Persona,
+        Kind::Outcome,
+        Kind::DataElement,
+    ];
 
     fn sizes() -> BTreeMap<Kind, Size> {
         BTreeMap::from([
@@ -116,7 +129,7 @@ mod tests {
     fn parts_share_a_page_only_when_the_website_has_no_room() {
         let sizes = sizes();
         let together = |room| {
-            let layout = Layout::new(&sizes, room);
+            let layout = Layout::new(&KINDS, &sizes, room);
             assert!(layout.short().is_empty(), "{room}");
             layout.together().collect::<Vec<_>>()
         };
@@ -135,12 +148,10 @@ mod tests {
     fn the_last_things_have_no_page_when_one_each_is_too_many() {
         let sizes = sizes();
         // The many stories give way, not the few data elements.
-        assert_eq!(Layout::new(&sizes, 159).short(), [Shown {
-            kind:   Kind::Story,
-            things: 99,
-            of:     100,
-        }]);
-        assert_eq!(Layout::new(&sizes, 30).short(), [
+        assert_eq!(Layout::new(&KINDS, &sizes, 159).short(), [
+            Shown { kind: Kind::Story, things: 99, of: 100 }
+        ]);
+        assert_eq!(Layout::new(&KINDS, &sizes, 30).short(), [
             Shown { kind: Kind::DataElement, things: 10, of: 50 },
             Shown { kind: Kind::Story, things: 10, of: 100 },
         ]);

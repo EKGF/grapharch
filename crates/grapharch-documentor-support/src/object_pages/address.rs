@@ -2,7 +2,7 @@
 
 /// `address` as the destination of a link: Markdown reads a character
 /// reference in it, such as `&copy;`, and ends it at some characters.
-pub(super) fn destination(address: &str) -> String {
+pub fn destination(address: &str) -> String {
     if address.bytes().all(|byte| {
         byte.is_ascii_alphanumeric() || b"-._~:/?#=%+@,".contains(&byte)
     }) {

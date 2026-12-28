@@ -1,6 +1,6 @@
 //! Markdown written from the graph's texts.
 use {
-    super::{address, prose::Prose, routes::relative},
+    super::prose::Prose,
     anyhow::Result,
     grapharch_core::{
         markdown::options,
@@ -8,7 +8,10 @@ use {
         plain_text::PlainText,
         source_link::SourceLinks,
     },
-    grapharch_documentor_support::description,
+    grapharch_documentor_support::{
+        description,
+        object_pages::{address, routes::relative},
+    },
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     std::{collections::BTreeMap, ops::Range},
 };

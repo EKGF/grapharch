@@ -1,12 +1,10 @@
 //! The use cases of a website, the tree they form and their stories.
 use {
     super::{
-        authored::Authored,
         facts::{Facts, anonymous},
         issues::{Issues, Problem},
-        kind::Kind,
+        kind::{Kind, NO_STEREOTYPE, ROOT},
         object::Object,
-        routes::{NO_STEREOTYPE, ROOT, Segment, Segments},
         things::stereotype,
         vocabulary::{
             SLUG,
@@ -18,6 +16,11 @@ use {
             UC_USED_IN,
             USE_CASE,
         },
+    },
+    grapharch_documentor_support::object_pages::{
+        authored::Authored,
+        kind::ObjectKind,
+        routes::{Segment, Segments},
     },
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},

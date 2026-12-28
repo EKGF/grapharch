@@ -6,11 +6,11 @@ use {
         model::UseCase,
         share::{Count, Early},
         standing::{Group, QUESTIONS, Tally},
-        table::{Column, Room, Table},
         text::measure,
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
+    grapharch_documentor_support::object_pages::table::{Column, Room, Table},
     std::fmt::Write,
 };
 

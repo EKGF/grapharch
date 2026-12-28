@@ -9,7 +9,6 @@ use {
         kind::Kind,
         site::Site,
         source::Source,
-        table::{Column, Room, Table, stated},
         tables::status,
         text::{cell, values},
         things::stereotype,
@@ -19,6 +18,12 @@ use {
     grapharch_core::{
         content_blocks::Boundary,
         measure::{NOT_STATED, Values},
+    },
+    grapharch_documentor_support::object_pages::table::{
+        Column,
+        Room,
+        Table,
+        stated,
     },
     oxrdf::NamedNode,
     std::{

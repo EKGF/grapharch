@@ -1,25 +1,20 @@
 //! Readable routes that never collide and never change with an unrelated
 //! edit.
 use {
-    super::{authored::Authored, kind::Kind},
+    super::{authored::Authored, kind::ObjectKind},
     oxrdf::NamedNode,
     sha2::{Digest, Sha256},
     std::collections::BTreeMap,
 };
 
-/// The route of the Use cases chapter.
-pub(super) const ROOT: &str = "uc/";
-/// The route segment of a use case without a stereotype.
-pub(super) const NO_STEREOTYPE: &str = "use-case";
-
 /// One route segment: lower-case ASCII words joined by hyphens.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Segment(String);
+pub struct Segment(String);
 
 impl Segment {
     /// The segment `slug` or `title` spells, else the name in the IRI, else
     /// one that only identifies the IRI.
-    pub(super) fn of(
+    pub fn of(
         slug: Option<&str>,
         title: Option<&str>,
         iri: &NamedNode,
@@ -43,10 +38,11 @@ impl Segment {
         (!words.is_empty()).then(|| Self(words.to_owned()))
     }
 
-    pub(super) fn as_str(&self) -> &str { &self.0 }
+    /// The segment without a slash.
+    pub fn as_str(&self) -> &str { &self.0 }
 
     /// This name with the one of what it belongs to in front.
-    pub(super) fn after(&self, owner: &str) -> Self {
+    pub fn after(&self, owner: &str) -> Self {
         Self(format!("{owner}-{}", self.0))
     }
 }
@@ -94,18 +90,19 @@ fn hexadecimal(identity: &str) -> String {
 
 /// Where a thing is published, and what has the address it wanted.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Address {
-    pub(super) route: String,
+pub struct Address {
+    /// The address it has.
+    pub route: String,
     /// The other thing that has the address.
-    pub(super) thing: Option<NamedNode>,
+    pub thing: Option<NamedNode>,
     /// The authored file that has it, and the address itself.
-    pub(super) page:  Option<(String, String)>,
+    pub page:  Option<(String, String)>,
 }
 
 /// The segments given out beneath one parent route.
 #[derive(Default)]
-pub(super) struct Segments {
-    // bounded: one per use case, story or shared thing.
+pub struct Segments {
+    // bounded: one per thing.
     taken: BTreeMap<Segment, NamedNode>,
 }
 
@@ -114,10 +111,10 @@ impl Segments {
     /// `parent`. An authored page always keeps its address, and of several
     /// things the first keeps the one they all want; each other one has the
     /// digest of its `identity` appended.
-    pub(super) fn assign(
+    pub fn assign(
         &mut self,
         authored: &Authored,
-        (kind, parent): (Kind, &str),
+        (kind, parent): (impl ObjectKind, &str),
         wanted: Segment,
         iri: &NamedNode,
         identity: &str,
@@ -148,7 +145,7 @@ impl Segments {
 }
 
 /// The relative link from the page at `from` to the site path `to`.
-pub(super) fn relative(from: &str, to: &str) -> String {
+pub fn relative(from: &str, to: &str) -> String {
     let from: Vec<&str> =
         from.split('/').filter(|part| !part.is_empty()).collect(); // bounded: one route.
     let to_parts: Vec<&str> = to.split('/').collect(); // bounded: one route.
@@ -166,7 +163,7 @@ pub(super) fn relative(from: &str, to: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::sample::Persona, *};
 
     #[test]
     fn segments_are_words_and_collisions_stay_distinct() {
@@ -215,7 +212,7 @@ mod tests {
             let by = iri(by);
             segments.assign(
                 &authored,
-                (Kind::Persona, "persona/"),
+                (Persona, "persona/"),
                 segment(name),
                 &by,
                 by.as_str(),

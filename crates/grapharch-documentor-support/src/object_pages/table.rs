@@ -8,19 +8,21 @@ use {
 
 /// How the cells of a column are set.
 #[derive(Clone, Copy)]
-pub(super) enum Column {
+pub enum Column {
+    /// From the left, under this name.
     Text(&'static str),
+    /// From the right, under this name.
     Number(&'static str),
 }
 
 /// How far a page fills up with the rows of a table.
 #[derive(Clone, Copy)]
-pub(super) enum Room {
+pub enum Room {
     /// What no other page lists.
     Own,
     /// What another page has as well. What follows needs the rest.
     Repeated,
-    /// What is beneath a use case, on one page with all that it has itself.
+    /// What is beneath a thing, on one page with all that it has itself.
     Shared,
 }
 
@@ -39,13 +41,13 @@ const LEAST: usize = 3;
 
 /// The columns of a table; a cell of one that is `None` is left out.
 // bounded: the columns of one table.
-pub(super) struct Table(pub(super) Vec<Option<Column>>);
+pub struct Table(pub Vec<Option<Column>>);
 
 impl Table {
     /// Write a row for each of `items`, or for as many as the page has room
     /// for, which is less when another page has them as well. Returns how
     /// many rows there are.
-    pub(super) fn fill<T, const CELLS: usize>(
+    pub fn fill<T, const CELLS: usize>(
         &self,
         body: &mut String,
         items: &[T],
@@ -105,7 +107,7 @@ impl Table {
 }
 
 /// `cell`, or that the repository does not say it.
-pub(super) fn stated(cell: String) -> String {
+pub fn stated(cell: String) -> String {
     if cell == "—" {
         NOT_STATED.to_owned()
     } else {

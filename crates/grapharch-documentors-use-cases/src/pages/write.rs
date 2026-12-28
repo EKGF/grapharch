@@ -1,22 +1,18 @@
 //! Writing the pages as one generated contribution.
 use {
     super::{
-        authored::Authored,
         body::CaseBody,
         contents::Contents,
         evidence,
         facts::{Facts, MAX_FACTS},
-        fit::{LeftOut, PageText},
         issues::{Issues, Problem},
         kind::{Kind, Part},
-        layout::{Layout, Size},
-        lifecycle::current_states,
+        lifecycle::{current_states, phase},
         model::{Model, Story, UseCase},
         object::{Object, ObjectBody},
         outline::index,
         printed::PrintedUseCases,
         quality::{Quality, described},
-        rail::Rail,
         site::{Site, Subject},
         sources::Sources,
         story::StoryBody,
@@ -39,6 +35,14 @@ use {
         use_cases::dataset_iri,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
+    },
+    grapharch_documentor_support::object_pages::{
+        authored::Authored,
+        fit::{LeftOut, PageText},
+        kind::ObjectPart,
+        layout::{Layout, Size},
+        rail::Rail,
+        state::ThingState,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
@@ -156,7 +160,8 @@ impl Documentor for UseCasePagesDocumentor<'_> {
         };
         let mut site =
             Site::read(&placed, &project, &authored, origins, subject).await?;
-        let layout = Layout::new(&sizes(&site), room(&placed).await?);
+        let layout =
+            Layout::new(&Kind::ORDER, &sizes(&site), room(&placed).await?);
         site.place(&layout);
         let revision = format!("use-case-pages-v5:{snapshot}:{}", layout.room);
         let mut stream = writer
@@ -270,7 +275,7 @@ struct Output<'a> {
     pages:    &'a dyn GeneratedMarkdown,
     project:  &'a NamedNode,
     revision: &'a str,
-    layout:   Layout,
+    layout:   Layout<Kind>,
     site:     &'a Site<'a>,
     /// The Markdown written so far.
     bytes:    AtomicUsize,
@@ -309,8 +314,13 @@ impl Output<'_> {
             .flat_map(|iri| current_states(site.facts, iri))
             .collect(); // bounded: the states in use.
         for state in states {
-            Rail::write_state(stream, self.project.as_str(), site.facts, state)
-                .await?;
+            ThingState {
+                iri:   state,
+                title: site.facts.title(state),
+                phase: phase(site.facts, state),
+            }
+            .write(stream, self.project.as_str())
+            .await?;
         }
         if !site.model.cases.is_empty() {
             self.chapter(stream, issues).await?;
@@ -475,7 +485,14 @@ impl Output<'_> {
         if !self.site.has_page(object) {
             return Ok(());
         }
-        let rail = Rail::new(project, body, self.layout.apart(object.kind));
+        let site = self.site;
+        let rail = Rail::new(
+            project,
+            object,
+            body.entries(),
+            &site.by_title(current_states(site.facts, &object.iri)),
+            self.layout.apart(object.kind),
+        );
         rail.write(stream, project).await?;
         for parts in rail.pages() {
             let part = parts[0];
