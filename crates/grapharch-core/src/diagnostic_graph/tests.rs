@@ -1,7 +1,7 @@
 use {
     super::*,
     crate::{
-        diagnostics::Severity,
+        diagnostics::{Severity, SourceLocation},
         namespace::{dqv, prov, shacl},
     },
     oxrdf::GraphName,
@@ -101,4 +101,53 @@ fn a_publication_without_issues_conforms() {
             matches!(&quad.object, Term::Literal(value) if value.value() == "true")
     }));
     assert!(!quads.iter().any(|quad| quad.predicate == shacl("result")));
+}
+
+/// How often each resource has a body, for the observations `quads`.
+fn bodies(quads: Vec<Quad>) -> std::collections::BTreeMap<String, usize> {
+    let distinct: std::collections::HashSet<_> = quads.into_iter().collect();
+    let mut bodies = std::collections::BTreeMap::new();
+    for quad in distinct {
+        if quad.predicate == term("body") {
+            *bodies.entry(quad.subject.to_string()).or_default() += 1;
+        }
+    }
+    bodies
+}
+
+/// A name declared three times gives two issues that differ only in their
+/// line. Each fragment may have one body.
+#[test]
+fn each_observed_issue_has_a_fragment_of_its_own() {
+    let observer = Observer {
+        project:   "urn:example:project",
+        processor: "urn:example:processor",
+        source:    "signals.py",
+    };
+    let about = NamedNode::new_unchecked("urn:example:module");
+    let at = |line| {
+        let issue = issue().at(SourceLocation::line("signals.py", line));
+        observer.quads(&about, issue).unwrap()
+    };
+    let twice = bodies([at(2), at(3)].concat());
+    assert_eq!(twice.into_values().collect::<Vec<_>>(), [1, 1]);
+    let same = bodies([at(2), at(2)].concat());
+    assert_eq!(same.into_values().collect::<Vec<_>>(), [1]);
+}
+
+/// An observation has one source.
+#[test]
+fn each_source_has_an_observation_of_its_own() {
+    let about = NamedNode::new_unchecked("urn:example:module");
+    let from = |source| {
+        Observer {
+            project: "urn:example:project",
+            processor: "urn:example:processor",
+            source,
+        }
+        .quads(&about, issue())
+        .unwrap()
+    };
+    let bodies = bodies([from("a.py"), from("b.py")].concat());
+    assert_eq!(bodies.into_values().collect::<Vec<_>>(), [1, 1]);
 }
