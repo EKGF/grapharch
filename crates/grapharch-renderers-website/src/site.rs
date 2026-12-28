@@ -88,7 +88,8 @@ pub async fn write(
     async_fs_io::write_bytes(
         stage.join("style.css"),
         (format!(
-            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\n{theme_tokens}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\\
+             n{theme_tokens}",
             concat!(
                 include_str!("style.css"),
                 "\n",
@@ -103,6 +104,7 @@ pub async fn write(
             theme.css(),
             include_str!("documentation.css"),
             include_str!("search.css"),
+            include_str!("family_menu.css"),
             include_str!("gallery.css"),
             concat!(
                 include_str!("page_parts.css"),
@@ -237,6 +239,7 @@ pub async fn write(
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
         umbrella,
+        family_menu: site_chrome::FamilyMenu::read(plan).await?,
         chapter_issues,
         parts: super::page_parts::PageParts::default(),
     };

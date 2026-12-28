@@ -9,6 +9,7 @@ mod build_edition;
 mod deliverable;
 mod discoverer;
 mod facts;
+mod families;
 
 mod forge_api;
 mod git_facts;
@@ -30,6 +31,11 @@ pub(crate) use facts::RepositoryFacts;
 pub use {
     build_edition::EditionEvidence,
     discoverer::RepositoryDiscoverer,
+    families::{
+        REPOSITORIES_WITHOUT_FAMILY,
+        REPOSITORY_FAMILIES_UNAVAILABLE,
+        RepositoryFamilies,
+    },
     forge_api::{ForgeAccess, OpenPullRequest, OpenPullRequests, SkipReason},
     record::RepositoryRecord,
     repository_state::RepositoryState,

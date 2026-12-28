@@ -11,20 +11,7 @@
 .umbrella-links{display:flex;align-items:center;gap:18px}
 .umbrella-links a{color:var(--muted);text-decoration:none;font-weight:500}
 .umbrella-links a:hover{color:var(--ink)}
-.umbrella-site-brand{display:flex;align-items:center;position:relative;min-width:0}
-.umbrella-projects>summary{display:grid;place-items:center;width:32px;height:36px;cursor:pointer;list-style:none;border-radius:4px}
-.umbrella-projects>summary::-webkit-details-marker{display:none}
-.umbrella-projects>summary::after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-.umbrella-projects[open]>summary{color:var(--ink);background:var(--line)}
-.umbrella-projects[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
-.umbrella-projects>ul{position:absolute;left:0;top:calc(100% + 8px);z-index:5;box-sizing:border-box;width:min(320px,calc(100vw - var(--grid-gutter) - var(--grid-gutter)));max-height:calc(100dvh - 7rem);overflow:auto;margin:0;padding:6px;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px #0000001f}
-.umbrella-projects li{margin:0}
-.umbrella-projects li>a{display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none;line-height:1.35}
-.umbrella-projects li>a:hover{background:var(--chrome);color:var(--ink)}
-.umbrella-projects li>a[aria-current]{background:var(--soft);box-shadow:inset 3px 0 var(--accent)}
-.umbrella-project-title{display:block;font-size:14px;font-weight:600}
-.umbrella-project-description{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
-.umbrella-projects li>a[aria-current] .umbrella-project-title::after{content:"Current";margin-left:8px;font-size:11px;font-weight:500;color:var(--accent)}
+.umbrella-site-brand{display:flex;align-items:center;min-width:0}
 .umbrella-marks{display:flex;align-items:center;gap:12px}
 .umbrella-header .umbrella-marks .identity-mark{display:block;border:0;padding:0;opacity:.75}
 .umbrella-header .umbrella-marks .identity-mark:hover{opacity:1}
@@ -73,7 +60,6 @@ html body:has(>.umbrella-header) .page-outline{top:93px;max-height:calc(100dvh -
 }
 @media(max-width:760px){.umbrella-header .site-pdf{display:none}}
 html[data-color-scheme="dark"] .theme-ekgf .site-header.umbrella-header{background:var(--paper)}
-html[data-color-scheme="dark"] .umbrella-projects>ul{box-shadow:0 12px 32px #00000080}
 @media print{.umbrella-bar,.header-drawer-toggle,.site-bar-navigation{display:none}}
 
 /* Two invisible lines run from the header through the page and footer, all

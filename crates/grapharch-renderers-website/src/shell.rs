@@ -188,11 +188,11 @@ pub(super) fn render(
     } else {
         "<span class=\"brand-context\">Documentation</span>"
     };
-    let project_brand = format!(
+    let project_brand = header.with_family_menu(&format!(
         "<a class=\"brand\" \
          href=\"{prefix}\">{}{version_chip}{brand_context}</a>",
         esc(project_title),
-    );
+    ));
     let header_content = if header.theme.project() ||
         (community_row && header.navigation.documentation)
     {
@@ -277,10 +277,12 @@ pub(super) fn render(
         } else if header.navigation.documentation {
             format!(
                 "<div class=\"project-identity-row \
-                 documentation-product-row\"><a class=\"documentation-title\" \
-                 href=\"{prefix}\">{}</\
-                 a>{primary_navigation}{product_controls}</div>",
-                esc(project_title)
+                 documentation-product-row\"\
+                 >{}{primary_navigation}{product_controls}</div>",
+                header.with_family_menu(&format!(
+                    "<a class=\"documentation-title\" href=\"{prefix}\">{}</a>",
+                    esc(project_title)
+                ))
             )
         } else {
             primary_navigation

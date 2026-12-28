@@ -58,13 +58,7 @@ impl GitFacts {
     pub(crate) async fn discover(source: &Path) -> Result<Option<Self>> {
         let source = source.to_owned();
         tokio::task::spawn_blocking(move || {
-            let Some(root) =
-                source.ancestors().find(|dir| dir.join(".git").exists())
-            else {
-                return Ok(None);
-            };
-            let repo = gix::open(root).context("open Git repository")?;
-            let Some(root) = repo.workdir().map(Path::to_owned) else {
+            let Some((repo, root)) = enclosing(&source)? else {
                 return Ok(None);
             };
             Self::read(&repo, root).map(Some)
@@ -101,16 +95,7 @@ impl GitFacts {
             }
             current = commit.parent_ids().next().map(|id| id.detach());
         }
-        let origin = match repo.try_find_remote("origin") {
-            Some(remote) => {
-                remote?.url(gix::remote::Direction::Fetch).and_then(|url| {
-                    ForgeRepository::from_remote(&url.to_bstring().to_string())
-                        .ok()
-                        .flatten()
-                })
-            },
-            None => None,
-        };
+        let origin = GitOrigin::read(repo)?;
         Ok(Self {
             root,
             head: CommitSha::try_new(&head.id.to_string())?,
@@ -123,6 +108,54 @@ impl GitFacts {
             shallow: truncated,
         })
     }
+}
+
+/// Where a work tree was cloned from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct GitOrigin {
+    pub(crate) root:   PathBuf,
+    pub(crate) origin: Option<ForgeRepository>,
+}
+
+impl GitOrigin {
+    /// The origin of the work tree enclosing `source`, without reading its
+    /// history, or `None` outside Git.
+    pub(crate) async fn discover(source: &Path) -> Result<Option<Self>> {
+        let source = source.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let Some((repo, root)) = enclosing(&source)? else {
+                return Ok(None);
+            };
+            let origin = Self::read(&repo)?;
+            Ok(Some(Self { root, origin }))
+        })
+        .await?
+    }
+
+    /// The forge repository that the remote `origin` names.
+    fn read(repo: &gix::Repository) -> Result<Option<ForgeRepository>> {
+        let Some(remote) = repo.try_find_remote("origin") else {
+            return Ok(None);
+        };
+        Ok(
+            remote?.url(gix::remote::Direction::Fetch).and_then(|url| {
+                ForgeRepository::from_remote(&url.to_bstring().to_string())
+                    .ok()
+                    .flatten()
+            }),
+        )
+    }
+}
+
+/// The repository whose work tree encloses `source`, and that work tree.
+fn enclosing(source: &Path) -> Result<Option<(gix::Repository, PathBuf)>> {
+    let Some(root) = source.ancestors().find(|dir| dir.join(".git").exists())
+    else {
+        return Ok(None);
+    };
+    let repo = gix::open(root).context("open Git repository")?;
+    let root = repo.workdir().map(Path::to_owned);
+    Ok(root.map(|root| (repo, root)))
 }
 
 fn time(seconds: i64) -> Result<Timestamp> {

@@ -106,10 +106,9 @@ ex:project a ga:Project ; dct:title "Harbour" ; dct:creator <https://orcid.org/0
     ga:scope ex:scope ; ga:target ex:site ;
     ga:collector ex:orcid, ex:github, ex:url, ex:git .
 ex:images a ga:RemoteImageSource ; ga:hostPattern "images.example.org" .
-ex:scope a ga:Scope . ex:profile a ga:Profile ; ga:remoteImageSource ex:images ; ga:umbrellaSource ex:family .
+ex:scope a ga:Scope . ex:profile a ga:Profile ; ga:remoteImageSource ex:images .
 ex:site a ga:Target ; dct:title "Harbour" ; ga:scope ex:scope ; ga:profile ex:profile ;
     ga:renderer ga:WebsiteRenderer ; ga:destination "site" .
-ex:family a ga:UmbrellaSource ; ga:source "https://hub.example.org/family.ttl" .
 ex:orcid a ga:CollectorUse ; dct:title "ORCID" ; ga:collectorType ga:OrcidPersonCollector ;
     ga:source "https://pub.orcid.org/v3.0/" ; ga:personPredicate dct:creator .
 ex:github a ga:CollectorUse ; dct:title "GitHub" ; ga:collectorType ga:GitHubContributorCollector ;

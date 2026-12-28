@@ -121,31 +121,47 @@
 (()=>{const units=[["year",31536e6],["month",2592e6],["week",6048e5],["day",864e5],["hour",36e5],["minute",6e4]];let format;try{format=new Intl.RelativeTimeFormat(document.documentElement.lang||"en",{numeric:"auto"})}catch{return}for(const time of document.querySelectorAll("time[data-relative-time]")){const at=Date.parse(time.dateTime);if(Number.isNaN(at))continue;const elapsed=at-Date.now();const [unit,size]=units.find(([,size])=>Math.abs(elapsed)>=size)||units[units.length-1];time.textContent=format.format(Math.trunc(elapsed/size),unit)}})();
 (()=>{if(!document.body.classList.contains("ekgf-documentation")||!matchMedia("(max-width:959px)").matches)return;for(const details of document.querySelectorAll(".site-navigation>details"))details.open=false})();
 (() => {
-  // A ga:Umbrella header: one drawer on narrow screens, and a project switcher
-  // that closes on Escape or a click elsewhere.
+  // A ga:Umbrella header: one drawer on narrow screens.
   const header = document.querySelector('.umbrella-header');
   if (!header) return;
   const toggle = header.querySelector('.header-drawer-toggle');
-  const projects = header.querySelector('.umbrella-projects');
+  const families = header.querySelector('.family-menu');
   const narrow = matchMedia('(max-width:1024px)');
   const setDrawer = open => {
     if (open) header.dataset.drawer = 'open';
     else delete header.dataset.drawer;
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    if (open && projects) projects.open = false;
+    if (open && families) families.open = false;
   };
   toggle.addEventListener('click', () => setDrawer(header.dataset.drawer !== 'open'));
-  projects?.querySelector('summary')?.addEventListener('click', () => {
-    if (header.dataset.drawer === 'open') setDrawer(false);
+  families?.addEventListener('toggle', () => {
+    if (families.open) setDrawer(false);
   });
   narrow.addEventListener('change', () => { if (!narrow.matches) setDrawer(false); });
   addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    if (projects?.open) { projects.open = false; projects.querySelector('summary').focus(); }
-    else if (header.dataset.drawer === 'open') { setDrawer(false); toggle.focus(); }
+    if (event.key === 'Escape' && header.dataset.drawer === 'open') { setDrawer(false); toggle.focus(); }
+  });
+})();
+(() => {
+  // The menu of repository families opens without a script; Escape, a click
+  // elsewhere or leaving it with the keyboard closes it.
+  const menu = document.querySelector('.family-menu');
+  if (!menu) return;
+  const summary = menu.querySelector(':scope > summary');
+  addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    summary.focus();
   });
   addEventListener('click', event => {
-    if (projects?.open && !projects.contains(event.target)) projects.open = false;
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  menu.addEventListener('focusout', event => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+  });
+  menu.addEventListener('toggle', event => {
+    if (event.target !== menu || !menu.open) return;
+    menu.querySelector('details[open] [aria-current]')?.scrollIntoView({ block: 'nearest' });
   });
 })();

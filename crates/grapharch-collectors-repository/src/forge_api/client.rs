@@ -122,12 +122,48 @@ impl Client {
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
         }
+        Self::body(response, &url, limit).await.map(Some)
+    }
+
+    /// Whether requests carry a token, which GitHub's GraphQL API requires.
+    pub(crate) fn has_token(&self) -> bool { self.token.is_some() }
+
+    /// POST the JSON document `body` to `url`, for an answer of at most
+    /// `limit` bytes.
+    pub(crate) async fn post_json(
+        &self,
+        url: url::Url,
+        body: Vec<u8>,
+        limit: usize,
+    ) -> Result<Vec<u8>> {
+        let mut request = self
+            .http
+            .post(url.clone())
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body);
+        if let Some(token) = &self.token {
+            request = request.bearer_auth(token);
+        }
+        let response = self
+            .network
+            .send(request)
+            .await
+            .with_context(|| format!("POST {url}"))?;
+        Self::body(response, &url, limit).await
+    }
+
+    /// The body of a successful `response` from `url`.
+    async fn body(
+        response: reqwest::Response,
+        url: &url::Url,
+        limit: usize,
+    ) -> Result<Vec<u8>> {
         let response = response
             .error_for_status()
-            .with_context(|| format!("GET {url}"))?;
+            .with_context(|| format!("request {url}"))?;
         ensure!(
             response.status().is_success(),
-            "GET {url}: unexpected status {}",
+            "request {url}: unexpected status {}",
             response.status()
         );
         let mut body = Vec::new(); // bounded: `limit`.
@@ -140,7 +176,7 @@ impl Client {
             );
             body.extend_from_slice(&chunk);
         }
-        Ok(Some(body))
+        Ok(body)
     }
 }
 

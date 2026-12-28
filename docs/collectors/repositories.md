@@ -54,6 +54,15 @@ Configured Git Markdown, code, image, and legal collectors read pinned blobs wit
 commit and blob provenance. See [Markdown](markdown-files.md) and
 [images](images.md) and [code examples](code-examples.md) for those separate paths.
 
+## The repositories of the same owner
+
+For a repository on GitHub, a build with a `GITHUB_TOKEN` also lists the other
+repositories of its owner. It reads `.grapharch/families.ttl` of the owner's
+`.github` repository and `.grapharch/grapharch.ttl` of each repository, and
+records the menu of [repository families](../usage/project-websites.md#repository-families).
+The project then has a `ga:familyMenu`. What a website may name follows the
+visibility of its own repository.
+
 ## One identifier per file
 
 The graph has one resource for each file, a `ga:SourceFile`. It is made of two

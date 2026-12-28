@@ -118,39 +118,109 @@ follow the controls. It adds the colour scheme toggle beside the repository
 link, omits the companion PDF control, titles pages
 `Page | Site`, and folds its sections into a menu button in narrow windows.
 
-## Project families
+## Repository families
 
-Several repositories often publish websites under one parent, such as a
-community or a product suite. Declare that family once as a `ga:Umbrella` and
-select it with `ga:umbrella` on a shared theme, or on a profile. The umbrella
-carries the parent's identity and its member projects:
+An owner with many repositories, such as a GitHub organization, can group them
+in families. Every website then has a menu beside its title: a list of
+families, and the repositories of each with their descriptions. The
+repository of the website is marked, and its family is open. There is nothing to configure
+in GraphArch. A build does this when the project's repository is on GitHub and
+a `GITHUB_TOKEN` is set.
 
-- `dct:title` names the family, and labels its project switcher;
-- `ga:brandLogo`, `ga:headerLink` and up to four `ga:identityMark` partner
-  badges are the parent's, as described above;
-- each `ga:umbrellaMember` is a `ga:UmbrellaMember` with a `dct:title`, a short
-  `dct:description`, a `ga:url` and a distinct `ga:order`, and optionally the
-  `ga:repository` it is published from.
+The families are in `.grapharch/families.ttl` of the owner's `.github`
+repository:
+
+```turtle
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:example:tools> a artgov:Family ; rdfs:label "Tools" ;
+    rdfs:comment "Tools for harbours." ; annotation:sortKey "01" .
+<urn:example:cranes> a artgov:Module ; rdfs:label "Cranes" ;
+    artgov:inFamily <urn:example:tools> .
+```
+
+Families are in the order of their `annotation:sortKey`, which takes the place
+of the label. A module is a heading within its family.
+
+Each repository states its own family, or its module, in its
+`.grapharch/grapharch.ttl`:
+
+```turtle
+<https://github.com/example/tool> a artgov:Repository ;
+    artgov:inFamily <urn:example:tools> .
+```
+
+The rest has defaults:
+
+| In the menu | Default | Stated in `grapharch.ttl` |
+| --- | --- | --- |
+| Name | name on GitHub | `dct:title` |
+| Description | description on GitHub | `dct:description` |
+| Link | website on GitHub, else the repository | `ga:publicationUrl` |
+
+The statements are about the address of the repository or about the only
+`ga:Project` of the file. Forks and archived repositories are left out, and so
+are families without repositories to show. A repository without a family is
+not in the menu; the quality report lists it as `repositories-without-family`.
+
+### What a website may name
+
+The visibility of the repository that a website is built from decides which
+repositories its menu names. What the token can read does not matter.
+
+| Website built from | Repositories in the menu |
+| --- | --- |
+| public repository | public |
+| internal repository | public, internal |
+| private repository | public, internal, and the private ones that its project names |
+
+A project names a private repository with `ga:listedRepository`:
+
+```turtle
+<urn:example:project> a ga:Project ;
+    ga:listedRepository <https://github.com/example/secret-tool> .
+```
+
+A repository counts as public when GitHub does not say what it is. When the
+project's `ga:repository` and the clone's `origin` are different repositories,
+the more visible one decides. The names of other repositories are in no page,
+knowledge graph, report or cache. This also holds for the families: they are
+only shown when the `.github` repository may be named.
+
+A website can be public although its repository is private, for example on
+GitHub Pages. Its menu then names internal repositories. Turn that website off or
+make its repository public if its readers may not know them.
+
+### Without GitHub
+
+A build keeps the list of repositories for ten minutes, and uses it longer when
+it is offline, has no token or gets no answer. It then shows public
+repositories only. Without such a list the website has no menu. The build goes
+on, and reports `repository-families-unavailable` only when the project states
+a family.
+
+GitLab and GitHub Enterprise Server have no menu yet.
+
+## Umbrellas
+
+Several websites can have one parent, such as a community or a product suite.
+Declare that parent once as a `ga:Umbrella` and select it with `ga:umbrella` on
+a shared theme, or on a profile. It has a `dct:title`, and its
+`ga:brandLogo`, `ga:headerLink` and up to four `ga:identityMark` partner badges
+are the parent's, as described above:
 
 ```turtle
 <urn:example:theme> a ga:Theme ; ga:baseTheme ga:EkgfTheme ;
-    ga:umbrella <urn:example:family> .
-<urn:example:family> a ga:Umbrella ; dct:title "Example" ;
-    ga:brandLogo <urn:example:brand> ; ga:headerLink <urn:example:about> ;
-    ga:umbrellaMember <urn:example:tool>, <urn:example:guide> .
-<urn:example:tool> a ga:UmbrellaMember ; dct:title "Tool" ; ga:order 1 ;
-    dct:description "The example command-line tool" ;
-    ga:url "https://example.org/tool/" ;
-    ga:repository <https://github.com/example/tool> .
-<urn:example:guide> a ga:UmbrellaMember ; dct:title "Guide" ; ga:order 2 ;
-    dct:description "How the example tools fit together" ;
-    ga:url "https://example.org/guide/" .
+    ga:umbrella <urn:example:parent> .
+<urn:example:parent> a ga:Umbrella ; dct:title "Example" ;
+    ga:brandLogo <urn:example:brand> ; ga:headerLink <urn:example:about> .
 ```
 
-A website in a family has a two-level header. A slim, muted strip shows the
-parent's brand, links and badges. Below it, the project's `dct:title`
-opens the project switcher. The member whose `ga:repository` matches the
-publishing project is marked as current. The same row shows the project
+A website under an umbrella has a two-level header. A slim, muted strip shows the
+parent's brand, links and badges. Below it are the project's `dct:title` with
+the menu of repository families, the project
 sections and the profile's `ga:headerLink` entries, then search, the colour
 scheme toggle and the repository link. Both rows align with the page content.
 The parent's brand, the site title, the sidebar text and the footer's first
@@ -160,103 +230,16 @@ content and the footer's second column start on another. The brand logo's
 brand, hangs its symbol outside so that the wordmark starts on the line, and
 without it the logo's outer box starts there. Dragging the sidebar's edge moves
 the second line everywhere at once; the saved width applies before the page is
-first shown and holds across the family's sites on the same origin.
+first shown and holds across the websites on the same origin.
 On narrow screens the sections and the parent strip fold into one menu.
-The site title still opens the project switcher.
 Breadcrumbs start at the site and are omitted on the pages the sections open.
 Without an umbrella the single-bar header is unchanged.
 
-Umbrella data is never defaulted: an umbrella without a title, a brand logo or
-members, a member without a title, description, URL or order, duplicate
-orders, or two members claiming the same repository fail the build. The EKGF
-and EKGF project skins present umbrellas; selecting one with another skin is
-an error. `ga:EkgfTheme` declares the EKGF family this way in the
+Umbrella data is never defaulted: an umbrella without a title or a brand logo
+fails the build. The EKGF and EKGF project skins present umbrellas; selecting
+one with another skin is an error. `ga:EkgfTheme` declares the EKGF umbrella
+this way in the
 [theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/).
-
-### A family published by its hub
-
-When the members of a family live in several repositories, keep the umbrella
-in one place: the family's hub site publishes it as a Turtle document, and
-every member website references that document with `ga:umbrellaSource`.
-Adding or renaming a member then means editing the hub's file. No member
-repository and no GraphArch release has to change.
-
-The hub's `umbrella.ttl` holds the umbrella exactly as above, with absolute
-IRIs:
-
-```turtle
-@prefix ga: <https://ekgf.org/ontology/grapharch#> .
-@prefix dct: <http://purl.org/dc/terms/> .
-
-<https://hub.example/family#umbrella> a ga:Umbrella ; dct:title "Example" ;
-    ga:brandLogo <https://hub.example/family#brand> ;
-    ga:umbrellaMember <https://hub.example/family#tool>,
-        <https://hub.example/family#guide> .
-<https://hub.example/family#brand> a ga:BrandMark ; dct:title "Example" ;
-    ga:wordmark "Example" ; ga:url "https://hub.example/" ;
-    ga:image "https://hub.example/brand.svg" .
-<https://hub.example/family#tool> a ga:UmbrellaMember ; dct:title "Tool" ;
-    ga:order 1 ; dct:description "The example command-line tool" ;
-    ga:url "https://hub.example/tool/" ;
-    ga:repository <https://github.com/example/tool> .
-<https://hub.example/family#guide> a ga:UmbrellaMember ; dct:title "Guide" ;
-    ga:order 2 ; dct:description "How the example tools fit together" ;
-    ga:url "https://hub.example/guide/" ;
-    ga:repository <https://github.com/example/guide> .
-```
-
-Each member's profile names a `ga:UmbrellaSource` instead of a `ga:umbrella`:
-
-```turtle
-<urn:example:profile> a ga:Profile ; ga:theme ga:EkgfProjectTheme ;
-    ga:umbrellaSource <urn:example:family-source> .
-<urn:example:family-source> a ga:UmbrellaSource ;
-    ga:source "https://hub.example/grapharch/umbrella.ttl" .
-```
-
-The rules are:
-
-- `ga:source` is an `http` or `https` URL, fetched at every build (an
-  `--offline` build uses the copy of an earlier build, or shows no umbrella
-  header and reports it), or a path
-  relative to the source root without `..`, such as
-  `".grapharch/umbrella.ttl"`, for offline builds and tests. Keep a local copy
-  in a hidden directory such as `.grapharch/`, so it is not also collected as
-  ordinary site data.
-- The document must declare exactly one `ga:Umbrella`. A hub publishing
-  several families in one document is supported if the reference names the
-  one it wants with `ga:umbrella <…>`.
-- The document may describe only its umbrellas and the brand marks, header
-  links and members they present. A statement about anything else, such as
-  the member's project or profile, fails the build rather than being dropped.
-  It is read up to 2 MiB and 4096 statements.
-- `ga:contentDigest "<sha256 hex>"` on the reference pins the document; a
-  different document fails the build. Without a pin the member follows the
-  hub's latest file.
-- Only the umbrella data comes from the document. Colours, fonts and layout
-  remain those of the profile's theme, and the member is still marked as
-  current through its project's `ga:repository`.
-- `ga:umbrellaSource` follows the same precedence as `ga:umbrella`, so a
-  profile's source replaces the umbrella of its theme, such as the EKGF
-  family of `ga:EkgfTheme`. Declaring both on one profile or theme is an
-  error.
-
-A failed download, a non-2xx response, invalid Turtle, a document without
-an umbrella, a digest mismatch or invalid umbrella data fails the build.
-Only `grapharch serve` goes on when the document cannot be read: it warns, shows
-the website without the umbrella header and tries again at the next change.
-GraphArch never falls back to a built-in umbrella. The build's knowledge
-graph records the document as a contribution of the reference. Its source is
-the URL or path, and its revision is `umbrella-source-v1:sha256:<digest>`.
-An unpinned reference also records the digest as `ga:contentDigest`, which
-an exported graph shows when choosing a pin. Exact-revision builds of
-[publication versions](publication-versions.md) do not fetch umbrella sources;
-a website referencing one fails there because no umbrella was collected.
-
-The hub publishes the file like any other static file of its site. For
-example, its deployment workflow can copy `.grapharch/umbrella.ttl` into the
-published `grapharch/` directory. The hub's own website can reference the same
-file by its local path.
 
 Use ordinary Markdown and the same page frontmatter as a documentation site.
 The content before the first level-two heading forms the hero, up to the first

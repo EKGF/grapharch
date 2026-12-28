@@ -504,12 +504,12 @@ pub(crate) async fn collect_with_configuration(
             .await?
             .leave_out_unusable(&writer)
             .await?;
-        grapharch_collectors_git::umbrella_source::collect(
+        grapharch_collectors_repository::RepositoryFamilies::collect(
             &source,
             &dataset,
             &writer,
-            project,
-            concurrency,
+            &project_id,
+            configuration.forge,
         )
         .await?;
 

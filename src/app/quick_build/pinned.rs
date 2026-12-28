@@ -76,6 +76,7 @@ pub(crate) async fn collect(
         web:     facts.forge.as_ref().map(|forge| forge.web_url()),
         // A pinned build reads remote images only from the cache.
         network: Network::offline(),
+        forge:   ForgeAccess::Never,
         pdfs:    grapharch_preview::Pdfs::Compiled,
     };
     let mut extra = extra;

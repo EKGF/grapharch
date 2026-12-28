@@ -1,0 +1,245 @@
+//! The menu of the repositories beside the project's own (`ga:FamilyMenu`): a
+//! list of families, each with its repositories. It opens and closes without
+//! JavaScript.
+use {
+    anyhow::{Context, Result, ensure},
+    grapharch_core::validation,
+    grapharch_render_engine::{markup::html_escape as esc, model::Plan},
+    oxrdf::{NamedNode, Term},
+};
+
+const TITLE: &str = "http://purl.org/dc/terms/title";
+const DESCRIPTION: &str = "http://purl.org/dc/terms/description";
+
+/// The most parts of one part.
+const MAX_PARTS: usize = 1000;
+
+pub(crate) struct FamilyMenu {
+    /// The menu as every page shows it: its links are absolute.
+    html: String,
+}
+
+/// A repository, or a family or module with parts of its own.
+struct Part {
+    title:       String,
+    description: Option<String>,
+    order:       u32,
+    content:     Content,
+}
+
+enum Content {
+    Repository { url: String, current: bool },
+    // bounded: MAX_PARTS.
+    Group(Vec<Part>),
+}
+
+impl FamilyMenu {
+    pub async fn read(plan: &Plan) -> Result<Option<Self>> {
+        let Some(menu) =
+            plan.source.optional(&plan.project, "familyMenu").await?
+        else {
+            return Ok(None);
+        };
+        let Term::NamedNode(menu) = menu else {
+            anyhow::bail!("ga:familyMenu must be an IRI")
+        };
+        let owner = Part::text(plan, &menu, TITLE)
+            .await?
+            .with_context(|| format!("{menu} requires dct:title"))?;
+        // Families, their modules and the repositories of those.
+        let families = Part::parts(plan, &menu, 3).await?;
+        Ok(Some(Self {
+            html: Self::render(&owner, &families),
+        }))
+    }
+
+    fn render(owner: &str, families: &[Part]) -> String {
+        // The reader starts at the family of the website, else at the first.
+        let open = families
+            .iter()
+            .position(Part::holds_current)
+            .unwrap_or_default();
+        let items = families
+            .iter()
+            .enumerate()
+            .map(|(index, family)| family.family_html(index == open))
+            .collect::<String>();
+        let label = format!("Repositories of {}", esc(owner));
+        format!(
+            "<details class=\"family-menu\"><summary aria-label=\"{label}\" \
+             title=\"{label}\"></summary><nav class=\"family-menu-panel\" \
+             aria-label=\"{label}\"><ul>{items}</ul></nav></details>"
+        )
+    }
+
+    pub fn html(&self) -> &str { &self.html }
+}
+
+impl Part {
+    async fn text(
+        plan: &Plan,
+        subject: &NamedNode,
+        predicate: &str,
+    ) -> Result<Option<String>> {
+        match plan
+            .source
+            .optional_by(subject, &NamedNode::new(predicate)?)
+            .await?
+        {
+            None => Ok(None),
+            Some(Term::Literal(text)) => Ok(Some(text.value().to_owned())),
+            Some(_) => anyhow::bail!("{subject} {predicate} must be text"),
+        }
+    }
+
+    /// The parts of `parent` in their order, at most `depth` levels of them.
+    async fn parts(
+        plan: &Plan,
+        parent: &NamedNode,
+        depth: usize,
+    ) -> Result<Vec<Self>> {
+        ensure!(depth > 0, "{parent} is too deep in a family menu");
+        let mut nodes = Vec::new(); // bounded: MAX_PARTS.
+        let mut rows = plan.source.objects(parent, "menuPart").await?;
+        while let Some(row) = rows.next().await? {
+            ensure!(
+                nodes.len() < MAX_PARTS,
+                "{parent} has more than {MAX_PARTS} parts"
+            );
+            let Term::NamedNode(node) = &row["value"] else {
+                anyhow::bail!("ga:menuPart must be an IRI")
+            };
+            nodes.push(node.clone());
+        }
+        let mut parts = Vec::with_capacity(nodes.len()); // bounded: `nodes`.
+        for node in &nodes {
+            parts.push(Box::pin(Self::read(plan, node, depth)).await?);
+        }
+        parts.sort_by_key(|part| part.order);
+        Ok(parts)
+    }
+
+    async fn read(plan: &Plan, node: &NamedNode, depth: usize) -> Result<Self> {
+        let order = plan
+            .source
+            .optional(node, "order")
+            .await?
+            .with_context(|| format!("{node} requires ga:order"))?;
+        let content = match plan.source.optional(node, "url").await? {
+            Some(Term::Literal(url)) => {
+                let current = matches!(
+                    plan.source.optional(node, "currentEntry").await?,
+                    Some(Term::Literal(value)) if value.value() == "true"
+                );
+                ensure!(
+                    ["https://", "http://"]
+                        .iter()
+                        .any(|scheme| url.value().starts_with(scheme)),
+                    "{node} ga:url must be a web address"
+                );
+                Content::Repository { url: url.value().to_owned(), current }
+            },
+            Some(_) => anyhow::bail!("{node} ga:url must be a literal"),
+            None => Content::Group(Self::parts(plan, node, depth - 1).await?),
+        };
+        Ok(Self {
+            title: Self::text(plan, node, TITLE)
+                .await?
+                .with_context(|| format!("{node} requires dct:title"))?,
+            description: Self::text(plan, node, DESCRIPTION).await?,
+            order: validation::unsigned(&order, "family menu order")?,
+            content,
+        })
+    }
+
+    fn holds_current(&self) -> bool {
+        match &self.content {
+            Content::Repository { current, .. } => *current,
+            Content::Group(parts) => parts.iter().any(Self::holds_current),
+        }
+    }
+
+    /// One family. The families share a name, so that a browser closes one
+    /// when another opens.
+    fn family_html(&self, open: bool) -> String {
+        let Content::Group(parts) = &self.content else {
+            return self.entry_html();
+        };
+        format!(
+            "<li><details \
+             name=\"family-menu\"{open}><summary>{title}</summary><div \
+             class=\"family-repositories\">{description}{parts}</div></\
+             details></li>",
+            open = if open { " open" } else { "" },
+            title = esc(&self.title),
+            description = self
+                .description
+                .as_deref()
+                .map(|text| {
+                    format!(
+                        "<p class=\"family-description\">{}</p>",
+                        esc(text)
+                    )
+                })
+                .unwrap_or_default(),
+            parts = Self::list_html(parts),
+        )
+    }
+
+    /// The repositories in one list, then each module with its own.
+    fn list_html(parts: &[Self]) -> String {
+        let entries = parts
+            .iter()
+            .filter(|part| matches!(part.content, Content::Repository { .. }))
+            .map(Self::entry_html)
+            .collect::<String>();
+        let entries = if entries.is_empty() {
+            entries
+        } else {
+            format!("<ul>{entries}</ul>")
+        };
+        let modules = parts
+            .iter()
+            .filter_map(|part| {
+                match &part.content {
+                    Content::Group(parts) => {
+                        Some(format!(
+                            "<p class=\"family-module\">{}</p>{}",
+                            esc(&part.title),
+                            Self::list_html(parts)
+                        ))
+                    },
+                    Content::Repository { .. } => None,
+                }
+            })
+            .collect::<String>();
+        entries + &modules
+    }
+
+    fn entry_html(&self) -> String {
+        let Content::Repository { url, current } = &self.content else {
+            return String::new();
+        };
+        format!(
+            "<li><a href=\"{}\"{}><span \
+             class=\"family-repository-title\">{}</span>{}</a></li>",
+            esc(url),
+            if *current {
+                " aria-current=\"true\""
+            } else {
+                ""
+            },
+            esc(&self.title),
+            self.description
+                .as_deref()
+                .map(|text| {
+                    format!(
+                        "<span class=\"family-repository-description\">{}</\
+                         span>",
+                        esc(text)
+                    )
+                })
+                .unwrap_or_default()
+        )
+    }
+}

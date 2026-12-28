@@ -78,7 +78,7 @@ the kind, because themes recur across kinds:
 | Data Collector Suite | `grapharch-collectors-data` | Data files, data schemas, tabular sources, APIs, Python declarations |
 | Asset Collector Suite | `grapharch-collectors-asset` | Text downloads and generated publication artifacts |
 | Repository Collector Suite | `grapharch-collectors-repository` | Repository awareness from Git, the forge and package manifests; repository publications |
-| Git Collector Suite | `grapharch-collectors-git` | Git discovery and provenance, configured Git dependencies, umbrella sources, source checkouts, and the HTML preamble read from a pinned blob |
+| Git Collector Suite | `grapharch-collectors-git` | Git discovery and provenance, configured Git dependencies, source checkouts, and the HTML preamble read from a pinned blob |
 | People Collector Suite | `grapharch-collectors-people` | ORCID and GitHub contributors |
 | Use Case Collector Suite | `grapharch-collectors-use-cases` | Use case, story, query and note files of a use case tree as one DCAT dataset; use cases authored as Markdown pages |
 | W3C Specification Collector Suite | `grapharch-collectors-w3c` | Published W3C specifications |

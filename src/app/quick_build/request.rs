@@ -347,6 +347,7 @@ impl BuildRequest {
             package: facts.has_package(),
             web: facts.forge.as_ref().map(|forge| forge.web_url()),
             network: network.clone(),
+            forge: ForgeAccess::Allowed,
             address,
             stated,
             pdfs: self.options.pdfs,

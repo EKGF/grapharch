@@ -733,14 +733,12 @@ async fn a_repository_that_cannot_be_read_is_asked_again() -> Result<()> {
 ex:site a ga:Project ; dct:title "Harbour" ; ga:scope ex:scope ;
   ga:target ex:website ; ga:collector ex:berths .
 ex:scope a ga:Scope .
-ex:profile a ga:Profile ; ga:theme ga:EkgfProjectTheme ;
-  ga:umbrellaSource ex:family .
+ex:profile a ga:Profile ; ga:theme ga:EkgfProjectTheme .
 ex:website a ga:Target ; dct:title "Harbour" ; ga:scope ex:scope ;
   ga:profile ex:profile ; ga:renderer ga:WebsiteRenderer ;
   ga:destination "site" .
 ex:berths a ga:CollectorUse ; ga:collectorType ga:GitRdfFileCollector ;
   ga:source {named} ; ga:sourcePath "berths.ttl" ; ga:gitRef "main" .
-ex:family a ga:UmbrellaSource ; ga:source ".grapharch/umbrella.ttl" .
 "#
         ),
     );
@@ -752,7 +750,6 @@ ex:family a ga:UmbrellaSource ; ga:source ".grapharch/umbrella.ttl" .
         "{issues}"
     );
     assert!(issues.contains("harbour#berths"), "{issues}");
-    assert!(issues.contains("harbour#family"), "{issues}");
 
     write(
         &repository,
@@ -782,6 +779,5 @@ ex:family a ga:UmbrellaSource ; ga:source ".grapharch/umbrella.ttl" .
     serving.until_page_shows("", "Open.").await?;
     let issues = serving.page("quality-issues.html").await?;
     assert!(!issues.contains("harbour#berths"), "{issues}");
-    assert!(issues.contains("harbour#family"), "{issues}");
     Ok(())
 }

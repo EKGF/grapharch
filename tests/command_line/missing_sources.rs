@@ -1,13 +1,12 @@
-//! A Git repository or an umbrella document that the project names, but that
-//! cannot be read, ends the build: its pages would be missing without a word.
+//! A Git repository that the project names, but that cannot be read, ends the
+//! build: its pages would be missing without a word.
 //! The error says what is missing, which file names it and why it could not be
 //! read. A mistake in a file that could be read is an issue.
 use {
-    crate::http,
     anyhow::{Context, Result, ensure},
     oxrdf::Literal,
     std::{path::Path, process::Output},
-    tokio::{io::AsyncWriteExt, net::TcpListener, process::Command},
+    tokio::process::Command,
 };
 
 const PREFIXES: &str = r#"
@@ -54,15 +53,6 @@ fn collecting(repository: &Path, path: &str, reference: &str) -> String {
         "ex:site ga:collector ex:elsewhere . ex:elsewhere a ga:CollectorUse ; \
          ga:collectorType ga:GitRdfFileCollector ; ga:source {repository} ; \
          ga:sourcePath \"{path}\" ; ga:gitRef \"{reference}\" ."
-    )
-}
-
-/// Shows the umbrella document at `source`.
-fn under(source: &str) -> String {
-    format!(
-        "ex:profile ga:theme ga:EkgfProjectTheme ; ga:umbrellaSource \
-         ex:elsewhere . ex:elsewhere a ga:UmbrellaSource ; ga:source \
-         \"{source}\" ."
     )
 }
 
@@ -131,32 +121,6 @@ async fn an_unreadable_git_repository_ends_the_build() -> Result<()> {
         }
     }
     Ok(())
-}
-
-#[tokio::test]
-async fn an_unreadable_umbrella_document_ends_the_build() -> Result<()> {
-    let missing = ".grapharch/umbrella.ttl";
-    ends(
-        &format!("{PROJECT} {}", under(missing)),
-        missing,
-        "os error",
-    )
-    .await?;
-    let listener = TcpListener::bind("127.0.0.1:0").await?;
-    let url = format!("http://{}/umbrella.ttl", listener.local_addr()?);
-    let server = tokio::spawn(async move {
-        let (mut socket, _) = listener.accept().await?;
-        http::read_request_headers(&mut socket).await?;
-        socket
-            .write_all(
-                b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: \
-                  0\r\nConnection: close\r\n\r\n",
-            )
-            .await?;
-        anyhow::Ok(())
-    });
-    ends(&format!("{PROJECT} {}", under(&url)), &url, "503").await?;
-    server.await?
 }
 
 #[tokio::test]

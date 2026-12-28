@@ -474,41 +474,38 @@ ga:UmbrellaShape a sh:NodeShape ;
     sh:targetClass ga:Umbrella ;
     sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
     sh:property [ sh:path ga:brandLogo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ga:BrandMark ] ;
-    sh:property [ sh:path ga:identityMark ; sh:maxCount 4 ; sh:class ga:BrandMark ] ;
-    sh:property [ sh:path ga:umbrellaMember ; sh:minCount 1 ; sh:maxCount 24 ; sh:class ga:UmbrellaMember ] .
-
-ga:UmbrellaMemberShape a sh:NodeShape ;
-    sh:description "Constrains every instance of ga:UmbrellaMember."@en ;
-    sh:name "Umbrella member shape"@en ;
-    sh:targetClass ga:UmbrellaMember ;
-    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
-    sh:property [ sh:path dct:description ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
-    sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
-        sh:not [ sh:pattern "^/" ] ; sh:not [ sh:pattern "\\\\" ] ] ;
-    sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
-    sh:property [ sh:path ga:repository ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
-
-ga:UmbrellaSourceShape a sh:NodeShape ;
-    sh:description "Constrains every instance of ga:UmbrellaSource."@en ;
-    sh:name "Umbrella source shape"@en ;
-    sh:targetClass ga:UmbrellaSource ;
-    sh:nodeKind sh:IRI ;
-    sh:property [ sh:path ga:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
-        sh:description "An http or https URL, or a path relative to the project source root without traversal."@en ] ;
-    sh:property [ sh:path ga:contentDigest ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ] ;
-    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
-
-ga:UmbrellaSourceSelectionShape a sh:NodeShape ;
-    sh:description "Constrains every subject of ga:umbrellaSource."@en ;
-    sh:name "Umbrella source selection shape"@en ;
-    sh:targetSubjectsOf ga:umbrellaSource ;
-    sh:property [ sh:path ga:umbrellaSource ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:UmbrellaSource ] .
+    sh:property [ sh:path ga:identityMark ; sh:maxCount 4 ; sh:class ga:BrandMark ] .
 
 ga:UmbrellaSelectionShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:umbrella."@en ;
     sh:name "Umbrella selection shape"@en ;
     sh:targetSubjectsOf ga:umbrella ;
     sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:Umbrella ] .
+
+ga:FamilyMenuShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:FamilyMenu."@en ;
+    sh:name "Family menu shape"@en ;
+    sh:targetClass ga:FamilyMenu ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path ga:menuPart ; sh:minCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:FamilyMenuPart ] .
+
+ga:FamilyMenuPartShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:FamilyMenuPart."@en ;
+    sh:name "Family menu part shape"@en ;
+    sh:targetClass ga:FamilyMenuPart ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path dct:description ; sh:maxCount 1 ; sh:nodeKind sh:Literal ] ;
+    sh:property [ sh:path dct:subject ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path ga:url ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^https?://" ] ;
+    sh:property [ sh:path ga:currentEntry ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:xone ( [ sh:property [ sh:path ga:url ; sh:minCount 1 ] ] [ sh:property [ sh:path ga:menuPart ; sh:minCount 1 ; sh:class ga:FamilyMenuPart ] ] ) .
+
+ga:ListedRepositoryShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:listedRepository."@en ;
+    sh:name "Listed repository shape"@en ;
+    sh:targetSubjectsOf ga:listedRepository ;
+    sh:property [ sh:path ga:listedRepository ; sh:maxCount 256 ; sh:nodeKind sh:IRI ] .
 
 ga:PublicationInventoryVisibilityShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:advertised."@en ;

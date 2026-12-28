@@ -4,6 +4,7 @@ mod brand_mark;
 mod chrome_sources;
 mod decorations;
 mod edge_anchor;
+mod family_menu;
 mod favicon;
 mod flag;
 mod footer;
@@ -23,11 +24,11 @@ mod status_band;
 mod theme_tokens;
 mod umbrella;
 mod umbrella_error;
-mod umbrella_member;
 
 pub(super) use {
     chrome_sources::ChromeSources,
     decorations::Decorations,
+    family_menu::FamilyMenu,
     favicon::Favicon,
     footer::SiteFooter,
     footer_frame::FooterFrame,
