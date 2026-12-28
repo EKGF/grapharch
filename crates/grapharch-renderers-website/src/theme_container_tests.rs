@@ -28,6 +28,29 @@ fn project_page_tabs_line_up_with_the_chapter_tabs() {
     }
 }
 
+/// Every site on an origin shares the reader's saved sidebar width. A wide
+/// sidebar on one site pushed the header's tabs aside on all the others.
+#[test]
+fn the_umbrella_header_ignores_the_saved_sidebar_width() {
+    let columns: Vec<_> = UMBRELLA
+        .lines()
+        .filter(|line| {
+            line.starts_with(".umbrella-header .header-grid{") &&
+                line.contains("grid-template-columns:")
+        })
+        .collect();
+    assert_eq!(columns.len(), 1);
+    assert!(columns[0].contains(
+        "grid-template-columns:var(--grid-rail-default) minmax(0,1fr) auto;"
+    ));
+    for line in UMBRELLA.lines() {
+        assert!(
+            !line.contains("--grid-rail-default:var("),
+            "the default width is a fixed length: {line}"
+        );
+    }
+}
+
 #[test]
 fn every_ekgf_website_theme_carries_the_shared_container() {
     for theme in [

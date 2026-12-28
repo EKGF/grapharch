@@ -79,9 +79,12 @@ html[data-color-scheme="dark"] .umbrella-projects>ul{box-shadow:0 12px 32px #000
 /* Two invisible lines run from the header through the page and footer, all
    derived from one set of grid variables: line A is where the rail's text
    starts (brand wordmark, site title, sidebar items, footer text), line B is
-   where the content column starts (first umbrella link, first tab, content). */
-html body:has(>.umbrella-header){--grid-gap:40px;--grid-rail:var(--sidebar-width-preference,240px);--grid-aside:200px;--umbrella-mark:16px;--umbrella-mark-gap:6px;--edge-mark:var(--umbrella-mark);--edge-mark-gap:var(--umbrella-mark-gap)}
-@media(max-width:1150px){html body:has(>.umbrella-header){--grid-rail:var(--sidebar-width-preference,220px)}}
+   where the content column starts (content, second footer column). The header's
+   links and tabs start on line B at the rail's default width. They stay there
+   when the reader resizes the rail: the saved width is shared by every site on
+   the origin, and must not move the header of a page or site without a rail. */
+html body:has(>.umbrella-header){--grid-gap:40px;--grid-rail-default:240px;--grid-rail:var(--sidebar-width-preference,var(--grid-rail-default));--grid-aside:200px;--umbrella-mark:16px;--umbrella-mark-gap:6px;--edge-mark:var(--umbrella-mark);--edge-mark-gap:var(--umbrella-mark-gap)}
+@media(max-width:1150px){html body:has(>.umbrella-header){--grid-rail-default:220px}}
 html body:has(>.umbrella-header) .site-layout{box-sizing:border-box;max-width:var(--grid-max);padding-inline:var(--grid-gutter);column-gap:var(--grid-gap);grid-template-columns:var(--grid-rail) minmax(0,1fr) var(--grid-aside)}
 @media(max-width:1150px){html body:has(>.umbrella-header) .site-layout{grid-template-columns:var(--grid-rail) minmax(0,1fr)}}
 /* An authored page may hide its navigation rail or its outline. Each reading
@@ -101,13 +104,14 @@ html body:has(>.umbrella-header) .section-landing main>article{margin-inline:0}
 html body:has(>.umbrella-header) .site-footer{padding-inline:0}
 html body:has(>.umbrella-header) .site-footer .site-footer-inner{box-sizing:border-box;max-width:var(--grid-max);padding-inline:calc(var(--grid-gutter) + var(--rail-text-inset)) var(--grid-gutter)}
 @media(min-width:1025px){
-.umbrella-header .header-grid{display:grid;grid-template-columns:var(--grid-rail) minmax(0,1fr) auto;column-gap:var(--grid-gap)}
+.umbrella-header .header-grid{display:grid;grid-template-columns:var(--grid-rail-default) minmax(0,1fr) auto;column-gap:var(--grid-gap)}
 .umbrella-header .umbrella-bar .brand-identity{grid-column:1;justify-self:start;gap:var(--umbrella-mark-gap);margin-left:var(--rail-text-inset)}
 /* ga:edgeAnchor positions the brand: see ekgf_site_container.css. */
 .umbrella-header .umbrella-bar .brand-identity img{width:var(--umbrella-mark);height:var(--umbrella-mark)}
 .umbrella-links{grid-column:2}
 .umbrella-marks{grid-column:3;justify-self:end}
-.umbrella-header .site-bar .umbrella-site-brand{grid-column:1;margin-left:var(--rail-text-inset)}
+/* A long site title may use part of the column gap before it is cut off. */
+.umbrella-header .site-bar .umbrella-site-brand{grid-column:1;margin-left:var(--rail-text-inset);margin-right:-24px}
 .site-bar-navigation{grid-column:2}
 .umbrella-header .site-bar .site-links{grid-column:3}
 }

@@ -34,5 +34,18 @@ async (page) => {
       throw Error(`Umbrella header moved at ${width}px: ${landing} → ${reading}`);
     }
   }
+  // Every site on the origin shares the saved sidebar width. A width saved on
+  // one page must not push the header's links and tabs away from the brand.
+  await page.setViewportSize({ width: 1728, height: 900 });
+  await page.evaluate(() => localStorage.removeItem('grapharch:sidebar-width'));
+  await page.goto(home);
+  const unsaved = await positions();
+  await page.evaluate(() => localStorage.setItem('grapharch:sidebar-width', '353'));
+  await page.goto(home);
+  const saved = await positions();
+  await page.evaluate(() => localStorage.removeItem('grapharch:sidebar-width'));
+  if (saved.some((x, index) => Math.abs(x - unsaved[index]) > .5)) {
+    throw Error(`The saved sidebar width moved the header: ${unsaved} → ${saved}`);
+  }
   return 'Umbrella header stays aligned between landing and documentation pages';
 }
