@@ -3,6 +3,7 @@
 //! them agree.
 use {
     super::{
+        super::imported::ToolRules,
         files::HintPlace,
         rules::{Rule, Subjects},
         statement::{HintStatement, Specificity},
@@ -32,12 +33,12 @@ pub(in crate::app::quick_build) struct Publication<'a> {
 impl Merged {
     /// Decide between `statements`. `targeted` says that one of them comes
     /// from a project with a website target, which may also say how that
-    /// website is collected. `content_rule` says what another tool decides
-    /// about that, when one configures the website.
+    /// website is collected. `tool` says what another tool decides, when
+    /// one configures the website.
     pub(super) fn decide(
         statements: Vec<HintStatement>,
         targeted: bool,
-        content_rule: Option<&str>,
+        tool: Option<&ToolRules>,
     ) -> Self {
         let mut merged = Self::default();
         let mut stated: BTreeMap<NamedNode, Vec<HintStatement>> =
@@ -49,13 +50,21 @@ impl Merged {
             let shared = statement.shared && rule.is_shared();
             if !shared &&
                 rule.needs_a_target() &&
-                let Some(decided) = content_rule.or(targeted.then_some(
-                    "the website is made from the whole directory; leave \
-                     files out with ga:excludeSourcePath or \
-                     ga:excludeSourcePattern",
-                ))
+                let Some(decided) = tool
+                    .map(|tool| tool.content.as_str())
+                    .or(targeted.then_some(
+                        "the website is made from the whole directory; leave \
+                         files out with ga:excludeSourcePath or \
+                         ga:excludeSourcePattern",
+                    ))
             {
                 merged.refuse(&statement, decided);
+                continue;
+            }
+            if rule.is_of_the_reference() &&
+                let Some(tool) = tool
+            {
+                merged.refuse(&statement, &tool.generated);
                 continue;
             }
             if statement.place == HintPlace::Elsewhere && !rule.describes() {

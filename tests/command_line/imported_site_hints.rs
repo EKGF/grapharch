@@ -298,6 +298,58 @@ fn an_exclusion_that_matches_nothing_is_reported() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn a_setting_of_the_generated_reference_is_reported() -> Result<()> {
+    for tool in Tool::ALL {
+        let harbour = Harbour::of(tool, &[
+            (
+                DEFINITIONS,
+                &format!(
+                    "{PREFIXES}[] a ga:Project ; ga:maxReferenceSubjects 5 ; \
+                     ga:pdfTermBound 9 ; ga:pdfGranularity ga:PerOntology ; \
+                     ga:filePermalink [ ga:sourcePath \"a.ttl\" ; \
+                     ga:permalink \"/a/\" ] ; ga:definitions \
+                     \"about/website.ttl\" , \"about/tides.ttl\" .\n"
+                ),
+            ),
+            (
+                "about/website.ttl",
+                &format!(
+                    "{PREFIXES}[] a ga:SiteOverlay ; dct:title \"Port of \
+                     Call\" .\n"
+                ),
+            ),
+        ]);
+        let built = harbour.build()?;
+        assert!(
+            built.home.contains("Port of Call"),
+            "{}",
+            built.home
+        );
+        let reported = |text: &str| {
+            built
+                .log
+                .lines()
+                .filter(|line| {
+                    line.contains("unusable-grapharch-hint") &&
+                        line.contains(text)
+                })
+                .count()
+        };
+        for setting in [
+            "ga:maxReferenceSubjects",
+            "ga:pdfTermBound",
+            "ga:pdfGranularity",
+            "ga:filePermalink",
+            "about/tides.ttl",
+        ] {
+            assert_eq!(reported(setting), 1, "{setting}: {}", built.log);
+        }
+        assert_eq!(reported("ga:definitions"), 1, "{}", built.log);
+    }
+    Ok(())
+}
+
 /// The theme of a hint restyles the imported one property by property. One
 /// that names its base starts from that.
 #[test]

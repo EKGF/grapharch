@@ -44,6 +44,15 @@ pub(super) struct ImportedSite {
     path:            PathBuf,
 }
 
+/// What another tool decides about its website, as messages say it.
+#[derive(Clone, Debug)]
+pub(super) struct ToolRules {
+    /// Which files are pages.
+    pub(super) content:   String,
+    /// Why a setting of the pages that GraphArch generates has no effect.
+    pub(super) generated: String,
+}
+
 /// The pages of an imported website.
 pub(super) struct ImportedPages {
     pub(super) directory: PathBuf,
@@ -85,6 +94,17 @@ impl ImportedSite {
             }
         }
         Ok(None)
+    }
+
+    pub(super) fn rules(&self) -> ToolRules {
+        let file = self.path.file_name().unwrap_or_default().to_string_lossy();
+        ToolRules {
+            content:   self.content_rule(),
+            generated: format!(
+                "it is for the reference that GraphArch generates from RDF \
+                 files, and the website that {file} configures has none"
+            ),
+        }
     }
 
     /// What decides which files are pages, as a message names it.
