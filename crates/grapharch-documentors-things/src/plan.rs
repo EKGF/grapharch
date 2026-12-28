@@ -10,7 +10,10 @@ use {
         thing::Thing,
     },
     anyhow::Result,
-    grapharch_core::{thing_limit::ThingLimit, view::RevisionView},
+    grapharch_core::{
+        thing_limit::{LimitedClass, ThingLimit},
+        view::RevisionView,
+    },
     grapharch_documentor_support::object_pages::{
         authored::Authored,
         routes::Segment,
@@ -227,22 +230,26 @@ impl ThingPages {
 
     /// The things that the website has no room for.
     fn without_pages(&self, room: usize, wanted: usize) -> Option<ThingLimit> {
-        let mut classes = 0;
-        let mut things = 0;
-        for class in self.classes.iter().filter(|class| !class.shown) {
-            classes += 1;
-            things += class.class.own.len();
-        }
-        (classes > 0).then_some(ThingLimit::Pages {
+        let classes: Vec<_> = self
+            .classes
+            .iter()
+            .filter(|class| !class.shown)
+            .map(|class| {
+                LimitedClass {
+                    iri:    class.class.iri.clone(),
+                    things: class.class.own.len(),
+                }
+            })
+            .collect(); // bounded: the classes.
+        (!classes.is_empty()).then_some(ThingLimit::Pages {
             room,
             wanted,
             classes,
-            things,
         })
     }
 
     /// The limit that kept things from having a page.
-    pub(crate) fn limit(&self) -> Option<ThingLimit> { self.limit }
+    pub(crate) fn limit(&self) -> Option<&ThingLimit> { self.limit.as_ref() }
 
     /// Whether no thing has a page.
     pub fn is_empty(&self) -> bool { self.places.is_empty() }
@@ -344,11 +351,10 @@ pub(crate) mod tests {
         assert!(pages.has(&iri("a/Quay")) && !pages.has(&iri("ship00001")));
         assert_eq!(
             pages.limit(),
-            Some(ThingLimit::Pages {
+            Some(&ThingLimit::Pages {
                 room:    4,
                 wanted:  55,
-                classes: 1,
-                things:  50,
+                classes: vec![LimitedClass { iri: iri("Ship"), things: 50 }],
             })
         );
         // The address of a thing does not depend on the room.

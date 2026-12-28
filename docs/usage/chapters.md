@@ -186,9 +186,9 @@ of a thing is made of its class and its name:
   part made of the IRI, such as `/berth/north-quay-1f3a90c2/`. The plain address
   then lists them all, so a reader who types it still gets there.
 - A page that you wrote keeps its address; the thing beside it gets such a part.
-- `/iri/` followed by the IRI without its scheme leads to the page as well, such as
-  `/iri/harbour.example/id/NorthQuay/`. Use it to link from elsewhere when you know
-  only the IRI. A website has at most 65,536 of these addresses, and none for an
+- `/iri/` followed by the IRI without its scheme, with `_` for each `/`, leads to the
+  page as well, such as `/iri/harbour.example_id_NorthQuay/`. Use it to link from
+  elsewhere when you know only the IRI. A website has at most 65,536 of these addresses, and none for an
   IRI that makes one of more than 200 bytes.
 
 ### Several IRIs for one thing

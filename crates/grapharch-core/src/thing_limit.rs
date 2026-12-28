@@ -1,16 +1,27 @@
 //! What a website has no room for when each thing has a page of its own.
-use {crate::limits::THING_ADDRESSES, std::fmt};
+use {crate::limits::THING_ADDRESSES, oxrdf::NamedNode, std::fmt};
+
+/// Most classes that one issue names.
+const MAX_NAMED: usize = 20;
+
+/// A class whose things have no pages.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LimitedClass {
+    pub iri:    NamedNode,
+    /// How many things of the class have no page.
+    pub things: usize,
+}
 
 /// A limit that the pages of things reached, and what it cost.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ThingLimit {
-    /// The things of `classes` classes have no pages: with them the website
-    /// would have `wanted` pages of things, and it has room for `room`.
+    /// The things of `classes` have no pages: with them the website would
+    /// have `wanted` pages of things, and it has room for `room`.
     Pages {
         room:    usize,
         wanted:  usize,
-        classes: usize,
-        things:  usize,
+        // bounded: the classes of the RDF files.
+        classes: Vec<LimitedClass>,
     },
     /// The pages of `shortened` things show only a part of their facts,
     /// because all pages of a website together hold only so much text.
@@ -21,7 +32,7 @@ pub enum ThingLimit {
 
 impl ThingLimit {
     /// The stable diagnostic code.
-    pub fn code(self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Self::Pages { .. } => "things-without-pages",
             Self::Text { .. } => "thing-pages-shortened",
@@ -29,7 +40,7 @@ impl ThingLimit {
         }
     }
 
-    pub(crate) fn suggestion(self) -> &'static str {
+    pub(crate) fn suggestion(&self) -> &'static str {
         match self {
             Self::Pages { .. } | Self::Text { .. } => {
                 "Leave out the pages of things, or of a class of them, that \
@@ -41,23 +52,46 @@ impl ThingLimit {
             },
         }
     }
+
+    /// The classes, those with the most things first.
+    fn named(classes: &[LimitedClass]) -> String {
+        let mut classes: Vec<_> = classes.iter().collect(); // bounded: as `classes`.
+        classes.sort_by(|left, right| {
+            right
+                .things
+                .cmp(&left.things)
+                .then(left.iri.cmp(&right.iri))
+        });
+        let more = classes.len().saturating_sub(MAX_NAMED);
+        let others: usize = classes
+            .iter()
+            .skip(MAX_NAMED)
+            .map(|class| class.things)
+            .sum();
+        let mut named: Vec<_> = classes
+            .iter()
+            .take(MAX_NAMED)
+            .map(|class| format!("{} ({})", class.iri, class.things))
+            .collect(); // bounded: MAX_NAMED and one more.
+        if more > 0 {
+            named.push(format!("{more} smaller classes ({others})"));
+        }
+        named.join(", ")
+    }
 }
 
 impl fmt::Display for ThingLimit {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Pages { room, wanted, classes, things } => {
+            Self::Pages { room, wanted, classes } => {
                 write!(
                     formatter,
                     "the things in the RDF files need {wanted} pages, and the \
-                     website has room for {room}; the {things} things of the \
-                     {} have no pages, and are documented on the pages of \
-                     their files as far as these have room",
-                    if *classes == 1 {
-                        "largest class".to_owned()
-                    } else {
-                        format!("{classes} largest classes")
-                    }
+                     website has room for {room}; the things of these classes \
+                     have none: {}. The pages of their files document as many \
+                     of them as fit, and another issue for each file that has \
+                     too many counts the others",
+                    Self::named(classes)
                 )
             },
             Self::Text { shortened } => {
@@ -77,5 +111,43 @@ impl fmt::Display for ThingLimit {
                 )
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LimitedClass, ThingLimit};
+
+    fn class(name: &str, things: usize) -> LimitedClass {
+        LimitedClass {
+            iri: oxrdf::NamedNode::new_unchecked(format!(
+                "https://harbour.example/v#{name}"
+            )),
+            things,
+        }
+    }
+
+    fn message(classes: Vec<LimitedClass>) -> String {
+        ThingLimit::Pages { room: 10, wanted: 90, classes }.to_string()
+    }
+
+    #[test]
+    fn the_classes_without_pages_are_named_with_their_things() {
+        let text = message(vec![class("Berth", 30), class("Ship", 50)]);
+        assert!(
+            text.contains(
+                "have none: <https://harbour.example/v#Ship> (50), \
+                 <https://harbour.example/v#Berth> (30). The pages"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn many_classes_are_counted_after_the_largest() {
+        let classes = (1..=23).map(|size| class(&format!("C{size}"), size));
+        let text = message(classes.collect());
+        assert!(text.contains("#C4> (4), 3 smaller classes (6). The pages"));
+        assert!(!text.contains("#C3>"), "{text}");
     }
 }

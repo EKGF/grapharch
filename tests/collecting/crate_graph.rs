@@ -27,6 +27,8 @@ use {
 /// - the Git suite reads the Markdown, images and RDF of a pinned revision with
 ///   the Markdown, Image and RDF suites, and the Markdown suite reads image
 ///   references;
+/// - the Thing suite documents each thing in the way in which the Vocabulary
+///   suite documents a term;
 /// - the OWL Class Diagram Renderer Suite is a fragment renderer embedded in
 ///   every Markdown rendering: the render engine's Markdown pipeline and the
 ///   Website, PDF and Bookshelf suites resolve class-diagram blocks with it;
@@ -46,6 +48,10 @@ const SUITE_EDGES: &[(&str, &str)] = &[
     (
         "grapharch-collectors-markdown",
         "grapharch-collectors-image",
+    ),
+    (
+        "grapharch-documentors-things",
+        "grapharch-documentors-vocabulary",
     ),
     (
         "grapharch-render-engine",

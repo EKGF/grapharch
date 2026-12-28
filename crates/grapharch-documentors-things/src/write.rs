@@ -72,7 +72,7 @@ struct Progress {
 impl Output<'_> {
     /// Write every page, and return the limits that were reached.
     pub async fn write(&self, pages: &ThingPages) -> Result<Vec<ThingLimit>> {
-        let mut limits: Vec<_> = pages.limit().into_iter().collect(); // bounded: the kinds of limit.
+        let mut limits: Vec<_> = pages.limit().cloned().into_iter().collect(); // bounded: the kinds of limit.
         if pages.is_empty() {
             return Ok(limits);
         }

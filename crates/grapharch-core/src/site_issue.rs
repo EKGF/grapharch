@@ -129,6 +129,8 @@ pub enum SiteIssue {
         limit:   SubjectLimit,
         shown:   usize,
         omitted: usize,
+        /// The file's subjects with a page of their own.
+        listed:  usize,
     },
     /// The list on a file's page has no room for all of its terms, which are
     /// on the pages beneath it.
@@ -438,10 +440,7 @@ impl SiteIssue {
                 "Let the file's terms name one defining ontology, or declare \
                  the file's own owl:Ontology"
             },
-            Self::OmittedSubjects { .. } => {
-                "Split the file into files that each fit one page, or leave it \
-                 out with ga:excludeSourcePath or ga:excludeSourcePattern"
-            },
+            Self::OmittedSubjects { limit, .. } => limit.suggestion(),
             Self::UnlistedTerms { .. } => {
                 "Link to such a term on its own page, not on its file's page"
             },
@@ -583,12 +582,24 @@ impl fmt::Display for SiteIssue {
                     "the {property} in {file} is not used: {reason}"
                 )
             },
-            Self::OmittedSubjects { file, limit, shown, omitted } => {
+            Self::OmittedSubjects {
+                file,
+                limit,
+                shown,
+                omitted,
+                listed,
+                ..
+            } => {
+                write!(formatter, "{file} has {} subjects; ", {
+                    shown + omitted + listed
+                })?;
+                if *listed > 0 {
+                    write!(formatter, "{listed} have pages of their own, ")?;
+                }
                 write!(
                     formatter,
-                    "{file} has {} subjects; {shown} are documented and \
-                     {omitted} are not, because {limit}",
-                    shown + omitted
+                    "{shown} are documented and {omitted} are not, because \
+                     {limit}"
                 )
             },
             Self::UnlistedTerms { file, listed, unlisted } => {

@@ -105,6 +105,11 @@ impl Output<'_> {
             self.project.as_str(),
             &list.route,
         ]);
+        let list = ListPage {
+            // The collector of the page writes what its frontmatter states.
+            body: format!("---\nnav_exclude: true\n---\n{}", list.body),
+            ..list
+        };
         self.list(
             stream,
             &page,
@@ -112,14 +117,7 @@ impl Output<'_> {
             "ThingClassPage",
             Some(parent),
         )
-        .await?;
-        stream
-            .write(fact(
-                &page,
-                "navigationHidden",
-                Literal::from(true),
-            ))
-            .await
+        .await
     }
 
     async fn list(

@@ -112,7 +112,7 @@ async fn a_thing_has_one_page_with_what_all_files_state() -> Result<()> {
     assert!(!site.join("berth/kade1/index.html").exists());
     for name in ["NorthQuay", "Kade1", "Kade2"] {
         let moved = std::fs::read_to_string(site.join(format!(
-            "iri/harbour.example/id/{name}/index.html"
+            "iri/harbour.example_id_{name}/index.html"
         )))?;
         assert!(
             moved.contains("berth/north-quay/"),
@@ -145,7 +145,7 @@ async fn files_classes_and_names_list_their_things() -> Result<()> {
         .expect("the Data chapter has things");
     assert_eq!(things.1, "5");
     let index = page(&site, "data/things");
-    assert_eq!(leads(&index, "data/things", "Berth"), ["berth"]);
+    assert_eq!(leads(&index, "data/things", "v:Berth"), ["berth"]);
     assert_eq!(leads(&index, "data/things", "Tug"), ["tug"]);
     assert!(
         leads(&index, "data/things", "Ship").is_empty(),

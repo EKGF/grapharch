@@ -264,7 +264,23 @@ async fn a_page_stops_before_its_byte_limit() -> Result<()> {
         text.contains(&format!("{} subjects are not shown", 900 - shown)),
         "{shown}"
     );
-    Built::fails_strictly(&files, "rdf-page-too-large").await
+    assert!(
+        built.issues("rdf-page-too-large")[0].contains("ga:omitOutput"),
+        "the advice fits a file that must stay as it is"
+    );
+    Built::fails_strictly(&files, "rdf-page-too-large").await?;
+
+    // With a page for each berth nothing is left out.
+    let overlay = OVERLAY.replace("ga:omitOutput ga:ThingPages ;", "");
+    let built = Built::configured(&files, &overlay, &["--strict"]).await?;
+    assert!(built.success, "{}", built.stderr);
+    for berth in [0, 899] {
+        let page = page(&built.site(), &format!("berth/b{berth:05}"));
+        assert!(texts(&page, "main").join(" ").contains("A long quay."));
+    }
+    let html = page(&built.site(), "data/datasets/berths.ttl");
+    assert_eq!(texts(&html, "main li a").len(), 900);
+    Ok(())
 }
 
 /// The model that a class diagram is drawn from is stored with the page, and

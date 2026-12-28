@@ -172,6 +172,11 @@ async fn things_beyond_the_pages_of_a_site_stay_with_their_files() -> Result<()>
         ..PublicationCapacity::default()
     };
     let site = reports(capacity, "things-without-pages", 1, true).await?;
+    let report = site.page("quality-issues.html").await?;
+    assert!(
+        report.contains("https://example.org/v#Berth"),
+        "the class without pages is named"
+    );
     let first = site.page("data/datasets/berths-0.ttl/index.html").await?;
     assert!(first.contains("Berth 0-19") && first.contains("A quiet berth."));
     assert!(site.page("berth/b0-0/index.html").await.is_err());
