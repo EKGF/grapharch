@@ -685,10 +685,6 @@ pub async fn run(
             profile,
             graph,
             default_graph,
-            rounds,
-            inferred,
-            matches,
-            scratch_bytes,
         }) => {
             ensure!(
                 profile == "rdfs-subclass",
@@ -709,13 +705,7 @@ pub async fn run(
             let cancellation = tokio_util::sync::CancellationToken::new();
             let mut run = Box::pin(dataset.reason_subclasses(
                 project,
-                grapharch_core::dataset::reasoning::ReasoningConfig::new(
-                    graph,
-                    inference_engine::reasoning::RunLimits::new(
-                        *rounds, *inferred, *matches,
-                    ),
-                    *scratch_bytes,
-                ),
+                graph,
                 cancellation.clone(),
             ));
             let report = tokio::select! {

@@ -61,7 +61,12 @@ tower = { version = "0.5.3", default-features = false, features = ["util"] }
 tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
 owl-uml-class-diagram = "0.0.6"
 owl-uml-class-diagram-svg = "0.0.6"
-inference-engine = { version = "0.1.7", default-features = false }
+# The `engine` interface is experimental: any release can change it, and a new
+# version can change what is inferred. So this is one exact version.
+inference-engine = { version = "=0.1.86", default-features = false, features = ["engine"] }
+# The versions that inference-engine uses.
+fs4 = { version = "1.1.1", default-features = false }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
 iri-rfc3987 = "0.3.23"
@@ -192,7 +197,6 @@ grapharch-rdf-io.workspace = true
 grapharch-class-diagram.workspace = true
 grapharch-known-vocabularies.workspace = true
 async-fs-io.workspace = true
-inference-engine.workspace = true
 oxigraph.workspace = true
 oxrdf.workspace = true
 percent-encoding.workspace = true

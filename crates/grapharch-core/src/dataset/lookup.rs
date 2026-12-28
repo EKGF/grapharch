@@ -285,48 +285,6 @@ impl Dataset {
         Ok(rows.next().await?.is_some())
     }
 
-    /// This dataset, with every point read answered as at a remote store.
-    #[cfg(test)]
-    pub(super) fn answering_by_query(&self) -> Self {
-        Self { point_reads: PointReads::Query, ..self.clone() }
-    }
-
-    /// Whether `subject` has a value of `predicate` in the physical `graph`.
-    pub(super) async fn states_any(
-        &self,
-        graph: &NamedNode,
-        subject: &NamedNode,
-        predicate: &NamedNode,
-    ) -> Result<bool> {
-        let read = {
-            let (graph, subject, predicate) =
-                (graph.clone(), subject.clone(), predicate.clone());
-            self.point_read(move |store, _| {
-                Ok(store
-                    .quads_for_pattern(
-                        Some(subject.as_ref().into()),
-                        Some(predicate.as_ref()),
-                        None,
-                        Some(graph.as_ref().into()),
-                    )
-                    .next()
-                    .transpose()?
-                    .is_some())
-            })
-            .await?
-        };
-        if let Some(found) = read {
-            return Ok(found);
-        }
-        let mut rows = self
-            .select(format!(
-                "SELECT ?value WHERE {{ GRAPH {graph} {{ {subject} \
-                 {predicate} ?value }} }} LIMIT 1"
-            ))
-            .await?;
-        Ok(rows.next().await?.is_some())
-    }
-
     /// Whether `snapshot` shows a statement that `matches`, found in one pass
     /// over the store; `None` when only SPARQL reaches the store.
     pub(crate) async fn shows_any(

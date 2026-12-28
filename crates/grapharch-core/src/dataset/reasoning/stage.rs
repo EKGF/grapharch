@@ -1,8 +1,11 @@
 //! The mandatory Reason stage: every project snapshot a build pins carries
 //! the RDFS subclass closure of its current collected input.
 use {
-    super::{CONTROL, Dataset, ReasoningBudget, issue, original_graph},
-    crate::namespace::term,
+    super::{issue, resources::Resources},
+    crate::{
+        dataset::{CONTROL, Dataset, Stage, original_graph},
+        namespace::term,
+    },
     anyhow::{Result, ensure},
     oxigraph::sparql::QueryResults,
     oxrdf::{BlankNode, GraphName, NamedNode, Term},
@@ -17,32 +20,23 @@ pub(super) const PROCESSOR: &str = "urn:grapharch:reason:rdfs-subclass";
 /// over.
 const MAX_GRAPHS: usize = 4096;
 
-/// How one dataset runs the Reason stage: one run at a time, within one
-/// budget.
-#[derive(Clone)]
+/// How one dataset runs the Reason stage: one run at a time, with what the
+/// machine has free.
+#[derive(Clone, Default)]
 pub(crate) struct ReasonStage {
-    budget: ReasoningBudget,
-    serial: Arc<Mutex<()>>,
+    resources: Resources,
+    serial:    Arc<Mutex<()>>,
 }
 
 impl ReasonStage {
-    pub(crate) fn new(budget: ReasoningBudget) -> Self {
-        Self { budget, serial: Arc::new(Mutex::new(())) }
-    }
-}
-
-impl Default for ReasonStage {
-    fn default() -> Self { Self::new(ReasoningBudget::DEFAULT) }
+    pub(super) fn resources(&self) -> &Resources { &self.resources }
 }
 
 impl Dataset {
-    /// Reason within `budget` instead of the default build budget.
+    /// Reason with `resources` instead of those of this machine.
     #[cfg(test)]
-    pub(crate) fn with_reasoning_budget(
-        mut self,
-        budget: ReasoningBudget,
-    ) -> Self {
-        self.reasoning = ReasonStage::new(budget);
+    pub(super) fn with_resources(mut self, resources: Resources) -> Self {
+        self.reasoning = ReasonStage { resources, ..ReasonStage::default() };
         self
     }
 
@@ -86,7 +80,7 @@ impl Dataset {
         for selected in &graphs {
             if self.reasoned_from(&project_id, selected, &input).await? ||
                 self.is_current(
-                    super::super::Stage::Document,
+                    Stage::Document,
                     project,
                     issue::PROCESSOR,
                     selected,
@@ -100,7 +94,7 @@ impl Dataset {
             let run = self
                 .reason_subclasses(
                     project,
-                    self.reasoning.budget.over(graph.clone()),
+                    graph.clone(),
                     CancellationToken::new(),
                 )
                 .await;

@@ -47,6 +47,11 @@ impl Attempt {
     /// Stable source contribution identity.
     pub fn owner(&self) -> &NamedNode { &self.owner }
 
+    /// What `quad` counts for in a chunk.
+    pub(crate) fn staged_bytes(quad: &Quad) -> usize {
+        quad.to_string().len() + 256
+    }
+
     /// Write a bounded chunk to private staging graphs.
     pub async fn push(&self, quads: Vec<Quad>) -> Result<()> {
         ensure!(
@@ -56,7 +61,7 @@ impl Attempt {
         let mut bytes = 0usize;
         for quad in &quads {
             bytes = bytes
-                .checked_add(quad.to_string().len() + 256)
+                .checked_add(Self::staged_bytes(quad))
                 .ok_or_else(|| anyhow::anyhow!("chunk size overflow"))?;
             ensure!(
                 bytes <= MAX_CHUNK_BYTES,
