@@ -7,13 +7,13 @@ TypeScript, JSON, JSON-LD and SPARQL fences. Each block carries the optional
 From the repository root:
 
 ```bash
-cargo test --test code_examples multilingual_showcase -- --nocapture
+cargo nextest run --test website --no-capture -E 'test(code_examples::multilingual_showcase)'
 ```
 
 To keep the generated HTML and PDF for local review:
 
 ```bash
-GRAPHARCH_CODE_PREVIEW=output/code-highlighting-review cargo test --test code_examples multilingual_showcase -- --nocapture
+GRAPHARCH_CODE_PREVIEW=output/code-highlighting-review cargo nextest run --test website --no-capture -E 'test(code_examples::multilingual_showcase)'
 ```
 
 Open `output/code-highlighting-review/specification/index.html` and its companion

@@ -18,13 +18,13 @@ class ArchiveTransport(unittest.TestCase):
     def test_original_fixture_survives_target_deletion_and_runs_without_cargo(self):
         with tempfile.TemporaryDirectory() as temporary, tempfile.TemporaryDirectory() as tools:
             root = Path(temporary).resolve()
-            (root / 'src').mkdir(); (root / 'tests').mkdir()
+            (root / 'src').mkdir(); (root / 'tests/sparql').mkdir(parents=True)
             (root / 'Cargo.toml').write_text('[package]\nname="ci-archive-probe"\nversion="0.0.0"\nedition="2024"\n')
             (root / 'rust-toolchain.toml').write_bytes((Path(__file__).parents[2] / 'rust-toolchain.toml').read_bytes())
             (root / '.gitignore').write_text('target/\noutput/\n')
             (root / 'src/lib.rs').write_text('/// ```\n/// assert_eq!(ci_archive_probe::answer(), 42);\n/// ```\npub fn answer() -> u8 {42}\n')
             (root / 'src/main.rs').write_text('fn main() { println!("original archive fixture"); }\n')
-            (root / 'tests/persistent_family.rs').write_text('''#[test]
+            (root / 'tests/sparql/main.rs').write_text('''#[test]
 fn compile_time_cli_path_is_restored() {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_ci-archive-probe")).output().unwrap();
     assert!(output.status.success());

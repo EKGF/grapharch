@@ -252,7 +252,7 @@ GraphArch repository, run every declared showcase and retain evidence when an
 upstream repository changes:
 
 ```sh
-cargo test --test live_showcases -- --ignored
+cargo nextest run --test documentation --run-ignored only -E 'test(live_showcases::)'
 ```
 
 The test writes to `output/showcase-verification`, which must be new or empty.

@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 import struct
 from pathlib import Path
 import sys
@@ -45,12 +46,12 @@ class CandidateTests(unittest.TestCase):
         target.mkdir(parents=True)
         engine = target / 'grapharch'
         engine.write_bytes(b'\x7fELF\x02\x01' + b'\0' * 12 + struct.pack('<H', 62) + b'candidate engine')
-        native = target / 'persistent_family'
+        native = target / 'sparql'
         native.write_bytes(b'\x7fELF\x02\x01' + b'\0' * 12 + struct.pack('<H', 62) + b'compiled test harness')
         messages = [{'reason': 'compiler-artifact', 'target': {'name': name, 'kind': [kind]},
                      'profile': {'test': test, 'opt_level': '0'}, 'features': [], 'executable': str(path)}
                     for name, kind, test, path in [('grapharch', 'bin', False, engine),
-                        ('grapharch', 'bin', True, native), ('persistent_family', 'test', True, native)]]
+                        ('grapharch', 'bin', True, native), ('sparql', 'test', True, native)]]
         manifest = root / 'output/ci-engine.json'
         return root, engine, native, messages, manifest
 
@@ -96,8 +97,25 @@ class CandidateTests(unittest.TestCase):
 
     def test_suites_do_not_repeat_full_self_documentation_checks(self):
         self.assertEqual(candidate.test_arguments('full'), [])
-        self.assertEqual(candidate.test_arguments('sparql'), ['--test', 'sparql_endpoints'])
-        self.assertIn('self_documentation', candidate.test_arguments('docs'))
+        self.assertEqual(candidate.test_arguments('sparql'), ['--test', 'sparql'])
+        self.assertEqual(candidate.test_arguments('docs'), ['--test', 'documentation', '--test', 'platform', '--test', 'sparql'])
+        self.assertEqual(candidate.test_arguments('docs', native=False), ['--test', 'documentation', '--test', 'platform'])
+
+    def test_the_programs_and_tests_named_by_a_filter_exist(self):
+        tests = Path(__file__).resolve().parents[2] / 'tests'
+        with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
+            for group in ('docs', 'showcases', 'protocol', 'native'):
+                candidate.run_tests(Path('/w'), REVISION, Path('m.json'), group, True, 'f')
+                command = run.call_args.args[0]
+                expression = command[command.index('-E') + 1]
+                programs = re.findall(r'binary\(=(\w+)\)', expression)
+                modules = re.findall(r'test\((?:=|/\^)(\w+)::(\w*)', expression)
+                self.assertTrue(programs)
+                for program in programs:
+                    self.assertTrue((tests / program / 'main.rs').is_file(), program)
+                for module, function in modules:
+                    source = tests / programs[-1] / f'{module}.rs'
+                    self.assertIn(f'fn {function}', source.read_text(encoding='utf-8'))
 
     def test_a_test_partition_runs_one_hash_shard(self):
         with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
@@ -114,12 +132,12 @@ class CandidateTests(unittest.TestCase):
         with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
             candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'showcases', False, 'f')
             command = run.call_args.args[0]
-            self.assertEqual(command[command.index('-E') + 1], 'binary(=live_showcases)')
+            self.assertEqual(command[command.index('-E') + 1], 'binary(=documentation) & test(/^live_showcases::/)')
             self.assertEqual(command[command.index('--run-ignored') + 1], 'only')
             self.assertEqual(command[command.index('--retries') + 1], '0')
             candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'docs', True, 'f')
             self.assertNotIn('--run-ignored', run.call_args.args[0])
-        self.assertIn('live_showcases', candidate.test_arguments('docs'))
+        self.assertIn('documentation', candidate.test_arguments('docs'))
 
     def test_rejects_wrong_executable_machine_even_with_an_authentic_hash(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):

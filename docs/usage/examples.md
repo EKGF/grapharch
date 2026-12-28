@@ -13,7 +13,7 @@ Browse the [showcase gallery](../showcases.md) for live HTML previews, PDFs,
 and downloadable documentation graphs.
 
 These fixtures are both runnable demonstrations and integration tests. The runner
-and `tests/showcases.rs` use the same pipeline in `support/mod.rs`; tests do not
+and `tests/website/showcases.rs` use the same pipeline in `support/mod.rs`; tests do not
 maintain a second implementation of collection or publication.
 
 | Showcase | Native inputs | Processing | Outputs |
@@ -36,7 +36,7 @@ cargo run --example publish_showcase -- --use-cases
 cargo run --example publish_showcase -- --mixed
 cargo run --example publish_showcase -- --specification
 cargo run --example publish_showcase -- --w3c
-cargo test --test showcases
+cargo nextest run --test website -E 'test(showcases::)'
 ```
 
 Pass an optional positional output root to any invocation. Defaults are
@@ -44,7 +44,7 @@ Pass an optional positional output root to any invocation. Defaults are
 and `output/pdf/grapharch-w3c-rdf12-n-triples`. The DPROD example is an
 exact-revision build; its tests commit `content/` and `definitions.ttl` to two
 Git repositories and run `grapharch publication build-revision`
-(`cargo test --test revision_build --test dprod_showcase`).
+(`cargo nextest run --test platform --test documentation -E 'test(revision_build::) | test(dprod_showcase::)'`).
 The RDF 1.2 run reports an `unresolved-native-reference` quality issue because
 its upstream source has an unresolved link; with `--strict` it exits nonzero
 after producing the artifacts.
@@ -145,7 +145,7 @@ its CI verification. The SKOS example has a standalone concept scheme, multiling
 preferred labels, hierarchy/mapping links, and an ordered collection. The use-case
 example documents actual EKGF `UseCase` instances, with independent roots,
 ownership, cross-branch reuse, a persona, an outcome, and a referenced concept.
-Both have exported-KG restoration tests in `tests/taxonomy_use_case_showcases.rs`.
+Both have exported-KG restoration tests in `tests/documentation/taxonomy_use_case_showcases.rs`.
 See [Use-case trees](use-case-trees.md) for the vocabulary and diagram contract.
 
 ### Live DPROD gallery
@@ -191,4 +191,4 @@ KG when producing HTML and PDF. Renderers do not fetch images or reopen Git.
 
 The pinned corpus in `examples/dprod/` remains an offline regression fixture;
 the live gallery uses the remote repository. Run its network acceptance
-explicitly with `cargo test --test live_dprod -- --ignored`.
+explicitly with `cargo nextest run --test publishing --run-ignored only -E 'test(live_dprod::)'`.

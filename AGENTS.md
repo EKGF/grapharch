@@ -71,7 +71,7 @@ surface conflicts instead of silently disregarding them.
 - The documentation ontology and validation shapes live in
   `crates/grapharch-core/ontology/`, compiled into the program.
 - Documentation sources live in `docs/`; executable showcases live in
-  `examples/`; regression tests live in `tests/`.
+  `examples/`; regression tests live in `tests/<group>/`.
 - Showcases also serve as acceptance tests. Verify that rendering works from a
   restored exported KG after removing the original source files.
 - Keep copied example sources reproducible. Record their origin, revision or
@@ -88,11 +88,16 @@ surface conflicts instead of silently disregarding them.
 
 ## Verification
 
+Every directory of `tests/` with a `main.rs` is one test program; the comment at
+the top of its `main.rs` says what belongs there. Put a new test file in one of
+them and add it to its `main.rs`. Never put a test file directly in `tests/`:
+Cargo would link all of GraphArch for it again.
+
 Run the relevant regression tests and checks for the change, relying on commit
 hooks for checks they already enforce rather than running them twice:
 
 ```sh
-cargo test --test <relevant_integration_test>
+cargo nextest run --test <group> -E 'test(<test_file>::)'
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 git diff --check

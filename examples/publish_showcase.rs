@@ -1,4 +1,4 @@
-//! Run the same showcase pipelines exercised by tests/showcases.rs.
+//! Run the same showcase pipelines exercised by tests/website/showcases.rs.
 mod support;
 
 use {

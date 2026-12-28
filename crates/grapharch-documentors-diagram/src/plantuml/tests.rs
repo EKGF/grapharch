@@ -1,5 +1,6 @@
 //! The PlantUML renderer; the restored-graph pipeline test lives in the
-//! app's `tests/plantuml_pipeline.rs`, because it needs the registries.
+//! app's `tests/collecting/plantuml_pipeline.rs`, because it needs the
+//! registries.
 use super::*;
 
 #[tokio::test]

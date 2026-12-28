@@ -128,7 +128,7 @@ each `Renderer` to a `RendererSuite` and hands it the plan. The kind enums
 
 Dependencies point one way: foundation crates ← `grapharch-core` ← suites,
 support crates and the planner ← `grapharch`. Cargo enforces every edge, and
-`tests/crate_graph.rs` keeps the graph equal to this list: the planner
+`tests/collecting/crate_graph.rs` keeps the graph equal to this list: the planner
 depends only on core; the foundation crates, `grapharch-yaml` and
 `grapharch-rdf-io`, depend on no other crate of the workspace, and any crate
 may use them; the model crates, `grapharch-class-diagram` and
@@ -168,7 +168,7 @@ To add a suite, create `crates/grapharch-<kind>s-<suite>` with its
 support crate as dependencies, an `include` list of its own files), a short
 `README.md` naming its display name, add it to `[workspace.dependencies]`
 with the exact workspace version, add its registry line in the app, and
-declare any suite-to-suite edge in `tests/crate_graph.rs` and the list above.
+declare any suite-to-suite edge in `tests/collecting/crate_graph.rs` and the list above.
 
 All crates share the workspace version and are released together. A release
 publishes them to crates.io in dependency order (core first, the app last),

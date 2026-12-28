@@ -51,7 +51,7 @@ sitemaps in Search Console or advertise them from the domain-root robots file.
 
 ```bash
 cargo run --example publish_showcase -- --specification
-cargo test --test showcases specification
+cargo nextest run --test website -E 'test(showcases::specification)'
 cargo test --example publish_showcase
 ```
 

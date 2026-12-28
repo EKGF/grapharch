@@ -15,9 +15,10 @@ from source_action import validate_checkout
 from build_context import BuildContext, prepared_context
 from distribute import platform as release_platform, verify_machine
 
-DOC_TESTS = ('showcase_gallery', 'live_showcases', 'taxonomy_use_case_showcases', 'specification_sidebar',
-             'dprod_showcase', 'w3c_specification', 'self_documentation', 'ontology_specification',
-             'publication_ontology', 'authority_governance', 'ontology_family', 'repository_sources')
+# The test programs of the documentation suite: tests/<name>/main.rs. The
+# tests of `repository_sources` run on every platform, and with this suite.
+DOC_PROGRAMS = ('documentation', 'platform')
+DOC_FILTER = 'binary(=documentation) | (binary(=platform) & test(/^repository_sources::/))'
 ENVIRONMENT = ('GRAPHARCH_BUILD_REVISION', 'GRAPHARCH_BUILD_RELEASE_VERSION', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_INCREMENTAL',
                'CARGO_PROFILE_DEV_DEBUG', 'CARGO_PROFILE_TEST_DEBUG', 'RUSTC_WRAPPER', 'CARGO_TARGET_DIR', 'CARGO_BUILD_BUILD_DIR', 'RUSTC', 'RUSTC_WORKSPACE_WRAPPER')
 MAX_BINARY = 512 * 1024 * 1024
@@ -71,7 +72,7 @@ def record(root, revision, messages, destination, native, archive=None):
         role = None
         if target['kind'] == ['bin'] and not profile['test'] and Path(target.get('src_path', root / 'src/main.rs')).resolve() == (root / 'src/main.rs').resolve():
             role = 'engine'
-        if target['name'] == 'persistent_family' and target['kind'] == ['test']:
+        if target['name'] == 'sparql' and target['kind'] == ['test']:
             role = 'native-store'
         if role:
             if role in entries:
@@ -142,11 +143,10 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
     if partition is not None and not re.fullmatch(r'hash:[1-9][0-9]*/[1-9][0-9]*', partition):
         raise ValueError('candidate test partition must be hash:<shard>/<count>')
     verify(root, revision, manifest, 'engine', fingerprint)
-    docs = ' | '.join(f'binary(={name})' for name in DOC_TESTS)
-    filters = {'docs': docs, 'remaining': f'not({docs})' if split_docs else 'all()',
-               'showcases': 'binary(=live_showcases)',
-               'protocol': 'binary(=sparql_endpoints)',
-               'native': 'binary(=persistent_family) & test(=native_rdf4j_family_publishes_from_restored_pinned_kg)'}
+    filters = {'docs': DOC_FILTER, 'remaining': f'not({DOC_FILTER})' if split_docs else 'all()',
+               'showcases': 'binary(=documentation) & test(/^live_showcases::/)',
+               'protocol': 'binary(=sparql) & test(/^sparql_endpoints::/)',
+               'native': 'binary(=sparql) & test(=persistent_family::native_rdf4j_family_publishes_from_restored_pinned_kg)'}
     if group not in filters:
         raise ValueError('unknown candidate test partition')
     command = ['cargo-nextest', 'nextest', 'run',
@@ -171,7 +171,7 @@ def test_arguments(suite, native=True):
         raise ValueError('unknown candidate test suite')
     if suite == 'full':
         return []
-    names = ('sparql_endpoints',) if suite == 'sparql' else DOC_TESTS + (('sparql_endpoints',) if native else ())
+    names = ('sparql',) if suite == 'sparql' else DOC_PROGRAMS + (('sparql',) if native else ())
     return [argument for name in names for argument in ('--test', name)]
 
 
@@ -185,8 +185,6 @@ def build(root, revision, suite, manifest, native, docs=False):
     if os.environ.get('CARGO_BUILD_BUILD_DIR') not in (None, '', str(root / 'target')):
         raise ValueError('CI archives require an in-checkout Cargo build directory')
     arguments = test_arguments(suite, native)
-    if suite != 'full' and native:
-        arguments += ['--test', 'persistent_family']
     manifest.parent.mkdir(parents=True, exist_ok=True)
     archive = manifest.parent / 'candidate-tests.tar.zst'
     # The test executables share most of their code; long-distance matching
@@ -225,9 +223,9 @@ def build(root, revision, suite, manifest, native, docs=False):
         process.stdout.close()
     if docs or suite == 'docs':
         observed = {m['target']['name'] for m in messages if m['profile']['test']}
-        missing = set(DOC_TESTS) - observed
+        missing = set(DOC_PROGRAMS) - observed
         if missing:
-            raise ValueError('required documentation harnesses were not built: ' + ', '.join(sorted(missing)))
+            raise ValueError('required documentation test programs were not built: ' + ', '.join(sorted(missing)))
     if suite == 'full':
         # Rustdoc tests are a separate required harness, not a second CLI build.
         subprocess.run(['cargo', 'test', '--locked', '--all-features', '--doc'], cwd=root, check=True)
