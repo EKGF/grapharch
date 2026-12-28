@@ -6,6 +6,7 @@ use {
         content::Entry,
         markup::{Markdown, heading_level, html_escape},
         model::{Plan, node, title},
+        unofficial_copy::UnofficialCopy,
     },
     tokio::io::{AsyncWriteExt, BufWriter},
 };
@@ -116,9 +117,13 @@ pub async fn begin(file: &mut BufWriter<File>, plan: &Plan) -> Result<()> {
         b"<a href=\"#document-provenance\">Document provenance</a>\n",
     )
     .await?;
+    let copy = UnofficialCopy::read(plan)
+        .await?
+        .map(|copy| copy.html(None))
+        .unwrap_or_default();
     file.write_all(
         format!(
-            "</nav></aside><main><header><p \
+            "</nav></aside><main>{copy}<header><p \
              class=\"subtitle\">{}</p><h1>{}</h1></header>\n",
             html_escape(&title(&plan.source, &plan.project).await?),
             html_escape(&plan.title)

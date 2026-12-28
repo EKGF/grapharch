@@ -72,3 +72,4 @@ pub use {
 };
 
 mod rustdoc;
+mod unofficial_copy;

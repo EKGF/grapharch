@@ -192,6 +192,9 @@
   },
   foreground: context {
     let current = here().page()
+    if ga-unofficial-copy != none and current > 1 {
+      place(top + center, dy: 5mm, block(width: 100% - 40mm, align(center, text(size: 7pt, fill: ga-muted, ga-unofficial-copy))))
+    }
     // bounded: one marker pair per recto-start annex.
     for (end, start) in query(<ga-recto-end>).zip(query(<ga-recto-start>)) {
       if end.location().page() + 1 == current and start.location().page() == current + 1 {

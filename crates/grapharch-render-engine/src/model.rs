@@ -458,7 +458,7 @@ pub async fn title(view: &RevisionView, subject: &NamedNode) -> Result<String> {
         .unwrap_or_else(|| subject.as_str().to_owned()))
 }
 
-async fn declared_title(
+pub(super) async fn declared_title(
     view: &RevisionView,
     subject: &NamedNode,
 ) -> Result<Option<String>> {

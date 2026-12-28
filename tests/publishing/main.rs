@@ -56,4 +56,5 @@ mod snapshot_queries;
 mod standards_profiles;
 mod target_composition;
 mod target_plans;
+mod unofficial_copy;
 mod writer_channel;

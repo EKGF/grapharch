@@ -5,6 +5,7 @@ use {
     grapharch_render_engine::{
         markup::quote,
         model::{Plan, title},
+        unofficial_copy::UnofficialCopy,
     },
     tokio::io::{AsyncWriteExt, BufWriter},
 };
@@ -109,6 +110,7 @@ pub async fn begin_book(
         None => "none".into(),
         _ => anyhow::bail!("PDF publicationStatus must be a literal"),
     };
+    let copy = UnofficialCopy::read(plan).await?;
     let supplied_authors = authors.clone();
     if authors.is_empty() {
         authors.push(publisher.clone());
@@ -181,7 +183,7 @@ pub async fn begin_book(
              Scope: {}\n// Profile: {}\n{metadata}#let ga-accent = \
              rgb({})\n{}#let ga-title = {}\n#let ga-publisher = {}\n#let \
              ga-footer-text = {}\n#let ga-ribbon = {ribbon}\n#let \
-             ga-diagram-note = {}\n",
+             ga-diagram-note = {}\n#let ga-unofficial-copy = {}\n",
             plan.project,
             plan.target,
             plan.revision,
@@ -192,7 +194,9 @@ pub async fn begin_book(
             quote(book_title),
             quote(&publisher),
             quote(&footer_text),
-            plan.profile_flag("diagramNote").await?
+            plan.profile_flag("diagramNote").await?,
+            copy.as_ref()
+                .map_or_else(|| "none".into(), UnofficialCopy::typst_running)
         )
         .as_bytes(),
     )
@@ -299,9 +303,11 @@ pub async fn begin_book(
         },
         None => String::new(),
     };
+    let copy = copy.as_ref().map(UnofficialCopy::typst).unwrap_or_default();
     let toc_title = quote(&theme.text("tocTitle").unwrap_or_default());
     let front = format!(
-        "\n{conformance}{front_numbering}{cover}#pagebreak()\n{notices}{}",
+        "\n{conformance}{front_numbering}{copy}{cover}#pagebreak()\\
+         n{notices}{}",
         concat!(
             "#[\n",
             "#show heading: set text(font: ga-theme.toc_title_font, ",

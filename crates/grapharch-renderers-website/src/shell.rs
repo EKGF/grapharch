@@ -422,11 +422,12 @@ pub(super) fn render(
 <body{body_attribute}{layout_attribute}{linked_tabs}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
 <header class="site-header{header_class}" id="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
-<main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}</main>
+<main id="main-content" tabindex="-1">{copy}{trail}<article>{heading}{body}{gallery}</article>{neighbors}</main>
 {page_outline}</div>{footer}{search_dialog}<script>graphArch.navigation()</script>{back_to_top}{rail_script}</body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         extra_head = page.extra_head,
+        copy = header.unofficial_copy.html(page.id),
         page_title = esc(page.title),
         project_title = esc(project_title),
         revision = esc(plan.revision.as_str()),
