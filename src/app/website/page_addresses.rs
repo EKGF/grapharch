@@ -5,7 +5,7 @@ use {
     anyhow::{Context, Result, bail},
     grapharch_core::{
         namespace::{RDF_TYPE, term},
-        page::{PageFormat, is_generated, route},
+        page::{PageFormat, PageRank, is_generated},
         site_issue::SiteIssue,
         view::RevisionView,
     },
@@ -22,14 +22,7 @@ struct AddressedPage {
     generated: bool,
     /// Whether another part of the website needs this page.
     optional:  bool,
-    /// Whether the address follows from the file's name, and is not one that
-    /// the page or the build states.
-    by_name:   bool,
-    format:    PageFormat,
-    /// Whether it is the README of a folder, which often has an index page
-    /// for its website.
-    readme:    bool,
-    path:      String,
+    rank:      PageRank,
     route:     String,
     page:      NamedNode,
 }
@@ -50,11 +43,7 @@ impl AddressedPage {
         Some(Self {
             generated,
             optional: needed != Some(path.as_str()),
-            by_name: route(&path, None).is_ok_and(|own| own == address),
-            format,
-            readme: PageFormat::stem(&path)
-                .is_some_and(|stem| stem.rsplit('/').next() == Some("README")),
-            path,
+            rank: PageRank::new(path, format, &address),
             route: address,
             page,
         })
@@ -158,7 +147,7 @@ impl Assigned {
             .iter()
             .filter(|(_, page)| ontologies.contains(&page.page))
             .flat_map(|(address, page)| {
-                WebsiteFile::downloads(address, &page.path)
+                WebsiteFile::downloads(address, page.rank.path())
             })
             .chain(files)
             .collect();
@@ -414,7 +403,7 @@ impl PageAddresses {
             .dropped
             .into_iter()
             .chain(assigned.reserved.into_iter().map(|(page, _)| page))
-            .map(|page| page.path)
+            .map(|page| page.rank.into_path())
             .collect())
     }
 
@@ -435,7 +424,7 @@ impl PageAddresses {
                     .await?,
                     route: page.route.clone(),
                     moved: route.clone(),
-                    kept:  kept[&page.key()].path.clone(),
+                    kept:  kept[&page.key()].rank.path().to_owned(),
                 },
                 page: page.page,
                 route,
@@ -457,7 +446,7 @@ impl PageAddresses {
             .into_iter()
             .map(|(page, file)| {
                 (page.page, SiteIssue::ReservedPageAddress {
-                    path: page.path,
+                    path: page.rank.into_path(),
                     file,
                 })
             })
@@ -541,7 +530,7 @@ impl PageAddresses {
                 Quad::new(
                     claim.kept.page.clone(),
                     term("copySourcePath"),
-                    Literal::new_simple_literal(&claim.dropped.path),
+                    Literal::new_simple_literal(claim.dropped.rank.path()),
                     GraphName::DefaultGraph,
                 )
             })
@@ -572,8 +561,8 @@ impl PageAddresses {
                 SiteIssue::ClaimedPageAddress {
                     same_case: dropped.route == kept.route,
                     route:     kept.route,
-                    kept:      kept.path,
-                    dropped:   dropped.path,
+                    kept:      kept.rank.into_path(),
+                    dropped:   dropped.rank.into_path(),
                 }
             })
             .chain(self.reserved.into_values())
@@ -617,7 +606,7 @@ mod tests {
             );
         }
         assigned.move_generated().unwrap();
-        assert_eq!(assigned.kept["code/"].path, "Code.md");
+        assert_eq!(assigned.kept["code/"].rank.path(), "Code.md");
         assert_eq!(assigned.dropped.len(), 1);
         assert_eq!(assigned.moved.values().collect::<Vec<_>>(), [
             "code-3/"
@@ -646,7 +635,7 @@ mod tests {
             });
             assert!(pages.iter().all(|page| page.key() == "a/"));
             pages.sort();
-            pages.map(|page| page.path)
+            pages.map(|page| page.rank.into_path())
         };
         assert_eq!(order(None), [
             "z.md",

@@ -19,7 +19,11 @@ use {
     },
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
-    grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
+    grapharch_collectors_markdown::{
+        MarkdownFile,
+        PageIdentifiers,
+        RepositoryInput,
+    },
     grapharch_core::{
         Collector,
         UnreadableSource,
@@ -96,6 +100,12 @@ pub(super) async fn plain(
         let names = Arc::new(
             SiteNames::read(&inventory.root, &inventory.files).await?,
         );
+        let identifiers = PageIdentifiers::read(
+            &inventory.root,
+            &inventory.names,
+            &inventory.files,
+        )
+        .await?;
         let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
         for path in &inventory.files {
             let mut data_only = false;
@@ -143,6 +153,7 @@ pub(super) async fn plain(
                     )?
                     .with_default_title()
                     .with_mdx_names(names.clone())
+                    .with_identifiers(&identifiers, &relative)
                     .with_route_if(
                         home.is_some() &&
                             super::project_home::ProjectHome::moves_readme(
@@ -218,6 +229,9 @@ pub(super) async fn plain(
             .await?,
         );
         if let Some(report) = names.report(&project) {
+            inputs.push(Arc::new(report));
+        }
+        if let Some(report) = identifiers.report(&project) {
             inputs.push(Arc::new(report));
         }
         if let Some(left_out) = &inventory.left_out {

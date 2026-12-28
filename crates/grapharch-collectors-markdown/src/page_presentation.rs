@@ -8,7 +8,7 @@ use {
     grapharch_collector_support::source::FileInput,
     oxrdf::{Literal, NamedNode, Quad},
     serde::Deserialize,
-    std::collections::BTreeMap,
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 /// Sections of one kind a page may select.
@@ -148,6 +148,14 @@ struct Marker {
 }
 
 impl Hints {
+    /// Without the identifiers in `others`, which other pages have.
+    pub(crate) fn leave(&mut self, others: &BTreeSet<NamedNode>) {
+        let other = |iri: &str| others.iter().any(|one| one.as_str() == iri);
+        self.subject = self.subject.take().filter(|iri| !other(iri));
+        self.fragment = self.fragment.take().filter(|iri| !other(iri));
+        self.fragments.retain(|_, iri| !other(iri));
+    }
+
     /// The presentation assertions about the page `fragment`.
     pub fn quads(
         &self,

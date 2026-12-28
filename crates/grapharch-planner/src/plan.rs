@@ -5,6 +5,7 @@ mod books;
 mod constraints;
 mod files;
 mod part_order;
+mod placement_order;
 mod quality;
 mod requirements;
 use {
@@ -20,6 +21,7 @@ use {
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
     part_order::{PartOrder, UndecidedOrder},
+    placement_order::PlacementOrder,
     std::collections::{HashMap, HashSet},
 };
 
@@ -204,7 +206,13 @@ impl TargetPlanner {
         );
         let order =
             view.pattern(&format!("?placement {} ?order", term("order")), 1);
-        let mut placements = self.dataset.select(format!("SELECT DISTINCT ?placement ?order WHERE {{ {placements} {order} }} ORDER BY <http://www.w3.org/2001/XMLSchema#integer>(?order) ?placement")).await?;
+        let mut placements = self
+            .dataset
+            .select(format!(
+                "SELECT DISTINCT ?placement ?order WHERE {{ {placements} \
+                 {order} }}"
+            ))
+            .await?;
         let selection = Selection {
             view:           &view,
             scope_snapshot: &scope_snapshot,
@@ -225,17 +233,19 @@ impl TargetPlanner {
         };
         let mut book_placements = Vec::new();
         let mut undecided = Vec::new(); // bounded: one per component.
-        let mut previous = None;
+        let mut numbered = Vec::new(); // bounded: the pages of one publication.
         while let Some(row) = placements.next().await? {
             let Term::NamedNode(placement) = &row["placement"] else {
                 bail!("placement must have a stable IRI")
             };
-            let order = integer(&row["order"], "placement order")?;
-            ensure!(
-                previous != Some(order),
-                "profile {profile} has ambiguous placement order {order}"
-            );
-            previous = Some(order);
+            numbered.push((
+                integer(&row["order"], "placement order")?,
+                placement.clone(),
+            ));
+        }
+        let placements = PlacementOrder::of(&profile, numbered)?;
+        for (order, placement) in &placements.into_placements() {
+            let order = *order;
             let component = view.node(placement, "component").await?;
             let first = self
                 .entries(

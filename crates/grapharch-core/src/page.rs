@@ -1,12 +1,13 @@
 //! Normalized page hints for one Markdown source, independent of rendering.
 mod format;
-pub use format::PageFormat;
+mod rank;
 use {
     anyhow::{Result, ensure},
     oxrdf::NamedNode,
     serde::Deserialize,
     std::path::{Component, Path},
 };
+pub use {format::PageFormat, rank::PageRank};
 
 #[derive(Default, Deserialize)]
 pub struct PageHints {

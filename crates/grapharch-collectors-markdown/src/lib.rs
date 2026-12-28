@@ -16,6 +16,7 @@ pub mod mdbook;
 mod mdx_issues;
 pub mod mkdocs;
 mod page_head;
+mod page_identifiers;
 pub(crate) mod page_presentation;
 pub(crate) mod page_regions;
 pub mod pages_navigation;
@@ -31,4 +32,5 @@ pub use {
     },
     import_refinement::ImportRefinement,
     page_head::{Exclusion, PageHead, SiteFrontmatter},
+    page_identifiers::PageIdentifiers,
 };

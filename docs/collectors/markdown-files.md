@@ -143,6 +143,12 @@ separate from fenced Mermaid support.
 | `permalink` | Gives the page an explicit website route. |
 | `grapharch.fragment` and `grapharch.fragments` | Identify reusable whole-page or selected-section content. |
 
+Several pages can state the same `subject` or fragment identifier. All of them
+are published, each with its own title and address. The identifier belongs to one
+of them, and links to it lead there: the page that would keep an address when
+[two files have the same one](#two-files-with-one-address). A
+`page-identifier-shared` warning names both files and lines.
+
 `parent` is the title of another page. When no page has exactly that title,
 GraphArch uses the one page whose title differs only in upper and lower case.
 If there is none, if several pages have the title, or if the parent is beneath
