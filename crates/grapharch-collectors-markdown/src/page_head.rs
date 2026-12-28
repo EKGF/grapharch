@@ -3,6 +3,7 @@ use {
     anyhow::{Result, ensure},
     grapharch_core::publication_url::PublicationUrl,
     grapharch_yaml::Value,
+    oxrdf::NamedNode,
     serde::Deserialize,
     std::path::Path,
     tokio::io::{AsyncRead, AsyncReadExt},
@@ -15,14 +16,64 @@ const MAX_FRONTMATTER: usize = 64 * 1024;
 /// with `grapharch: site:`.
 #[derive(Default, Deserialize)]
 pub struct PageHead {
-    permalink: Option<String>,
+    permalink:   Option<String>,
     #[serde(default)]
-    grapharch: Option<Hints>,
+    grapharch:   Option<Hints>,
+    /// What the page states with `subject`, `fragment` and `fragments`.
+    // bounded: one page's frontmatter.
+    #[serde(skip)]
+    identifiers: Vec<StatedIdentifier>,
+}
+
+/// An identifier in the frontmatter of a page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StatedIdentifier {
+    pub(crate) iri:  NamedNode,
+    /// The line of the file that states it.
+    pub(crate) line: Option<u32>,
 }
 
 #[derive(Default, Deserialize)]
 struct Hints {
-    site: Option<Value>,
+    site:      Option<Value>,
+    subject:   Option<Value>,
+    fragment:  Option<Value>,
+    fragments: Option<Value>,
+}
+
+impl Hints {
+    /// The identifiers in `frontmatter`, which these hints are from. One that
+    /// is no IRI is the page's collector's to report.
+    fn identifiers(&self, frontmatter: &str) -> Vec<StatedIdentifier> {
+        let sections = self
+            .fragments
+            .as_ref()
+            .and_then(Value::as_mapping)
+            .into_iter()
+            .flat_map(|sections| sections.iter().map(|(_, iri)| iri));
+        self.subject
+            .iter()
+            .chain(&self.fragment)
+            .chain(sections)
+            .filter_map(Value::as_str)
+            .filter_map(|text| {
+                Some(StatedIdentifier {
+                    iri:  NamedNode::new(text).ok()?,
+                    line: Self::line(frontmatter, text),
+                })
+            })
+            .collect() // bounded: one page's frontmatter.
+    }
+
+    /// The line of the file on which its frontmatter has the value `text`.
+    fn line(frontmatter: &str, text: &str) -> Option<u32> {
+        let index = frontmatter.lines().position(|line| {
+            line.split([' ', '\'', '"', ',', '{', '}', '\t'])
+                .any(|word| word == text)
+        })?;
+        // The line before the frontmatter has its three hyphens.
+        u32::try_from(index).ok()?.checked_add(2)
+    }
 }
 
 /// What the home page states about the website.
@@ -84,7 +135,13 @@ impl PageHead {
         let Some(end) = rest.find("\n---") else {
             return Ok(Self::default())
         };
-        Ok(grapharch_yaml::from_str(&rest[..end]).unwrap_or_default())
+        let frontmatter = &rest[..end];
+        let mut head: Self =
+            grapharch_yaml::from_str(frontmatter).unwrap_or_default();
+        if let Some(hints) = &head.grapharch {
+            head.identifiers = hints.identifiers(frontmatter);
+        }
+        Ok(head)
     }
 
     /// The address that the page asks for.
@@ -94,6 +151,10 @@ impl PageHead {
     pub fn claims_root(&self) -> bool {
         self.permalink()
             .is_some_and(|permalink| permalink.trim_matches('/').is_empty())
+    }
+
+    pub(crate) fn identifiers(&self) -> &[StatedIdentifier] {
+        &self.identifiers
     }
 
     /// What the page states about the website, when it states something.

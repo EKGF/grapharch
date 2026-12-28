@@ -23,7 +23,11 @@ use {
         source_checkout::SourceCheckout,
     },
     grapharch_collectors_image::LocalImageFile,
-    grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
+    grapharch_collectors_markdown::{
+        MarkdownFile,
+        PageIdentifiers,
+        RepositoryInput,
+    },
     grapharch_core::{
         Collector,
         dataset::identity,
@@ -213,6 +217,8 @@ impl SitePages<'_> {
         if let Some(report) = names.report(&project_id) {
             work.push(Arc::new(report));
         }
+        let identifiers =
+            PageIdentifiers::read(&content, &files, &discovered.files).await?;
         for path in discovered.files {
             if self.skip == Some(path.as_path()) ||
                 self.configures(&path) ||
@@ -242,6 +248,7 @@ impl SitePages<'_> {
                 )?
                 .with_default_title()
                 .with_mdx_names(names.clone())
+                .with_identifiers(&identifiers, &relative)
                 .with_mkdocs_metadata(self.mkdocs_metadata)
                 .with_repository_input(
                     license
@@ -290,6 +297,9 @@ impl SitePages<'_> {
                 }
                 work.push(Arc::new(asset));
             }
+        }
+        if let Some(report) = identifiers.report(&project_id) {
+            work.push(Arc::new(report));
         }
         Ok(work)
     }

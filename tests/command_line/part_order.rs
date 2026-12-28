@@ -1,6 +1,7 @@
 //! The order of the parts of a page never stops the build of what a
-//! repository ordinarily has. A project that leaves the order of its own
-//! parts open is told in which file, which values, and what to do.
+//! repository ordinarily has, and neither do pages with one identifier. A
+//! project that leaves the order of its own parts open is told in which file,
+//! which values, and what to do.
 use {
     anyhow::{Result, ensure},
     std::process::Output,
@@ -141,5 +142,107 @@ async fn missing_orders_in_a_project_are_explained() -> Result<()> {
     ] {
         ensure!(error.contains(part), "{part} is not in: {error}");
     }
+    Ok(())
+}
+
+/// A page with the title `title` that states `identifier`.
+fn page(title: &str, identifier: &str) -> String {
+    format!(
+        "---\ntitle: {title}\ngrapharch:\n  {identifier}\n---\n# \
+         {title}\n\nThe text of {title}.\n"
+    )
+}
+
+/// The title and the text of the page at `address`.
+fn published(root: &tempfile::TempDir, address: &str) -> Result<String> {
+    Ok(std::fs::read_to_string(
+        root.path()
+            .join("output/site")
+            .join(address)
+            .join("index.html"),
+    )?)
+}
+
+#[tokio::test]
+async fn pages_with_one_identifier_are_all_published() -> Result<()> {
+    for (first, second, titles) in [
+        ("subject", "subject", ["Berths", "Berths"]),
+        ("subject", "subject", ["Berths", "Quays"]),
+        ("fragment", "fragment", ["Berths", "Quays"]),
+        ("fragment", "subject", ["Berths", "Quays"]),
+    ] {
+        let berths = page(titles[0], &format!("{first}: urn:harbour:x"));
+        let quays = page(titles[1], &format!("{second}: urn:harbour:x"));
+        let (root, output) = build(&[
+            ("README.md", "# Harbour\n"),
+            ("guide/berths.md", &berths),
+            ("guide/quays.md", &quays),
+        ])
+        .await?;
+        let log = String::from_utf8_lossy(&output.stderr);
+        ensure!(output.status.success(), "{log}");
+        for part in [
+            "page-identifier-shared",
+            "guide/berths.md (line 4) and guide/quays.md (line 4)",
+            "lead to guide/berths.md",
+        ] {
+            ensure!(log.contains(part), "{part} is not in: {log}");
+        }
+        for (address, title) in
+            [("guide/berths", titles[0]), ("guide/quays", titles[1])]
+        {
+            let html = published(&root, address)?;
+            ensure!(
+                html.contains(&format!("The text of {title}.")) &&
+                    html.contains(&format!("<title>{title}")),
+                "{address}: {html}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_page_that_states_its_address_has_the_identifier() -> Result<()> {
+    let quays = page("Quays", "subject: urn:harbour:x")
+        .replace("title:", "permalink: /quays/\ntitle:");
+    let berths = page("Berths", "subject: urn:harbour:x");
+    let (_root, output) =
+        build(&[("berths.md", &berths), ("guide/quays.md", &quays)]).await?;
+    let log = String::from_utf8_lossy(&output.stderr);
+    ensure!(output.status.success(), "{log}");
+    ensure!(log.contains("lead to guide/quays.md"), "{log}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_order_of_a_project_does_not_clash_with_those_of_pages() -> Result<()>
+{
+    let project = PROJECT
+        .replace("ga:order 900", "ga:order 1")
+        .replace(
+            "<urn:harbour:berth>, <urn:harbour:quay>",
+            "ex:site",
+        )
+        .replace(
+            "<urn:harbour:berths>, <urn:harbour:quays>",
+            "ex:text",
+        )
+        .replace("ORDERS", "");
+    let (root, output) = build(&[
+        ("index.md", "# Harbour\n"),
+        (
+            "berths.md",
+            "---\ntitle: Berths\ngrapharch:\n  fragment: \
+             https://example.org/harbour#text\n---\nA berth.\n",
+        ),
+        ("quays.md", "# Quays\n"),
+        ("grapharch.ttl", &project),
+    ])
+    .await?;
+    let log = String::from_utf8_lossy(&output.stderr);
+    ensure!(output.status.success(), "{log}");
+    ensure!(!log.contains("order"), "{log}");
+    ensure!(published(&root, "berths")?.contains("A berth."));
     Ok(())
 }

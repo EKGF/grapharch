@@ -17,7 +17,11 @@ use {
     oxrdf::NamedNode,
     serde::Deserialize,
     sha2::{Digest, Sha256},
-    std::{collections::BTreeMap, path::PathBuf, sync::Arc},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        path::PathBuf,
+        sync::Arc,
+    },
 };
 
 /// A Markdown-file collector supporting frontmatter and plain Markdown bodies.
@@ -42,6 +46,9 @@ pub struct MarkdownFile(
     bool,
     /// The names that the components of the site's MDX pages have.
     Option<Arc<SiteNames>>,
+    /// The identifiers that the page states and another page has.
+    // bounded: one page's frontmatter.
+    BTreeSet<NamedNode>,
 );
 
 /// The address that a build gives a page.
@@ -149,6 +156,7 @@ impl MarkdownFile {
             None,
             false,
             None,
+            BTreeSet::new(),
         )
     }
 
@@ -172,6 +180,7 @@ impl MarkdownFile {
             None,
             false,
             None,
+            BTreeSet::new(),
         ))
     }
 
@@ -199,6 +208,7 @@ impl MarkdownFile {
             None,
             false,
             None,
+            BTreeSet::new(),
         ))
     }
 
@@ -254,6 +264,17 @@ impl MarkdownFile {
     /// Let references between the site's MDX pages lead to each other.
     pub fn with_mdx_names(mut self, names: Arc<SiteNames>) -> Self {
         self.12 = Some(names);
+        self
+    }
+
+    /// Leave the identifiers that the page at `path` states and another page
+    /// has to that page.
+    pub fn with_identifiers(
+        mut self,
+        identifiers: &super::PageIdentifiers,
+        path: &str,
+    ) -> Self {
+        self.13 = identifiers.elsewhere(path);
         self
     }
 
@@ -420,6 +441,16 @@ impl Collector for MarkdownFile {
                 body,
                 self.0.path(),
             ));
+        }
+        if !self.13.is_empty() {
+            frontmatter.grapharch.leave(&self.13);
+            // Another page's file decides this.
+            let left: Vec<_> = self.13.iter().map(NamedNode::as_str).collect(); // bounded: `self.13`.
+            revision = grapharch_core::dataset::identity(
+                "page-identifiers-elsewhere",
+                &[&[revision.as_str()], left.as_slice()].concat(),
+            )
+            .into_string();
         }
         let input = match &frontmatter.grapharch.fragment {
             Some(fragment) => {
