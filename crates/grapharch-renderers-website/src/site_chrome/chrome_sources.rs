@@ -49,6 +49,25 @@ impl ChromeSources {
         Ok(None)
     }
 
+    /// The most specific subject declaring `property`, of those that are at
+    /// least as specific as `last`.
+    pub async fn nearest_up_to(
+        &self,
+        plan: &Plan,
+        property: &str,
+        last: &NamedNode,
+    ) -> Result<Option<&NamedNode>> {
+        let Some(nearest) = self.nearest(plan, property).await? else {
+            return Ok(None);
+        };
+        let place = |subject: &NamedNode| {
+            std::iter::once(&self.profile)
+                .chain(&self.themes)
+                .position(|source| source == subject)
+        };
+        Ok((place(nearest) <= place(last)).then_some(nearest))
+    }
+
     /// The most specific theme declaring `property`, ignoring the profile.
     pub async fn nearest_theme(
         &self,

@@ -35,9 +35,31 @@ fn definitions(profile: &str) -> String {
 }
 
 async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
+    publish_defined(&definitions(profile)).await
+}
+
+/// The website with a theme `<urn:theme>` based on `base`.
+async fn publish_as(
+    base: &str,
+    profile: &str,
+) -> Result<(tempfile::TempDir, PathBuf)> {
+    let text = definitions(profile).replace(
+        "ga:theme ga:ReaderTheme; ga:layout \"documentation\"; ga:navigation \
+         <urn:primary>",
+        "ga:theme <urn:theme>",
+    );
+    publish_defined(&format!(
+        "{text}<urn:theme> a ga:Theme; ga:baseTheme ga:{base} .\n"
+    ))
+    .await
+}
+
+async fn publish_defined(
+    definitions: &str,
+) -> Result<(tempfile::TempDir, PathBuf)> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    async_fs_io::write_bytes(&path, (definitions(profile)).as_ref()).await?;
+    async_fs_io::write_bytes(&path, definitions.as_ref()).await?;
     async_fs_io::write_bytes(
         source.path().join("index.md"),
         ("---\ntitle: Overview\npermalink: /\ngrapharch:\n  subject: \
@@ -144,10 +166,83 @@ async fn repository_header_without_identity_is_one_row() -> Result<()> {
     Ok(())
 }
 
+/// Where the brand logo and the partner marks of the header link to.
+struct HeaderMarks {
+    brand:    Vec<String>,
+    partners: Vec<String>,
+}
+
+impl HeaderMarks {
+    async fn of(base: &str, profile: &str) -> Result<Self> {
+        let (_output, site) = publish_as(base, profile).await?;
+        let html = tokio::fs::read_to_string(site.join("index.html")).await?;
+        let document = scraper::Html::parse_document(&html);
+        let links = |selector: &str| {
+            document
+                .select(&scraper::Selector::parse(selector).unwrap())
+                .filter_map(|link| link.value().attr("href"))
+                .map(str::to_owned)
+                .collect()
+        };
+        Ok(Self {
+            brand:    links("header a.brand-identity"),
+            partners: links("header a.identity-mark"),
+        })
+    }
+}
+
+#[tokio::test]
+async fn an_empty_list_leaves_out_the_partner_marks_only() -> Result<()> {
+    // The first two have an umbrella, the others have none.
+    for base in [
+        "EkgfTheme",
+        "EkgfProjectTheme",
+        "EkgfDocumentationTheme",
+        "EkgfSiteTheme",
+    ] {
+        let plain = HeaderMarks::of(base, "").await?;
+        assert_eq!(plain.brand, ["https://ekgf.org/"], "{base}");
+        assert_eq!(plain.partners, ["https://www.omg.org/"], "{base}");
+        for profile in
+            ["; ga:identityMark ()", ". <urn:theme> ga:identityMark ()"]
+        {
+            let without = HeaderMarks::of(base, profile).await?;
+            assert_eq!(without.brand, plain.brand, "{base} {profile}");
+            assert!(
+                without.partners.is_empty(),
+                "{base} {profile}: {:?}",
+                without.partners
+            );
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn own_marks_replace_those_of_an_umbrella() -> Result<()> {
+    let own = HeaderMarks::of("EkgfTheme", "; ga:identityMark <urn:umbrella>")
+        .await?;
+    assert_eq!(own.brand, ["https://ekgf.org/"]);
+    assert_eq!(own.partners, ["https://umbrella.example/"]);
+
+    // The umbrella of the profile is nearer than the list of the theme.
+    let nearer = HeaderMarks::of(
+        "EkgfTheme",
+        "; ga:umbrella <urn:parent> . <urn:parent> a ga:Umbrella; dct:title \
+         \"Example\"; ga:brandLogo <urn:brand>; ga:identityMark \
+         <urn:umbrella> . <urn:theme> ga:identityMark ()",
+    )
+    .await?;
+    assert_eq!(nearer.brand, ["https://example.org/"]);
+    assert_eq!(nearer.partners, ["https://umbrella.example/"]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn invalid_brand_marks_fail() -> Result<()> {
     for extra in [
         "; ga:brandLogo <urn:about>",
+        "; ga:brandLogo ()",
         "; ga:brandLogo <urn:brand>, <urn:umbrella>",
     ] {
         assert!(publish(extra).await.is_err(), "{extra}");

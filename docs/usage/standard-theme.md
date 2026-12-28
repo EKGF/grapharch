@@ -105,7 +105,8 @@ appears beside it (hidden on narrow screens). `ga:brandLogo` and
 `ga:headerLink` fill the identity row above the tabs; up to four
 `ga:identityMark` entries follow the controls, and `ga:edgeAnchor` places a
 mark against the content column's edge as described in
-[Project websites](project-websites.md).
+[Project websites](project-websites.md). `ga:identityMark ()` leaves out the marks
+of a theme.
 
 ## Footer
 

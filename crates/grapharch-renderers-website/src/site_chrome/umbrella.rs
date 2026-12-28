@@ -1,7 +1,9 @@
 //! The parent site that a website belongs to (`ga:Umbrella`): its identity,
 //! links and partner marks, in a strip above the site's own bar. The
 //! profile's `ga:umbrella`, else that of the nearest theme of its lineage,
-//! applies; a website without one keeps the single-bar header.
+//! applies; a website without one keeps the single-bar header. Marks of the
+//! website's own, or of a theme before the one with the umbrella, replace the
+//! partner marks.
 use {
     super::{
         chrome_sources::ChromeSources,
@@ -33,7 +35,11 @@ impl Umbrella {
             return Ok(None);
         };
         let umbrella = Self::single(plan, subject).await?;
-        Self::of(plan, &umbrella, bases).await.map(Some)
+        let marks_of = sources
+            .nearest_up_to(plan, "identityMark", subject)
+            .await?
+            .unwrap_or(&umbrella);
+        Self::of(plan, &umbrella, marks_of, bases).await.map(Some)
     }
 
     /// The only umbrella that `subject` selects.
@@ -54,6 +60,7 @@ impl Umbrella {
     async fn of(
         plan: &Plan,
         umbrella: &NamedNode,
+        marks_of: &NamedNode,
         bases: &SiteBases,
     ) -> Result<Self> {
         if !plan.source.has_type(umbrella, "Umbrella").await? {
@@ -72,7 +79,7 @@ impl Umbrella {
             },
             _ => return Err(missing("dct:title").into()),
         };
-        let identity = SiteIdentity::of(plan, umbrella, bases)
+        let identity = SiteIdentity::of(plan, umbrella, marks_of, bases)
             .await?
             .ok_or_else(|| missing("ga:brandLogo"))?;
         let links = Links::of(plan, umbrella, bases).await?;
