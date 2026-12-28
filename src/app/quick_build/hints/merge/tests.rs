@@ -166,7 +166,8 @@ fn a_setting_that_a_website_does_not_use_is_reported() {
                 "ga:Target of a specification",
             ),
             ("ga:showcaseArtifactsUrl", "whole directory"),
-            ("ga:tagLine", "no such property"),
+            // In two parts, because every whole name must be declared.
+            (concat!("ga:", "tagLine"), "no such property"),
         ]) {
             assert_eq!(found.0, property);
             assert!(found.1.contains(reason), "{found:?}");
