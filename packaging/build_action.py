@@ -142,16 +142,47 @@ def build_report(output_root):
     }
 
 
+def build_variables():
+    """The environment of the build.
+
+    A GITHUB_TOKEN of the workflow, also an empty one, is left as it is.
+    Otherwise the build of a public repository gets the token of the action.
+    That of any other does not: its website can be public, and with the token
+    it would show what GitHub tells about the repository."""
+    variables = dict(os.environ)
+    token = variables.pop("GRAPHARCH_GITHUB_TOKEN", "")
+    visibility = variables.pop("GRAPHARCH_REPOSITORY_VISIBILITY", "")
+    if "GITHUB_TOKEN" in variables or not token:
+        return variables
+    if visibility == "public":
+        variables["GITHUB_TOKEN"] = token
+        return variables
+    repository = (
+        f"this {visibility} repository"
+        if visibility in {"private", "internal"}
+        else "this repository, whose visibility is not known"
+    )
+    print(
+        "The website gets no menu of repository families: the action does not give "
+        f"its token to the build of {repository}. For the menu, set GITHUB_TOKEN in "
+        "the env of this step.",
+        flush=True,
+    )
+    return variables
+
+
 def main():
     arguments = configuration()
     if arguments is None or sys.argv[1:] == ["validate"]:
         return 0
     command = [required("GRAPHARCH_BINARY"), *arguments]
     if arguments[0] == "build":
-        result = subprocess.run(command, check=False)
+        result = subprocess.run(command, env=build_variables(), check=False)
     else:
         command.append("--json")
-        result = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False)
+        result = subprocess.run(
+            command, env=build_variables(), stdout=subprocess.PIPE, text=True, check=False
+        )
     if result.returncode != 0:
         return result.returncode
     if arguments[0] == "build":

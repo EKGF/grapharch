@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -106,6 +108,85 @@ class BuildActionTest(unittest.TestCase):
         ):
             self.assertEqual(build_action.main(), 0)
         return run.call_args.args[0], (root / "outputs").read_text()
+
+    def token_of_build(self, mode, **variables):
+        """The GITHUB_TOKEN that the build gets, or None, and what is printed."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            environment = {**self.environment(root), "GRAPHARCH_MODE": mode, **variables}
+            if mode == "build":
+                for name in ["DEFINITIONS", "PROJECT", "TARGET"]:
+                    del environment[f"GRAPHARCH_{name}"]
+            failed = subprocess.CompletedProcess([], 3)
+            printed = io.StringIO()
+            with (
+                patch.dict(os.environ, environment, clear=True),
+                patch.object(build_action.subprocess, "run", return_value=failed) as run,
+                contextlib.redirect_stdout(printed),
+                contextlib.redirect_stderr(printed),
+            ):
+                self.assertEqual(build_action.main(), 3)
+                self.assertEqual(os.environ.get("GITHUB_TOKEN"), variables.get("GITHUB_TOKEN"))
+            self.assertNotIn("fixture", printed.getvalue())
+            self.assertNotIn("fixture", " ".join(run.call_args.args[0]))
+            passed = run.call_args.kwargs["env"]
+            self.assertNotIn("GRAPHARCH_GITHUB_TOKEN", passed)
+            self.assertNotIn("GRAPHARCH_REPOSITORY_VISIBILITY", passed)
+            self.assertEqual(passed["GRAPHARCH_SOURCE"], "sources with spaces")
+            return passed.get("GITHUB_TOKEN"), printed.getvalue()
+
+    def test_the_build_gets_the_token_of_the_workflow_else_that_of_the_action(self):
+        action = {
+            "GRAPHARCH_GITHUB_TOKEN": "fixture-action",
+            "GRAPHARCH_REPOSITORY_VISIBILITY": "public",
+        }
+        for mode in ["build", "build-family"]:
+            for variables, expected in [
+                (action, "fixture-action"),
+                ({**action, "GITHUB_TOKEN": "fixture-workflow"}, "fixture-workflow"),
+                ({**action, "GITHUB_TOKEN": ""}, ""),
+                ({**action, "GRAPHARCH_GITHUB_TOKEN": ""}, None),
+                ({}, None),
+            ]:
+                with self.subTest(mode=mode, variables=variables):
+                    self.assertEqual(self.token_of_build(mode, **variables), (expected, ""))
+
+    def test_only_a_public_repository_gets_the_token_of_the_action(self):
+        for visibility, named in [
+            ("private", "this private repository."),
+            ("internal", "this internal repository."),
+            ("", "whose visibility is not known."),
+            ("Public\n::error::", "whose visibility is not known."),
+        ]:
+            for mode in ["build", "build-family"]:
+                variables = {
+                    "GRAPHARCH_GITHUB_TOKEN": "fixture-action",
+                    "GRAPHARCH_REPOSITORY_VISIBILITY": visibility,
+                }
+                with self.subTest(mode=mode, visibility=visibility):
+                    token, printed = self.token_of_build(mode, **variables)
+                    self.assertIsNone(token)
+                    self.assertEqual(printed.count("\n"), 1)
+                    self.assertIn("no menu of repository families", printed)
+                    self.assertIn(named, printed)
+                    self.assertIn("set GITHUB_TOKEN in the env of this step", printed)
+                    variables["GITHUB_TOKEN"] = "fixture-workflow"
+                    self.assertEqual(
+                        self.token_of_build(mode, **variables), ("fixture-workflow", "")
+                    )
+
+    def test_the_action_gives_its_token_to_the_steps_that_use_it_only(self):
+        action = Path(__file__).parents[2] / ".github/actions/grapharch/action.yml"
+        steps = action.read_text().split("\n  steps:\n", 1)[1].split("\n    - ")
+        self.assertEqual(
+            [step.splitlines()[0] for step in steps if "github.token" in step],
+            ["id: select", "name: Find the public address of the website", "id: build"],
+        )
+        self.assertIn(
+            "GRAPHARCH_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}\n",
+            next(step for step in steps if step.startswith("id: build")),
+        )
+        self.assertNotIn("permissions:", action.read_text())
 
     def test_build_mode_reads_the_outputs_from_the_documentation_graph(self):
         with tempfile.TemporaryDirectory() as temporary:

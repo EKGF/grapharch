@@ -124,6 +124,8 @@ runs:
     - id: build
       shell: bash
       env:
+        GRAPHARCH_GITHUB_TOKEN: ${{ github.token }}
+        GRAPHARCH_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
         GRAPHARCH_MODE: ${{ inputs.mode }}
         GRAPHARCH_BINARY: ${{ steps.install.outputs.binary-path || steps.source-install.outputs.binary-path }}
         GRAPHARCH_SOURCE: ${{ inputs.source }}

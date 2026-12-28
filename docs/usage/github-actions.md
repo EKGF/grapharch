@@ -103,6 +103,43 @@ permissions:
 For a website on another host, state the address yourself with `--site-url`, or
 set `GRAPHARCH_SITE_URL` for the whole job. The action then leaves it alone.
 
+### The GitHub token of the build
+
+With a GitHub token, the website gets the
+[menu of repository families](project-websites.md#repository-families), and
+GitHub answers more requests. For a public repository, the action gives its build
+the token of the workflow run, `github.token`. You need no extra permissions:
+`contents: read` is enough.
+
+- **Another token:** a `GITHUB_TOKEN` in the `env` of the step, the job or the
+  workflow comes first. An empty one gives the build no token.
+- **Private and internal repositories:** the action does not give its token to
+  the build, also when it does not know the visibility. The website can be public,
+  and would then show the description, topics, latest release and contributors of
+  the repository. The log says that the menu is missing. For the menu, set the
+  token yourself:
+
+  ```yaml
+  - uses: EKGF/grapharch/.github/actions/grapharch@latest
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    with:
+      mode: build
+  ```
+
+- **Without a token:** the build still works, without the menu.
+
+The website of a public repository names only public repositories, whatever the
+token can read.
+
+**Take care with a token that can read more repositories.** A public website of a
+private repository then names internal repositories, and the private ones that its
+project names with `ga:listedRepository`. See
+[What a website may name](project-websites.md#what-a-website-may-name).
+
+With `mode: install`, set `GITHUB_TOKEN` on the steps that run `grapharch`
+yourself.
+
 ## Regenerate unchanged repositories
 
 The action implementation and published binary advance independently. The
