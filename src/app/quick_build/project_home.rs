@@ -1,8 +1,9 @@
 //! A project home page: an authored Markdown page that claims the website
 //! root (`permalink: /`) takes the home page from the README. The Markdown
-//! pages in its folder are the project's pages: they become the first
-//! entries of the header, before the generated chapters, and the README
-//! becomes the Documentation chapter's landing page.
+//! pages in its folder are the project's pages. The site title in the header
+//! leads to the home page; the others become the first entries of the menu,
+//! before the generated chapters. The README becomes the Documentation
+//! chapter's landing page.
 use {
     super::{quads::quad, subproject::HomeClaims},
     anyhow::Result,
@@ -66,9 +67,9 @@ impl ProjectHome {
         Ok(Some(Self { pages }))
     }
 
-    /// Place the project pages in the Project chapter, list them in the
-    /// header in navigation order, and send the Documentation tab to the
-    /// README.
+    /// Place the project pages in the Project chapter, list all but the home
+    /// page in the header in navigation order, and send the Documentation
+    /// tab to the README.
     pub(super) async fn bind(
         &self,
         dataset: &Dataset,
@@ -150,8 +151,9 @@ impl ProjectHome {
             ))
             .await?;
         let authored = declared.next().await?.is_some();
-        // The home page leads, then the other pages in navigation order.
-        entries.sort_by(|a, b| (!a.1, a.0, &a.2).cmp(&(!b.1, b.0, &b.2)));
+        entries.sort_by(|a, b| (a.0, &a.2).cmp(&(b.0, &b.2)));
+        // The site title already leads to the home page.
+        let listed = entries.iter().filter(|(_, home, ..)| !home).count();
         let navigation =
             grapharch_core::dataset::identity("project-navigation", &[
                 project.as_str()
@@ -166,7 +168,7 @@ impl ProjectHome {
             )
             .await?;
         let mut facts = Vec::new(); // bounded: the pages of one folder.
-        if !authored {
+        if !authored && listed > 0 {
             facts.extend([
                 quad(profile, "navigation", navigation.clone()),
                 quad(&navigation, "type", term("Navigation")),
@@ -178,15 +180,17 @@ impl ProjectHome {
                 super::quads::title_quad(&navigation, "Project pages"),
             ]);
         }
-        for (index, (_, _, title, page)) in entries.iter().enumerate() {
+        let mut index = 0;
+        for (_, home, title, page) in &entries {
             facts.push(quad(
                 page,
                 "chapter",
                 ChapterIri::project().as_named_node().clone(),
             ));
-            if authored || index >= NAVIGATION_ENTRIES {
+            if authored || *home || index >= NAVIGATION_ENTRIES {
                 continue;
             }
+            index += 1;
             let entry = grapharch_core::dataset::identity(
                 "project-navigation-entry",
                 &[project.as_str(), page.as_str()],
@@ -196,7 +200,7 @@ impl ProjectHome {
                 quad(&entry, "type", term("NavigationEntry")),
                 super::quads::title_quad(&entry, title),
                 quad(&entry, "page", page.clone()),
-                quad(&entry, "order", Literal::from(index as u32 + 1)),
+                quad(&entry, "order", Literal::from(index as u32)),
             ]);
         }
         if readme {
@@ -223,13 +227,13 @@ impl ProjectHome {
             for fact in facts {
                 stream.write(fact).await?;
             }
-            if !authored && entries.len() > NAVIGATION_ENTRIES {
+            if !authored && listed > NAVIGATION_ENTRIES {
                 Observer {
                     project:   project.as_str(),
                     processor: PROCESSOR,
                     source:    project.as_str(),
                 }
-                .contribute(&mut stream, project, self.left_out(entries.len()))
+                .contribute(&mut stream, project, self.left_out(listed))
                 .await?;
             }
             Ok(())
@@ -242,7 +246,7 @@ impl ProjectHome {
         stream.complete().await
     }
 
-    /// The issue of a header without room for all `pages` of the folder.
+    /// The issue of a header without room for all `pages` beside the home page.
     fn left_out(&self, pages: usize) -> Diagnostic {
         let folder = self
             .pages
@@ -254,8 +258,8 @@ impl ProjectHome {
             "project-pages-not-in-header",
             format!(
                 "the header lists the first {NAVIGATION_ENTRIES} of the \
-                 {pages} pages in the folder of the project home page; the \
-                 others are published without a place in it"
+                 {pages} other pages in the folder of the project home page; \
+                 the rest are published without a place in it"
             ),
             folder,
         )
