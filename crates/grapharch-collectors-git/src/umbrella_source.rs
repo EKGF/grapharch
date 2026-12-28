@@ -142,7 +142,7 @@ impl Location {
     async fn read(&self, network: &Network) -> Result<(String, Vec<u8>)> {
         match self {
             Self::Remote(url) => {
-                let (base, mut body) =
+                let http_rdf::FetchedRdf { base, content_type, mut body } =
                     http_rdf::get(network, url, RdfSyntax::Turtle).await?;
                 let mut bytes = Vec::new();
                 while let Some(chunk) = body.next().await {
@@ -153,7 +153,14 @@ impl Location {
                     );
                     bytes.extend_from_slice(&chunk);
                 }
-                http_rdf::keep(network, url, &base, &bytes).await;
+                http_rdf::keep(
+                    network,
+                    url,
+                    &base,
+                    content_type.as_deref(),
+                    &bytes,
+                )
+                .await;
                 Ok((base.into(), bytes))
             },
             Self::Local { declared, root } => {

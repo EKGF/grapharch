@@ -53,6 +53,10 @@ An RDF-specific response content type must identify the same format. Neutral
 `text/plain` and `application/octet-stream` responses are parsed using the
 explicitly configured RDF format; this supports immutable repository downloads
 without guessing their syntax. Conflicting RDF media types are rejected.
+An RDF/XML document is read in the `charset` of an `application/rdf+xml`
+response, or else in the encoding of its XML declaration; a byte order mark comes
+before both. The other RDF syntaxes are always UTF-8, and the `charset` of a
+neutral response is ignored.
 Malformed RDF,
 unsupported formats and responses above the 8 MiB source limit fail explicitly.
 Relative IRIs resolve against the fetched URL.

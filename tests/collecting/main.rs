@@ -56,6 +56,7 @@ mod python_accessors;
 mod rdf_codec_syntaxes;
 mod rdf_collections;
 mod rdf_renderer;
+mod rdf_url_charset;
 mod rdf_url_media;
 mod rdfs_publication;
 mod remote_documentation;

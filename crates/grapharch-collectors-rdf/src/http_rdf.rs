@@ -6,7 +6,7 @@ use {
         REMOTE_RDF_FETCH_TIMEOUT,
         Unavailable,
     },
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     futures::StreamExt,
     grapharch_collector_support::{
@@ -23,7 +23,7 @@ use {
         network::{Network, NetworkError},
         writer::ContributionStream,
     },
-    grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds},
+    grapharch_rdf_io::rdf::{ContentType, RdfSyntax, ReadBounds},
     oxrdf::NamedNode,
     sha2::{Digest, Sha256},
     std::io::SeekFrom,
@@ -42,6 +42,25 @@ pub struct RdfUrl {
     copy:      Option<std::path::PathBuf>,
 }
 
+/// One RDF document that [`get`] delivers.
+pub struct FetchedRdf {
+    /// The base IRI of the document: its URL after redirects.
+    pub base:         url::Url,
+    /// The `Content-Type` of the response, when it names an RDF syntax. A
+    /// neutral one says nothing of the document: a server that does not know
+    /// it is XML guesses the charset too.
+    pub content_type: Option<String>,
+    pub body:         futures::stream::BoxStream<'static, Result<Vec<u8>>>,
+}
+
+/// A document in an anonymous file, ready to be parsed.
+struct SpooledRdf {
+    base:         url::Url,
+    content_type: ContentType,
+    file:         async_fs_io::AsyncFile,
+    revision:     String,
+}
+
 pub fn checked_url(value: &str) -> Result<url::Url> {
     let url = url::Url::parse(value)?;
     ensure!(
@@ -56,27 +75,26 @@ pub fn checked_url(value: &str) -> Result<url::Url> {
 }
 
 /// GET one RDF document of `format` from a checked HTTP(S) URL: the
-/// response body as a byte stream, and the base IRI it resolves against after
-/// redirects. Callers bound the bytes they read from the stream. A host that
+/// response body as a byte stream, with what else the response says about it.
+/// Callers bound the bytes they read from the stream. A host that
 /// does not deliver the document fails with [`Unavailable`]. An offline build
 /// reads the answer that [`keep`] recorded.
 pub async fn get(
     network: &Network,
     url: &url::Url,
     format: RdfSyntax,
-) -> Result<(
-    url::Url,
-    futures::stream::BoxStream<'static, Result<Vec<u8>>>,
-)> {
+) -> Result<FetchedRdf> {
     if network.is_offline() {
         let Some(kept) = network.responses()?.lookup(url).await? else {
             return Err(Unavailable(NetworkError::Offline(url.clone())).into());
         };
         let body = kept.body;
-        return Ok((
-            kept.base,
-            futures::stream::once(async move { Ok(body) }).boxed(),
-        ));
+        return Ok(FetchedRdf {
+            base:         kept.base,
+            content_type: kept.content_type,
+            body:         futures::stream::once(async move { Ok(body) })
+                .boxed(),
+        });
     }
     let client = reqwest::Client::builder()
         .timeout(REMOTE_RDF_FETCH_TIMEOUT)
@@ -121,6 +139,8 @@ pub async fn get(
             ),
         "RDF URL Content-Type disagrees with configured format"
     );
+    let content_type =
+        RdfSyntax::from_media_type(mime).map(|_| mime.to_owned());
     ensure!(
         response
             .headers()
@@ -137,21 +157,28 @@ pub async fn get(
                 .map_err(|error| Unavailable(error.into()).into())
         })
         .boxed();
-    Ok((base, body))
+    Ok(FetchedRdf { base, content_type, body })
 }
 
-/// Keep the complete document `url` delivered, for offline builds. A cache
+/// Keep the complete document `url` delivered as it is, and the
+/// `content_type` that the response gave it, for offline builds. A cache
 /// that cannot be written does not fail the build that has the document.
 pub async fn keep(
     network: &Network,
     url: &url::Url,
     base: &url::Url,
+    content_type: Option<&str>,
     body: &[u8],
 ) {
     if network.is_offline() {
         return;
     }
-    let kept = async { network.responses()?.store(url, base, body).await };
+    let kept = async {
+        network
+            .responses()?
+            .store(url, base, content_type, body)
+            .await
+    };
     if let Err(error) = kept.await {
         tracing::warn!("{url} was not kept for offline builds: {error:#}");
     }
@@ -185,27 +212,15 @@ impl RdfUrl {
         self
     }
 
-    async fn fetch(
-        &self,
-        network: &Network,
-    ) -> Result<(
-        url::Url,
-        futures::stream::BoxStream<'static, Result<Vec<u8>>>,
-    )> {
+    async fn fetch(&self, network: &Network) -> Result<FetchedRdf> {
         get(network, &self.url, self.format).await
     }
 
     /// The copy's bytes as a stream; its base IRI is the document URL.
-    async fn read_copy(
-        &self,
-        copy: &std::path::Path,
-    ) -> Result<(
-        url::Url,
-        futures::stream::BoxStream<'static, Result<Vec<u8>>>,
-    )> {
+    async fn read_copy(&self, copy: &std::path::Path) -> Result<FetchedRdf> {
         let bytes = async_fs_io::read_bounded(copy, MAX_BYTES as usize).await?;
         let body = futures::stream::once(async move { Ok(bytes) }).boxed();
-        Ok((self.url.clone(), body))
+        Ok(FetchedRdf { base: self.url.clone(), content_type: None, body })
     }
 }
 
@@ -221,7 +236,7 @@ impl Collector for RdfUrl {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let (base, spool, revision) =
+        let SpooledRdf { base, content_type, file, revision } =
             match self.download(output.network()).await {
                 Ok(downloaded) => downloaded,
                 Err(error) if Unavailable::is(&error) => {
@@ -256,9 +271,8 @@ impl Collector for RdfUrl {
             },
             self.role(),
         );
-        let mut parser = QuadReader::new(
-            BufReader::new(spool),
-            self.format,
+        let mut parser = content_type.reader(
+            BufReader::new(file),
             base.as_str(),
             ReadBounds::for_document(
                 std::num::NonZeroUsize::new(MAX_BYTES as usize)
@@ -283,24 +297,22 @@ impl Collector for RdfUrl {
 
 impl RdfUrl {
     /// Spool the bounded document before any statement is written, so a
-    /// transfer that breaks off leaves no partial contribution: its base
-    /// IRI, the rewound spool and its revision.
-    async fn download(
-        &self,
-        network: &Network,
-    ) -> Result<(url::Url, async_fs_io::AsyncFile, String)> {
-        let (base, mut body) = match &self.copy {
-            Some(copy) => self.read_copy(copy).await?,
-            None => self.fetch(network).await?,
-        };
+    /// transfer that breaks off leaves no partial contribution.
+    async fn download(&self, network: &Network) -> Result<SpooledRdf> {
+        let FetchedRdf { base, content_type: stated, mut body } =
+            match &self.copy {
+                Some(copy) => self.read_copy(copy).await?,
+                None => self.fetch(network).await?,
+            };
+        let content_type = ContentType::parse(
+            stated.as_deref().unwrap_or(self.format.media_type()),
+        )?
+        .context("the RDF URL has no RDF format")?;
         let spool =
             async_fs_io::AsyncFile::anonymous(std::env::temp_dir()).await?;
         let mut spool = BufWriter::new(spool);
         let mut hash = Sha256::new();
-        hash.update(format!(
-            "{}\n{base}\n{:?}\n",
-            self.url, self.format
-        ));
+        hash.update(format!("{}\n{base}\n{content_type}\n", self.url));
         let mut size = 0u64;
         let mut fetched = Vec::new(); // bounded: MAX_BYTES.
         while let Some(chunk) = body.next().await {
@@ -318,11 +330,18 @@ impl RdfUrl {
         }
         spool.flush().await?;
         if self.copy.is_none() {
-            keep(network, &self.url, &base, &fetched).await;
+            keep(
+                network,
+                &self.url,
+                &base,
+                stated.as_deref(),
+                &fetched,
+            )
+            .await;
         }
-        let mut spool = spool.into_inner();
-        spool.seek(SeekFrom::Start(0)).await?;
+        let mut file = spool.into_inner();
+        file.seek(SeekFrom::Start(0)).await?;
         let revision = format!("rdf-url-v1:{}", hex::encode(hash.finalize()));
-        Ok((base, spool, revision))
+        Ok(SpooledRdf { base, content_type, file, revision })
     }
 }
