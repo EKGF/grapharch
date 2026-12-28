@@ -11,6 +11,7 @@ use {
     },
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
+    grapharch_class_diagram::TextSize,
     grapharch_core::{
         anonymous_order::ExpressionLimit,
         dataset::{Dataset, Stage, identity},
@@ -841,7 +842,7 @@ impl AnnotatedTermDocumentor {
 
 impl TermTopic<'_> {
     /// The size of the topic's Markdown.
-    pub fn bytes(&self) -> usize { self.body.len() }
+    pub fn size(&self) -> TextSize { TextSize::of(&self.body) }
 
     /// Write the topic as its own contribution.
     pub async fn write(self, writer: &GraphWriter) -> Result<()> {

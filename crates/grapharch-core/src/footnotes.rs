@@ -1,5 +1,6 @@
 //! Bounded source-qualified Markdown notes retained before excerpt selection.
 use {
+    crate::limits::PAGE_STORED_BYTES,
     anyhow::{Result, ensure},
     pulldown_cmark::{Event, Options, Parser, Tag, TagEnd},
     std::collections::{BTreeMap, BTreeSet},
@@ -126,8 +127,8 @@ pub fn qualify(source: &str, body: &str) -> Result<String> {
 /// notes.
 pub fn complete(excerpt: &str, source: &str) -> Result<String> {
     ensure!(
-        source.len() <= 1024 * 1024 && excerpt.len() <= 1024 * 1024,
-        "footnote selection exceeds 1 MiB"
+        source.len() <= PAGE_STORED_BYTES && excerpt.len() <= PAGE_STORED_BYTES,
+        "footnote selection exceeds {PAGE_STORED_BYTES} bytes"
     );
     let definitions = definitions(source)?;
     if definitions.is_empty() {

@@ -1,7 +1,10 @@
 //! Resource budgets shared across stages.
 
-/// Maximum Markdown of one website page.
+/// Maximum Markdown that one website page shows.
 pub const PAGE_CONTENT_BYTES: usize = 1024 * 1024;
+/// Maximum Markdown stored for one website page: what it shows, and the models
+/// its class diagrams were drawn from.
+pub const PAGE_STORED_BYTES: usize = 4 * PAGE_CONTENT_BYTES;
 /// Maximum explicit anchors of one website page.
 pub const PAGE_ANCHORS: usize = 1024;
 /// Maximum Markdown of one term's topic.

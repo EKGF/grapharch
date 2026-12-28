@@ -2,7 +2,7 @@
 use {
     super::catalog::Page,
     anyhow::{Result, ensure},
-    grapharch_core::limits::PAGE_CONTENT_BYTES,
+    grapharch_class_diagram::TextSize,
     grapharch_render_engine::content::Entry,
 };
 
@@ -10,8 +10,9 @@ use {
 /// the page's own content leaves; the quality report lists them all.
 #[derive(Default)]
 pub(super) struct PageText {
-    // bounded: PAGE_CONTENT_BYTES.
+    // bounded: PAGE_STORED_BYTES.
     text:   String,
+    size:   TextSize,
     /// The warnings the page shows, in bytes.
     review: usize,
 }
@@ -19,15 +20,17 @@ pub(super) struct PageText {
 impl PageText {
     pub(super) fn push(&mut self, page: &Page, entry: &Entry) -> Result<()> {
         let fits =
-            page.bytes + self.review + entry.review_bytes <= PAGE_CONTENT_BYTES;
-        if fits {
+            (page.size + (self.review + entry.review_bytes).into()).fits_page();
+        let body = if fits {
             self.review += entry.review_bytes;
-            self.text.push_str(&entry.body);
+            &entry.body
         } else {
-            self.text.push_str(entry.content());
-        }
+            entry.content()
+        };
+        self.text.push_str(body);
+        self.size += TextSize::of(body);
         ensure!(
-            self.text.len() <= PAGE_CONTENT_BYTES,
+            self.size.fits_page(),
             "website page {} exceeds 1 MiB content budget",
             page.source
         );
@@ -38,6 +41,7 @@ impl PageText {
 
     pub(super) fn clear(&mut self) {
         self.text.clear();
+        self.size = TextSize::default();
         self.review = 0;
     }
 }

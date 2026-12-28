@@ -3,6 +3,7 @@
 use {
     super::{page_opening::PageOpening, quads::quad},
     anyhow::Result,
+    grapharch_class_diagram::TextSize,
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
         namespace::term,
@@ -33,7 +34,7 @@ pub(super) const LANGUAGE: &str = "en";
 pub(super) struct ShownSubject {
     pub(super) subject:  NamedNode,
     /// The size of its topic.
-    pub(super) bytes:    usize,
+    pub(super) size:     TextSize,
     pub(super) instance: bool,
 }
 
@@ -47,7 +48,7 @@ pub(super) struct RdfPage {
     // bounded: PAGE_ANCHORS.
     shown:           Vec<ShownSubject>,
     /// The size of the topics in `shown`.
-    bytes:           usize,
+    size:            TextSize,
     // bounded: the subjects of one RDF source.
     omitted:         Vec<NamedNode>,
     /// The limit that decides how many subjects are shown.
@@ -61,14 +62,14 @@ impl RdfPage {
             page,
             instances,
             shown: Vec::new(),
-            bytes: 0,
+            size: TextSize::default(),
             omitted: Vec::new(),
             limit: None,
         }
     }
 
     pub(super) fn show(&mut self, subject: ShownSubject) {
-        self.bytes += subject.bytes;
+        self.size += subject.size;
         self.shown.push(subject);
     }
 
@@ -88,7 +89,7 @@ impl RdfPage {
         limit: SubjectLimit,
     ) -> Option<NamedNode> {
         let last = self.shown.pop()?;
-        self.bytes -= last.bytes;
+        self.size = self.shown.iter().map(|shown| shown.size).sum();
         // The latest limit leaves the least room, so it decides the count.
         self.limit = Some(limit);
         self.omitted.push(last.subject.clone());
@@ -99,10 +100,13 @@ impl RdfPage {
     pub(super) fn subjects(&self) -> usize { self.shown.len() }
 
     /// The size of the page's subjects, their heading and the note.
-    pub(super) fn bytes(&self) -> usize {
-        self.bytes +
-            self.heading().map_or(0, |text| text.len()) +
-            self.note().map_or(0, |text| text.len())
+    pub(super) fn size(&self) -> TextSize {
+        [self.heading(), self.note()]
+            .into_iter()
+            .flatten()
+            .map(|text| TextSize::of(&text))
+            .chain([self.size])
+            .sum()
     }
 
     /// The fragments of the page's subjects, their heading and the note.

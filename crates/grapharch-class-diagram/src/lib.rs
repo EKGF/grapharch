@@ -34,6 +34,7 @@ mod shorthand;
 mod siblings;
 mod sources;
 pub mod svg;
+mod text_size;
 mod union_domain;
 mod verbalization;
 
@@ -44,6 +45,7 @@ pub use {
     policy::ClassDiagrams,
     projection::Projection,
     read::{Views, append},
+    text_size::TextSize,
 };
 
 #[cfg(test)]
