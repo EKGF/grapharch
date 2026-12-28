@@ -222,12 +222,17 @@ available in the `grapharch-website` Actions artifact. Its
 and verified generator version and revision. The retained administrative
 graph is outside the uploaded site directory.
 
-To use this workflow as the Pages publisher for a public repository, select
+To use this workflow as the Pages publisher for a repository, select
 **GitHub Actions** as the Pages source, set `deploy: true`, and grant
 `pages: write` and `id-token: write` in addition to `contents: read` on the
-calling job. The workflow verifies that the repository is public and that
-the run is a push, scheduled or manual run on the current default branch before
-deploying. Pull requests and private repositories retain Actions artifacts.
+calling job. The workflow deploys only push, scheduled and manual runs on the
+current default branch. Pull requests retain Actions artifacts.
+
+A private or internal repository needs GitHub Enterprise Cloud and a Pages site
+whose visibility is **Private**. The workflow stops when that site is public,
+and after each deployment it checks that the site asks for a GitHub login. Only
+people who can read the repository can open the website.
+
 Keep existing site publishers in place and use artifact-only mode when
 adding a separate GraphArch build for documentation coverage.
 

@@ -1,8 +1,13 @@
 """Contract checks for the reusable repository publication workflow."""
 
+import json
+import os
 import re
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/publish-repository-pages.yml"
@@ -68,7 +73,6 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         workflow = WORKFLOW.read_text()
         self.assertRegex(workflow, r"(?m)^      deploy:\n(?:        .+\n)*        default: false$")
         self.assertIn('["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"]]', workflow)
-        self.assertIn('repository["visibility"] == "public"', workflow)
         self.assertIn('repository["default_branch"]', workflow)
         self.assertIn("github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'", workflow)
         self.assertIn("if: needs.build.outputs.publish == 'true'", workflow)
@@ -80,11 +84,64 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIn("id-token: write", deployment)
         self.assertNotIn("actions/checkout", deployment)
 
+    def program(self, step):
+        """The Python program of the workflow step with this id."""
+        body = WORKFLOW.read_text().split(f"        id: {step}\n", 1)[1].split("        run: |\n", 1)[1]
+        lines = []
+        for line in body.splitlines():
+            if line.strip() and not line.startswith(" " * 10):
+                break
+            lines.append(line)
+        return textwrap.dedent("\n".join(lines))
+
+    def destination(self, visibility, public, ref="refs/heads/main"):
+        """The outputs of the destination check for one repository and its Pages site."""
+        answers = [
+            {"visibility": visibility, "default_branch": "main", "url": "https://api.example/r"},
+            {"public": public, "build_type": "workflow", "html_url": "https://pages.example"},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "output"
+            output.touch()
+            environment = {"GITHUB_REPOSITORY": "o/r", "GITHUB_REF": ref, "GITHUB_OUTPUT": str(output)}
+            with mock.patch.dict(os.environ, environment), mock.patch(
+                "subprocess.check_output", side_effect=[json.dumps(a) for a in answers],
+            ):
+                exec(self.program("destination"), {"__name__": "__main__"})
+            return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+    def test_a_site_must_be_as_private_as_its_repository(self):
+        site = {"publish": "true", "site-url": "https://pages.example/"}
+        self.assertEqual(self.destination("public", True), site | {"private": "false"})
+        for visibility in ("private", "internal"):
+            self.assertEqual(self.destination(visibility, False), site | {"private": "true"})
+            for public in (True, None):
+                with self.assertRaisesRegex(ValueError, "must be private"):
+                    self.destination(visibility, public)
+        with self.assertRaisesRegex(ValueError, "must be public"):
+            self.destination("public", False)
+        self.assertEqual(self.destination("private", True, "refs/heads/topic"), {})
+
+    def test_a_private_site_must_ask_anonymous_readers_to_log_in(self):
+        private = self.job(WORKFLOW.read_text(), "verify-private")
+        self.assertIn("needs.build.outputs.private == 'true'", private)
+        self.assertIn("permissions: {}", private)
+        namespace = {"__name__": "under_test"}
+        exec(self.program("privacy"), namespace)
+        asks = namespace["asks_for_login"]
+        self.assertTrue(asks(302, "https://github.com/pages/auth?nonce=1&page_id=2"))
+        for status, location in (
+            (200, None), (404, None), (302, None), (301, "https://pages.example/"),
+            (302, "https://github.com.example/pages/auth"), (200, "https://github.com/pages/auth"),
+        ):
+            self.assertFalse(asks(status, location))
+
     def test_verification_waits_for_this_public_build_and_deployment(self):
         workflow = WORKFLOW.read_text()
         verification = self.job(workflow, "verify")
         self.assertIn("needs: [build, deploy]", verification)
-        self.assertIn("if: needs.build.outputs.publish == 'true'", verification)
+        self.assertIn("if: needs.build.outputs.publish == 'true' && needs.build.outputs.private != 'true'",
+                      verification)
         self.assertIn("permissions:\n      contents: read", verification)
         self.assertIn("timeout-minutes:", verification)
         for privileged in ("pages: write", "id-token: write", "contents: write"):
@@ -121,7 +178,7 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
     def test_reusable_page_url_is_exposed_only_after_verification(self):
         workflow = WORKFLOW.read_text()
         header = workflow.split("\njobs:\n", 1)[0]
-        self.assertIn("value: ${{ jobs.verify.outputs.page-url }}", header)
+        self.assertIn("value: ${{ jobs.verify.outputs.page-url || jobs.verify-private.outputs.page-url }}", header)
         self.assertNotIn("value: ${{ jobs.deploy.outputs.page-url }}", header)
         verification = self.job(workflow, "verify")
         self.assertIn("page-url: ${{ steps.verification.outputs.page-url }}", verification)

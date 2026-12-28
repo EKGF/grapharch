@@ -7,13 +7,13 @@ on:
         type: string
         default: .
       deploy:
-        description: Publish the documentation to an existing public GitHub Actions Pages site
+        description: Publish the documentation to an existing GitHub Actions Pages site, which must be private unless the repository is public
         type: boolean
         default: false
     outputs:
       page-url:
         description: GitHub Pages URL after the deployed site was verified
-        value: ${{ jobs.verify.outputs.page-url }}
+        value: ${{ jobs.verify.outputs.page-url || jobs.verify-private.outputs.page-url }}
 
 permissions:
   contents: read
@@ -31,8 +31,9 @@ jobs:
     outputs:
       publish: ${{ steps.destination.outputs.publish == 'true' && steps.freshness.outputs.current != 'true' }}
       site-url: ${{ steps.destination.outputs.site-url }}
+      private: ${{ steps.destination.outputs.private }}
     steps:
-      - name: Verify the public Pages destination
+      - name: Verify the Pages destination
         id: destination
         if: inputs.deploy && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
@@ -47,24 +48,30 @@ jobs:
           repository = json.loads(subprocess.check_output(
               ["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"]], text=True,
           ))
-          if (repository["visibility"] == "public"
-                  and os.environ["GITHUB_REF"] == "refs/heads/" + repository["default_branch"]):
+          if os.environ["GITHUB_REF"] == "refs/heads/" + repository["default_branch"]:
               pages = json.loads(subprocess.check_output(
                   ["gh", "api", repository["url"] + "/pages"], text=True,
               ))
-              if not pages["public"] or pages["build_type"] != "workflow":
-                  raise ValueError("GraphArch requires a public Actions-backed Pages site")
+              if pages["build_type"] != "workflow":
+                  raise ValueError("GraphArch requires an Actions-backed Pages site")
+              # A private or internal repository must never reach a public site.
+              public = repository["visibility"] == "public"
+              if pages["public"] is not public:
+                  raise ValueError(
+                      "The Pages site of a " + repository["visibility"] + " repository must be "
+                      + ("public" if public else "private"))
               site_url = pages["html_url"]
               address = urlsplit(site_url)
               if (not site_url.isascii() or any(c.isspace() for c in site_url)
                       or address.scheme not in ("http", "https") or not address.hostname
                       or address.username is not None or address.password is not None
                       or address.query or address.fragment):
-                  raise ValueError("GitHub Pages did not return a public site URL")
+                  raise ValueError("GitHub Pages did not return a site URL")
               if not site_url.endswith("/"):
                   site_url += "/"
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                  output.write(f"publish=true\nsite-url={site_url}\n")
+                  output.write(f"publish=true\nsite-url={site_url}\n"
+                               f"private={'false' if public else 'true'}\n")
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -76,7 +83,7 @@ jobs:
           mode: install
       - name: Skip a scheduled rebuild the live site already reflects
         id: freshness
-        if: github.event_name == 'schedule' && steps.destination.outputs.publish == 'true'
+        if: github.event_name == 'schedule' && steps.destination.outputs.publish == 'true' && steps.destination.outputs.private != 'true'
         env:
           PAGES_URL: ${{ steps.destination.outputs.site-url }}
           EXPECTED_REPOSITORY: ${{ github.repository }}
@@ -139,6 +146,7 @@ jobs:
       - name: Build the site and record its source revision
         if: steps.freshness.outputs.current != 'true'
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           GRAPHARCH: ${{ steps.grapharch.outputs.binary-path }}
           GRAPHARCH_VERSION: ${{ steps.grapharch.outputs.version }}
           GRAPHARCH_REVISION: ${{ steps.grapharch.outputs.revision }}
@@ -186,7 +194,7 @@ jobs:
           name: grapharch-website
           path: ${{ runner.temp }}/grapharch-output/site
           if-no-files-found: error
-      - name: Package the public Pages site
+      - name: Package the Pages site
         if: steps.destination.outputs.publish == 'true' && steps.freshness.outputs.current != 'true'
         uses: actions/upload-pages-artifact@v5
         with:
@@ -205,12 +213,12 @@ jobs:
     outputs:
       page-url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy the public Pages site
+      - name: Deploy the Pages site
         id: deployment
         uses: actions/deploy-pages@v5
 
   verify:
-    if: needs.build.outputs.publish == 'true'
+    if: needs.build.outputs.publish == 'true' && needs.build.outputs.private != 'true'
     needs: [build, deploy]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -441,3 +449,40 @@ jobs:
               with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
                   output.write(f'page-url={page_url}\n')
               print(f'Verified {count} published files against this workflow artifact')
+
+  verify-private:
+    if: needs.build.outputs.publish == 'true' && needs.build.outputs.private == 'true'
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      page-url: ${{ steps.privacy.outputs.page-url }}
+    steps:
+      - name: Verify that the website asks for a GitHub login
+        id: privacy
+        env:
+          PAGES_URL: ${{ needs.build.outputs.site-url }}
+        shell: python
+        run: |
+          import http.client
+          import os
+          from urllib.parse import urlsplit
+
+          def asks_for_login(status, location):
+              """True only for GitHub's redirect of an anonymous reader to its login."""
+              address = urlsplit(location or '')
+              return (status in (302, 303, 307) and address.scheme == 'https'
+                      and address.netloc == 'github.com' and address.path == '/pages/auth')
+
+          if __name__ == '__main__':
+              page_url = os.environ['PAGES_URL']
+              address = urlsplit(page_url)
+              connection = http.client.HTTPSConnection(address.netloc, timeout=30)
+              connection.request('GET', address.path or '/')
+              response = connection.getresponse()
+              if not asks_for_login(response.status, response.getheader('Location')):
+                  raise ValueError(f'HTTP {response.status}: {page_url} is not behind a GitHub login')
+              with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                  output.write(f'page-url={page_url}\n')
+              print(f'{page_url} asks anonymous readers to log in to GitHub')
