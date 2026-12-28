@@ -379,7 +379,7 @@ build after the site is written. By code:
 
 | Code | Meaning |
 | --- | --- |
-| `undeclared-ontology` | the file's terms are `rdfs:isDefinedBy` an ontology no collected file declares |
+| `undeclared-ontology` | the file's terms are `rdfs:isDefinedBy` an ontology no collected file declares, other than a well-known vocabulary such as SKOS |
 | `ambiguous-ontology-membership` | a file declaring no ontology has terms defined by more than one declared ontology; it sits beneath the first |
 | `duplicate-ontology-declaration` | two files declare the same `owl:Ontology`; the first declares it and the second is read as a file declaring none (an error) |
 | `too-many-defining-ontologies` | the file's terms name more than 64 defining ontologies; the first 64 are used |

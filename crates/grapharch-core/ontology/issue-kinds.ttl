@@ -706,7 +706,7 @@ ga:TooManyDefiningOntologies a owl:NamedIndividual , ekg-data-quality:IssueKind 
 
 ga:UndeclaredOntology a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Undeclared ontology"@en ;
-    rdfs:comment "Terms of a file say they are defined by an ontology that no collected file declares."@en ;
+    rdfs:comment "Terms of a file say they are defined by an ontology that no collected file declares and that is no well-known vocabulary."@en ;
     skos:notation "undeclared-ontology" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 

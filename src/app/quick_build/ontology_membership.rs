@@ -5,7 +5,8 @@
 //! homed in Data → Ontologies that declares no ontology of its own and
 //! whose terms belong to a declared one is a member file: its page sits
 //! beneath the ontology's page instead of being a sidebar entry. A term
-//! defined by an ontology no collected file declares, a member file whose
+//! defined by an ontology no collected file declares, unless it is a known
+//! vocabulary, which is published elsewhere, a member file whose
 //! terms belong to several ontologies, a second declaration of one ontology
 //! (the first file declares it) and a file naming more than
 //! `MAX_DEFINERS` defining ontologies (the first are used) are quality
@@ -18,6 +19,7 @@ use {
     anyhow::Result,
     grapharch_core::{dataset::Dataset, site_issue::SiteIssue},
     grapharch_documentors_pages::file_homes::FileHomes,
+    grapharch_known_vocabularies::Registry,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };
@@ -133,12 +135,17 @@ impl OntologyMembership {
                 membership.definers(dataset, source).await?,
             );
         }
+        let registry = Registry::shipped().await?;
         for (file, targets) in definers {
             let own = membership.own.get(&file);
             let (declared, undeclared): (Vec<_>, Vec<_>) = targets
                 .into_iter()
                 .filter(|target| Some(target) != own)
                 .partition(|target| membership.declared.contains_key(target));
+            let undeclared = undeclared
+                .into_iter()
+                .filter(|target| registry.by_ontology(target).is_none())
+                .collect::<Vec<_>>();
             if !undeclared.is_empty() {
                 membership.diagnostics.push(SiteIssue::UndeclaredOntology {
                     file:       file.clone(),

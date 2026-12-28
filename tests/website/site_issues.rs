@@ -311,3 +311,45 @@ async fn configured_site_problems_are_quality_issues() -> Result<()> {
     }
     Ok(())
 }
+
+/// An ontology with terms of well-known vocabularies that it does not
+/// contain.
+const KNOWN_DEFINERS: &str = r#"
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<https://example.test/kite> a owl:Ontology ; rdfs:label "Kites"@en .
+skos:definition a owl:AnnotationProperty ;
+    rdfs:isDefinedBy <http://www.w3.org/2004/02/skos/core> .
+dct:title a owl:AnnotationProperty ;
+    rdfs:isDefinedBy <http://purl.org/dc/terms/> .
+"#;
+
+#[tokio::test]
+async fn only_an_unknown_ontology_needs_a_declaration() -> Result<()> {
+    let known = format!("{PREFIXES}{KNOWN_DEFINERS}");
+    let unknown = format!(
+        "{known}<https://example.test/wind#Gust> a owl:Class ; \
+         rdfs:isDefinedBy <https://example.test/wind> .\n"
+    );
+    for (body, wanted) in [(known, 0), (unknown, 1)] {
+        let root = tempfile::tempdir()?;
+        write(root.path(), "source/terms.ttl", &body);
+        let result = build(root.path(), &["--verbose"]).await?;
+        let report = String::from_utf8(result.stderr)?;
+        assert!(result.status.success(), "{report}");
+        let issues = report
+            .lines()
+            .filter(|line| line.starts_with("warning: undeclared-ontology"))
+            .collect::<Vec<_>>();
+        assert_eq!(issues.len(), wanted, "{report}");
+        for issue in issues {
+            assert!(
+                issue.contains("https://example.test/wind"),
+                "{issue}"
+            );
+            assert!(!issue.contains("skos"), "{issue}");
+            assert!(!issue.contains("purl.org"), "{issue}");
+        }
+    }
+    Ok(())
+}
