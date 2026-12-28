@@ -78,7 +78,7 @@ const OF_THE_TARGET: [&str; 17] = [
 
 /// Statements that add up when several files make them. Of any other
 /// statement, one value counts.
-const ADDITIVE: [&str; 19] = [
+const ADDITIVE: [&str; 20] = [
     "abbreviationScheme",
     "authoritativeFor",
     "collector",

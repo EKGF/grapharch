@@ -37,6 +37,7 @@ html[data-color-scheme="dark"] .family-menu .family-menu-panel{box-shadow:0 12px
 .family-menu-panel>ul{width:auto;height:auto;overflow:visible;border:0;background:none}
 .family-menu li>details>summary{min-height:44px}
 .family-menu li>details[open]>summary::after{transform:rotate(45deg)}
+.family-menu li>details>summary[aria-current]{color:var(--accent);font-weight:600;box-shadow:inset 3px 0 var(--accent)}
 .family-repositories{position:static;padding:4px 0 8px 8px;overflow:visible}
 }
 @media print{.family-menu{display:none}}

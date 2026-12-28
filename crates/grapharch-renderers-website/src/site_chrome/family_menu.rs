@@ -190,10 +190,16 @@ impl Part {
         };
         format!(
             "<li><details \
-             name=\"family-menu\"{open}><summary>{title}</summary><div \
+             name=\"family-menu\"{open}><summary{current}>{title}</\
+             summary><div \
              class=\"family-repositories\">{description}{parts}</div></\
              details></li>",
             open = if open { " open" } else { "" },
+            current = if self.holds_current() {
+                " aria-current=\"true\""
+            } else {
+                ""
+            },
             title = esc(&self.title),
             description = self
                 .description

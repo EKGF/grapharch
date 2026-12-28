@@ -9,7 +9,7 @@ async (page) => {
   const focused = locator => locator.evaluate(node => node === document.activeElement);
   check(await menu.count() === 1, 'The page has one menu');
   const results = [];
-  for (const [width, height] of [[1920, 1000], [1280, 800], [800, 900], [390, 844], [320, 640]]) {
+  for (const [width, height] of [[1920, 1000], [1280, 800], [800, 900], [390, 844], [375, 812], [320, 640]]) {
     for (const scheme of ['light', 'dark']) {
       const at = `${width}px, ${scheme}`;
       await page.setViewportSize({ width, height });
@@ -26,8 +26,23 @@ async (page) => {
       check(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, `The menu fits at ${at}: ${JSON.stringify(box)}`);
       check(box.y >= header.y, `The menu is below its title at ${at}`);
       check(await pageWidth() <= closed, `The menu makes the page wider at ${at}`);
-      // One family is open at a time.
-      check(await menu.locator('li > details[open]').count() === 1, `One family is open at ${at}`);
+      // Beside each other, one family shows its repositories. Beneath each
+      // other, the families are closed, so that all can be seen.
+      const stacked = width <= 760;
+      check(await menu.locator('li > details[open]').count() === (stacked ? 0 : 1), `The families start right at ${at}`);
+      if (stacked) {
+        check(await panel.evaluate(node => node.scrollTop) === 0, `The menu starts at its top at ${at}`);
+        const own = families.filter({ has: page.locator('a[aria-current]') });
+        for (const family of await own.all()) {
+          const heading = family.locator(':scope > summary');
+          check(await heading.getAttribute('aria-current') === 'true', `The own family is marked at ${at}`);
+          check(await heading.evaluate(node => getComputedStyle(node).boxShadow !== 'none'), `The mark is visible at ${at}`);
+        }
+        if (height >= 800) {
+          const end = await families.last().locator(':scope > summary').boundingBox();
+          check(end.y + end.height <= box.y + box.height, `All families are in sight at ${at}`);
+        }
+      }
       const last = families.last();
       await last.locator(':scope > summary').focus();
       if (!await isOpen(last)) await page.keyboard.press('Enter');
@@ -51,6 +66,12 @@ async (page) => {
       results.push({ width, scheme, box });
     }
   }
+  // A menu that was opened on a narrow screen has a family on a wide one.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await opener.click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(() => document.querySelectorAll('.family-menu li > details[open]').length === 1, null, { timeout: 2000 });
   // The menu needs no JavaScript.
   const plain = await page.context().browser().newContext({ javaScriptEnabled: false });
   try {

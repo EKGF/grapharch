@@ -123,7 +123,8 @@ link, omits the companion PDF control, titles pages
 An owner with many repositories, such as a GitHub organization, can group them
 in families. Every website then has a menu beside its title: a list of
 families, and the repositories of each with their descriptions. The
-repository of the website is marked, and its family is open. There is nothing to configure
+repository of the website is marked, and its family is open. On a phone the
+families start closed, with the family of the website marked. There is nothing to configure
 in GraphArch. A build does this when the project's repository is on GitHub and
 a `GITHUB_TOKEN` is set.
 

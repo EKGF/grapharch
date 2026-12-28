@@ -160,8 +160,23 @@
   menu.addEventListener('focusout', event => {
     if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
   });
+  // On a narrow screen the repositories are beneath their family, so the menu
+  // starts with the list of families, all closed. A wide one shows a family.
+  const stacked = matchMedia('(max-width:760px)');
+  const families = [...menu.querySelectorAll('li > details')];
+  const start = () => {
+    if (stacked.matches) families.forEach(family => { family.open = false; });
+    else if (!families.some(family => family.open)) {
+      const own = families.find(family => family.querySelector('a[aria-current]'));
+      (own ?? families[0]).open = true;
+    }
+  };
+  // Before it opens, so that nothing moves in sight.
+  summary.addEventListener('click', () => { if (!menu.open) start(); });
+  stacked.addEventListener('change', start);
   menu.addEventListener('toggle', event => {
     if (event.target !== menu || !menu.open) return;
-    menu.querySelector('details[open] [aria-current]')?.scrollIntoView({ block: 'nearest' });
+    if (stacked.matches) menu.querySelector('.family-menu-panel').scrollTop = 0;
+    else menu.querySelector('details[open] a[aria-current]')?.scrollIntoView({ block: 'nearest' });
   });
 })();

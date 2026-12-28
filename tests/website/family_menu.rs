@@ -301,10 +301,12 @@ async fn every_theme_has_the_menu_beside_the_title() -> Result<()> {
                 ),
                 ["tool"]
             );
-            assert_eq!(
-                texts(&page, ".family-menu li > details[open] > summary"),
-                ["Tools"]
-            );
+            for own in [
+                ".family-menu li > details[open] > summary",
+                ".family-menu summary[aria-current=true]",
+            ] {
+                assert_eq!(texts(&page, own), ["Tools"]);
+            }
             assert_eq!(
                 texts(
                     &page,
