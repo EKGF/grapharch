@@ -65,7 +65,7 @@ as the footer's last line. Themes only style it; the content is RDF. Without a
 `ga:siteFooter`, the columns are generated (documentation, repository resources
 and related sites) and followed by the profile's `ga:footerGroup` columns. A
 `ga:SiteFooter`, declared on the profile or on a theme of its lineage, replaces
-the columns and notes:
+the columns:
 
 - `ga:footerGroup`, up to six ordered columns, each with a `dct:title` and
   exactly one of a `dct:description` of inline Markdown, `ga:footerLink`
@@ -74,6 +74,17 @@ the columns and notes:
 - `ga:footerLicense`, a licence badge with a `dct:title` and `ga:url`;
 - `ga:footerNote`, up to four ordered notes of inline Markdown, after the
   profile's `dct:rights` copyright line.
+
+A project adds notes of its own with `ga:footerNote` on its `ga:Project`,
+`ga:SiteOverlay` or profile, also up to four. They follow the notes of the
+footer, whichever theme the website has and whether or not that theme supplies
+the footer:
+
+```turtle
+<urn:example:project> a ga:Project ; ga:theme ga:EkgfTheme ;
+    ga:footerNote <urn:example:grant> .
+<urn:example:grant> ga:order 1 ; dct:description "Funded by the *Harbour Fund*." .
+```
 
 `ga:socialLink` entries (`ga:url`, `ga:order`, `ga:iconName` such as
 `fontawesome/brands/github`, an optional `dct:title`) come from the profile or,

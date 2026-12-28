@@ -127,6 +127,7 @@ mark against the content column's edge as described in
 follow the generated columns and the Related sites column of a
 `ga:siteRegistry`. Social links, the `dct:rights` line and up to four
 `ga:footerNote` paragraphs of inline Markdown open the footer's bottom row.
-A `ga:siteFooter` replaces the generated columns and notes instead. Every
+A `ga:siteFooter` replaces the generated columns, and its own notes come before
+the overlay's. Every
 footer, on every theme, ends with the GraphArch credit and provenance link;
 no declaration removes it.

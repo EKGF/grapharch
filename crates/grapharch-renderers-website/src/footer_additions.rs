@@ -84,7 +84,7 @@ impl FooterAdditions {
                 bases,
             )
             .await?,
-            notes: FooterNotes::read(plan, &plan.profile, bases).await?,
+            notes: FooterNotes::read(plan, None, bases).await?,
         })
     }
 
@@ -100,6 +100,11 @@ impl FooterAdditions {
             )
         };
         Ok(format!("{social}{}", self.notes.html(prefix)?))
+    }
+
+    /// The profile's notes alone, for a footer without other additions.
+    pub(super) fn own_notes_html(&self, prefix: &str) -> Result<String> {
+        self.notes.notes_html(prefix)
     }
 
     /// The added columns, after the generated ones.

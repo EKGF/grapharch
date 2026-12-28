@@ -1,6 +1,7 @@
 //! An authored website footer: ordered groups of text, links or social
 //! icons, then the licence badge, copyright line and ordered notes, in the
-//! shared footer frame. A profile's footer replaces that of its theme lineage.
+//! shared footer frame. A profile's footer replaces that of its theme lineage;
+//! the profile's own notes follow those of either.
 use {
     super::{
         super::site_base::SiteBases,
@@ -66,7 +67,7 @@ impl SiteFooter {
         let license =
             super::footer_license::FooterLicense::read(plan, &footer, bases)
                 .await?;
-        let notes = FooterNotes::read(plan, &footer, bases).await?;
+        let notes = FooterNotes::read(plan, Some(&footer), bases).await?;
         Ok(Some(Self { groups, notes, social, license }))
     }
 

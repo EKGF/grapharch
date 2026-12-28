@@ -233,7 +233,8 @@ pub(super) fn render(
         header_content
     };
     // One footer frame for every page: the authored footer, or the footer
-    // navigation's columns with the documentation home link.
+    // navigation's columns with the documentation home link and the profile's
+    // notes.
     let footer = match &header.footer {
         Some(footer) => footer.html(prefix)?,
         None => {
@@ -245,7 +246,8 @@ pub(super) fn render(
                     .unwrap_or_default(),
                 notes:   &format!(
                     "<p class=\"site-footer-note\"><a \
-                     href=\"{prefix}\">Documentation home</a></p>"
+                     href=\"{prefix}\">Documentation home</a></p>{}",
+                    header.footer_additions.own_notes_html(prefix)?
                 ),
             }
             .html(prefix)
