@@ -1,0 +1,5 @@
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+
+# Family "Tools", described in https://github.com/EKGF/.github/blob/main/.grapharch/families.ttl
+<https://github.com/EKGF/grapharch> a artgov:Repository ;
+    artgov:inFamily <urn:uuid:0d353cbb-242f-4215-ac19-ed1d2cc95ac6> .
