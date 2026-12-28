@@ -18,6 +18,7 @@ pub(super) use sidebar::TOP_PAGES;
 use {
     self::reference_lines::ReferenceLines,
     anyhow::{Result, ensure},
+    grapharch_class_diagram::TextSize,
     grapharch_core::{
         markdown::heading_ids::{AnchorLetters, HeadingIds, HeadingRule},
         page::PageFormat,
@@ -52,7 +53,7 @@ pub(super) struct Page {
     pub parent_title:     Option<String>,
     pub headings:         HashSet<String>,
     /// The size of the page's own Markdown.
-    pub bytes:            usize,
+    pub size:             TextSize,
 }
 
 impl Page {
@@ -143,9 +144,10 @@ impl Catalog {
         first: NamedNode,
         last: NamedNode,
         body: &str,
+        size: TextSize,
     ) -> Result<()> {
         let page = self.pages.get_mut(id.as_str()).expect("selected page");
-        page.bytes = body.len();
+        page.size = size;
         if page.asset {
             return Ok(());
         }
@@ -233,6 +235,7 @@ impl Catalog {
         let mut rows = plan.entries().await?;
         let mut current: Option<NamedNode> = None;
         let mut page_body = String::new();
+        let mut page_size = TextSize::default();
         let mut first = None;
         let mut last = None;
         let mut bytes = 0;
@@ -264,9 +267,11 @@ impl Catalog {
                         first.take().unwrap(),
                         last.take().unwrap(),
                         &page_body,
+                        page_size,
                     )
                     .await?;
                 page_body.clear();
+                page_size = TextSize::default();
                 heading_ids = HeadingIds::default();
             }
             current = Some(owner.clone());
@@ -305,9 +310,10 @@ impl Catalog {
                 }
             }
             page_body.push_str(&body);
+            page_size += TextSize::of(&body);
             catalog.insert(plan, owner.clone()).await?;
             ensure!(
-                page_body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
+                page_size.fits_page(),
                 "website page {} exceeds 1 MiB content budget",
                 catalog.page(&owner)?.source
             );
@@ -330,6 +336,7 @@ impl Catalog {
                     first.unwrap(),
                     last.unwrap(),
                     &page_body,
+                    page_size,
                 )
                 .await?;
         }
@@ -636,7 +643,7 @@ impl Catalog {
                 .transpose()?,
             parent_title,
             headings: HashSet::new(),
-            bytes: 0,
+            size: TextSize::default(),
         });
         Ok(())
     }

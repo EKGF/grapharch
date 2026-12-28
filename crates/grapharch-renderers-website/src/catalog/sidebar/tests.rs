@@ -27,7 +27,7 @@ impl Harbour {
             parent:           parent.map(id),
             parent_title:     None,
             headings:         HashSet::new(),
-            bytes:            0,
+            size:             Default::default(),
         });
     }
 

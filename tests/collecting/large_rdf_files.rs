@@ -263,6 +263,64 @@ async fn a_page_stops_before_its_byte_limit() -> Result<()> {
     Built::fails_strictly(&files, "rdf-page-too-large").await
 }
 
+/// The model that a class diagram is drawn from is stored with the page, and
+/// is about as large as the drawing. No reader sees it.
+#[tokio::test]
+async fn the_models_of_class_diagrams_take_no_room_on_a_page() -> Result<()> {
+    const BERTHS: usize = 28;
+    let namespace =
+        "https://example.org/ontologies/harbour-operations/vessels-and-berths/";
+    let mut turtle = format!(
+        "@prefix : <{namespace}> .\n@prefix owl: \
+         <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: \
+         <http://www.w3.org/2000/01/rdf-schema#> .\n<{namespace}> a \
+         owl:Ontology ; rdfs:label \"Harbour operations\" .\n:hasPart a \
+         owl:ObjectProperty ; rdfs:label \"has part\" .\n"
+    );
+    for berth in 0..BERTHS {
+        writeln!(
+            turtle,
+            ":Berth{berth:05} a owl:Class ; rdfs:label \"Berth {berth:05}\" ; \
+             rdfs:comment \"A place for one ship.\" ; rdfs:isDefinedBy \
+             <{namespace}> ."
+        )?;
+        if berth > 0 {
+            writeln!(
+                turtle,
+                ":Berth{berth:05} rdfs:subClassOf :Berth{:05} .",
+                berth - 1
+            )?;
+        }
+        for step in [2, 3, 5] {
+            writeln!(
+                turtle,
+                ":Berth{berth:05} rdfs:subClassOf [ a owl:Restriction ; \
+                 owl:onProperty :hasPart ; owl:someValuesFrom :Berth{:05} ] .",
+                (berth * step + 1) % BERTHS
+            )?;
+        }
+    }
+    let overlay = "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
+                   .\n<urn:example:overlay> a ga:SiteOverlay ;\n    \
+                   ga:disableRenderer ga:TypstRenderer .\n";
+    let built =
+        Built::configured(&[("harbour.ttl", turtle)], overlay, &[]).await?;
+    assert!(built.success, "{}", built.stderr);
+    assert!(
+        built.issues("rdf-page-too-large").is_empty(),
+        "{}",
+        built.stderr
+    );
+    for berth in 0..BERTHS {
+        assert!(
+            built.mentions(&format!("Berth {berth:05}")),
+            "{berth}"
+        );
+    }
+    assert!(!built.mentions("not shown"));
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_page_that_just_fits_beside_its_metadata_is_complete() -> Result<()> {
     // The subjects alone take more than 960 KiB of the page's 1 MiB.

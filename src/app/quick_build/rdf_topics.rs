@@ -85,7 +85,7 @@ impl Topics<'_> {
                     let topic = documentor.topic().await?;
                     let shown = ShownSubject {
                         subject:  entry.subject.clone(),
-                        bytes:    topic.bytes(),
+                        size:     topic.size(),
                         instance: entry.instance,
                     };
                     match limits.admit(&mut page, shown) {

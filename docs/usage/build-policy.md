@@ -173,6 +173,10 @@ that counts the subjects left out. To document everything, split the file. To
 leave a file out, use `ga:excludeSourcePath` or `ga:excludeSourcePattern` on the
 [site overlay](site-overlays.md).
 
+A class diagram counts on its page as its drawing. The model it was drawn from is
+stored beside it for the PDF and for links: a page stores at most 4 MiB, and the
+limit for all pages together counts all of it.
+
 The rest of the site takes its room first: a file's page gives up its last
 subjects for the page's own metadata, and never the other way round. A review
 warning is left out of a page that has no room for it; the quality report lists

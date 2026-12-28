@@ -3,6 +3,7 @@
 use {
     super::rdf_page::RdfPage,
     anyhow::Result,
+    grapharch_class_diagram::TextSize,
     grapharch_core::{
         anchor,
         dataset::Dataset,
@@ -16,7 +17,7 @@ use {
 /// The size of one page's other content.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Measure {
-    pub(super) bytes:   usize,
+    pub(super) size:    TextSize,
     /// Explicit anchors, of which a page may have as many as subjects.
     pub(super) anchors: usize,
 }
@@ -26,6 +27,7 @@ pub(super) struct Measure {
 pub(super) struct PageMeasures {
     // bounded: one per page with RDF subjects.
     pages:              HashMap<NamedNode, Measure>,
+    /// The stored size of all of it.
     pub(super) bytes:   usize,
     pub(super) entries: usize,
 }
@@ -85,7 +87,7 @@ impl PageMeasures {
                 continue;
             }
             measures.add(page, Measure {
-                bytes:   body.value().len(),
+                size:    TextSize::of(body.value()),
                 anchors: body.value().matches(anchor::PREFIX).count(),
             });
         }
@@ -96,10 +98,10 @@ impl PageMeasures {
 
     /// Count one fragment of `page`.
     pub(super) fn add(&mut self, page: &NamedNode, fragment: Measure) {
-        self.bytes += fragment.bytes;
+        self.bytes += fragment.size.stored;
         self.entries += 1;
         let page = self.pages.entry(page.clone()).or_default();
-        page.bytes += fragment.bytes;
+        page.size += fragment.size;
         page.anchors += fragment.anchors;
     }
 

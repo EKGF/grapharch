@@ -3413,6 +3413,7 @@ dependencies = [
  "async-fs-io",
  "base64 0.23.1",
  "const_format",
+ "grapharch-class-diagram",
  "grapharch-core",
  "grapharch-known-vocabularies",
  "grapharch-rdf-io",
