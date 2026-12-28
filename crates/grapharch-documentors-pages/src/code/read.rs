@@ -48,12 +48,24 @@ pub(super) async fn python(
         ),
         1,
     );
+    let conditions = view.pattern(
+        &format!(
+            "?item {} ?condition",
+            term("declarationCondition")
+        ),
+        2,
+    );
+    let checkers = view.pattern(
+        &format!("?item {} ?checkers", term("forTypeCheckersOnly")),
+        3,
+    );
     let mut rows = view
         .dataset()
         .select(format!(
             "SELECT DISTINCT ?module ?item ?path ?moduleName ?name ?kind \
-             ?line WHERE {{ {modules} OPTIONAL {{ {declarations} }} }} ORDER \
-             BY ?path ?line LIMIT {limit}",
+             ?line ?condition ?checkers WHERE {{ {modules} OPTIONAL {{ \
+             {declarations} OPTIONAL {{ {conditions} }} OPTIONAL {{ \
+             {checkers} }} }} }} ORDER BY ?path ?line LIMIT {limit}",
             limit = super::OBSERVATIONS + 1
         ))
         .await?;
@@ -135,7 +147,11 @@ pub(super) async fn python(
             let base = module_route.trim_end_matches('/');
             let item = iri(&row, "item")?;
             index.insert(Node {
-                listing: variants.take(&item),
+                listing: variants.take(
+                    &item,
+                    &optional(&row, "condition")?,
+                    optional(&row, "checkers")? == "true",
+                ),
                 observation: Some(item),
                 route: format!("{base}/{}/{qualified}/", segment(kind)?),
                 name: name.into(),
