@@ -7,7 +7,7 @@ use {
     anyhow::{Context, Result},
     grapharch_rdf_io::{
         MAX_RDF_BYTES,
-        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        owl::{DeclaredProperties, Mapped, OwlReadBounds, OwlReader, OwlToRdf},
         rdf::{
             Head,
             OwlSyntax,
@@ -138,12 +138,17 @@ impl<'a> Comparison<'a> {
         syntax: OwlSyntax,
         base: &str,
     ) -> Result<bool> {
-        let mut reader = OwlReader::new(
-            bytes,
-            syntax,
-            base,
-            OwlReadBounds::for_document(document_bytes()?),
-        )?;
+        let bounds = OwlReadBounds::for_document(document_bytes()?);
+        let declared =
+            match DeclaredProperties::read(bytes, syntax, bounds).await {
+                Ok(declared) => declared,
+                // The part before the error can still declare a copy.
+                Err(error) if error.is_document_error() => {
+                    DeclaredProperties::default()
+                },
+                Err(error) => return Err(error.into()),
+            };
+        let mut reader = OwlReader::new(bytes, syntax, base, bounds, declared)?;
         let mut mapping = OwlToRdf::new(base);
         loop {
             let event = match reader.next_event().await {

@@ -1,6 +1,11 @@
 //! One pull reader over the OWL 2 structural syntaxes.
 use {
-    super::{OwlCodecError, OwlEvent, json::JsonReader},
+    super::{
+        OwlCodecError,
+        OwlEvent,
+        json::JsonReader,
+        manchester::{DeclaredProperties, ManchesterDocument},
+    },
     crate::rdf::OwlSyntax,
     iri_rfc3987::Iri,
     std::num::NonZeroUsize,
@@ -31,7 +36,7 @@ impl OwlReadBounds {
 
 enum Codec<R> {
     Functional(Box<owl_functional_codec::FunctionalReader<R>>),
-    Manchester(Box<owl_manchester_codec::ManchesterReader<R>>),
+    Manchester(Box<ManchesterDocument<R>>),
     OwlXml(Box<owl_xml_codec::OwlXmlReader<R>>),
     Json(Box<JsonReader<R>>),
 }
@@ -45,12 +50,14 @@ pub struct OwlReader<R> {
 
 impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
     /// Read `input` as `syntax`. The base IRI resolves relative OWL/XML IRIs
-    /// and scopes the document's anonymous individuals.
+    /// and scopes the document's anonymous individuals. `declared` comes from
+    /// a first pass over the same document.
     pub fn new(
         input: R,
         syntax: OwlSyntax,
         base: &str,
         bounds: OwlReadBounds,
+        declared: DeclaredProperties,
     ) -> Result<Self, OwlCodecError> {
         let base = Iri::parse_owned(base.to_owned()).map_err(|(_, base)| {
             OwlCodecError::invalid(syntax, format!("invalid base IRI {base}"))
@@ -69,16 +76,9 @@ impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
                 ))
             },
             OwlSyntax::Manchester => {
-                Codec::Manchester(Box::new(
-                    owl_manchester_codec::ManchesterReader::new(
-                        input,
-                        owl_manchester_codec::DocumentLimits {
-                            token_bytes: bounds.item_bytes,
-                            prefixes:    bounds.prefixes.get(),
-                        },
-                    )
-                    .with_blank_scope(base),
-                ))
+                Codec::Manchester(Box::new(ManchesterDocument::new(
+                    input, base, bounds, declared,
+                )))
             },
             OwlSyntax::OwlXml => {
                 Codec::OwlXml(Box::new(owl_xml_codec::OwlXmlReader::new(
@@ -130,23 +130,7 @@ impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
                     },
                 }
             },
-            Codec::Manchester(reader) => {
-                match reader.next_event().await {
-                    Ok(Some(event)) => OwlEvent::manchester(event),
-                    Ok(None) => {
-                        return Err(OwlCodecError::invalid(
-                            syntax,
-                            "the document ended before its last frame closed",
-                        ))
-                    },
-                    Err(owl_manchester_codec::ReadError::Io(error)) => {
-                        return Err(OwlCodecError::Io(error))
-                    },
-                    Err(error) => {
-                        return Err(OwlCodecError::invalid(syntax, error))
-                    },
-                }
-            },
+            Codec::Manchester(reader) => reader.next_event().await?,
             Codec::OwlXml(reader) => {
                 match reader.next_event().await {
                     Ok(event) => event.map(OwlEvent::owl_xml),

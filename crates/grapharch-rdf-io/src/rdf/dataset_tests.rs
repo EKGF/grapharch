@@ -101,6 +101,24 @@ async fn n3_and_turtle_read_the_same_rdf() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// N3 gives the empty prefix a meaning of its own, in the base that is in
+/// force where it is used.
+#[tokio::test]
+async fn an_undeclared_empty_prefix_in_n3_follows_the_base()
+-> anyhow::Result<()> {
+    let text = ":s :p :o . @base <https://example.org/pier> . :s :p :o .";
+    let quads = RdfDocument::new(text.as_bytes(), RdfSyntax::N3, BASE)
+        .quads()
+        .await?;
+    let subjects: Vec<_> =
+        quads.iter().map(|quad| quad.subject.to_string()).collect();
+    assert_eq!(subjects, [
+        "<https://example.org/doc#s>",
+        "<https://example.org/pier#s>"
+    ]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn n3_beyond_rdf_is_a_document_error() -> anyhow::Result<()> {
     for text in [
