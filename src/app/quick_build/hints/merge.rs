@@ -61,10 +61,10 @@ impl Merged {
                 merged.refuse(&statement, decided);
                 continue;
             }
-            if rule.is_of_the_reference() &&
-                let Some(tool) = tool
+            if let Some(tool) = tool &&
+                rule.is_in(tool.unused)
             {
-                merged.refuse(&statement, &tool.generated);
+                merged.refuse(&statement, &tool.reason);
                 continue;
             }
             if statement.place == HintPlace::Elsewhere && !rule.describes() {

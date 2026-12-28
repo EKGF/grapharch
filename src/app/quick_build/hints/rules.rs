@@ -45,14 +45,6 @@ const CONFIGURED_ONLY: [&str; 9] = [
     "showcasesSource",
 ];
 
-/// Statements about the reference that a website of another tool has not.
-const OF_THE_REFERENCE: [&str; 4] = [
-    "filePermalink",
-    "maxReferenceSubjects",
-    "pdfGranularity",
-    "pdfTermBound",
-];
-
 /// Statements that only the renderers of a specification read.
 const OF_A_SPECIFICATION: [&str; 5] = [
     "conformanceLanguage",
@@ -223,7 +215,7 @@ impl<'a> Rule<'a> {
     /// The local name of a property of the GraphArch vocabulary.
     fn local(self) -> Option<&'a str> { self.0.strip_prefix(NAMESPACE) }
 
-    fn is_in(self, names: &[&str]) -> bool {
+    pub(super) fn is_in(self, names: &[&str]) -> bool {
         self.local().is_some_and(|name| names.contains(&name))
     }
 
@@ -262,11 +254,6 @@ impl<'a> Rule<'a> {
 
     /// Whether the statement needs a project with a website target.
     pub(super) fn needs_a_target(self) -> bool { self.is_in(&CONFIGURED_ONLY) }
-
-    /// Whether only the generated reference uses the statement.
-    pub(super) fn is_of_the_reference(self) -> bool {
-        self.is_in(&OF_THE_REFERENCE)
-    }
 
     /// Whether only a specification uses the statement.
     pub(super) fn is_of_a_specification(self) -> bool {

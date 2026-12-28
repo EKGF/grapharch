@@ -200,10 +200,12 @@ website has where no hint says otherwise:
 - **The tool decides which files are pages**, so `ga:contentSource`,
   `ga:homeSourcePath` and `ga:includeRoot` don't count. Change them in the
   configuration of the tool.
-- **There is no RDF reference**, so `ga:maxReferenceSubjects`, `ga:filePermalink`,
-  `ga:pdfGranularity` and `ga:pdfTermBound` don't count, and neither do the
-  specifications in a file that `ga:definitions` names. Its statements about the
-  website do.
+- **Some settings of the RDF reference don't count**: `ga:maxReferenceSubjects`,
+  `ga:pdfGranularity` and `ga:pdfTermBound`. `ga:filePermalink` works for the RDF
+  files among the pages of an MkDocs or mdBook site. A Docusaurus site has no
+  pages of RDF files, so it doesn't count there.
+- **No specifications are built** from a file that `ga:definitions` names. Its
+  statements about the website do count.
 - **A statement that doesn't count** is an `unusable-grapharch-hint` issue.
 
 GraphArch never runs a Docusaurus configuration, so it can't read the title and

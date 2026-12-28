@@ -299,17 +299,23 @@ fn an_exclusion_that_matches_nothing_is_reported() -> Result<()> {
 }
 
 #[test]
-fn a_setting_of_the_generated_reference_is_reported() -> Result<()> {
+fn a_setting_of_the_reference_that_is_not_used_is_reported() -> Result<()> {
     for tool in Tool::ALL {
+        // Only a Docusaurus site has no pages of RDF files.
+        let permalink = if tool == Tool::Docusaurus {
+            "ga:filePermalink [ ga:sourcePath \"docs/a.ttl\" ; ga:permalink \
+             \"/a/\" ] ;"
+        } else {
+            ""
+        };
         let harbour = Harbour::of(tool, &[
             (
                 DEFINITIONS,
                 &format!(
                     "{PREFIXES}[] a ga:Project ; ga:maxReferenceSubjects 5 ; \
                      ga:pdfTermBound 9 ; ga:pdfGranularity ga:PerOntology ; \
-                     ga:filePermalink [ ga:sourcePath \"a.ttl\" ; \
-                     ga:permalink \"/a/\" ] ; ga:definitions \
-                     \"about/website.ttl\" , \"about/tides.ttl\" .\n"
+                     {permalink} ga:definitions \"about/website.ttl\" , \
+                     \"about/tides.ttl\" .\n"
                 ),
             ),
             (
@@ -340,12 +346,50 @@ fn a_setting_of_the_generated_reference_is_reported() -> Result<()> {
             "ga:maxReferenceSubjects",
             "ga:pdfTermBound",
             "ga:pdfGranularity",
-            "ga:filePermalink",
             "about/tides.ttl",
         ] {
             assert_eq!(reported(setting), 1, "{setting}: {}", built.log);
         }
         assert_eq!(reported("ga:definitions"), 1, "{}", built.log);
+        assert_eq!(
+            reported("ga:filePermalink"),
+            usize::from(tool == Tool::Docusaurus),
+            "{}",
+            built.log
+        );
+    }
+    Ok(())
+}
+
+/// The RDF files among the pages of these tools have pages, whose routes a
+/// hint pins.
+#[test]
+fn a_permalink_pins_the_page_of_an_rdf_file() -> Result<()> {
+    for tool in [Tool::MkDocs, Tool::MdBook] {
+        let file = format!("{}/tides.ttl", tool.content());
+        let harbour = Harbour::of(tool, &[
+            (
+                &file,
+                "<https://harbour.example.org/tides#> a \
+                 <http://www.w3.org/2002/07/owl#Ontology> ; \
+                 <http://purl.org/dc/terms/title> \"Tides\"@en .\n",
+            ),
+            (
+                DEFINITIONS,
+                &format!(
+                    "{PREFIXES}[] a ga:Project ; ga:filePermalink [ \
+                     ga:sourcePath \"{file}\" ; ga:permalink \
+                     \"/high-water/\" ] .\n"
+                ),
+            ),
+        ]);
+        let built = harbour.build()?;
+        assert!(harbour.publishes("high-water"), "{tool:?}");
+        assert!(
+            !built.log.contains("ga:filePermalink"),
+            "{tool:?}: {}",
+            built.log
+        );
     }
     Ok(())
 }
