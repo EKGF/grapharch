@@ -494,16 +494,16 @@ ga:RdfSubjectsNotLinked a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "rdf-subjects-not-linked" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
-ga:ReasoningBudgetExhausted a owl:NamedIndividual , ekg-data-quality:IssueKind ;
-    rdfs:label "Reasoning over its limits"@en ;
-    rdfs:comment "Reasoning over a graph exceeded its limits. The graph is published without the subclass generalizations that reasoning would add."@en ;
-    skos:notation "reasoning-budget-exhausted" ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
-
 ga:ReasoningFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Reasoning failed"@en ;
     rdfs:comment "Reasoning over a graph failed. The graph is published without the subclass generalizations that reasoning would add."@en ;
     skos:notation "reasoning-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ReasoningOutOfResources a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Too little memory for reasoning"@en ;
+    rdfs:comment "The machine has too little free memory or temporary disk space for reasoning over a graph. The graph is published without the subclass generalizations that reasoning would add."@en ;
+    skos:notation "reasoning-out-of-resources" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:RedefinedGrapharchTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -976,8 +976,8 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:OwlImportLocationsDropped ,
         ga:PersonServiceUnavailable ,
         ga:RdfFileTooLarge ,
-        ga:ReasoningBudgetExhausted ,
         ga:ReasoningFailed ,
+        ga:ReasoningOutOfResources ,
         ga:RemoteImageDisallowed ,
         ga:RemoteImageNotCached ,
         ga:RemoteImageUnavailable ,

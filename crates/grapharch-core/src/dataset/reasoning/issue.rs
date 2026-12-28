@@ -2,16 +2,15 @@
 //! on without that graph's inference, and the build policy decides what the
 //! issue does to the run.
 use {
-    super::{Dataset, budget::ScratchExhausted, identity},
+    super::resources::OutOfResources,
     crate::{
-        dataset::Stage,
+        dataset::{Dataset, Stage, identity},
         diagnostics::{Diagnostic, Severity},
         quality_result::QualityResult,
     },
     anyhow::Result,
-    inference_engine::reasoning::{Limit, ReasoningError},
     oxrdf::{GraphName, NamedNode},
-    std::{fmt, io},
+    std::fmt,
 };
 
 /// Owns each graph's reasoning issue, as Reason owns its inference.
@@ -20,8 +19,8 @@ pub(super) const PROCESSOR: &str = "urn:grapharch:reason-issues";
 /// Why one graph has no inference in this build.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ReasoningIssue {
-    /// A finite budget stopped the closure before its fixpoint.
-    BudgetExhausted { graph: String, limit: &'static str },
+    /// The machine has too little memory and disk space for it.
+    OutOfResources { graph: String, cause: OutOfResources },
     /// Reasoning failed for another reason.
     Failed { graph: String, cause: String },
 }
@@ -30,58 +29,25 @@ impl ReasoningIssue {
     /// Classify a failed run over `graph`, spelled as in N-Quads.
     pub(super) fn of(graph: &GraphName, failure: &anyhow::Error) -> Self {
         let graph = graph.to_string();
-        match Self::limit(failure) {
-            Some(limit) => Self::BudgetExhausted { graph, limit },
+        match failure.downcast_ref::<OutOfResources>() {
+            Some(cause) => Self::OutOfResources { graph, cause: *cause },
             None => Self::Failed { graph, cause: format!("{failure:#}") },
         }
-    }
-
-    fn limit(failure: &anyhow::Error) -> Option<&'static str> {
-        let scratch = |cause: &io::Error| {
-            cause
-                .get_ref()
-                .is_some_and(|inner| inner.is::<ScratchExhausted>())
-        };
-        failure.chain().find_map(|cause| {
-            if let Some(reasoning) =
-                cause.downcast_ref::<ReasoningError<io::Error>>()
-            {
-                return match reasoning {
-                    ReasoningError::LimitExceeded(Limit::Rounds) => {
-                        Some("rounds")
-                    },
-                    ReasoningError::LimitExceeded(Limit::Inferred) => {
-                        Some("inferred")
-                    },
-                    ReasoningError::LimitExceeded(Limit::Matches) => {
-                        Some("matches")
-                    },
-                    ReasoningError::Storage(io) if scratch(io) => {
-                        Some("scratch bytes")
-                    },
-                    _ => None,
-                };
-            }
-            cause
-                .downcast_ref::<io::Error>()
-                .filter(|io| scratch(io))
-                .map(|_| "scratch bytes")
-        })
     }
 
     /// The stable diagnostic code.
     pub(crate) fn code(&self) -> &'static str {
         match self {
-            Self::BudgetExhausted { .. } => "reasoning-budget-exhausted",
+            Self::OutOfResources { .. } => "reasoning-out-of-resources",
             Self::Failed { .. } => "reasoning-failed",
         }
     }
 
     fn suggestion(&self) -> &'static str {
         match self {
-            Self::BudgetExhausted { .. } => {
-                "Split the graph, or reason over it with `grapharch \
-                 publication reason` and larger explicit limits"
+            Self::OutOfResources { .. } => {
+                "Build where more memory or temporary disk space is free, or \
+                 split the graph into smaller ones"
             },
             Self::Failed { .. } => {
                 "Correct the graph's subclass assertions, or report the failure"
@@ -140,12 +106,12 @@ impl ReasoningIssue {
 impl fmt::Display for ReasoningIssue {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::BudgetExhausted { graph, limit } => {
+            Self::OutOfResources { graph, cause } => {
                 write!(
                     formatter,
-                    "reasoning over graph {graph} exceeded its {limit} \
-                     budget; the graph is published without inferred subclass \
-                     generalizations"
+                    "the machine has too little for reasoning over graph \
+                     {graph}: {cause}; the graph is published without \
+                     inferred subclass generalizations"
                 )
             },
             Self::Failed { graph, cause } => {
