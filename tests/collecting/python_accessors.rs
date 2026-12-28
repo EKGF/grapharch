@@ -128,3 +128,83 @@ async fn duplicate_python_methods_document_the_first_and_say_so() -> Result<()>
     );
     Ok(())
 }
+
+/// Functions that Python code declares in parts, one repeated by mistake.
+const PARTS: &str = r#"from functools import singledispatch
+from typing import overload
+@overload
+def berth(ship: int) -> str: ...
+@overload
+def berth(ship: str) -> str: ...
+def berth(ship): return "7"
+@singledispatch
+def area(ship): return 0
+@area.register
+def _(ship: int): return 1
+@area.register(str)
+def _(ship): return 2
+class Quay:
+    @property
+    def depth(self): return 1
+    @depth.getter
+    def depth(self): return 2
+def tide(): return 1
+def tide(): return 2
+"#;
+
+#[tokio::test]
+async fn the_parts_of_a_python_function_share_its_page() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::write(source.path().join("README.md"), "# Harbour\n").await?;
+    fs::write(source.path().join("harbour.py"), PARTS).await?;
+    let output = tempfile::tempdir()?;
+    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--verbose"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path().join("build"))
+        .output()
+        .await?;
+    let messages = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{messages}");
+    assert_eq!(
+        messages.matches("is declared more than once").count(),
+        1,
+        "{messages}"
+    );
+    assert!(messages.contains("function tide is declared more than once"));
+    let module = output.path().join("build/site/code/python/modules/harbour");
+    for (route, line, variants) in [
+        ("function/berth", 7, [
+            "def berth(ship: int) -> str",
+            "def berth(ship: str) -> str",
+        ]),
+        ("function/area", 9, [
+            "def _(ship: int)",
+            "def _(ship)",
+        ]),
+        ("property~20getter/Quay/depth", 16, [
+            "def depth(self)",
+            "line 18",
+        ]),
+    ] {
+        let html =
+            fs::read_to_string(module.join(route).join("index.html")).await?;
+        let text: String = scraper::Html::parse_document(&html)
+            .root_element()
+            .text()
+            .collect();
+        assert!(
+            text.contains(&format!("harbour.py:{line}")),
+            "{route}: {text}"
+        );
+        for variant in variants {
+            assert!(
+                text.contains(variant),
+                "{route}: {variant}: {text}"
+            );
+        }
+    }
+    assert!(!fs::try_exists(module.join("function/_")).await?);
+    Ok(())
+}

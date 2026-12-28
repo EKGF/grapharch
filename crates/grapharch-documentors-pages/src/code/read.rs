@@ -1,6 +1,6 @@
 //! Read only the selected collected snapshot, never source files.
 use {
-    super::{Index, Node, segment},
+    super::{Index, Node, segment, variants::Variants},
     anyhow::{Result, ensure},
     grapharch_core::{
         diagnostics::{Diagnostic, Severity, SourceLocation},
@@ -28,6 +28,7 @@ pub(super) async fn python(
     project: &NamedNode,
     index: &mut Index,
 ) -> Result<()> {
+    let mut variants = Variants::read(view, index).await?;
     let modules = view.pattern(
         &format!(
             "{project} {} ?module . ?module {} ?path ; {} ?moduleName",
@@ -132,8 +133,10 @@ pub(super) async fn python(
                 .join("/"); // bounded by declaration name.
             let kind = text(&row, "kind")?;
             let base = module_route.trim_end_matches('/');
+            let item = iri(&row, "item")?;
             index.insert(Node {
-                observation: Some(iri(&row, "item")?),
+                listing: variants.take(&item),
+                observation: Some(item),
                 route: format!("{base}/{}/{qualified}/", segment(kind)?),
                 name: name.into(),
                 kind: kind.into(),
