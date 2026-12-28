@@ -1,0 +1,41 @@
+name: Temporary token check
+on:
+  push:
+    branches: [feat/repository-families]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Ask what the family menu asks
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cat > check.py <<'PY'
+          import json, os, urllib.request
+          def ask(query, **variables):
+              request = urllib.request.Request("https://api.github.com/graphql",
+                  json.dumps({"query": query, "variables": variables}).encode(),
+                  {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "User-Agent": "grapharch"})
+              with urllib.request.urlopen(request) as answer:
+                  print("status", answer.status)
+                  return json.load(answer)
+          VISIBILITY = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){visibility}}'
+          REPOSITORIES = 'query($owner:String!,$after:String,$first:Int!,$visibility:RepositoryVisibility){repositoryOwner(login:$owner){repositories(first:$first,after:$after,visibility:$visibility,ownerAffiliations:[OWNER],orderBy:{field:NAME,direction:ASC}){pageInfo{hasNextPage endCursor} nodes{name description homepageUrl visibility isFork isArchived definitions:object(expression:"HEAD:.grapharch/grapharch.ttl"){... on Blob{text isTruncated}} families:object(expression:"HEAD:.grapharch/families.ttl"){... on Blob{text isTruncated}}}}}}'
+          for owner, name in (("EKGF", "grapharch"), ("legra-ai", "xml-input")):
+              print("visibility", owner, name, json.dumps(ask(VISIBILITY, owner=owner, name=name)))
+          for owner in ("EKGF", "legra-ai"):
+              nodes, after = [], None
+              while True:
+                  answer = ask(REPOSITORIES, owner=owner, after=after, first=50, visibility="PUBLIC")
+                  print("errors", owner, json.dumps(answer.get("errors")))
+                  page = answer["data"]["repositoryOwner"]["repositories"]
+                  nodes += page["nodes"]
+                  after = page["pageInfo"]["endCursor"]
+                  if not page["pageInfo"]["hasNextPage"]: break
+              print(owner, "repositories", len(nodes), "null", nodes.count(None), "visibility", sorted({n["visibility"] for n in nodes if n}))
+              print("  with grapharch.ttl", [n["name"] for n in nodes if n and n["definitions"] and n["definitions"].get("text")])
+              print("  families.ttl bytes", [(n["name"], len(n["families"]["text"])) for n in nodes if n and n["families"] and n["families"].get("text")])
+          PY
+          python3 check.py
