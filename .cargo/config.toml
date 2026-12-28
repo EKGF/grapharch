@@ -1,0 +1,7 @@
+# Rust describes the end of each function in the unwind data too, for tools that
+# stop a program at any instruction. A panic never needs that. Apple's compact
+# unwind table cannot hold it, so nearly every function got an entry in
+# __eh_frame as well. That section may have 16 MiB at most; the linker warns
+# above that, and `build.warnings = deny` then fails the build.
+[target.'cfg(target_vendor = "apple")']
+rustflags = ["-Zuse-sync-unwind=yes"]
