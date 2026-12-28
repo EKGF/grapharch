@@ -43,13 +43,22 @@ impl CompanionContents {
             ),
             3,
         );
+        let loose = plan.source.pattern(
+            &format!(
+                "{} {module} ?root . ?root {module}? ?item",
+                plan.project,
+                module = term("rustModule"),
+            ),
+            0,
+        );
         // bounded: the crate roots and their direct modules, at most
         // MAX_PAGES of the code documentor's items.
         let mut placed = HashSet::new();
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?item WHERE {{ {packages} {shallow} }}"
+                "SELECT DISTINCT ?item WHERE {{ {{ {packages} {shallow} }} \
+                 UNION {{ {loose} }} }}"
             ))
             .await?;
         while let Some(row) = rows.next().await? {

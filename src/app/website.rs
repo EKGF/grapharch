@@ -16,10 +16,13 @@ use {
     super::{
         gallery::GalleryMemory,
         own_ontology::OwnOntology,
-        quick_build::{DataSources, ImportedHints, is_python},
+        quick_build::{DataSources, ImportedHints},
         site_address::SiteAddress,
     },
-    crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
+    crate::registry::{
+        collectors::{discovered::PythonCode, loose_code::LooseSources},
+        documentors::{ProjectDocumentor, ProjectDocumentors},
+    },
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
     data_chapter::DataChapter,
@@ -42,6 +45,7 @@ use {
         resolved_plan::ResolvedPlan,
         site_issue::SiteIssue,
         source_file::SourceRoot,
+        source_walk::LooseCode,
         view::RevisionView,
         website_address::WebsiteAddress,
         writer::GraphWriter,
@@ -334,41 +338,44 @@ pub(crate) async fn collect_with_configuration(
             .map(Arc::new);
         let shows_data = omitted.shows(&ChapterIri::data());
         let mut left_out = Vec::new(); // bounded: one per discovery.
-        let python = configuration.data_root == DataRoot::SourceTree &&
-            omitted.shows(&ChapterIri::code()) &&
-            is_python(&source).await?;
-        let data = if shows_data ||
-            python ||
-            omitted.shows(&ChapterIri::use_cases())
-        {
-            let (sources, reports) = pages::SitePages {
-                source:          &source,
-                repository:      configuration.repository.as_deref(),
-                mkdocs_metadata: configuration.mkdocs_metadata,
-                skip:            Some(&definitions),
-                data:            None,
-                configured:      None,
-                hints:           configuration.hints,
-            }
-            .data_sources(
-                &view,
-                project,
-                configuration.data_root,
-                own_ontology.clone(),
-                python,
-            )
-            .await?;
-            left_out = reports;
-            Some(
-                if shows_data {
-                    sources
-                } else {
-                    sources.without_data()?
-                },
-            )
+        let code = configuration.data_root == DataRoot::SourceTree &&
+            omitted.shows(&ChapterIri::code());
+        let loose = LooseCode::read(&view, &project_id).await?;
+        let python = if code {
+            PythonCode::of(&source, loose.clone()).await?
         } else {
-            None
+            PythonCode::Omitted
         };
+        let data =
+            if shows_data || code || omitted.shows(&ChapterIri::use_cases()) {
+                let (sources, reports) = pages::SitePages {
+                    source:          &source,
+                    repository:      configuration.repository.as_deref(),
+                    mkdocs_metadata: configuration.mkdocs_metadata,
+                    skip:            Some(&definitions),
+                    data:            None,
+                    configured:      None,
+                    hints:           configuration.hints,
+                }
+                .data_sources(
+                    &view,
+                    project,
+                    configuration.data_root,
+                    own_ontology.clone(),
+                    python.clone(),
+                )
+                .await?;
+                left_out = reports;
+                Some(
+                    if shows_data {
+                        sources
+                    } else {
+                        sources.without_data()?
+                    },
+                )
+            } else {
+                None
+            };
         let mut pages = pages::SitePages {
             source:          &source,
             repository:      configuration.repository.as_deref(),
@@ -445,6 +452,19 @@ pub(crate) async fn collect_with_configuration(
             .extend(apis.left_out.map(|sources| sources.report(&project_id)));
         for report in left_out {
             work.push(Arc::new(report));
+        }
+        if code {
+            work.extend(
+                LooseSources {
+                    project: &project_id,
+                    root:    &source,
+                    files:   &apis.files,
+                    python:  &python,
+                    rule:    &loose,
+                }
+                .collectors()
+                .await?,
+            );
         }
         for path in apis.files {
             work.push(Arc::new(

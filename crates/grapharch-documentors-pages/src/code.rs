@@ -330,7 +330,7 @@ impl Documentor for CodePagesDocumentor<'_> {
             &view, project,
         )
         .await?;
-        rust::read(&view, &mut index).await?;
+        rust::read(&view, project, &mut index).await?;
         read::python(&view, project, &mut index).await?;
         index.label_roots();
         if !index.nodes.is_empty() {

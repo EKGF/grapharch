@@ -53,7 +53,21 @@ impl Index {
             &format!("?package {} ?manifest", term("manifestPath")),
             1,
         );
-        let pattern = format!("{native} {manifests}");
+        // A file outside every package is a crate of the project.
+        let loose = plan.source.pattern(
+            &format!(
+                "{} {} ?root . ?root {} ?rootName ; {} ?rootKind .",
+                plan.project,
+                term("rustModule"),
+                term("rustQualifiedName"),
+                term("rustKind")
+            ),
+            0,
+        );
+        let pattern = format!(
+            "{{ {native} {manifests} }} UNION {{ {loose} BIND(\"\" AS \
+             ?manifest) }}"
+        );
         let mut rows = plan
             .dataset
             .select(format!(

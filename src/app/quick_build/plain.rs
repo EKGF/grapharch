@@ -12,7 +12,10 @@ use {
     },
     crate::{
         app::site_address::SettledAddress,
-        registry::documentors::{ProjectDocumentor, ProjectDocumentors},
+        registry::{
+            collectors::loose_code::LooseSources,
+            documentors::{ProjectDocumentor, ProjectDocumentors},
+        },
     },
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
@@ -27,6 +30,7 @@ use {
         repository::resources::Document,
         resolved_plan::ResolvedPlan,
         site_issue::{IssueRecorder, SiteIssue},
+        source_walk::LooseCode,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -107,10 +111,11 @@ pub(super) async fn plain(
                 inputs.push(Arc::new(data));
                 data_only = true;
             }
-            // Collected Python code is code: its home is Code, never Schemas.
-            let python_code =
-                inventory.python && path.extension().is_some_and(|ext| ext == "py");
-            if !python_code && let Some(schema) = grapharch_collectors_data::data_schema::SchemaFile::new(
+            // The code of a Python project is code: its home is Code.
+            let relative =
+                grapharch_core::page::source_path(&inventory.root, path)?;
+            let python = inventory.python.holds(Path::new(&relative));
+            if inventory.python.allows_schema(Path::new(&relative)) && let Some(schema) = grapharch_collectors_data::data_schema::SchemaFile::new(
                 &project,
                 &inventory.root,
                 inventory.names.file(path),
@@ -120,12 +125,9 @@ pub(super) async fn plain(
             }
             // Data and schema files are not pages, unless they are also RDF
             // or collected Python code.
-            let python = inventory.python && path.extension().is_some_and(|ext| ext == "py");
             if data_only && !discover::rdf(path) && !python {
                 continue;
             }
-            let relative =
-                grapharch_core::page::source_path(&inventory.root, path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             let repository_document = Document::at(Path::new(&relative));
@@ -158,13 +160,13 @@ pub(super) async fn plain(
                             }),
                     ),
                 ));
-            } else if path.extension().is_some_and(|ext| ext == "py") {
+            } else if python {
                 inputs.push(Arc::new(grapharch_collectors_data::python::PythonFile::new(
                     &project,
                     &collector,
                     inventory.names.file(path),
                     relative,
-                )?));
+                )?.leaving_models(inventory.python.leaves_models())));
             } else if grapharch_collectors_asset::published_artifact::PublishedArtifactFile::is_pdf(path) {
                 inputs.push(Arc::new(grapharch_collectors_asset::published_artifact::PublishedArtifactFile::pdf(
                     project.as_str(), path.clone(), relative,
@@ -204,6 +206,17 @@ pub(super) async fn plain(
                 }));
             }
         }
+        inputs.extend(
+            LooseSources {
+                project: &project,
+                root:    &inventory.root,
+                files:   &inventory.files,
+                python:  &inventory.python,
+                rule:    &LooseCode::default(),
+            }
+            .collectors()
+            .await?,
+        );
         if let Some(report) = names.report(&project) {
             inputs.push(Arc::new(report));
         }

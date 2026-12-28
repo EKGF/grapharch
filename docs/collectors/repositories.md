@@ -184,11 +184,11 @@ package description, supported Python versions, runtime requirements and
 console commands with their declared entry points. These details can
 be shown for a package that has no observed registry listing.
 
-When the documentation root contains `pyproject.toml`, the source
-collector parses Python files at the root and beneath `src/`, subject
-to the usual discovery exclusions. It records source paths and the
-names and line numbers of top-level functions, classes and class
-methods. GraphArch never executes the Python it collects. The same
+The source collector parses the Python files of the documentation root,
+subject to the usual discovery exclusions, whether or not the root contains
+`pyproject.toml`. Without one, scripts and tests have no page. It records
+source paths and the names and line numbers of top-level functions, classes
+and class methods. GraphArch never executes the Python it collects. The same
 Packages page renders the code components from the retained graph.
 
 ## GitHub repository profiles

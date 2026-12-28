@@ -18,10 +18,14 @@ ex:website a ga:Target ; dct:title "Harbour" ; ga:scope ex:scope ;
   ga:destination "site" .
 "#;
 /// Files of every kind that has a home in the Data or the Code chapter.
-const FILES: [(&str, &str); 14] = [
+const FILES: [(&str, &str); 17] = [
     ("index.md", "# Harbour\n"),
     ("pyproject.toml", "[project]\nname = \"harbour\"\n"),
     ("harbour/crane.py", "class Crane:\n    \"\"\"Lifts.\"\"\"\n"),
+    ("tools/dredge.rs", "//! Dredges.\n\npub struct Dredge;\n"),
+    ("ferry/Cargo.toml", "[package]\nname = \"ferry\"\n"),
+    // Not in the module tree of its package, so not published.
+    ("ferry/tests/data/rope.rs", "pub struct Rope;\n"),
     (
         "data/turtle.ttl",
         "<https://example.org/a> a <https://example.org/Berth> .\n",
@@ -122,6 +126,7 @@ async fn a_project_has_the_data_that_a_build_without_one_finds() -> Result<()> {
         "tides",
         "berth",
         "crane",
+        "dredge",
     ] {
         ensure!(
             inferred.iter().any(|page| page.contains(name)),

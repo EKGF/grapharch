@@ -5,4 +5,5 @@
 pub mod configured;
 pub mod discovered;
 pub(crate) mod graph_source;
+pub(crate) mod loose_code;
 pub mod pinned;

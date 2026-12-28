@@ -596,6 +596,12 @@ ga:TooManySourceFiles a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "too-many-source-files" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:LooseCodeLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Scripts and tests left out"@en ;
+    rdfs:comment "The project has Python or Rust files outside a package that are scripts or tests. They have no page under Code, unless the project includes them."@en ;
+    skos:notation "loose-code-left-out" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:WebsiteTooManyPages a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Pages left out of the website"@en ;
     rdfs:comment "The website has more pages than it has room for. The pages beyond that are not published; all others are."@en ;
@@ -1015,6 +1021,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:CodeReferenceCondensed ,
         ga:CodeReferenceIncomplete ,
         ga:CodeSourceUnreadable ,
+        ga:LooseCodeLeftOut ,
         ga:RepositoryDeliverableSourceInvalid ,
         ga:RepositoryForgeOffline ,
         ga:RepositoryForgeUnavailable ,

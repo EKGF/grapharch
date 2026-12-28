@@ -40,6 +40,7 @@ mod large_site;
 mod lenient_build;
 mod license_pages;
 mod link_lines;
+mod loose_source_files;
 mod mandatory_reasoning;
 mod mdx_pages;
 mod missing_sources;

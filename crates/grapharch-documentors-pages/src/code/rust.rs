@@ -20,7 +20,9 @@ use {
 
 /// One target of a package: a library, a binary, a test.
 struct Crate {
+    /// The name of the package, or the path of a file that is in none.
     package: String,
+    loose:   bool,
     module:  NamedNode,
     name:    String,
     target:  String,
@@ -47,7 +49,10 @@ struct Row<'a> {
 }
 
 /// Every crate of the snapshot.
-async fn crates(view: &RevisionView) -> Result<Vec<Crate>> {
+async fn crates(
+    view: &RevisionView,
+    project: &NamedNode,
+) -> Result<Vec<Crate>> {
     let packages = view.pattern(
         &format!(
             "?software {} ?package . ?package \
@@ -76,6 +81,34 @@ async fn crates(view: &RevisionView) -> Result<Vec<Crate>> {
     while let Some(row) = rows.next().await? {
         crates.push(Crate {
             package: text(&row, "packageName")?.into(),
+            loose:   false,
+            module:  iri(&row, "root")?,
+            name:    text(&row, "rootName")?.into(),
+            target:  text(&row, "target")?.into(),
+        });
+    }
+    let loose = view.pattern(
+        &format!(
+            "{project} {} ?root . ?root {} ?rootName ; {} ?target ; {} ?file \
+             . ?file {} ?path",
+            term("rustModule"),
+            term("rustQualifiedName"),
+            term("rustKind"),
+            term("rustSourceFile"),
+            term("sourcePath")
+        ),
+        0,
+    );
+    let mut rows = view
+        .dataset()
+        .select(format!(
+            "SELECT DISTINCT ?path ?root ?rootName ?target WHERE {{ {loose} }}"
+        ))
+        .await?;
+    while let Some(row) = rows.next().await? {
+        crates.push(Crate {
+            package: text(&row, "path")?.into(),
+            loose:   true,
             module:  iri(&row, "root")?,
             name:    text(&row, "rootName")?.into(),
             target:  text(&row, "target")?.into(),
@@ -171,8 +204,12 @@ async fn conditions(
 }
 
 /// Add a node for every module and declaration, owners first.
-pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
-    let crates = crates(view).await?;
+pub(super) async fn read(
+    view: &RevisionView,
+    project: &NamedNode,
+    index: &mut Index,
+) -> Result<()> {
+    let crates = crates(view, project).await?;
     if crates.is_empty() {
         return Ok(())
     }
@@ -271,7 +308,9 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
         let added = index.insert(Node {
             route: route.clone(),
             observation: Some((*id).clone()),
-            name: if name == root.name {
+            name: if name == root.name && root.loose {
+                package.to_owned()
+            } else if name == root.name {
                 let label = if package.replace('-', "_") == name {
                     package.to_owned()
                 } else {

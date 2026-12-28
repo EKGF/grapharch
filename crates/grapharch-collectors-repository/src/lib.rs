@@ -33,7 +33,7 @@ pub use {
     forge_api::{ForgeAccess, OpenPullRequest, OpenPullRequests, SkipReason},
     record::RepositoryRecord,
     repository_state::RepositoryState,
-    rust_source::RustSource,
+    rust_source::{LooseRustFiles, RustSource},
     site_address::{SiteAddressFinder, UnknownSiteAddress},
 };
 

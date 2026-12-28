@@ -3,11 +3,13 @@
 mod files;
 mod implementations;
 mod left_out;
+mod loose;
 mod members;
 mod scan_file;
 mod syntax;
 mod undocumented;
 
+pub use loose::LooseRustFiles;
 use {
     super::{RepositoryFacts, RepositoryRecord, git_facts::CommitSha},
     anyhow::Result,
@@ -90,25 +92,14 @@ impl Collector for RustSource {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let root = async_fs_io::canonicalize(&self.root).await?;
-        let mut scan = Scan {
-            git: GitEvidence::open(&root, self.commit.clone()).await?,
-            root,
-            project: &self.project,
-            source: &self.source,
+        let mut scan = Scan::open(
+            &self.root,
+            &self.project,
+            &self.source,
+            self.commit.clone(),
             stream,
-            hash: Sha256::new(),
-            files: 0,
-            items: 0,
-            full: false,
-            names: Default::default(),
-            implementations: Vec::new(),
-            undocumented: Vec::new(),
-            unlisted: 0,
-            linked: BTreeSet::new(),
-            incomplete: BTreeSet::new(),
-            active_root: None,
-        };
+        )
+        .await?;
         let software = RepositoryRecord::software(&self.project);
         for package in &self.packages {
             let id = RepositoryRecord::package(&software, package);
@@ -127,12 +118,7 @@ impl Collector for RustSource {
                 .await?;
             }
         }
-        scan.implementations().await?;
-        scan.undocumented().await?;
-        Ok(format!(
-            "rust-source-v2:{}",
-            hex::encode(scan.hash.finalize())
-        ))
+        scan.finish().await
     }
 }
 
@@ -145,6 +131,8 @@ struct Scan<'a> {
     hash:            Sha256,
     files:           usize,
     items:           usize,
+    /// The files read, relative to the root.
+    seen:            BTreeSet<String>, // bounded: MAX_FILES.
     /// Whether a limit was reached, which is reported once.
     full:            bool,
     names:           Symbols,
@@ -179,6 +167,47 @@ struct Frame {
     namespace: String,
     paths:     ModulePaths,
     items:     std::vec::IntoIter<ItemFact>,
+}
+
+impl<'a> Scan<'a> {
+    async fn open(
+        root: &Path,
+        project: &'a NamedNode,
+        source: &'a str,
+        commit: Option<CommitSha>,
+        stream: &'a mut ContributionStream,
+    ) -> Result<Self> {
+        let root = async_fs_io::canonicalize(root).await?;
+        Ok(Self {
+            git: GitEvidence::open(&root, commit).await?,
+            root,
+            project,
+            source,
+            stream,
+            hash: Sha256::new(),
+            files: 0,
+            items: 0,
+            seen: BTreeSet::new(),
+            full: false,
+            names: Default::default(),
+            implementations: Vec::new(),
+            undocumented: Vec::new(),
+            unlisted: 0,
+            linked: BTreeSet::new(),
+            incomplete: BTreeSet::new(),
+            active_root: None,
+        })
+    }
+
+    /// Write what needs every crate to be known, and return the revision.
+    async fn finish(mut self) -> Result<String> {
+        self.implementations().await?;
+        self.undocumented().await?;
+        Ok(format!(
+            "rust-source-v2:{}",
+            hex::encode(self.hash.finalize())
+        ))
+    }
 }
 
 impl Scan<'_> {

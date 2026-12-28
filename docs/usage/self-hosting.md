@@ -410,8 +410,8 @@ symbolic links are never followed.
 
 A website has the same Data and Code chapters with a `ga:Project` as without
 one: RDF and OWL files in every supported format, data files such as CSV and
-JSON, schemas, and the code of a Python project. Leave files out with
-`ga:excludeSourcePattern`, or a whole chapter with `ga:omitChapter`.
+JSON, schemas, Python code, and Rust files outside a Cargo package. Leave files
+out with `ga:excludeSourcePattern`, or a whole chapter with `ga:omitChapter`.
 
 `.dockerignore`, `.npmignore` and similar files are deliberately not read: they
 describe what to leave out of a container or package, and documentation is
@@ -425,10 +425,12 @@ notes (`PLAN.md`, `TODO.md`, `*_STATUS.md`), forge templates, test fixtures
 `testdata/`, `test_data/`, `__snapshots__/`, and RDF beneath `spec/`),
 dependencies (`node_modules/`, `.venv/`) and build output at the discovery root
 (`target/`, `dist/`, `build/`, `output/`, `vendor/`, `venv/`). A documentation
-directory such as `docs/process/build/` is never treated as build output. Bring any of them back with a glob:
+directory such as `docs/process/build/` is never treated as build output.
+[Scripts and tests outside a package](chapters.md) have no page under Code
+either. Bring any of them back with a glob:
 
 ```turtle
-<urn:project> ga:includeSourcePattern "**/AGENTS.md", "tests/**" .
+<urn:project> ga:includeSourcePattern "**/AGENTS.md", "tests/**", "scripts/**" .
 ```
 
 An inclusion overrides only the defaults; ignore files and authored exclusions

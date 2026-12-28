@@ -182,8 +182,18 @@ the end of the file's home page, wherever that is. Folding the metadata
 into the one page keeps a file to one sidebar entry and one URL; a separate
 "RDF reference" section would have listed each RDF file twice again.
 
-A Python file in a repository with a `pyproject.toml` is collected code;
-its home is Code, and it is not also read as a schema.
+A Python file is collected code, with or without a `pyproject.toml`; its home
+is Code, and it is not also read as a schema. Only a file with database
+models, in a repository without a `pyproject.toml`, is a schema instead. A Rust
+file that no Cargo package holds is code too: it is documented as a crate of
+its own, with the modules it declares.
+
+Scripts and tests outside a package have no page: Python files in a repository
+without a `pyproject.toml`, and Rust files outside a Cargo package, that are in
+a `scripts/` or `tests/` directory or are named `test_*.py`. The build reports
+how many it leaves out as one `loose-code-left-out` issue. Publish them with
+[`ga:includeSourcePattern`](self-hosting.md#repository-aware-discovery), such as
+`"scripts/**"`.
 
 ## Stable routes
 
