@@ -17,7 +17,14 @@ use {
         writer::ContributionStream,
     },
     grapharch_rdf_io::{
-        owl::{Mapped, OwlEvent, OwlReadBounds, OwlReader, OwlToRdf},
+        owl::{
+            DeclaredProperties,
+            Mapped,
+            OwlEvent,
+            OwlReadBounds,
+            OwlReader,
+            OwlToRdf,
+        },
         rdf::{Head, OwlSyntax, SourceSyntax, TermBridge},
     },
     oxrdf::GraphName,
@@ -32,6 +39,10 @@ pub struct OwlFile {
     content: bool,
     retain:  bool,
 }
+
+const BOUNDS: OwlReadBounds = OwlReadBounds::for_document(
+    NonZeroUsize::new(MAX_RDF_BYTES as usize).unwrap(),
+);
 
 impl OwlFile {
     /// Configure one OWL source.
@@ -95,15 +106,10 @@ impl OwlFile {
         input: R,
         syntax: OwlSyntax,
         base: &str,
+        declared: DeclaredProperties,
     ) -> Result<OwlReader<R>> {
         Ok(OwlReader::new(
-            input,
-            syntax,
-            base,
-            OwlReadBounds::for_document(
-                NonZeroUsize::new(MAX_RDF_BYTES as usize)
-                    .ok_or_else(|| anyhow::anyhow!("zero OWL byte limit"))?,
-            ),
+            input, syntax, base, BOUNDS, declared,
         )?)
     }
 
@@ -120,9 +126,11 @@ impl OwlFile {
         &self,
         syntax: OwlSyntax,
         base: &str,
+        declared: DeclaredProperties,
     ) -> Result<Option<String>> {
         let file = File::open(self.input.path()).await?;
-        let mut reader = Self::reader(BufReader::new(file), syntax, base)?;
+        let mut reader =
+            Self::reader(BufReader::new(file), syntax, base, declared)?;
         let mut mapping = OwlToRdf::new(base);
         loop {
             match reader.next_event().await {
@@ -181,17 +189,35 @@ impl Collector for OwlFile {
         // A content document that cannot be read contributes nothing but
         // its issue: no statement is written before the whole document has
         // been read once.
-        if self.content &&
-            let Some(error) =
-                self.document_error(syntax, base.as_str()).await?
-        {
+        let file = File::open(self.input.path()).await?;
+        let declared =
+            DeclaredProperties::read(BufReader::new(file), syntax, BOUNDS)
+                .await;
+        let (declared, error) = match declared {
+            Ok(declared) if self.content => {
+                let error = self
+                    .document_error(syntax, base.as_str(), declared.clone())
+                    .await?;
+                (declared, error)
+            },
+            Ok(declared) => (declared, None),
+            Err(error) if self.content && error.is_document_error() => {
+                (
+                    DeclaredProperties::default(),
+                    Some(error.to_string()),
+                )
+            },
+            Err(error) => return Err(error.into()),
+        };
+        if let Some(error) = error {
             issues.invalid(stream, &error).await?;
             return Ok(format!("{raw_revision}:skipped"))
         }
         let file = File::open(self.input.path()).await?;
         let mut observed =
             HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);
-        let mut reader = Self::reader(&mut observed, syntax, base.as_str())?;
+        let mut reader =
+            Self::reader(&mut observed, syntax, base.as_str(), declared)?;
         let mut mapping = OwlToRdf::new(base.as_str());
         let mut contribution =
             RdfContribution::new(&self.input, &revision, self.content)?;

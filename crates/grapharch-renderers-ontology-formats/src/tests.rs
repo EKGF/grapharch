@@ -1,7 +1,7 @@
 use {
     super::*,
     grapharch_rdf_io::{
-        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        owl::{DeclaredProperties, Mapped, OwlReadBounds, OwlReader, OwlToRdf},
         rdf::{
             OwlSyntax,
             QuadReader,
@@ -44,11 +44,17 @@ async fn statements(path: &Path, syntax: SourceSyntax) -> BTreeSet<String> {
             }
         },
         SourceSyntax::Owl(syntax) => {
+            let bounds = OwlReadBounds::for_document(limit);
+            let declared =
+                DeclaredProperties::read(bytes.as_slice(), syntax, bounds)
+                    .await
+                    .unwrap();
             let mut reader = OwlReader::new(
                 bytes.as_slice(),
                 syntax,
                 BASE,
-                OwlReadBounds::for_document(limit),
+                bounds,
+                declared,
             )
             .unwrap();
             let mut mapping = OwlToRdf::new(BASE);

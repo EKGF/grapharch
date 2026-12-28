@@ -5,11 +5,17 @@ async fn events(file: &str, syntax: OwlSyntax) -> Vec<OwlEvent> {
         .join("../../tests/fixtures/ontology-formats")
         .join(file);
     let bytes = async_fs_io::read_bounded(&path, 1 << 20).await.unwrap();
+    let bounds =
+        OwlReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap());
+    let declared = DeclaredProperties::read(bytes.as_slice(), syntax, bounds)
+        .await
+        .unwrap();
     let mut reader = OwlReader::new(
         bytes.as_slice(),
         syntax,
         "file:///pizza",
-        OwlReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        bounds,
+        declared,
     )
     .unwrap();
     let mut events = Vec::new();
@@ -51,11 +57,18 @@ const IMPORTS: &str = concat!(
 );
 
 async fn read(document: &str, syntax: OwlSyntax) -> Vec<OwlEvent> {
+    let bounds =
+        OwlReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap());
+    let declared =
+        DeclaredProperties::read(document.as_bytes(), syntax, bounds)
+            .await
+            .unwrap();
     let mut reader = OwlReader::new(
         document.as_bytes(),
         syntax,
         "file:///o",
-        OwlReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        bounds,
+        declared,
     )
     .unwrap();
     let mut events = Vec::new();
@@ -129,6 +142,7 @@ async fn an_owl_json_document_with_named_graphs_is_refused() {
         OwlSyntax::OwlJsonLines,
         "file:///o",
         OwlReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        DeclaredProperties::default(),
     )
     .unwrap();
     let error = reader.next_event().await.unwrap_err();

@@ -36,6 +36,12 @@ import IRI, so each import with locations is reported as a quality issue; the
 retained original keeps them. An OWL/JSON document with named graphs is not
 read, because its graphs would have to be merged.
 
+In Manchester Syntax, `hasPart some Wheel` does not say whether `hasPart` is an
+object or a data property. So the collector reads the file twice, and finds the
+declarations of all properties first. The same file must declare each property
+that such an expression uses, also one that an imported ontology declares;
+otherwise the file is reported as invalid.
+
 The collector is part of the OWL Collector Suite (`grapharch-collectors-owl`)
 and reads through the Legra OWL codecs. It streams the document one axiom at
 a time and maps each axiom to RDF following the

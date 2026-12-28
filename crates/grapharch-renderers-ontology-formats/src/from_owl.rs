@@ -5,7 +5,14 @@ use {
     super::{DownloadFormat, Downloads, SkipReason, source::OntologySource},
     anyhow::Result,
     grapharch_rdf_io::{
-        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf, Unmapped},
+        owl::{
+            DeclaredProperties,
+            Mapped,
+            OwlReadBounds,
+            OwlReader,
+            OwlToRdf,
+            Unmapped,
+        },
         rdf::SourceSyntax,
     },
     rdf_structural_model::{self as model, BlankNodeId},
@@ -34,11 +41,15 @@ impl OntologySource<'_> {
             .await?;
         let bytes = NonZeroUsize::new(self.bytes.len().max(1))
             .ok_or_else(|| anyhow::anyhow!("empty ontology"))?;
+        let bounds = OwlReadBounds::for_document(bytes);
+        let declared =
+            DeclaredProperties::read(self.bytes, syntax, bounds).await?;
         let mut reader = OwlReader::new(
             self.bytes,
             syntax,
             self.base.as_str(),
-            OwlReadBounds::for_document(bytes),
+            bounds,
+            declared,
         )?;
         let mut mapping = OwlToRdf::new(self.base.as_str());
         let mut unmapped = 0u64;

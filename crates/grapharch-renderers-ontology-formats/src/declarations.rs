@@ -5,7 +5,7 @@ use {
     super::source::OntologySource,
     anyhow::Result,
     grapharch_rdf_io::{
-        owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        owl::{DeclaredProperties, Mapped, OwlReadBounds, OwlReader, OwlToRdf},
         rdf::SourceSyntax,
     },
     iri_rfc3987::Iri,
@@ -68,11 +68,16 @@ impl OntologyDeclarations {
             SourceSyntax::Owl(syntax) => {
                 let bytes = NonZeroUsize::new(source.bytes.len().max(1))
                     .ok_or_else(|| anyhow::anyhow!("empty ontology"))?;
+                let bounds = OwlReadBounds::for_document(bytes);
+                let declared =
+                    DeclaredProperties::read(source.bytes, syntax, bounds)
+                        .await?;
                 let mut reader = OwlReader::new(
                     source.bytes,
                     syntax,
                     source.base.as_str(),
-                    OwlReadBounds::for_document(bytes),
+                    bounds,
+                    declared,
                 )?;
                 let mut mapping = OwlToRdf::new(source.base.as_str());
                 while let Some(event) = reader.next_event().await? {

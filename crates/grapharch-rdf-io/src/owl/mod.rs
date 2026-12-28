@@ -4,6 +4,7 @@
 mod error;
 mod event;
 mod json;
+mod manchester;
 mod rdf_mapping;
 mod reader;
 mod writer;
@@ -11,11 +12,14 @@ mod writer;
 pub use {
     error::OwlCodecError,
     event::OwlEvent,
+    manchester::DeclaredProperties,
     owl_json_codec::{ImportEntry, ImportLocation},
     rdf_mapping::{Mapped, OwlToRdf, Unmapped},
     reader::{OwlReadBounds, OwlReader},
     writer::OwlWriter,
 };
 
+#[cfg(test)]
+mod manchester_tests;
 #[cfg(test)]
 mod tests;
