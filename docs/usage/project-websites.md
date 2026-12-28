@@ -169,6 +169,11 @@ Each repository states its own family, or its module, in its
     artgov:inFamily <urn:example:tools> .
 ```
 
+A file with only such statements configures nothing else: the repository keeps
+its zero-configuration website. The statements can also stand beside a
+`ga:Project` or `ga:SiteOverlay`. They apply only to the repository that they
+name, so a fork or a source archive with the file builds as without it.
+
 The rest has defaults:
 
 | In the menu | Default | Stated in `grapharch.ttl` |
