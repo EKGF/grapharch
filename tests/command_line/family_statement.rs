@@ -90,7 +90,8 @@ impl Checkout {
 
     fn run(&self, output: &Path) -> Result<Output> {
         Ok(Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["build", "--offline", "--output"])
+            // Without it, the listing gives some examples of each kind only.
+            .args(["--verbose", "build", "--offline", "--output"])
             .arg(output)
             .current_dir(self.path())
             .output()?)
@@ -142,6 +143,19 @@ impl Checkout {
         Ok(varying
             .replace_all(&std::fs::read(path)?, &b"-"[..])
             .into_owned())
+    }
+
+    /// The statements that the build reports as without effect.
+    fn unusable(&self) -> Result<Vec<String>> {
+        let output = tempfile::tempdir()?;
+        let result = self.run(output.path())?;
+        let log = String::from_utf8_lossy(&result.stderr).into_owned();
+        ensure!(result.status.success(), "{log}");
+        Ok(log
+            .lines()
+            .filter(|line| line.contains("unusable-grapharch-hint"))
+            .map(str::to_owned)
+            .collect())
     }
 
     fn error(&self) -> Result<String> {
@@ -215,6 +229,31 @@ fn the_statement_stands_beside_other_configuration() -> Result<()> {
             .site()?;
         assert_same(&alone, &apart, kind);
     }
+    Ok(())
+}
+
+/// The menu reads what a file states about its repository, so none of it is
+/// reported as without effect. A mistake beside it still is.
+#[test]
+fn only_a_mistake_beside_the_statements_is_reported() -> Result<()> {
+    let entry = "<https://github.com/example/harbour> a artgov:Repository ; \
+                 artgov:inFamily <urn:example:tools> ; artgov:inModule \
+                 <urn:example:cranes> ; dct:title \"Port\" ; dct:description \
+                 \"Where ships tie up.\" ; ga:publicationUrl \
+                 <https://port.example.org/> .\n";
+    let alone = Checkout::harbour()?.stating(FILE, entry)?.unusable()?;
+    assert!(alone.is_empty(), "{alone:#?}");
+    // In two parts, because every whole name must be declared.
+    let misspelled = concat!("ga:", "tagLine");
+    let beside = format!(
+        "{entry}[] a ga:SiteOverlay ; {misspelled} \"Mind the tide\" .\n"
+    );
+    let reported = Checkout::harbour()?.stating(FILE, &beside)?.unusable()?;
+    assert_eq!(reported.len(), 1, "{reported:#?}");
+    assert!(
+        reported[0].contains(&format!("the {misspelled} in {FILE}")),
+        "{reported:#?}"
+    );
     Ok(())
 }
 

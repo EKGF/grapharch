@@ -24,7 +24,7 @@ use {
         site_issue::SiteIssue,
         source_file::SourceRoot,
     },
-    oxrdf::NamedNode,
+    oxrdf::{NamedNode, Term},
     std::{
         collections::BTreeSet,
         path::{Path, PathBuf},
@@ -124,12 +124,10 @@ impl SiteHints {
             .chain(pages.homes)
             .collect(); // bounded: the definitions files and home pages.
         if found.is_empty() {
-            hints.issues.extend(
-                hints
-                    .settings
-                    .as_deref()
-                    .and_then(|settings| Self::unusable(settings, &merged)),
-            );
+            if let Some(settings) = &hints.settings {
+                let issues = hints.unusable(settings, &merged).await?;
+                hints.issues.extend(issues);
+            }
             hints.keep_used(&merged);
             hints.issues.extend(merged.issues);
         } else {
@@ -211,7 +209,8 @@ impl SiteHints {
         self.exclusions = merged.exclusions();
         self.issues
             .retain(|issue| matches!(issue, SiteIssue::UnreadableHints { .. }));
-        self.issues.extend(Self::unusable(&settings, &merged));
+        let issues = self.unusable(&settings, &merged).await?;
+        self.issues.extend(issues);
         self.settings = refined.then(|| Box::new(settings));
         self.issues.extend(merged.issues);
         self.issues.extend(refining.misplaced);
@@ -224,8 +223,34 @@ impl SiteHints {
     }
 
     /// What is wrong with the values of `settings` themselves.
-    fn unusable(settings: &SiteOverlay, merged: &Merged) -> Option<SiteIssue> {
-        settings.edition().issue(merged.file(&term("edition"))?)
+    // bounded: one edition and the capped exclusions.
+    async fn unusable(
+        &self,
+        settings: &SiteOverlay,
+        merged: &Merged,
+    ) -> Result<Vec<SiteIssue>> {
+        // For the site of another tool, `UsedFiles` finds these.
+        let absent = if self.imported.is_some() {
+            Default::default()
+        } else {
+            settings.exclusions().absent().await?
+        };
+        let property = term("excludeSourcePath");
+        Ok(merged
+            .file(&term("edition"))
+            .and_then(|file| settings.edition().issue(file))
+            .into_iter()
+            .chain(
+                merged.values(&property).filter_map(|(value, file)| {
+                    let Term::Literal(path) = value else {
+                        return None;
+                    };
+                    absent.contains(Path::new(path.value())).then(|| {
+                        SiteIssue::absent_exclusion(file, path.value())
+                    })
+                }),
+            )
+            .collect())
     }
 
     /// A file elsewhere is collected as definitions only when it refines

@@ -807,3 +807,82 @@ fn a_theme_without_a_base_refines_the_standard_theme() -> Result<()> {
     assert_eq!(style(unbased.path()), style(standard.path()));
     Ok(())
 }
+
+/// A setting that a build does not use is reported with its file, and not
+/// lost. A file that the project does not name can only describe a website.
+#[test]
+fn settings_that_have_no_effect_are_reported() -> Result<()> {
+    let project = "<urn:p> a ga:Project ; dct:title \"Harbour\" ; \
+                   ga:contentSource \"drafts\" ; ga:scope <urn:s> ; ga:target \
+                   <urn:t> .\n<urn:s> a ga:Scope .\n<urn:f> a ga:Profile \
+                   .\n<urn:t> a ga:Target ; ga:scope <urn:s> ; ga:profile \
+                   <urn:f> ; ga:renderer ga:WebsiteRenderer ; ga:destination \
+                   \"site\" ; ga:releaseVersion \"2.0\" ; ga:tocFrontMatter \
+                   true .\n";
+    let reported = |log: &str| {
+        [
+            "ga:contentSource",
+            "ga:releaseVersion",
+            "ga:tocFrontMatter",
+            "ga:destination",
+        ]
+        .map(|property| {
+            log.contains(&format!("the {property} in publication/site.ttl"))
+        })
+    };
+    let root = harbour(&[("publication/site.ttl", project)]);
+    let log = build(root.path())?;
+    assert_eq!(reported(&log), [true, true, true, false], "{log}");
+    let root = harbour(&[
+        ("publication/site.ttl", project),
+        (
+            ".grapharch/grapharch.ttl",
+            "<urn:o> a ga:SiteOverlay ; ga:definitions \
+             \"publication/site.ttl\" .\n",
+        ),
+    ]);
+    let log = build(root.path())?;
+    assert_eq!(
+        reported(&log),
+        [true, false, true, false],
+        "{log}"
+    );
+    Ok(())
+}
+
+/// An excluded path that does not exist is a mistake, unless Git ignores it:
+/// then it is what a build writes. A pattern can match nothing.
+#[test]
+fn an_excluded_path_without_a_file_is_reported() -> Result<()> {
+    let excluded = "ga:excludeSourcePath \"drafts\", \"pier/\", \"cache/out\" \
+                    ; ga:excludeSourcePattern \"**/none/\"";
+    let overlay = format!("[] a ga:SiteOverlay ; {excluded} .\n");
+    let project = format!(
+        "<urn:p> a ga:Project ; dct:title \"Harbour\" ; ga:contentSource \
+         \"docs\" ; {excluded} ; ga:target <urn:t> .\n<urn:s> a ga:Scope \
+         .\n<urn:f> a ga:Profile .\n<urn:t> a ga:Target ; dct:title \
+         \"Harbour\" ; ga:scope <urn:s> ; ga:profile <urn:f> ; ga:renderer \
+         ga:WebsiteRenderer ; ga:destination \"site\" .\n"
+    );
+    for definitions in [overlay, project] {
+        let root = harbour(&[(".grapharch/grapharch.ttl", &definitions)]);
+        write(root.path(), "source/docs/index.md", "# Harbour\n");
+        write(root.path(), "source/docs/quay.md", "# Quay\n");
+        write(root.path(), "source/.gitignore", "out/\n");
+        let log = build(root.path())?;
+        let reported: Vec<_> = log
+            .lines()
+            .filter(|line| {
+                line.starts_with("warning: ") &&
+                    line.contains("ga:excludeSource")
+            })
+            .collect();
+        assert_eq!(reported.len(), 1, "{log}");
+        assert!(
+            reported[0].contains(".grapharch/grapharch.ttl") &&
+                reported[0].contains("\"pier/\""),
+            "{log}"
+        );
+    }
+    Ok(())
+}

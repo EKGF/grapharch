@@ -13,6 +13,8 @@ use {
     std::path::{Component, Path, PathBuf},
 };
 
+mod absent;
+
 /// Authored exclusions a project may declare.
 const MAX_EXCLUSIONS: usize = 64;
 /// Longest accepted exclusion pattern, in bytes.

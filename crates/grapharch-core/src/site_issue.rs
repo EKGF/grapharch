@@ -229,6 +229,18 @@ impl std::fmt::Display for ParentProblem {
 }
 
 impl SiteIssue {
+    /// The `ga:excludeSourcePath` of `file` whose `path` does not exist.
+    pub fn absent_exclusion(file: &str, path: &str) -> Self {
+        Self::UnusableHint {
+            file:     file.to_owned(),
+            property: "ga:excludeSourcePath".to_owned(),
+            reason:   format!(
+                "there is no file or folder {path:?}, and no .gitignore file \
+                 names it"
+            ),
+        }
+    }
+
     /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
@@ -378,10 +390,7 @@ impl SiteIssue {
                 "State the address of the website with ga:publicationUrl, on \
                  its target or its project"
             },
-            Self::UnusableHint { .. } => {
-                "Correct or remove the statement, or state it in \
-                 .grapharch/grapharch.ttl"
-            },
+            Self::UnusableHint { .. } => "Correct or remove the statement",
             Self::UnreadableHints { .. } => {
                 "Correct the file, or leave it out with a .grapharchignore file"
             },

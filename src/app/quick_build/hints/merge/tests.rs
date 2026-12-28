@@ -14,6 +14,7 @@ fn stated(
         specificity,
         file: file.to_owned(),
         place,
+        shared: false,
     }
 }
 
@@ -119,4 +120,106 @@ fn a_file_elsewhere_cannot_configure_collectors() {
     );
     assert_eq!(values(&merged), Vec::<String>::new());
     assert_eq!(merged.issues.len(), 1);
+}
+
+/// What the issues of `merged` say, one for each refused statement.
+fn refused(merged: &Merged) -> Vec<(&str, &str)> {
+    merged
+        .issues
+        .iter()
+        .map(|issue| {
+            match issue {
+                SiteIssue::UnusableHint { property, reason, .. } => {
+                    (property.as_str(), reason.as_str())
+                },
+                other => panic!("{other:?}"),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_setting_that_a_website_does_not_use_is_reported() {
+    for place in [Own, Named] {
+        let merged = Merged::decide(
+            vec![
+                stated("conformanceLanguage", "x", "a.ttl", place, Target),
+                stated(
+                    "showcaseArtifactsUrl",
+                    "x",
+                    "a.ttl",
+                    place,
+                    Project,
+                ),
+                stated("tagLine", "x", "a.ttl", place, Target),
+                stated("editor", "x", "a.ttl", place, Target),
+            ],
+            true,
+            None,
+        );
+        assert_eq!(values(&merged), ["\"x\""]);
+        assert!(merged.states(&term("editor")));
+        let refused = refused(&merged);
+        for (found, (property, reason)) in refused.iter().zip([
+            (
+                "ga:conformanceLanguage",
+                "ga:Target of a specification",
+            ),
+            ("ga:showcaseArtifactsUrl", "whole directory"),
+            ("ga:tagLine", "no such property"),
+        ]) {
+            assert_eq!(found.0, property);
+            assert!(found.1.contains(reason), "{found:?}");
+        }
+        assert_eq!(refused.len(), 3);
+    }
+}
+
+/// A file that nothing names can only describe the website. Whatever else it
+/// states about a website target is reported.
+#[test]
+fn settings_of_a_target_in_a_file_that_nothing_names_are_reported() {
+    let shared = |mut statement: HintStatement| {
+        statement.shared = true;
+        statement
+    };
+    let file = "publication/site.ttl";
+    let merged = Merged::decide(
+        vec![
+            shared(stated(
+                "contentSource",
+                "x",
+                file,
+                Elsewhere,
+                Project,
+            )),
+            shared(stated(
+                "sourceLinkBase",
+                "x",
+                file,
+                Elsewhere,
+                Project,
+            )),
+            shared(stated(
+                "documentor",
+                "x",
+                file,
+                Elsewhere,
+                Project,
+            )),
+            stated("releaseVersion", "x", file, Elsewhere, Target),
+            stated("destination", "x", file, Elsewhere, Target),
+            stated("theme", "x", file, Elsewhere, Target),
+        ],
+        true,
+        None,
+    );
+    assert_eq!(values(&merged), ["\"x\""]);
+    assert!(merged.states(&term("theme")));
+    let refused = refused(&merged);
+    assert_eq!(refused.len(), 2, "{refused:?}");
+    assert_eq!(refused[0].0, "ga:contentSource");
+    assert!(refused[0].1.contains("ga:excludeSourcePath"));
+    assert_eq!(refused[1].0, "ga:releaseVersion");
+    assert!(refused[1].1.contains("ga:definitions"));
 }

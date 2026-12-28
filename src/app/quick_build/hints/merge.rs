@@ -44,32 +44,55 @@ impl Merged {
             BTreeMap::new();
         for statement in statements {
             let rule = Rule::of(&statement.property);
+            // What a resource of the specifications too states can be about
+            // them, and is then no mistake.
+            let shared = statement.shared && rule.is_shared();
+            if !rule.is_known() {
+                merged.refuse(&statement, "GraphArch has no such property");
+                continue;
+            }
+            if !shared &&
+                rule.needs_a_target() &&
+                let Some(decided) = content_rule.or(targeted.then_some(
+                    "the website is made from the whole directory; leave \
+                     files out with ga:excludeSourcePath or \
+                     ga:excludeSourcePattern",
+                ))
+            {
+                merged.refuse(&statement, decided);
+                continue;
+            }
             if statement.place == HintPlace::Elsewhere && !rule.describes() {
                 // The definitions of a publication are read where they are
                 // selected, and are no attempt to refine the website.
-                if !rule.is_defining() && !targeted {
+                if !rule.is_defining() && !shared {
                     merged.refuse(
                         &statement,
-                        "it counts only in the project's own definitions, \
-                         such as .grapharch/grapharch.ttl",
+                        "it counts only in the project's own definitions: \
+                         state it in .grapharch/grapharch.ttl, or name this \
+                         file there with ga:definitions",
+                    );
+                }
+                continue;
+            }
+            if rule.is_of_a_specification() {
+                if !shared {
+                    merged.refuse(
+                        &statement,
+                        "a website does not use it; it belongs on the \
+                         ga:Target of a specification",
                     );
                 }
                 continue;
             }
             if rule.needs_a_target() {
-                merged.refuse(
-                    &statement,
-                    if let Some(rule) = content_rule {
-                        rule
-                    } else if targeted {
-                        "the website is made from the whole directory; leave \
-                         files out with ga:excludeSourcePath or \
-                         ga:excludeSourcePattern"
-                    } else {
+                if !shared {
+                    merged.refuse(
+                        &statement,
                         "it needs a project with a website target; without \
-                         one, the website is made from the whole directory"
-                    },
-                );
+                         one, the website is made from the whole directory",
+                    );
+                }
                 continue;
             }
             stated
@@ -180,9 +203,19 @@ impl Merged {
 
     /// Whether a statement in use gives `property` the value `value`.
     pub(super) fn has(&self, property: &NamedNode, value: &Term) -> bool {
-        self.statements.iter().any(|statement| {
-            statement.property == *property && statement.value == *value
-        })
+        self.values(property).any(|(stated, _)| stated == value)
+    }
+
+    /// The values that the statements in use give `property`, each with its
+    /// file.
+    pub(super) fn values(
+        &self,
+        property: &NamedNode,
+    ) -> impl Iterator<Item = (&Term, &str)> {
+        self.statements
+            .iter()
+            .filter(move |statement| statement.property == *property)
+            .map(|statement| (&statement.value, statement.file.as_str()))
     }
 
     /// The properties that hints decide alone, so that no value of the tool
