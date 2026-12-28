@@ -35,12 +35,7 @@ pub async fn read(
         identities.insert(id.clone(), evidence::key(&issue));
         result.push(issue);
     }
-    result.sort_by(|a, b| {
-        b.severity
-            .cmp(&a.severity)
-            .then(a.reference.cmp(&b.reference))
-            .then(a.message.cmp(&b.message))
-    });
+    result.sort_by(Diagnostic::reading_order);
     let evidence =
         EvidenceIndex::read(dataset, view, plan, &identities).await?;
     for issue in &result {

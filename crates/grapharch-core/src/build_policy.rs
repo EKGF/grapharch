@@ -318,12 +318,7 @@ impl IssueLedger {
             .map(|issue| reported.counted(issue))
             .collect();
         issues.extend(reported.shortlist.summary("website"));
-        issues.sort_by(|a, b| {
-            b.severity
-                .cmp(&a.severity)
-                .then(a.code.cmp(&b.code))
-                .then(a.reference.cmp(&b.reference))
-        });
+        issues.sort_by(Diagnostic::reading_order);
         Ok(issues)
     }
 }

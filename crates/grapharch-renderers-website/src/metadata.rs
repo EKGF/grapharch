@@ -216,27 +216,23 @@ impl Metadata {
         repository_area: Option<&Area>,
         specifications: &std::collections::BTreeSet<String>,
     ) -> Result<Option<String>> {
-        let pages = catalog
-            .pages
-            .values()
-            .filter(|page| !page.asset && !page.noindex);
-        let mut entries = String::new();
+        // In the order of the routes: the catalog has its pages in the order
+        // of their identifiers, which tells a reader nothing.
         // bounded: the catalog admits WEBSITE_MAX_PAGES, plus five repository
         // routes.
-        for page in pages {
-            Self::sitemap_entry(base, &page.route, &mut entries)?;
-        }
+        let mut routes: std::collections::BTreeSet<&str> = catalog
+            .pages
+            .values()
+            .filter(|page| !page.asset && !page.noindex)
+            .map(|page| page.route.as_ref())
+            .collect();
         if let Some(area) = repository_area {
-            Self::sitemap_entry(base, area.route.overview(), &mut entries)?;
-            for topic in area.topics() {
-                Self::sitemap_entry(
-                    base,
-                    area.route.topic(topic),
-                    &mut entries,
-                )?;
-            }
+            routes.insert(area.route.overview());
+            routes.extend(area.topics().map(|topic| area.route.topic(topic)));
         }
-        for route in specifications {
+        routes.extend(specifications.iter().map(String::as_str));
+        let mut entries = String::new();
+        for route in routes {
             Self::sitemap_entry(base, route, &mut entries)?;
         }
         if entries.is_empty() {

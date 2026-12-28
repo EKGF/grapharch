@@ -137,6 +137,15 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
             .await?;
     assert!(sitemap.contains("<loc>https://example.org/project/guide/</loc>"));
     assert!(sitemap.contains("<loc>https://example.org/project/</loc>"));
+    let addresses: Vec<_> = sitemap
+        .split("<loc>")
+        .skip(1)
+        .map(|entry| entry.split("</loc>").next().unwrap())
+        .collect();
+    assert!(
+        addresses.is_sorted(),
+        "addresses in the order of the routes: {addresses:?}"
+    );
     assert!(!html.contains("noindex"));
     for excluded in ["git-ignored", "grapharch-ignored", "excluded", ".env"] {
         assert!(!sitemap.contains(excluded));
