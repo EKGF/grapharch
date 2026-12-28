@@ -78,6 +78,28 @@ async fn read(document: &str, syntax: OwlSyntax) -> Vec<OwlEvent> {
     events
 }
 
+/// What a Manchester document with the prefix `prefix` says, without the
+/// prefix itself.
+async fn said_with(prefix: &str) -> String {
+    let document = format!(
+        "Prefix: {prefix}: <https://example.org/v#>\nOntology: \
+         <https://example.org/v>\nClass: {prefix}:Berth\n    SubClassOf: \
+         {prefix}:Place\nClass: {prefix}:Place\n"
+    );
+    let mut events = read(&document, OwlSyntax::Manchester).await;
+    events.retain(|event| !matches!(event, OwlEvent::Prefix { .. }));
+    assert_eq!(events.len(), 4, "{events:?}");
+    format!("{events:?}")
+}
+
+#[tokio::test]
+async fn a_manchester_prefix_can_look_like_a_keyword_or_a_datatype() {
+    let ordinary = said_with("harbour").await;
+    for prefix in ["o", "some", "integer"] {
+        assert_eq!(said_with(prefix).await, ordinary, "{prefix}");
+    }
+}
+
 async fn write(events: &[OwlEvent], syntax: OwlSyntax) -> String {
     let base = iri_rfc3987::Iri::parse_owned("file:///o".to_owned()).unwrap();
     let mut document = Vec::new();

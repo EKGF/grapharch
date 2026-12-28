@@ -10,6 +10,7 @@ use {
         NameRole,
         ParseError,
         ReadError,
+        ReadFailure,
     },
     owl_structural_model::DeclarationFacts,
     std::num::NonZeroUsize,
@@ -58,8 +59,8 @@ impl OwlReadBounds {
 }
 
 impl OwlCodecError {
-    fn manchester(error: ReadError) -> Self {
-        match error {
+    fn manchester(failure: ReadFailure) -> Self {
+        match failure.error {
             ReadError::Io(error) => Self::Io(error),
             ReadError::UnresolvedPropertyRole { .. } |
             ReadError::ClassExpression {
@@ -74,13 +75,13 @@ impl OwlCodecError {
                 Self::invalid(
                     OwlSyntax::Manchester,
                     format!(
-                        "{error}: this file does not declare the property as \
-                         an object or data property; declare it here, also \
+                        "{failure}: this file does not declare the property \
+                         as an object or data property; declare it here, also \
                          when an imported ontology declares it"
                     ),
                 )
             },
-            error => Self::invalid(OwlSyntax::Manchester, error),
+            _ => Self::invalid(OwlSyntax::Manchester, failure),
         }
     }
 }
@@ -118,7 +119,7 @@ impl<R: AsyncRead + Unpin + Send> ManchesterDocument<R> {
                     "the document ended before its last frame closed",
                 ))
             },
-            Err(error) => Err(OwlCodecError::manchester(error)),
+            Err(failure) => Err(OwlCodecError::manchester(failure)),
         }
     }
 }

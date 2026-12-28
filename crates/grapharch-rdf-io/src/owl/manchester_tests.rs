@@ -102,4 +102,6 @@ async fn a_property_without_a_declaration_is_an_error() {
         message.contains("does not declare the property"),
         "{message}"
     );
+    // `:moors` is first used on the line of `EquivalentTo:`.
+    assert!(message.contains("line 7"), "{message}");
 }

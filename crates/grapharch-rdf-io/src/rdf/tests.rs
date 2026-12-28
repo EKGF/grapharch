@@ -102,6 +102,23 @@ async fn every_syntax_reads_the_same_graph() {
 }
 
 #[tokio::test]
+async fn an_xml_literal_has_only_the_namespaces_it_uses() {
+    let text = r#"<rdf:RDF
+        xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        xmlns:ex="https://example.org/v#">
+        <rdf:Description rdf:about="https://example.org/berth">
+        <ex:note rdf:parseType="Literal"><b id="x" class="y">Deep</b></ex:note>
+        </rdf:Description></rdf:RDF>"#;
+    let read = read(text, RdfSyntax::RdfXml).await;
+    assert_eq!(read.len(), 1, "{read:?}");
+    let statement = read.first().expect("one statement");
+    assert!(
+        statement.contains(r#"<b class=\"y\" id=\"x\">Deep</b>"#),
+        "{statement}"
+    );
+}
+
+#[tokio::test]
 async fn invalid_documents_are_document_errors() {
     let mut reader = QuadReader::new(
         "<https://example.org/s> <https://example.org/p> .".as_bytes(),
