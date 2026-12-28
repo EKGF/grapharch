@@ -124,7 +124,7 @@ html body.ekgf-documentation :is(h1,h2,h3,h4,h5,h6) abbr{text-decoration:none;bo
    with the title and an uppercase subtitle in white. */
 html body.ekgf-documentation .project-hero-introduction{margin:1.5rem 0 2rem;padding:0 2.25rem;min-height:7.5rem;display:flex;align-items:center;text-align:left;border:0;border-radius:.2rem;color:#fff;background:linear-gradient(120deg,#1a237e,var(--accent) 60%,#4f6bd8);box-shadow:0 .5rem 1.25rem rgba(18,32,70,.18)}
 html body.ekgf-documentation .project-hero-introduction .project-container{margin:0;max-width:none}
-html body.ekgf-documentation .site-layout article .project-hero-introduction h1{margin:0;font-size:2rem;font-weight:700;letter-spacing:0;line-height:1.2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+html body.ekgf-documentation :is(.site-layout,.project-layout) article .project-hero-introduction h1{margin:0;font-size:2rem;font-weight:700;letter-spacing:0;line-height:1.2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 html body.ekgf-documentation .project-hero-introduction p,html body.ekgf-documentation .project-hero-introduction p:first-child:not(:has(a)){margin:.5rem 0 0;max-width:none;font-size:.875rem;line-height:1.4;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.9)}
 html body.ekgf-documentation .project-section{padding:0;border:0;background:none}
 html body.ekgf-documentation>.project-layout .project-section{padding-block:3rem}
