@@ -498,6 +498,7 @@ ga:FamilyMenuPartShape a sh:NodeShape ;
     sh:property [ sh:path dct:subject ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
     sh:property [ sh:path ga:url ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^https?://" ] ;
+    sh:property [ sh:path ga:menuHeading ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path ga:currentEntry ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:xone ( [ sh:property [ sh:path ga:url ; sh:minCount 1 ] ] [ sh:property [ sh:path ga:menuPart ; sh:minCount 1 ; sh:class ga:FamilyMenuPart ] ] ) .
 

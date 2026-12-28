@@ -32,6 +32,7 @@ pub use {
     build_edition::EditionEvidence,
     discoverer::RepositoryDiscoverer,
     families::{
+        AUTHORITY_WITHOUT_NAME,
         REPOSITORIES_WITHOUT_FAMILY,
         REPOSITORY_FAMILIES_UNAVAILABLE,
         RepositoryFamilies,

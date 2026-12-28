@@ -1,10 +1,10 @@
 //! The families of an owner and their modules, as its `families.ttl` says.
 use {
-    super::{Statements, statements::ARTGOV},
+    super::{Authorities, Statements, statements::ARTGOV},
     oxrdf::NamedNode,
 };
 
-const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+pub(super) const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 const COMMENT: &str = "http://www.w3.org/2000/01/rdf-schema#comment";
 const SORT_KEY: &str = "https://ekgf.org/ontology/annotation#sortKey";
 
@@ -45,10 +45,11 @@ impl Group {
 /// The groups of one owner, in the order of the menu.
 pub(super) struct Groups {
     // bounded: the statements of one file.
-    pub(super) families: Vec<Group>,
+    pub(super) families:    Vec<Group>,
     /// Each with the family that it is part of.
     // bounded: as above.
     pub(super) modules: Vec<(NamedNode, Group)>,
+    pub(super) authorities: Authorities,
 }
 
 impl Groups {
@@ -69,6 +70,8 @@ impl Groups {
             })
             .collect(); // bounded: the statements of one file.
         modules.sort_by(|(_, a), (_, b)| a.position().cmp(&b.position()));
-        Self { families, modules }
+        let authorities =
+            Authorities::read(file, families.iter().map(|family| &family.iri));
+        Self { families, modules, authorities }
     }
 }

@@ -63,7 +63,7 @@ fn node(
 
 /// The answer to one request of `body`; `own` is the visibility of the
 /// repository `tool`.
-fn answer(body: &str, own: &str, families: bool) -> Result<String> {
+fn answer(body: &str, own: &str, families: Option<&str>) -> Result<String> {
     let request: serde_json::Value = serde_json::from_str(body)?;
     if request["variables"]["name"].is_string() {
         return Ok(serde_json::json!({
@@ -71,11 +71,11 @@ fn answer(body: &str, own: &str, families: bool) -> Result<String> {
         })
         .to_string());
     }
-    let described = families.then(|| {
+    let described = families.map(|more| {
         format!(
             "{ARTGOV} <urn:tools> a artgov:Family ; rdfs:label \"Tools\" . \
              <urn:books> a artgov:Family ; rdfs:label \"Books\" ; \
-             rdfs:comment \"To read\" ."
+             rdfs:comment \"To read\" . {more}"
         )
     });
     let mut nodes = vec![node("PUBLIC", ".github", "", [None, described])];
@@ -121,7 +121,10 @@ async fn request(socket: &mut TcpStream) -> Result<String> {
 }
 
 /// Serve the API; other requests than GraphQL are not found.
-async fn serve(own: &'static str, families: bool) -> Result<String> {
+async fn serve(
+    own: &'static str,
+    families: Option<&'static str>,
+) -> Result<String> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let base = format!("http://{}/", listener.local_addr()?);
     tokio::spawn(async move {
@@ -155,7 +158,7 @@ impl Built {
     /// Build a website of the repository `example/tool` with `profile`.
     async fn new(
         own: &'static str,
-        families: bool,
+        families: Option<&'static str>,
         project: &str,
         profile: &str,
     ) -> Result<Self> {
@@ -273,7 +276,7 @@ const THEMES: [&str; 6] = [
 #[tokio::test]
 async fn every_theme_has_the_menu_beside_the_title() -> Result<()> {
     for theme in THEMES {
-        let built = Built::new("PUBLIC", true, "", theme).await?;
+        let built = Built::new("PUBLIC", Some(""), "", theme).await?;
         for route in ["index.html", "guide/start/index.html"] {
             let page = built.page(route).await?;
             assert_eq!(
@@ -326,7 +329,7 @@ async fn every_theme_has_the_menu_beside_the_title() -> Result<()> {
 async fn nothing_that_a_public_website_publishes_names_a_hidden_repository()
 -> Result<()> {
     // Naming a repository does not help: the website is public.
-    let built = Built::new("PUBLIC", true, "", "").await?;
+    let built = Built::new("PUBLIC", Some(""), "", "").await?;
     assert!(!built.holding("Lifts & lowers").await?.is_empty());
     for name in ["ledger-inside", "vault-hidden", "safe-hidden"] {
         assert_eq!(
@@ -343,7 +346,7 @@ async fn a_private_website_shows_the_private_repository_it_names() -> Result<()>
 {
     let built = Built::new(
         "PRIVATE",
-        true,
+        Some(""),
         "; ga:listedRepository <https://github.com/example/vault-hidden>",
         "",
     )
@@ -365,7 +368,7 @@ async fn a_private_website_shows_the_private_repository_it_names() -> Result<()>
 #[tokio::test]
 async fn an_owner_without_families_leaves_the_header_as_it_is() -> Result<()> {
     for theme in THEMES {
-        let built = Built::new("PUBLIC", false, "", theme).await?;
+        let built = Built::new("PUBLIC", None, "", theme).await?;
         let page = built.page("index.html").await?;
         for absent in [".family-menu", ".family-brand"] {
             assert!(
@@ -374,5 +377,71 @@ async fn an_owner_without_families_leaves_the_header_as_it_is() -> Result<()> {
             );
         }
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn several_authorities_have_a_heading_each() -> Result<()> {
+    let built = Built::new(
+        "PUBLIC",
+        Some(
+            "<urn:tools> artgov:governedBy <urn:harbour-board> . <urn:books> \
+             artgov:governedBy <urn:library-without-name> . \
+             <urn:harbour-board> rdfs:label \"Harbour <Board>\" .",
+        ),
+        "",
+        "",
+    )
+    .await?;
+    let page = built.page("index.html").await?;
+    assert_eq!(texts(&page, ".family-menu .family-authority"), [
+        "Harbour <Board>",
+        "Unnamed authority"
+    ]);
+    // The own authority is first, although its family sorts last.
+    assert_eq!(
+        texts(
+            &page,
+            ".family-menu .family-authority + ul > li summary"
+        ),
+        ["Tools", "Books"]
+    );
+    assert_eq!(
+        texts(&page, ".family-menu details[open] > summary"),
+        ["Tools"]
+    );
+    assert!(!built.holding("urn:library-without-name").await?.is_empty());
+    let issues =
+        tokio::fs::read_to_string(built.pages.join("quality-issues.html"))
+            .await?;
+    assert!(
+        issues.contains("urn:library-without-name"),
+        "{issues}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn one_authority_has_no_heading() -> Result<()> {
+    let built = Built::new(
+        "PUBLIC",
+        Some(
+            "<urn:tools> artgov:governedBy <urn:harbour-board> . <urn:books> \
+             artgov:governedBy <urn:harbour-board> . <urn:harbour-board> \
+             rdfs:label \"Harbour Board\" .",
+        ),
+        "",
+        "",
+    )
+    .await?;
+    let page = built.page("index.html").await?;
+    assert!(texts(&page, ".family-authority").is_empty());
+    assert_eq!(
+        texts(
+            &page,
+            ".family-menu .family-menu-panel > ul > li summary"
+        ),
+        ["Books", "Tools"]
+    );
     Ok(())
 }

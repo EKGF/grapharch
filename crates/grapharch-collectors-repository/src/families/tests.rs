@@ -49,7 +49,7 @@ fn forge(name: &str) -> ForgeRepository {
         .unwrap()
 }
 
-fn own(publishing: &[&str], listed: &[&str]) -> OwnRepositories {
+pub(super) fn own(publishing: &[&str], listed: &[&str]) -> OwnRepositories {
     OwnRepositories {
         owner:      forge(publishing[0]),
         publishing: publishing.iter().map(|name| forge(name)).collect(),
@@ -58,7 +58,11 @@ fn own(publishing: &[&str], listed: &[&str]) -> OwnRepositories {
 }
 
 /// A repository of `org` in the family `family`.
-fn repository(name: &str, visibility: Visibility, family: &str) -> Repository {
+pub(super) fn repository(
+    name: &str,
+    visibility: Visibility,
+    family: &str,
+) -> Repository {
     Repository {
         name:        name.into(),
         description: Some(format!("About {name}")),
@@ -110,7 +114,16 @@ fn names(listing: &Listing) -> Vec<&str> {
 }
 
 async fn menu(repositories: Vec<Repository>, own: &OwnRepositories) -> Menu {
-    let file = Statements::parse(FAMILIES, "https://example.org/")
+    menu_of(FAMILIES, repositories, own).await
+}
+
+/// The menu for the families file `families`.
+pub(super) async fn menu_of(
+    families: &str,
+    repositories: Vec<Repository>,
+    own: &OwnRepositories,
+) -> Menu {
+    let file = Statements::parse(families, "https://example.org/")
         .await
         .unwrap();
     let listing = Listing::new(repositories, Audience::Private, own);

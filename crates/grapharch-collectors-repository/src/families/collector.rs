@@ -47,6 +47,9 @@ pub const REPOSITORY_FAMILIES_UNAVAILABLE: &str =
 /// Stable diagnostic code of repositories that state no family.
 pub const REPOSITORIES_WITHOUT_FAMILY: &str = "repositories-without-family";
 
+/// Stable diagnostic code of an authority of families that has no name.
+pub const AUTHORITY_WITHOUT_NAME: &str = "authority-without-name";
+
 const PROCESSOR: &str = "urn:grapharch:repository-families";
 
 /// The definitions file of a repository.
@@ -341,6 +344,39 @@ impl RepositoryFamilies {
         )
         .await
     }
+
+    async fn unnamed(
+        &self,
+        authorities: &[NamedNode],
+        output: &mut ContributionStream,
+    ) -> Result<()> {
+        if authorities.is_empty() {
+            return Ok(());
+        }
+        let named = authorities
+            .iter()
+            .map(NamedNode::as_str)
+            .collect::<Vec<_>>() // bounded: the authorities of one file.
+            .join(", ");
+        self.report(
+            output,
+            Diagnostic::new(
+                Severity::Info,
+                AUTHORITY_WITHOUT_NAME,
+                format!(
+                    "the families file of {} gives no name to an authority \
+                     that governs families: {named}",
+                    self.own.owner.namespace()
+                ),
+                self.project.as_str(),
+            )
+            .suggest(
+                "State rdfs:label on the authority in .grapharch/families.ttl \
+                 of the owner's .github repository",
+            ),
+        )
+        .await
+    }
 }
 
 #[async_trait]
@@ -379,6 +415,7 @@ impl Collector for RepositoryFamilies {
         }
         let menu = Menu::new(&listing, &groups, &self.own).await;
         self.unclassified(&menu.unclassified, output).await?;
+        self.unnamed(&menu.unnamed, output).await?;
         let record =
             MenuRecord::new(&self.project, self.own.owner.namespace(), &menu);
         let revision = record.revision();

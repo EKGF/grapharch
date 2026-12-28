@@ -24,6 +24,8 @@ struct Part {
     title:       String,
     description: Option<String>,
     order:       u32,
+    /// The authority that a family is listed under.
+    heading:     Option<String>,
     content:     Content,
 }
 
@@ -59,11 +61,27 @@ impl FamilyMenu {
             .iter()
             .position(Part::holds_current)
             .unwrap_or_default();
-        let items = families
-            .iter()
-            .enumerate()
-            .map(|(index, family)| family.family_html(index == open))
-            .collect::<String>();
+        let mut index = 0;
+        let mut items = String::new();
+        for group in families.chunk_by(|a, b| a.heading == b.heading) {
+            let list = group
+                .iter()
+                .map(|family| {
+                    index += 1;
+                    family.family_html(index == open + 1)
+                })
+                .collect::<String>();
+            items += &match &group[0].heading {
+                Some(heading) => {
+                    format!(
+                        "<li><p class=\"family-authority\">{}</p><ul>{list}</\
+                         ul></li>",
+                        esc(heading)
+                    )
+                },
+                None => list,
+            };
+        }
         let label = format!("Repositories of {}", esc(owner));
         format!(
             "<details class=\"family-menu\"><summary aria-label=\"{label}\" \
@@ -147,6 +165,11 @@ impl Part {
                 .await?
                 .with_context(|| format!("{node} requires dct:title"))?,
             description: Self::text(plan, node, DESCRIPTION).await?,
+            heading: match plan.source.optional(node, "menuHeading").await? {
+                None => None,
+                Some(Term::Literal(text)) => Some(text.value().to_owned()),
+                Some(_) => anyhow::bail!("{node} ga:menuHeading must be text"),
+            },
             order: validation::unsigned(&order, "family menu order")?,
             content,
         })

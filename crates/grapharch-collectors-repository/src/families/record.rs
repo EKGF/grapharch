@@ -51,6 +51,13 @@ impl MenuRecord {
             &section.group.label,
             section.group.description.as_deref(),
         );
+        if let Some(heading) = &section.heading {
+            self.state(
+                &node,
+                term("menuHeading"),
+                Literal::new_simple_literal(heading),
+            );
+        }
         for (order, entry) in section.entries.iter().enumerate() {
             self.entry(&node, order, entry);
         }

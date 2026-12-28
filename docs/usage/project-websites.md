@@ -144,6 +144,22 @@ repository:
 Families are in the order of their `annotation:sortKey`, which takes the place
 of the label. A module is a heading within its family.
 
+An owner can host families of another authority, such as a standards body.
+`artgov:governedBy` of a family says who governs it, and `rdfs:label` names that
+authority:
+
+```turtle
+<urn:example:tools> artgov:governedBy <urn:example:harbour-board> .
+<urn:example:harbour-board> rdfs:label "Harbour Board" .
+```
+
+A menu with families of several authorities has a heading for each. The
+authority that governs the family of the website's own repository is first,
+or the one with the most families when that repository has no family. The
+others follow by label. A family with several authorities is listed once: under
+the website's own authority, else under the first by label. The quality report
+lists an authority without a label as `authority-without-name`.
+
 Each repository states its own family, or its module, in its
 `.grapharch/grapharch.ttl`:
 

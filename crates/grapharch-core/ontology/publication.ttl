@@ -3912,6 +3912,15 @@ ga:menuPart a owl:ObjectProperty ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:FamilyMenu ga:FamilyMenuPart ) ] ;
     rdfs:range ga:FamilyMenuPart .
 
+ga:menuHeading a owl:DatatypeProperty ;
+    rdfs:label "Menu heading"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The heading under which a family menu lists a family."@en ;
+    dct:description "The heading under which a family menu lists a family."@en ;
+    skos:scopeNote "The name of the authority that governs the family, from its rdfs:label. Only the families of a menu with several authorities have one. Families in succession with the same heading are listed under it together."@en ;
+    rdfs:domain ga:FamilyMenuPart ;
+    rdfs:range xsd:string .
+
 ga:currentEntry a owl:DatatypeProperty ;
     rdfs:label "Current entry"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

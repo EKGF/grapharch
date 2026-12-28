@@ -41,6 +41,8 @@ pub(super) struct Section {
     /// The modules of a family; a module has none.
     // bounded: the modules of one families file.
     pub(super) modules: Vec<Self>,
+    /// The authority that a family is listed under, when the menu has several.
+    pub(super) heading: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -51,6 +53,9 @@ pub(super) struct Menu {
     /// the owner.
     // bounded: the repositories of a listing.
     pub(super) unclassified: Vec<String>,
+    /// The authorities of the families that have no name to show.
+    // bounded: the authorities of one families file.
+    pub(super) unnamed: Vec<NamedNode>,
 }
 
 /// A repository with the groups that it states.
@@ -200,13 +205,14 @@ impl Menu {
             )
         });
         unclassified.sort_by_key(|name| name.to_lowercase());
-        let families = groups
+        let mut families: Vec<Section> = groups
             .families
             .iter()
             .map(|family| Section::family(family, &members, groups))
             .filter(|section| !section.is_empty())
             .collect(); // bounded: the families of one file.
-        Self { families, unclassified }
+        let unnamed = groups.authorities.arrange(&mut families);
+        Self { families, unclassified, unnamed }
     }
 }
 
@@ -239,12 +245,20 @@ impl Section {
                         group:   (*module).clone(),
                         entries: of(Some(&module.iri)),
                         modules: Vec::new(),
+                        heading: None,
                     }
                 })
                 .filter(|module| !module.is_empty())
                 .collect(), // bounded: the modules of one file.
             group:   family.clone(),
+            heading: None,
         }
+    }
+
+    /// Whether the website's own repository is in it.
+    pub(super) fn holds_current(&self) -> bool {
+        self.entries.iter().any(|entry| entry.current) ||
+            self.modules.iter().any(Self::holds_current)
     }
 
     fn is_empty(&self) -> bool {

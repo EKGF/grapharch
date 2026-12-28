@@ -548,6 +548,12 @@ ga:RemoteRdfUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "remote-rdf-unavailable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:AuthorityWithoutName a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Authority without a name"@en ;
+    rdfs:comment "The owner's families file states no rdfs:label for an authority that governs families, so the menu of repository families cannot name it."@en ;
+    skos:notation "authority-without-name" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RepositoriesWithoutFamily a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Repositories without a family"@en ;
     rdfs:comment "Repositories of the same owner state no family that the owner describes, so the menu of repository families leaves them out."@en ;
@@ -1054,6 +1060,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:CodeReferenceIncomplete ,
         ga:CodeSourceUnreadable ,
         ga:LooseCodeLeftOut ,
+        ga:AuthorityWithoutName ,
         ga:RepositoriesWithoutFamily ,
         ga:RepositoryDeliverableSourceInvalid ,
         ga:RepositoryFamiliesUnavailable ,
