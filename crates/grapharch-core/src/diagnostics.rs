@@ -269,6 +269,21 @@ impl Diagnostic {
         format!("{place}{}{suggestion}", self.message)
     }
 
+    /// The identifier of kind `kind` for this issue, as `scope` observed it.
+    /// All that the issue says counts: issues that differ, if only in their
+    /// place, have different identifiers, and the same issue has one.
+    pub fn identity(
+        &self,
+        kind: &str,
+        scope: &[&str],
+    ) -> Result<oxrdf::NamedNode> {
+        let content = serde_json::to_string(self)?;
+        Ok(crate::dataset::identity(
+            kind,
+            &[scope, &[content.as_str()]].concat(),
+        ))
+    }
+
     /// The error a fail-fast build stops with.
     pub fn failure(&self) -> anyhow::Error { anyhow::anyhow!("{self}") }
 
@@ -441,6 +456,36 @@ mod tests {
             issues.map(|issue| issue.location.unwrap().to_string()),
             ["a.md:20", "b.md:9", "b.md:10", "a.md:1"]
         );
+    }
+
+    #[test]
+    fn issues_that_differ_have_different_identifiers() {
+        let issue =
+            Diagnostic::new(Severity::Warning, "code", "message", "reference")
+                .at(SourceLocation::line("a.py", 2))
+                .suggest("Rename it");
+        let differing = [
+            issue.clone(),
+            Diagnostic { severity: Severity::Error, ..issue.clone() },
+            Diagnostic { code: "other".into(), ..issue.clone() },
+            Diagnostic { message: "other".into(), ..issue.clone() },
+            Diagnostic { reference: "other".into(), ..issue.clone() },
+            issue.clone().in_fragment("urn:example:fragment"),
+            issue.clone().at(SourceLocation::line("a.py", 3)),
+            issue.clone().at(SourceLocation::file("a.py")),
+            issue.clone().suggest("Remove it"),
+            issue.clone().standing_for(vec![UnlistedIssues {
+                severity: Severity::Info,
+                code:     "code".into(),
+                count:    2,
+            }]),
+        ];
+        let identify =
+            |issue: &Diagnostic| issue.identity("issue", &["scope"]).unwrap();
+        let identifiers: std::collections::BTreeSet<_> =
+            differing.iter().map(identify).collect();
+        assert_eq!(identifiers.len(), differing.len());
+        assert_eq!(identify(&issue), identify(&issue.clone()));
     }
 
     #[test]

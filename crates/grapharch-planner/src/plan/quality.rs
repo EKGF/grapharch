@@ -533,19 +533,12 @@ impl QualityReview<'_> {
                     (None, _) => None,
                 };
             issue.suggestion = optional_text("fix")?;
-            let job = identity("retained-quality-issue", &[
-                self.revision.as_str(),
-                &reference,
-                &issue.code,
-                &issue.message,
-                // One source may have the same issue in several places.
-                &issue
-                    .location
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .unwrap_or_default(),
-            ])
-            .into_string();
+            // One source may have the same issue in several places.
+            let job = issue
+                .identity("retained-quality-issue", &[self
+                    .revision
+                    .as_str()])?
+                .into_string();
             shortlist.offer(issue.severity, Finding::Known {
                 issue: Box::new(issue),
                 about: NamedNode::new(&reference)

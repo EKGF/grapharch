@@ -177,13 +177,24 @@ impl Observer<'_> {
         about: &NamedNode,
         issue: Diagnostic,
     ) -> Result<()> {
-        let job = crate::dataset::identity("quality-issue", &[
-            self.processor,
-            about.as_str(),
-            &issue.code,
-            &issue.message,
-        ])
-        .into_string();
+        for quad in self.quads(about, issue)? {
+            stream.write(quad).await?;
+        }
+        Ok(())
+    }
+
+    /// What is stated of `issue`, about `about`.
+    fn quads(&self, about: &NamedNode, issue: Diagnostic) -> Result<Vec<Quad>> {
+        // The project and the source are facts of the observation too, which
+        // has one of each.
+        let job = issue
+            .identity("quality-issue", &[
+                self.project,
+                self.processor,
+                self.source,
+                about.as_str(),
+            ])?
+            .into_string();
         let context = Context {
             graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
             id:        NamedNode::new(&job)?,
@@ -197,13 +208,10 @@ impl Observer<'_> {
             processor: NamedNode::new(self.processor)?,
             source:    self.source.into(),
         };
-        for quad in quads(&context, &job, &[issue])?
+        Ok(quads(&context, &job, &[issue])?
             .into_iter()
             .filter(|quad| quad.predicate != term("issueCount"))
-        {
-            stream.write(quad).await?;
-        }
-        Ok(())
+            .collect()) // bounded: the facts of one issue.
     }
 }
 

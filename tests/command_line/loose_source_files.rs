@@ -246,3 +246,30 @@ ex:website a ga:Target ; dct:title "Harbour" ; ga:scope ex:scope ;
     );
     Ok(())
 }
+
+/// Each declaration after the first is an issue of its own, also when only
+/// its line differs, as with the variants of an overloaded function.
+#[tokio::test]
+async fn each_repeated_declaration_is_reported() -> Result<()> {
+    let harbour = Harbour::build(&[
+        README,
+        (
+            "signals.py",
+            "def berth(ship: int) -> str: ...\ndef berth(ship: str) -> str: \
+             ...\ndef berth(ship: bytes) -> str: ...\n",
+        ),
+    ])
+    .await?;
+    for (line, reported) in [(1, 0), (2, 1), (3, 1)] {
+        assert_eq!(
+            harbour
+                .messages
+                .matches(&format!("signals.py:{line}: function berth"))
+                .count(),
+            reported,
+            "{line}: {}",
+            harbour.messages
+        );
+    }
+    Ok(())
+}
