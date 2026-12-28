@@ -410,9 +410,8 @@ site-url` prints the address that a build would find, or that reason. A preview
 with `grapharch serve` does not look for an address.
 
 `ga:thisVersion` and `ga:latestVersion` belong to specifications. On a website
-target, state `ga:publicationUrl` instead, which takes precedence. A target
-without one still takes its address from `ga:thisVersion`, until a later release
-stops reading it.
+target they are not used: the build reports `misplaced-website-address` and looks
+for no other address.
 
 The renderer combines that base with each page's route to emit canonical and
 Open Graph URLs, `sitemap.xml`, and `robots.txt`. Canonicals deliberately retain

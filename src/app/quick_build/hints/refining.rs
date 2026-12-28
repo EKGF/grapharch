@@ -7,7 +7,12 @@ use {
         statement::{HintNode, HintStatement, Places},
     },
     anyhow::{Result, bail},
-    grapharch_core::{namespace::term, view::RevisionView},
+    grapharch_core::{
+        namespace::term,
+        site_issue::SiteIssue,
+        view::RevisionView,
+        website_address::WebsiteAddress,
+    },
     oxrdf::NamedNode,
 };
 
@@ -17,6 +22,9 @@ use {
 pub(super) struct Refining {
     pub(super) nodes:     Vec<HintNode>,
     targeted:             bool,
+    /// What is wrong with how the website target states its address.
+    // bounded: one per property that states it wrongly.
+    pub(super) misplaced: Vec<SiteIssue>,
     /// The files of several projects between which nothing decides.
     pub(super) competing: Vec<String>,
 }
@@ -86,7 +94,12 @@ impl Refining {
                 }
             };
         for (_, _, project) in chosen {
-            refining.targeted |= SiteTarget::of(view, project).await?.is_some();
+            if let Some(website) = SiteTarget::of(view, project).await? {
+                refining.targeted = true;
+                refining.misplaced.extend(
+                    WebsiteAddress::misplaced(view, website.iri()).await?,
+                );
+            }
             for node in HintNode::of_project(view, project).await? {
                 if !refining.nodes.contains(&node) {
                     refining.nodes.push(node);
@@ -119,7 +132,6 @@ impl Refining {
                 revision.node
             )
         }
-        HintStatement::take_former_address(&mut statements);
         if self.targeted {
             // Its collectors are those of its own specifications.
             statements

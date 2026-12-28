@@ -87,6 +87,13 @@ pub enum SiteIssue {
     },
     /// A `ga:omitChapter` value names no omittable chapter; ignored.
     InvalidOmittedChapter { value: String },
+    /// A website target states its address with a property of
+    /// specifications, which is not read for a website.
+    MisplacedWebsiteAddress {
+        target:   NamedNode,
+        property: &'static str,
+        value:    String,
+    },
     /// What a file states about the website is not used, for `reason`.
     UnusableHint {
         file:     String,
@@ -240,6 +247,7 @@ impl SiteIssue {
                 "invalid-chapter-declaration"
             },
             Self::EmptyChapter { .. } => "empty-chapter",
+            Self::MisplacedWebsiteAddress { .. } => "misplaced-website-address",
             Self::MissingSiteTitle { .. } => "missing-site-title",
             Self::UnusableHint { .. } => "unusable-grapharch-hint",
             Self::UnreadableHints { .. } => "unreadable-grapharch-hints",
@@ -275,6 +283,7 @@ impl SiteIssue {
             Self::DuplicateSpecificationTarget { .. } |
             Self::DuplicateSpecificationRoute { .. } |
             Self::EmptyChapter { .. } |
+            Self::MisplacedWebsiteAddress { .. } |
             Self::UnreadableHints { .. } |
             Self::CompetingProjects { .. } |
             Self::OmittedSubjects { .. } |
@@ -313,6 +322,7 @@ impl SiteIssue {
             Self::InvalidOmittedChapter { .. } |
             Self::InvalidChapterDeclaration { .. } |
             Self::EmptyChapter { .. } |
+            Self::MisplacedWebsiteAddress { .. } |
             Self::MissingSiteTitle { .. } |
             Self::UnlinkedSubjects { .. } |
             Self::OmittedPages { .. } |
@@ -326,7 +336,10 @@ impl SiteIssue {
     pub fn declaration(&self) -> Option<&NamedNode> {
         match self {
             Self::InvalidChapterDeclaration { declaration, .. } |
-            Self::EmptyChapter { declaration } => Some(declaration),
+            Self::EmptyChapter { declaration } |
+            Self::MisplacedWebsiteAddress { target: declaration, .. } => {
+                Some(declaration)
+            },
             _ => None,
         }
     }
@@ -360,6 +373,10 @@ impl SiteIssue {
             Self::EmptyChapter { .. } => {
                 "Name the folder or file of the chapter's pages with \
                  ga:sectionPath on one of its sections"
+            },
+            Self::MisplacedWebsiteAddress { .. } => {
+                "State the address of the website with ga:publicationUrl, on \
+                 its target or its project"
             },
             Self::UnusableHint { .. } => {
                 "Correct or remove the statement, or state it in \
@@ -673,6 +690,15 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "chapter <{}> has no section with pages; it is omitted",
                     declaration.as_str()
+                )
+            },
+            Self::MisplacedWebsiteAddress { target, property, value } => {
+                write!(
+                    formatter,
+                    "website target <{}> states its address with \
+                     ga:{property} {value}, a property of specifications; it \
+                     is not used for the website",
+                    target.as_str()
                 )
             },
             Self::UnreadableHints { reason, .. } => {

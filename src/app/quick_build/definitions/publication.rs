@@ -39,8 +39,10 @@ use {
 pub(in crate::app::quick_build) struct DefinedPublication {
     /// Every definitions file, which is configuration and never a page.
     pub(in crate::app::quick_build) files:     DefinitionFiles,
-    /// Projects that are not built.
-    // bounded: one per project.
+    /// What is wrong with how the project website states its address, and
+    /// projects that are not built.
+    // bounded: one per project, and per property that states an address
+    // wrongly.
     pub(in crate::app::quick_build) issues: Vec<SiteIssue>,
     /// Source-relative files the specifications collect; a generated
     /// specification of one of them is superseded by the declared one.
@@ -106,15 +108,16 @@ impl DefinedPublication {
                 projects.push(project);
             }
         }
-        let former = projects
-            .iter()
-            .filter_map(DefinedProject::site)
-            .find_map(|site| site.former_address.clone());
+        issues.extend(
+            projects
+                .iter()
+                .find_map(DefinedProject::site)
+                .into_iter()
+                .flat_map(|site| site.misplaced.iter().cloned()),
+        );
         let address = settled
-            .given()
+            .used()
             .or(settings.and_then(SiteOverlay::address))
-            .or(former.as_ref())
-            .or(settled.found())
             .map(AsRef::<url::Url>::as_ref);
         let mut builds: Vec<PlacedBuild> = Vec::new();
         for project in projects {

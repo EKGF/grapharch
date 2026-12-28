@@ -170,42 +170,79 @@ fn an_overlay_states_the_address_of_the_inferred_website() -> Result<()> {
     Ok(())
 }
 
-/// Until every published website states `ga:publicationUrl`.
 #[test]
-fn a_website_target_still_states_its_address_as_a_version() -> Result<()> {
-    let this = format!("; ga:thisVersion <{OLD}>");
-    let latest = format!("; ga:latestVersion <{OLD}>");
-    let both = format!("{this} ; ga:publicationUrl <{STATED}>");
-    let project = format!("; ga:publicationUrl <{STATED}>");
-    for (root, arguments, address) in [
-        (website("", &this), &[][..], OLD),
-        (website("", &both), &[], STATED),
-        (website(&project, &this), &[], STATED),
-        (website("", &this), &["--site-url", GIVEN], GIVEN),
-        // The latest version was never the address of a build.
-        (website("", &latest), &[], FOUND),
-    ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["build", "--offline"])
-            .args(arguments)
-            .env("GRAPHARCH_SITE_URL", FOUND)
-            .current_dir(root.path())
-            .output()?;
+fn a_specification_property_on_a_website_names_the_right_one() -> Result<()> {
+    for property in ["thisVersion", "latestVersion"] {
+        let root = website("", &format!("; ga:{property} <{OLD}>"));
+        let output = build(root.path(), &[])?;
         let log = String::from_utf8_lossy(&output.stderr);
-        ensure!(output.status.success(), "{log}");
-        assert_eq!(canonical(root.path()).as_deref(), Some(address));
-        for text in ["ga:thisVersion", "ga:latestVersion", "address"] {
-            assert!(!log.contains(text), "{log}");
+        for part in [
+            "misplaced-website-address",
+            &format!("ga:{property} <{OLD}>"),
+            "ga:publicationUrl",
+        ] {
+            assert!(log.contains(part), "{part} is not in {log}");
         }
+        assert_eq!(
+            log.matches("states its address with").count(),
+            1,
+            "{log}"
+        );
+        assert_eq!(canonical(root.path()), None);
     }
     Ok(())
 }
 
 #[test]
-fn links_beneath_the_latest_version_stay_in_the_website() -> Result<()> {
-    let root = website("", &format!("; ga:latestVersion <{STATED}>"));
-    build(root.path(), &[])?;
-    assert!(home(root.path()).contains("href=\"berths/\""));
+fn a_website_of_another_tool_reports_it_as_well() -> Result<()> {
+    let root = website("", &format!("; ga:thisVersion <{OLD}>"));
+    write(root.path(), "mkdocs.yml", "site_name: Harbour\n");
+    write(root.path(), "docs/index.md", "# Harbour\n");
+    let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline"])
+        .env("GRAPHARCH_SITE_URL", FOUND)
+        .current_dir(root.path())
+        .output()?;
+    let log = String::from_utf8_lossy(&output.stderr);
+    ensure!(output.status.success(), "{log}");
+    assert_eq!(
+        log.matches("states its address with").count(),
+        1,
+        "{log}"
+    );
     assert_eq!(canonical(root.path()), None);
+    Ok(())
+}
+
+/// Another address than the one that the author means would be worse than none.
+#[test]
+fn a_build_looks_for_no_address_when_one_is_stated_in_the_wrong_place()
+-> Result<()> {
+    let correct = website("", "");
+    let old = website("", &format!("; ga:thisVersion <{OLD}>"));
+    let elsewhere = website("", &format!("; ga:thisVersion <{OLD}>"));
+    std::fs::create_dir_all(elsewhere.path().join("docs"))?;
+    std::fs::rename(
+        elsewhere.path().join(".grapharch/project.ttl"),
+        elsewhere.path().join("docs/site.ttl"),
+    )?;
+    for (root, address) in
+        [(&correct, Some(FOUND)), (&old, None), (&elsewhere, None)]
+    {
+        let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+            .args(["build", "--offline"])
+            .env("GRAPHARCH_SITE_URL", FOUND)
+            .current_dir(root.path())
+            .output()?;
+        let log = String::from_utf8_lossy(&output.stderr);
+        ensure!(output.status.success(), "{log}");
+        assert_eq!(canonical(root.path()).as_deref(), address);
+        assert_eq!(
+            log.contains("misplaced-website-address"),
+            address.is_none(),
+            "{log}"
+        );
+        assert!(!log.contains("site-address-unknown"), "{log}");
+    }
     Ok(())
 }
