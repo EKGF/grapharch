@@ -187,8 +187,9 @@ jobs:
                   "grapharch_revision": os.environ["GRAPHARCH_REVISION"],
               }, receipt, indent=2)
               receipt.write("\n")
+      # A private site is not compared with this copy, and it can be large.
       - name: Retain the generated website
-        if: steps.freshness.outputs.current != 'true'
+        if: steps.freshness.outputs.current != 'true' && steps.destination.outputs.private != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: grapharch-website
