@@ -26,6 +26,9 @@ flowchart TB
     P --> R[Render HTML or PDF]
 ```
 
+A [proposed design for quality assessment](quality-assessment.md) adds a second
+pass, which renders a dashboard from everything that the first pass found.
+
 Subjects, authored and generated fragments, provenance, and instructions have
 stable graph identities. Website navigation and PDF reading order belong to
 target-specific plans, not to collected content. One ontology need not be one
