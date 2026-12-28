@@ -62,6 +62,7 @@ pub(crate) mod table_captions;
 mod term_anchors;
 pub(crate) mod typst_breaks;
 pub mod typst_markdown;
+pub mod unofficial_copy;
 
 pub use {
     model::{BookPublication, PublicationManifest, title as page_title},

@@ -90,6 +90,7 @@ mod stable_ids;
 mod standard_theme_overlay;
 mod stated_parents;
 mod svg_external_styles;
+mod unofficial_copy;
 mod unreadable_sources;
 mod unusable_resources;
 mod use_case_authored;

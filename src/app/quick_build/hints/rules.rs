@@ -45,14 +45,16 @@ const CONFIGURED_ONLY: [&str; 8] = [
 ];
 
 /// Statements that a renderer reads from the project.
-const OF_THE_PROJECT: [&str; 7] = [
+const OF_THE_PROJECT: [&str; 9] = [
     "abbreviationScheme",
     "collector",
     "listedRepository",
     "publishedSeparately",
     "repository",
+    "publisher",
     "sourceLinkBase",
     "softwareProject",
+    "unofficialCopyOf",
 ];
 
 /// Statements that a renderer reads from the website target.
@@ -282,6 +284,8 @@ mod tests {
     fn each_statement_is_about_what_its_renderer_reads() {
         assert!(Rule::of(&term("repository")).subjects().project);
         assert!(Rule::of(&term("footerText")).subjects().target);
+        let maker = Rule::of(&term("publisher")).subjects();
+        assert!(maker.project && maker.target && !maker.profile);
         assert!(Rule::of(&term("theme")).subjects().profile);
     }
 }

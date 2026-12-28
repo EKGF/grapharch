@@ -56,7 +56,7 @@ const DECLARED: [&str; 15] = [
 
 /// Predicates that only publication definitions assert. Collector output such
 /// as fragments, topics, references and assets uses none of them.
-const PREDICATES: [&str; 72] = [
+const PREDICATES: [&str; 73] = [
     "contentRevision",
     "target",
     "scope",
@@ -111,6 +111,7 @@ const PREDICATES: [&str; 72] = [
     "navigationEntry",
     "metadataRow",
     "publisher",
+    "unofficialCopyOf",
     "publicationStatus",
     "publicationDate",
     "thisVersion",

@@ -24,6 +24,8 @@ pub(super) struct Header {
     /// Columns the profile adds to the generated footer.
     pub(super) footer_additions:     super::footer_additions::FooterAdditions,
     pub(super) status_band:          site_chrome::StatusBand,
+    /// The banner of a project that publishes an unofficial copy.
+    pub(super) unofficial_copy:      super::unofficial_copy::CopyBanner,
     pub(super) decorations:          site_chrome::Decorations,
     /// The documented software project, when the repository was discovered.
     pub(super) software:             Option<super::software::Software>,

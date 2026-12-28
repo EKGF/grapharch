@@ -129,8 +129,8 @@ async fn layout(
         "#let ga-accent = rgb(\"#2b5f9f\")\n{theme}#let ga-title = \"Ribbon \
          geometry\"\n#let ga-publisher = \"Example Authority\"\n#let \
          ga-footer-text = \"Ribbon geometry\"\n#let ga-diagram-note = \
-         true\n#let ga-ribbon = \"{label}\"\n{}\n[Cover]\n#pagebreak()\n= \
-         Chapter\nBody.\n",
+         true\n#let ga-unofficial-copy = none\n#let ga-ribbon = \
+         \"{label}\"\n{}\n[Cover]\n#pagebreak()\n= Chapter\nBody.\n",
         include_str!("../typst/theme.typ")
     );
     async_fs_io::write_bytes(root.path().join("main.typ"), source.as_bytes())

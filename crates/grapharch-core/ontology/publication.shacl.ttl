@@ -15,6 +15,7 @@ ga:ProjectShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:Project."@en ;
     sh:name "Project shape"@en ; sh:targetClass ga:Project ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path ga:edition ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 64 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:unofficialCopyOf ; sh:nodeKind sh:IRI ; sh:pattern "^https?://" ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:publicationUrl ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:scope ; sh:nodeKind sh:IRI ; sh:class ga:Scope ] ;
     sh:property [ sh:path ga:target ; sh:nodeKind sh:IRI ; sh:class ga:Target ] ;

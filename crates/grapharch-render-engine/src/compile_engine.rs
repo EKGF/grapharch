@@ -246,6 +246,7 @@ mod tests {
 #let ga-footer-text = ga-title
 #let ga-diagram-note = true
 #let ga-ribbon = none
+#let ga-unofficial-copy = none
 {}
 Cover.
 #pagebreak()
@@ -288,11 +289,11 @@ Chapter continuation.
             "#let ga-accent = rgb(\"#2b5f9f\")\n{theme}#let ga-title = \
              \"Running header scale test\"\n#let ga-publisher = \"Example \
              Authority\"\n#let ga-footer-text = \"Running header scale \
-             test\"\n#let ga-diagram-note = true\n#let ga-ribbon = \
-             none\n{}\n#for chapter in range(128) {{ heading(level: \
-             1)[#text(\"Chapter \" + str(chapter))]; for term in range(128) \
-             {{ heading(level: 6, numbering: none)[#text(\"Term \" + \
-             str(term))]; [A bounded header performance fixture.]; }}; \
+             test\"\n#let ga-diagram-note = true\n#let ga-unofficial-copy = \
+             none\n#let ga-ribbon = none\n{}\n#for chapter in range(128) {{ \
+             heading(level: 1)[#text(\"Chapter \" + str(chapter))]; for term \
+             in range(128) {{ heading(level: 6, numbering: none)[#text(\"Term \
+             \" + str(term))]; [A bounded header performance fixture.]; }}; \
              pagebreak() }}",
             include_str!("typst/theme.typ")
         );

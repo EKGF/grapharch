@@ -13,6 +13,7 @@ use {
         identity::metadata,
         markup::{Markdown, html_escape},
         model::Plan,
+        unofficial_copy::UnofficialCopy,
     },
     grapharch_renderers_pdf as pdf,
     grapharch_renderers_specification::pages::{
@@ -630,6 +631,10 @@ async fn catalogue(
     let header = metadata::header(plan).await?;
     let accent = header.color.clone();
     let header = pages::page_header(&header.html, &plan.title, None)?;
+    let copy = UnofficialCopy::read(plan)
+        .await?
+        .map(|copy| copy.html(None))
+        .unwrap_or_default();
     let mut html = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta \
          name=\"viewport\" \
@@ -637,8 +642,8 @@ async fn catalogue(
          name=\"grapharch-revision\" content=\"{}\"><title>{}</title><link \
          rel=\"stylesheet\" href=\"style.css\"></head><body \
          class=\"bookshelf\" \
-         style=\"--authority-color:{accent}\"><main>{header}<nav id=\"toc\" \
-         class=\"catalogue-tools\" \
+         style=\"--authority-color:{accent}\"><main>{copy}{header}<nav \
+         id=\"toc\" class=\"catalogue-tools\" \
          data-search-index=\"search-index.json\"><div \
          class=\"toc-tools\"><button type=\"button\" data-search-open \
          aria-haspopup=\"dialog\" aria-controls=\"spec-search\">Search this \

@@ -72,6 +72,7 @@ statements, with these layered on top:
 | --- | --- |
 | `ga:theme` | Theme tokens such as `ga:accent` and `ga:linkColor` restyle the generated layout. Any catalogue lineage works. A theme with the generated website's layout (`ga:RepositoryTheme`, the default, `ga:ReaderTheme`, `ga:SpecificationTheme` or `ga:OverviewTheme`) restyles it; a theme with its own layout, such as `ga:EkgfProjectTheme`, brings its header, footer and brand, lays out the [project pages](chapters.md#a-project-home-page) in its project layout, and gives the generated chapters (Documentation, Code, Data, Spec, Repository) the standard sidebar body. |
 | `ga:siteRegistry` | Links into a registered repository lead to its website, as described in [Link sibling websites](self-hosting.md#link-sibling-websites). The footer gains a **Related sites** column listing the first 64 registered websites other than this one, by `dct:title` or repository path; `ga:relatedSitesTitle "…"` renames the column. A site's `ga:termNamespace` links term IRIs in that namespace to its term pages, as described in [Link terms across sites](self-hosting.md#link-terms-across-sites). |
+| `ga:unofficialCopyOf` | Every page says that the website is an unofficial copy of a work, and links to the official version; see [Say that it is a copy](#say-that-it-is-a-copy). |
 | `ga:filePermalink [ ga:sourcePath "…" ; ga:permalink "…" ]` | Pins the route of one RDF file's page; see [Stable routes](chapters.md#stable-routes). |
 | `ga:excludeSourcePath`, `ga:excludeSourcePattern` | Discovery skips an exact file or directory subtree, or every match of a glob, relative to the repository root. They also scope the RDF reference to the files that remain. |
 | `ga:maxReferenceSubjects 20000` | An optional guard on the RDF reference: it documents named typed subjects in source path order up to the bound, and reports the rest as one `reference-subjects-omitted` quality issue that counts them. Without it every subject is documented. `grapharch build --max-subjects` sets the same bound and takes precedence. |
@@ -87,6 +88,39 @@ A theme without a `ga:baseTheme` refines the standard theme.
 
 Every theme token, brand mark, favicon, title, tagline and footer addition is
 listed in [Customising the standard theme](standard-theme.md).
+
+## Say that it is a copy
+
+A website or document can publish a copy of what somebody else publishes
+officially, such as a standard. `ga:unofficialCopyOf` names the official work by
+its web address, and `ga:publisher` says who made the copy:
+
+```turtle
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+[] a ga:Project ;
+    ga:publisher <urn:example:forum> ;
+    ga:unofficialCopyOf <https://www.example.org/spec/Tides/> .
+
+<urn:example:forum> a artgov:Authority ;
+    rdfs:label "Harbour Forum"@en ; artgov:authorityAcronym "HF" .
+
+<https://www.example.org/spec/Tides/> dct:title "Tides"@en ;
+    dct:publisher <urn:example:standards> .
+<urn:example:standards> a artgov:Authority ;
+    rdfs:label "Harbour Standards Group"@en ; artgov:authorityAcronym "HSG" .
+```
+
+Every page of the website, of a specification and of a PDF then shows:
+
+> Convenience copy of Tides, made by HF. Official version:
+> example.org/spec/Tides, published by Harbour Standards Group (HSG).
+
+On the page of an ontology, the link leads to the official version of that file:
+the `dct:source` that the ontology states. Without one, or with several, it leads
+to the official work. The build stops when the title, the publisher or the maker
+is missing, because the banner would then say less than readers need.
 
 ## Where hints count
 

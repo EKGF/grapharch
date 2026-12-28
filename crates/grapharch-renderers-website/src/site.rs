@@ -72,6 +72,8 @@ pub async fn write(
     let status_band =
         site_chrome::StatusBand::read(plan, tokens.flag("statusRibbon")?)
             .await?;
+    let unofficial_copy =
+        super::unofficial_copy::CopyBanner::read(plan, &catalog).await?;
     let mut files = vec![
         "style.css".to_owned(),
         ".nojekyll".into(),
@@ -116,7 +118,8 @@ pub async fn write(
                 grapharch_render_engine::shared_assets::ONTOLOGY_CARD_CSS,
                 super::page_rail::CSS,
                 include_str!("outline.css"),
-                include_str!("sections.css")
+                include_str!("sections.css"),
+                super::unofficial_copy::CopyBanner::CSS
             )
         ))
         .as_ref(),
@@ -126,12 +129,16 @@ pub async fn write(
     async_fs_io::write_bytes(stage.join(".nojekyll"), ("").as_ref()).await?;
     async_fs_io::write_bytes(
         stage.join("404.html"),
-        ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta \
-          name=\"robots\" content=\"noindex,follow\"><meta name=\"viewport\" \
-          content=\"width=device-width,initial-scale=1\"><title>Page not \
-          found</title><h1>Page not found</h1><p>Use the documentation \
-          navigation to find this topic.</p></html>")
-            .as_ref(),
+        format!(
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta \
+             name=\"robots\" content=\"noindex,follow\"><meta \
+             name=\"viewport\" \
+             content=\"width=device-width,initial-scale=1\"><title>Page not \
+             found</title>{}<h1>Page not found</h1><p>Use the documentation \
+             navigation to find this topic.</p></html>",
+            unofficial_copy.standalone()
+        )
+        .as_ref(),
     )
     .await?;
     let sources = site_chrome::ChromeSources::read(plan).await?;
@@ -236,6 +243,7 @@ pub async fn write(
         )
         .await?,
         status_band,
+        unofficial_copy,
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
         umbrella,

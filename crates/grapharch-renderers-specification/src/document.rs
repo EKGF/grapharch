@@ -25,6 +25,7 @@ use {
         markup::{html_escape, structural_heading},
         model::Plan,
         page_route::PageRoute,
+        unofficial_copy::UnofficialCopy,
     },
     std::path::Path,
     tokio::io::{AsyncWriteExt, BufWriter},
@@ -81,8 +82,16 @@ pub async fn write(
         .as_bytes(),
     )
     .await?;
-    file.write_all(format!("<main id=\"document\">{}", header.html).as_bytes())
-        .await?;
+    let copy = UnofficialCopy::read(plan).await?;
+    file.write_all(
+        format!(
+            "<main id=\"document\">{}{}",
+            copy.map(|copy| copy.html(None)).unwrap_or_default(),
+            header.html
+        )
+        .as_bytes(),
+    )
+    .await?;
     let mut diagrams = false;
     let mut entries = Entries::new(plan).await?;
     let mut outline =

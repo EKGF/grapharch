@@ -22,6 +22,7 @@ use {
         markup::{Markdown, html_escape, structural_heading},
         model::Plan,
         page_route::{PageRoute, PageSlug},
+        unofficial_copy::UnofficialCopy,
     },
     serde::Serialize,
     std::{
@@ -430,6 +431,10 @@ pub async fn write_catalog(
     books: Option<&HashMap<usize, BookContext>>,
 ) -> Result<(Vec<String>, Vec<Diagnostic>)> {
     let header = metadata::header(plan).await?;
+    let copy = UnofficialCopy::read(plan)
+        .await?
+        .map(|copy| copy.html(None))
+        .unwrap_or_default();
     let library = if books.is_none() {
         super::library::Home::read(plan, catalog).await?
     } else {
@@ -635,7 +640,7 @@ pub async fn write_catalog(
                      class=\"specification specification-pages{body_class}\" \
                      style=\"--authority-color:{}\"><a class=\"skip-link\" \
                      href=\"#document\">Skip to document</a>{site_bar}<main \
-                     id=\"document\"><p class=\"family-breadcrumb\"><a \
+                     id=\"document\">{copy}<p class=\"family-breadcrumb\"><a \
                      href=\"{root}index.html\">{}</a> / \
                      {book_breadcrumb}{}</p>{header_html}<nav id=\"toc\" \
                      class=\"toc\" role=\"doc-toc\" \
