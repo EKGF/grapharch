@@ -3,9 +3,9 @@
 //!
 //! A level-two heading starts a section and a level-three heading a card. A
 //! thematic break ends the current card, so closing prose belongs to the
-//! section again. Cards directly after the introduction form an untitled
-//! section; naming the page title's anchor as a resource section presents
-//! them as a resource list.
+//! section again. Cards directly after the introduction, from headings or
+//! from a list of cards, form an untitled section; naming the page title's
+//! anchor as a resource section presents them as a resource list.
 use {
     super::{
         presentation::{Marker, Presentation},
@@ -27,7 +27,8 @@ pub(crate) fn sections(
     let hero_figure = if presentation.landing {
         root.child_elements()
             .take_while(|element| {
-                !matches!(element.value().name(), "h2" | "h3")
+                !matches!(element.value().name(), "h2" | "h3") &&
+                    !card_list(*element)
             })
             .last()
             .filter(|element| {
@@ -183,6 +184,7 @@ impl Builder<'_> {
                 )?);
                 return Ok(());
             },
+            _ if card_list(element) => self.end_hero(),
             _ => {},
         }
         self.content(element);
@@ -305,12 +307,17 @@ impl Builder<'_> {
         }
     }
 
-    fn open_card(&mut self, heading: ElementRef) {
-        self.close_card();
+    /// Start the untitled section of cards that follow the introduction.
+    fn end_hero(&mut self) {
         if self.section.is_none() {
             let title = self.title.clone();
             self.open_section(title.as_deref());
         }
+    }
+
+    fn open_card(&mut self, heading: ElementRef) {
+        self.close_card();
+        self.end_hero();
         let style = heading
             .value()
             .attr("id")
@@ -431,6 +438,15 @@ impl Builder<'_> {
     }
 }
 
+/// Whether `element` is a list that is shown as cards.
+fn card_list(element: ElementRef) -> bool {
+    element.value().name() == "section" &&
+        element
+            .value()
+            .classes()
+            .any(|class| class == "ga-card-group")
+}
+
 /// Whether a card heading is exactly one link, so that the whole card can
 /// act as that link with the heading as its accessible name.
 fn title_link(heading: ElementRef) -> bool {
@@ -515,4 +531,74 @@ fn strong_paragraph(element: ElementRef<'_>) -> bool {
 // A wholly emphasized card paragraph is secondary metadata, such as a path.
 fn emphasis_paragraph(element: ElementRef<'_>) -> bool {
     only_children(element, "em")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CARDS: &str = "<section class=\"ga-card-group\"><ul><li><p>A \
+                         card.</p></li></ul></section>";
+
+    fn page(body: &str, landing: bool) -> Html {
+        let presentation = Presentation { landing, ..Presentation::default() };
+        let html = sections(body, &[], &presentation).expect("a project page");
+        Html::parse_fragment(&html)
+    }
+
+    fn count(page: &Html, selector: &str) -> usize {
+        page.select(&scraper::Selector::parse(selector).expect("a selector"))
+            .count()
+    }
+
+    /// The banner styles its text as white capitals, which nobody could read
+    /// on a card.
+    #[test]
+    fn cards_before_the_first_heading_follow_the_banner() {
+        for landing in [false, true] {
+            let page = page(
+                &format!(
+                    "<h1 id=\"kites\">Kites</h1><p>How a kite \
+                     flies.</p>{CARDS}<p>More.</p><h2 id=\"map\">The \
+                     map</h2><p>Text.</p>"
+                ),
+                landing,
+            );
+            for (selector, expected) in [
+                (".project-hero h1", 1),
+                (".project-hero p", 1),
+                (".project-hero .ga-card-group", 0),
+                (".project-section .ga-card-group", 1),
+                (".project-section:has(.ga-card-group) h2", 0),
+                (".project-section", 2),
+            ] {
+                assert_eq!(count(&page, selector), expected, "{selector}");
+            }
+        }
+    }
+
+    #[test]
+    fn cards_under_a_heading_stay_in_its_section() {
+        let page = page(
+            &format!(
+                "<h1>Kites</h1><p>Text.</p><h2 id=\"map\">The map</h2>{CARDS}"
+            ),
+            false,
+        );
+        assert_eq!(count(&page, ".project-section"), 1);
+        assert_eq!(count(&page, "section:has(h2) .ga-card-group"), 1);
+    }
+
+    #[test]
+    fn a_figure_after_cards_is_not_the_banners_figure() {
+        let page = page(
+            &format!(
+                "<h1>Kites</h1><p>Text.</p>{CARDS}<figure \
+                 class=\"ga-figure\"></figure><h2 id=\"map\">The map</h2>"
+            ),
+            true,
+        );
+        assert_eq!(count(&page, ".project-hero-illustrated"), 0);
+        assert_eq!(count(&page, ".project-section figure"), 1);
+    }
 }

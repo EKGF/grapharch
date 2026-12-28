@@ -51,6 +51,18 @@ fn the_umbrella_header_ignores_the_saved_sidebar_width() {
     }
 }
 
+/// A project page has another layout than a documentation page, and its title
+/// was black on the dark blue banner.
+#[test]
+fn a_banner_title_is_white_in_each_layout() {
+    let title = DOCUMENTATION
+        .lines()
+        .find(|line| line.contains("article .project-hero-introduction h1{"))
+        .expect("a rule for the title");
+    assert!(title.contains(":is(.site-layout,.project-layout) "));
+    assert!(title.contains("color:#fff"));
+}
+
 #[test]
 fn every_ekgf_website_theme_carries_the_shared_container() {
     for theme in [

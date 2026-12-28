@@ -248,7 +248,8 @@ published `grapharch/` directory. The hub's own website can reference the same
 file by its local path.
 
 Use ordinary Markdown and the same page frontmatter as a documentation site.
-The content before the first level-two heading forms the hero. Level-two headings
+The content before the first level-two heading forms the hero, up to the first
+card: cards before that heading form a section of their own. Level-two headings
 start sections; level-three headings within a section start cards. Deeper headings,
 code examples, notes, links, tables, and images keep their normal meaning.
 No HTML, JSX, or project-specific renderer code is required in the source repo.
