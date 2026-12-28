@@ -8,6 +8,7 @@ use {
     crate::{
         namespace::term,
         publication_url::PublicationUrl,
+        site_issue::SiteIssue,
         view::RevisionView,
     },
     anyhow::{Context, Result, bail},
@@ -15,26 +16,18 @@ use {
 };
 
 const GIVEN: &str = "givenPublicationUrl";
+/// Properties of a specification that stated a website's address before
+/// `ga:publicationUrl` did.
+const SPECIFICATION_ONLY: [&str; 2] = ["thisVersion", "latestVersion"];
 
-/// The addresses of one website.
+/// The addresses of one website, the one that this build uses first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct WebsiteAddress {
-    canonical: Option<PublicationUrl>,
-    /// Other addresses that a link into the website may have.
-    // bounded: given with the build, stated on the target, on the project,
-    // and `FORMERLY`.
-    others: Vec<PublicationUrl>,
-}
+pub struct WebsiteAddress(
+    // bounded: given with the build, stated on the target, on the project.
+    Vec<PublicationUrl>,
+);
 
 impl WebsiteAddress {
-    /// Where a website target stated its address before `ga:publicationUrl`
-    /// did, and where its latest version did.
-    ///
-    /// Temporary. Remove both, with [`Self::formerly_stated_by`] and their
-    /// uses, and report `misplaced-website-address` instead, once the eleven
-    /// websites that are built with GraphArch and still use them are published
-    /// with `ga:publicationUrl`.
-    pub const FORMERLY: [&str; 2] = ["thisVersion", "latestVersion"];
     /// The property that states the address of a website.
     pub const STATED: &str = "publicationUrl";
 
@@ -44,27 +37,19 @@ impl WebsiteAddress {
         project: &NamedNode,
         target: &NamedNode,
     ) -> Result<Self> {
-        let [this, latest] = Self::FORMERLY;
-        let mut addresses = Self::default();
+        let mut addresses = Vec::new();
         for (subject, property) in [
             (target, GIVEN),
             (target, Self::STATED),
             (project, Self::STATED),
-            (target, this),
-            (target, latest),
         ] {
-            let Some(address) = Self::value(view, subject, property).await?
-            else {
-                continue;
-            };
-            // The latest version alone was never the address of a build.
-            if addresses.canonical.is_none() && property != latest {
-                addresses.canonical = Some(address);
-            } else if addresses.iter().all(|known| *known != address) {
-                addresses.others.push(address);
+            if let Some(address) = Self::value(view, subject, property).await? &&
+                !addresses.contains(&address)
+            {
+                addresses.push(address);
             }
         }
-        Ok(addresses)
+        Ok(Self(addresses))
     }
 
     /// The address that `subject`, a website target, project or site
@@ -74,20 +59,6 @@ impl WebsiteAddress {
         subject: &NamedNode,
     ) -> Result<Option<PublicationUrl>> {
         Self::value(view, subject, Self::STATED).await
-    }
-
-    /// The address that the website target `subject` states with one of
-    /// [`Self::FORMERLY`].
-    pub async fn formerly_stated_by(
-        view: &RevisionView,
-        subject: &NamedNode,
-    ) -> Result<Option<PublicationUrl>> {
-        for property in Self::FORMERLY {
-            if let Some(address) = Self::value(view, subject, property).await? {
-                return Ok(Some(address));
-            }
-        }
-        Ok(None)
     }
 
     async fn value(
@@ -109,13 +80,11 @@ impl WebsiteAddress {
     }
 
     /// The address that this build publishes the website at.
-    pub fn canonical(&self) -> Option<&PublicationUrl> {
-        self.canonical.as_ref()
-    }
+    pub fn canonical(&self) -> Option<&PublicationUrl> { self.0.first() }
 
     /// Every address of the website, the canonical one first.
     pub fn iter(&self) -> impl Iterator<Item = &PublicationUrl> {
-        self.canonical.iter().chain(&self.others)
+        self.0.iter()
     }
 
     /// The statement that `target` is published at `address`.
@@ -140,5 +109,24 @@ impl WebsiteAddress {
             NamedNode::from(address),
             GraphName::DefaultGraph,
         )
+    }
+
+    /// One issue for each property of a specification that the website
+    /// `target` states its address with.
+    pub async fn misplaced(
+        view: &RevisionView,
+        target: &NamedNode,
+    ) -> Result<Vec<SiteIssue>> {
+        let mut issues = Vec::new(); // bounded: SPECIFICATION_ONLY.
+        for property in SPECIFICATION_ONLY {
+            if let Some(value) = view.optional(target, property).await? {
+                issues.push(SiteIssue::MisplacedWebsiteAddress {
+                    target: target.clone(),
+                    property,
+                    value: value.to_string(),
+                });
+            }
+        }
+        Ok(issues)
     }
 }

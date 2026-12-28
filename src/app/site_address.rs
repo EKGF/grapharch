@@ -41,6 +41,16 @@ pub(crate) struct SettledAddress {
 }
 
 impl SiteAddress<'_> {
+    /// The address of a website whose sources state one with a property that
+    /// does not count. The build does not look for another, which could differ
+    /// from the one that the author means.
+    pub(crate) fn of_misplaced(self) -> Self {
+        match self {
+            Self::Given(url) => Self::Given(url),
+            Self::Sought | Self::Several | Self::Unneeded => Self::Unneeded,
+        }
+    }
+
     /// Decide the address of a website of `source`, whose definitions state
     /// `stated`. The only place that decides between the two and what the
     /// build can find. A website of a folder in no repository needs none.
@@ -82,14 +92,9 @@ impl SiteAddress<'_> {
 }
 
 impl SettledAddress {
-    /// The address that counts instead of a stated one.
-    pub(crate) fn given(&self) -> Option<&PublicationUrl> {
-        self.given.as_ref()
-    }
-
-    /// The address of a website that states none.
-    pub(crate) fn found(&self) -> Option<&PublicationUrl> {
-        self.found.as_ref()
+    /// The address that counts instead of a stated one, or without one.
+    pub(crate) fn used(&self) -> Option<&PublicationUrl> {
+        self.given.as_ref().or(self.found.as_ref())
     }
 
     pub(crate) fn issues(&self) -> &[SiteIssue] { &self.issues }

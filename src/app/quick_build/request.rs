@@ -268,7 +268,7 @@ impl BuildRequest {
                         extra_collectors: Vec::new(),
                         network: network.clone(),
                         forge: ForgeAccess::Allowed,
-                        address: self.options.site_address(),
+                        address: hints.address(self.options.site_address()),
                         max_prefixes: self.options.max_prefixes.or_else(|| {
                             hints
                                 .settings()
@@ -318,9 +318,8 @@ impl BuildRequest {
         let stated = settings.and_then(overlay::SiteOverlay::address);
         // Settled first, because the specifications of the website have
         // addresses beneath it.
-        let address = self
-            .options
-            .site_address()
+        let address = hints
+            .address(self.options.site_address())
             .settle(&inventory.root, network, stated)
             .await;
         let defined = Box::pin(DefinedPublication::read(

@@ -6,7 +6,6 @@ use {
         dataset::{CONTROL, Dataset},
         namespace::term,
         view::RevisionView,
-        website_address::WebsiteAddress,
     },
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
@@ -50,33 +49,6 @@ pub(super) struct HintStatement {
     pub(super) specificity: Specificity,
     pub(super) file:        String,
     pub(super) place:       HintPlace,
-}
-
-impl HintStatement {
-    /// Take the address of the website from [`WebsiteAddress::FORMERLY`] when
-    /// no project states its `ga:publicationUrl`.
-    pub(super) fn take_former_address(statements: &mut Vec<Self>) {
-        let find = |property: &str| {
-            statements.iter().find(|statement| {
-                statement.place != HintPlace::Elsewhere &&
-                    statement.property == term(property)
-            })
-        };
-        if find(WebsiteAddress::STATED).is_some() {
-            return;
-        }
-        let former =
-            WebsiteAddress::FORMERLY
-                .into_iter()
-                .find_map(find)
-                .map(|former| {
-                    Self {
-                        property: term(WebsiteAddress::STATED),
-                        ..former.clone()
-                    }
-                });
-        statements.extend(former);
-    }
 }
 
 impl HintNode {

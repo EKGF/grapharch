@@ -15,6 +15,7 @@ use {
         statement::HintStatement,
         unmatched::UsedFiles,
     },
+    crate::app::site_address::SiteAddress,
     anyhow::Result,
     grapharch_collectors_markdown::ImportRefinement,
     grapharch_core::{
@@ -108,7 +109,7 @@ impl SiteHints {
             definitions,
             settings: refined.then(|| Box::new(settings)),
             collects: merged.states(&term("collector")),
-            issues: own.issues,
+            issues: [own.issues, refining.misplaced].concat(),
             imported,
             replaced: merged.replaced(),
             exclusions: merged.exclusions(),
@@ -213,6 +214,7 @@ impl SiteHints {
         self.issues.extend(Self::unusable(&settings, &merged));
         self.settings = refined.then(|| Box::new(settings));
         self.issues.extend(merged.issues);
+        self.issues.extend(refining.misplaced);
         if !refining.competing.is_empty() {
             self.issues.push(SiteIssue::CompetingProjects {
                 files: refining.competing,
@@ -302,6 +304,7 @@ impl SiteHints {
         if self.issues.iter().any(competing) {
             issues.retain(|issue| !competing(issue));
         }
+        issues.retain(|issue| !self.issues.contains(issue));
         issues.retain(|issue| {
             !matches!(issue, SiteIssue::UnreadableHints { file, .. } if
                 self.issues.iter().any(|known| {
@@ -338,4 +341,18 @@ impl SiteHints {
     /// Whether the project's own definitions name collectors, which add to
     /// the sources that a build finds.
     pub(in crate::app::quick_build) fn collects(&self) -> bool { self.collects }
+
+    /// `address`, unless a target states another one that does not count.
+    pub(in crate::app::quick_build) fn address<'a>(
+        &self,
+        address: SiteAddress<'a>,
+    ) -> SiteAddress<'a> {
+        if self.issues.iter().any(|issue| {
+            matches!(issue, SiteIssue::MisplacedWebsiteAddress { .. })
+        }) {
+            address.of_misplaced()
+        } else {
+            address
+        }
+    }
 }

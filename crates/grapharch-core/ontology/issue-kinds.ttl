@@ -230,6 +230,12 @@ ga:MdbookPresentationSubstitution a owl:NamedIndividual , ekg-data-quality:Issue
     skos:notation "mdbook-presentation-substitution" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:MisplacedWebsiteAddress a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Website address stated as a specification version"@en ;
+    rdfs:comment "A website target states its address with ga:thisVersion or ga:latestVersion, which are properties of specifications. The address is not used, so the website has no canonical links and no sitemap unless ga:publicationUrl or the build gives its address."@en ;
+    skos:notation "misplaced-website-address" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:CompetingGrapharchProjects a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Several projects for one website"@en ;
     rdfs:comment "Several files outside .grapharch/ each declare a project, and nothing says which one the website documents. None of them is used."@en ;
@@ -1092,6 +1098,7 @@ ga:ProjectConfiguration a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:InvalidChapterDeclaration ,
         ga:InvalidOmittedChapter ,
         ga:CompetingGrapharchProjects ,
+        ga:MisplacedWebsiteAddress ,
         ga:UnreadableGrapharchHints ,
         ga:UnusableGrapharchHint ,
         ga:UnusableGrapharchResource ,

@@ -15,7 +15,7 @@ use {
         dataset::Dataset,
         definitions::Renderer,
         pdf_name::Slug,
-        publication_url::PublicationUrl,
+        site_issue::SiteIssue,
         view::RevisionView,
         website_address::WebsiteAddress,
         writer::GraphWriter,
@@ -27,20 +27,21 @@ use {
 /// One target of a defined project.
 #[derive(Clone, Debug)]
 pub(in crate::app::quick_build) struct DefinedTarget {
-    pub(in crate::app::quick_build) iri:            NamedNode,
-    pub(in crate::app::quick_build) renderer:       Renderer,
-    pub(in crate::app::quick_build) destination:    String,
+    pub(in crate::app::quick_build) iri:         NamedNode,
+    pub(in crate::app::quick_build) renderer:    Renderer,
+    pub(in crate::app::quick_build) destination: String,
     /// The target's declared `ga:slug`.
-    pub(in crate::app::quick_build) slug:           Option<Slug>,
-    /// See [`WebsiteAddress::formerly_stated_by`].
-    pub(in crate::app::quick_build) former_address: Option<PublicationUrl>,
+    pub(in crate::app::quick_build) slug:        Option<Slug>,
+    /// What is wrong with how a website target states its address.
+    // bounded: one per property that states it wrongly.
+    pub(super) misplaced: Vec<SiteIssue>,
     /// Where this very version of a specification is published,
     /// `ga:thisVersion`.
-    pub(super) this_version:                        Option<url::Url>,
+    pub(super) this_version:                     Option<url::Url>,
     /// Further addresses of its output (`ga:routeAlias`).
-    pub(super) aliases:                             Vec<RouteAlias>,
+    pub(super) aliases:                          Vec<RouteAlias>,
     /// Its own `ga:contentRevision`s, which replace the project's.
-    revisions:                                      ContentRevisions,
+    revisions:                                   ContentRevisions,
 }
 
 /// How a defined project's content is collected.
@@ -325,14 +326,11 @@ impl DefinedTarget {
         let renderer = view.renderer(iri).await?;
         let destination = view.text(iri, "destination").await?;
         let slug = Slug::declared(view, iri).await?;
-        let (former_address, this_version) = if renderer == Renderer::Website {
-            (
-                WebsiteAddress::formerly_stated_by(view, iri).await?,
-                None,
-            )
+        let (misplaced, this_version) = if renderer == Renderer::Website {
+            (WebsiteAddress::misplaced(view, iri).await?, None)
         } else {
             (
-                None,
+                Vec::new(),
                 published_address(view, iri, "thisVersion").await?,
             )
         };
@@ -341,7 +339,7 @@ impl DefinedTarget {
             renderer,
             destination,
             slug,
-            former_address,
+            misplaced,
             this_version,
             aliases: RouteAlias::read(view, iri).await?,
             revisions: ContentRevisions::read(view, iri).await?,

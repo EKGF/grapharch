@@ -82,10 +82,7 @@ impl SiteTarget {
         Ok(Self {
             iri: target.clone(),
             addressed: addressed ||
-                WebsiteAddress::stated_by(view, target).await?.is_some() ||
-                WebsiteAddress::formerly_stated_by(view, target)
-                    .await?
-                    .is_some(),
+                WebsiteAddress::stated_by(view, target).await?.is_some(),
             contains,
         })
     }

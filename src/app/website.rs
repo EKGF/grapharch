@@ -313,17 +313,20 @@ pub(crate) async fn collect_with_configuration(
         let target_id = NamedNode::new(target)?;
         // bounded: one per omitted chapter value, chapter declaration
         // problem, and one title and address.
-        let mut issues = Vec::new();
+        let mut issues = WebsiteAddress::misplaced(&view, &target_id).await?;
         let stated =
             WebsiteAddress::read(&view, &project_id, &target_id).await?;
-        let address = configuration
-            .address
-            .settle(
-                &source,
-                &configuration.network,
-                stated.canonical(),
-            )
-            .await;
+        let address = if issues.is_empty() {
+            configuration.address
+        } else {
+            configuration.address.of_misplaced()
+        }
+        .settle(
+            &source,
+            &configuration.network,
+            stated.canonical(),
+        )
+        .await;
         address.write(&writer, &project_id, &target_id).await?;
         issues.extend_from_slice(address.issues());
         let (omitted, invalid) =
