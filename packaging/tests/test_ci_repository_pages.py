@@ -126,6 +126,7 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         private = self.job(WORKFLOW.read_text(), "verify-private")
         self.assertIn("needs.build.outputs.private == 'true'", private)
         self.assertIn("permissions: {}", private)
+        self.assertNotIn("download-artifact", private)
         namespace = {"__name__": "under_test"}
         exec(self.program("privacy"), namespace)
         asks = namespace["asks_for_login"]
