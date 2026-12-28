@@ -129,6 +129,9 @@ pub enum SiteIssue {
         shown:   usize,
         omitted: usize,
     },
+    /// The list on a file's page has no room for all of its terms, which are
+    /// on the pages beneath it.
+    UnlistedTerms { file: String, listed: usize, unlisted: usize },
     /// Links do not lead to some subjects of the RDF files: `linked` is as
     /// many as a website's link index holds.
     UnlinkedSubjects { linked: usize, unlinked: usize },
@@ -260,6 +263,7 @@ impl SiteIssue {
                 "ambiguous-ontology-membership"
             },
             Self::OmittedSubjects { limit, .. } => limit.code(),
+            Self::UnlistedTerms { .. } => "rdf-terms-not-listed",
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
             Self::OmittedPages { .. } => "website-too-many-pages",
             Self::ClaimedPageAddress { .. } |
@@ -314,7 +318,8 @@ impl SiteIssue {
             Self::AmbiguousOntologyMembership { file, .. } |
             Self::InvalidEdition { file, .. } |
             Self::UnreadableHints { file, .. } |
-            Self::OmittedSubjects { file, .. } => Some(file),
+            Self::OmittedSubjects { file, .. } |
+            Self::UnlistedTerms { file, .. } => Some(file),
             Self::CompetingProjects { files } => {
                 files.first().map(String::as_str)
             },
@@ -406,6 +411,10 @@ impl SiteIssue {
             Self::OmittedSubjects { .. } => {
                 "Split the file into files that each fit one page, or leave it \
                  out with ga:excludeSourcePath or ga:excludeSourcePattern"
+            },
+            Self::UnlistedTerms { .. } => {
+                "Split the file, so that the address of each term on its \
+                 file's page keeps leading to the term"
             },
             Self::UnlinkedSubjects { .. } => {
                 "Leave files whose subjects need no pages out with \
@@ -550,6 +559,15 @@ impl fmt::Display for SiteIssue {
                     "{file} has {} subjects; {shown} are documented and \
                      {omitted} are not, because {limit}",
                     shown + omitted
+                )
+            },
+            Self::UnlistedTerms { file, listed, unlisted } => {
+                write!(
+                    formatter,
+                    "{file} has {} terms, all documented; the list on its \
+                     page has room for {listed} of them and not for the other \
+                     {unlisted}",
+                    listed + unlisted
                 )
             },
             Self::UnlinkedSubjects { linked, unlinked } => {

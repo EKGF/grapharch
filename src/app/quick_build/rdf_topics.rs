@@ -4,8 +4,10 @@
 use {
     super::{
         foreign_terms::ForeignTerms,
-        rdf_page::{LANGUAGE, PageWriter, RdfPage, ShownSubject},
+        page_measure::Measure,
+        rdf_page::{LANGUAGE, PageHome, RdfPage, ShownSubject},
         rdf_page_limits::RdfPageLimits,
+        rdf_page_writer::PageWriter,
         rdf_sources::RdfSource,
     },
     anyhow::Result,
@@ -39,7 +41,7 @@ pub(super) struct Topics<'a> {
     pub(super) foreign:        &'a ForeignTerms,
     pub(super) prefixes:       &'a Arc<BTreeMap<String, String>>,
     pub(super) class_diagrams: &'a ClassDiagrams,
-    pub(super) page:           &'a NamedNode,
+    pub(super) home:           &'a PageHome,
 }
 
 /// One subject and how its topic is arranged on the page.
@@ -49,8 +51,8 @@ struct Entry<'a> {
 }
 
 impl Topics<'_> {
-    /// Write the topics of `source` that its page and the website have room
-    /// for, in order, and the page that shows them and counts the others.
+    /// Write the topics of `source` that its pages and the website have room
+    /// for, in order, and the pages that show them and count the others.
     pub(super) async fn write(
         &self,
         source: &RdfSource,
@@ -62,7 +64,7 @@ impl Topics<'_> {
         );
         let mut page = RdfPage::new(
             source.relative.clone(),
-            self.page.clone(),
+            self.home.clone(),
             source.instances.len(),
         );
         let mut entries = source
@@ -76,7 +78,7 @@ impl Topics<'_> {
                     .map(|subject| Entry { subject, instance: true }),
             );
         while let Some(entry) = entries.next() {
-            let refused = match limits.exhausted(&page) {
+            let refused = match limits.exhausted(&page, entry.instance) {
                 Some(limit) => Some(limit),
                 None => {
                     let documentor = self
@@ -85,6 +87,9 @@ impl Topics<'_> {
                     let topic = documentor.topic().await?;
                     let shown = ShownSubject {
                         subject:  entry.subject.clone(),
+                        label:    topic.heading().to_owned(),
+                        anchor:   Self::anchor(&anchors, entry.subject)
+                            .to_owned(),
                         size:     topic.size(),
                         instance: entry.instance,
                     };
@@ -107,16 +112,26 @@ impl Topics<'_> {
                 break;
             }
         }
-        PageWriter {
+        let pages = PageWriter {
             writer:   self.writer,
             project:  self.project,
             snapshot: self.snapshot,
             linked:   self.known,
+        };
+        // The size of the page's other content is not known yet.
+        for subject in page.arrange(Measure::default(), self.known) {
+            pages.remove(self.dataset, &subject).await?;
         }
-        .write(&page)
-        .await?;
+        pages.write(&page).await?;
         limits.keep(page);
         Ok(())
+    }
+
+    fn anchor<'b>(anchors: &'b TermAnchors, subject: &NamedNode) -> &'b str {
+        anchors
+            .get(subject)
+            .expect("every documented subject is anchored")
+            .as_str()
     }
 
     fn documentor(
@@ -137,12 +152,7 @@ impl Topics<'_> {
         .with_class_diagrams(self.class_diagrams.clone())
         .with_source_annotations()
         .with_label_heading()
-        .with_term_anchor(
-            anchors
-                .get(subject)
-                .expect("every documented subject is anchored")
-                .as_str(),
-        );
+        .with_term_anchor(Self::anchor(anchors, subject));
         let documentor = if self.foreign.contains(subject) {
             documentor.with_foreign_term()
         } else {

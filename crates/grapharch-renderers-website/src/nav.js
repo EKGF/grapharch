@@ -180,3 +180,37 @@
     else menu.querySelector('details[open] a[aria-current]')?.scrollIntoView({ block: 'nearest' });
   });
 })();
+(() => {
+  // The terms of a large file are on pages beneath the page of the file, which
+  // lists them with their anchors. An address on the file's page leads on to
+  // the term; one on a page that no longer has the term leads back to the list.
+  const beneath = /terms-\d+\/(index\.html)?$/;
+  const follow = () => {
+    let anchor;
+    try { anchor = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    if (!anchor) return;
+    const place = document.getElementById(anchor);
+    if (beneath.test(location.pathname)) {
+      if (!place) location.replace(`${location.pathname.replace(beneath, '')}${location.hash}`);
+      return;
+    }
+    const target = link => {
+      const url = new URL(link.href);
+      return url.origin === location.origin && beneath.test(url.pathname) ? url : null;
+    };
+    if (place) {
+      const link = place.closest('li')?.querySelector('a[href]');
+      const url = link && target(link);
+      if (!url) return;
+      url.hash = location.hash;
+      location.replace(url);
+    } else {
+      // The address of the term's heading, which links use.
+      const url = [...document.querySelectorAll('main li a[href*="terms-"]')].map(target)
+        .find(url => url && decodeURIComponent(url.hash.slice(1)) === anchor);
+      if (url) location.replace(url);
+    }
+  };
+  follow();
+  addEventListener('hashchange', follow);
+})();

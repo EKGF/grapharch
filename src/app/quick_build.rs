@@ -37,6 +37,8 @@ mod quads;
 mod rdf_models;
 mod rdf_page;
 mod rdf_page_limits;
+mod rdf_page_parts;
+mod rdf_page_writer;
 mod rdf_pages;
 mod rdf_sources;
 mod rdf_topics;

@@ -91,7 +91,8 @@ impl PageMeasures {
                 anchors: body.value().matches(anchor::PREFIX).count(),
             });
         }
-        let own: HashSet<_> = pages.iter().map(|page| &page.page).collect();
+        let own: HashSet<_> =
+            pages.iter().map(|page| &page.home.page).collect();
         measures.pages.retain(|page, _| own.contains(page));
         Ok(measures)
     }

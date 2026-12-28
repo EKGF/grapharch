@@ -156,10 +156,11 @@ or subject and the limit; the rest of the file and of the site is published.
 | Code | Limit | What is still published |
 | --- | --- | --- |
 | `rdf-file-too-large` | An RDF or OWL file has at most 8 MiB | A data file's page keeps its metadata and counts its statements, classes and predicates; none of its subjects are documented |
-| `rdf-page-too-many-subjects` | A page documents at most 1,024 subjects | The first subjects, and the exact number of the others |
-| `rdf-page-too-large` | A page holds at most 1 MiB of Markdown | The subjects that fit, and the exact number of the others |
+| `rdf-page-too-many-subjects` | A page documents at most 1,024 subjects. The terms of a file follow on as many pages as they need; its instances have one page | Every term, the first instances, and the exact number of the others |
+| `rdf-page-too-large` | A page holds at most 1 MiB of Markdown | Every term, the instances that fit, and the exact number of the others |
 | `rdf-pages-too-large` | All pages of one site together hold at most 128 MiB of Markdown in 131,072 parts, of which each subject is one | Every other page, and the subjects of the files that come first in path order; every later file's page counts the subjects it leaves out |
 | `rdf-subjects-not-linked` | Links lead to at most 196,608 subjects of RDF files | Every page; other subjects are named by their IRI, without a link |
+| `rdf-terms-not-listed` (a `warning`) | The list of terms on the page of a large file holds at most 8,192 terms and less than 1 MiB of Markdown | Every term, on the pages beneath the file's page; only the addresses of the unlisted terms on the file's page do not lead on |
 | `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts, with blank nodes nested at most 24 deep, and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
 | `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
 | `references-not-recorded` (a `warning`) | `references.nq` records at most 262,144 references of a website | Every page and every link; the other links have no record, and a broken one is still reported |
@@ -168,8 +169,15 @@ or subject and the limit; the rest of the file and of the site is published.
 | `website-too-many-pages` | A website has at most 16,384 authored pages and 34,816 pages in all | The pages of the root folder, and the others that come first in path order; the issue names the first page left out and counts them all |
 | `search-text-over-budget` | The search index holds at most 32 MiB | Every page; search finds the pages whose text does not fit by their title only |
 
+When the terms of a file, such as an ontology with thousands of classes, do not
+fit on one page, the file's page keeps its address, its description and its
+metadata, and lists every term. The terms follow on pages beneath it, such as
+`terms-1/` and `terms-2/`. The lasting address of a term is its anchor on the
+file's page, such as `#term:Berth`: a new term can move others to the next page,
+and that address still leads to them.
+
 A link to a subject that is not shown leads to the section of its file's page
-that counts the subjects left out. To document everything, split the file. To
+that counts the subjects left out. To document every instance, split the file. To
 leave a file out, use `ga:excludeSourcePath` or `ga:excludeSourcePattern` on the
 [site overlay](site-overlays.md).
 
