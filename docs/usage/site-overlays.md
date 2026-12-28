@@ -81,6 +81,7 @@ statements, with these layered on top:
 | `ga:disableRenderer ga:TypstRenderer` | No PDF is published: no companion PDF of the website, no PDF of a generated ontology specification, and no download link to either. It overrides `ga:pairedPdf` and every other PDF setting, and suits a large vocabulary whose PDF would dominate the site's size. |
 | `ga:edition "draft"` | Sets the edition in the names of the PDFs of specifications that [publication definitions](#select-publication-definitions) declare, instead of the one from the branch, pull request or tag; `default` asks for none. See [How a build finds its edition](publication-families.md#how-a-build-finds-its-edition). A value that is not a slug is reported as `invalid-edition` and not used. |
 | `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
+| `ga:footerNote` | Adds a line of inline Markdown at the bottom of the footer, with every theme; see [Footer](project-websites.md#footer). |
 
 A theme without a `ga:baseTheme` refines the standard theme.
 
@@ -116,7 +117,7 @@ the project itself. A website target beside specifications is this website only
 when it contains them (`ga:containsTarget`); otherwise it is a separate output.
 Of several websites that remain, one that states its address counts before one
 that doesn't. The other value is reported with both files. Exclusions,
-footer groups and other statements that can be made several times add up.
+footer groups, footer notes and other statements that can be made several times add up.
 When several files outside `.grapharch/` each describe a project, none of them
 is used, and a `competing-grapharch-projects` issue names them. A file there
 that cannot be used is an `unreadable-grapharch-hints` issue, and the build goes
@@ -175,7 +176,8 @@ Regions that are not declared stay generated:
   sites column and `ga:footerGroup` columns follow.
 
 A navigation tree without entries fails the build and names its region.
-A `ga:siteFooter` replaces the whole footer, as on any profile.
+A `ga:siteFooter` replaces the whole footer except the project's own
+`ga:footerNote` lines, as on any profile.
 
 ## Select publication definitions
 

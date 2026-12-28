@@ -1,7 +1,8 @@
 //! The generated repository footer: brand, documentation and resource
 //! columns, then the profile's additions, in the shared footer frame that ends
-//! with the GraphArch credit. A `ga:siteFooter` replaces the columns and notes;
-//! a footer navigation replaces only the generated columns.
+//! with the GraphArch credit. A `ga:siteFooter` replaces the columns, and its
+//! notes precede the profile's; a footer navigation replaces only the generated
+//! columns.
 use {
     super::{header::Header, site_chrome::FooterFrame},
     anyhow::Result,

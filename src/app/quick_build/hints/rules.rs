@@ -77,7 +77,7 @@ const OF_THE_TARGET: [&str; 17] = [
 
 /// Statements that add up when several files make them. Of any other
 /// statement, one value counts.
-const ADDITIVE: [&str; 18] = [
+const ADDITIVE: [&str; 19] = [
     "abbreviationScheme",
     "authoritativeFor",
     "collector",
@@ -87,6 +87,7 @@ const ADDITIVE: [&str; 18] = [
     "excludeSourcePattern",
     "filePermalink",
     "footerGroup",
+    "footerNote",
     "headerLink",
     "issueSeverity",
     "keyword",
@@ -103,7 +104,7 @@ const ADDITIVE: [&str; 18] = [
 /// the website or turn a part of it off. None makes a build contact an
 /// address, read outside its source, run a tool or write elsewhere, and a
 /// statement that is not in this list does not count there.
-const DESCRIBING: [&str; 52] = [
+const DESCRIBING: [&str; 53] = [
     "authoritativeFor",
     "brandLogo",
     "breadcrumbs",
@@ -119,6 +120,7 @@ const DESCRIBING: [&str; 52] = [
     "favicon",
     "filePermalink",
     "footerGroup",
+    "footerNote",
     "footerText",
     "headerLink",
     "headerSourceLink",
@@ -263,7 +265,9 @@ mod tests {
         ] {
             assert!(!Rule::of(&term(refused)).describes(), "{refused}");
         }
-        for accepted in ["theme", "disableRenderer", "publicationUrl"] {
+        for accepted in
+            ["theme", "disableRenderer", "footerNote", "publicationUrl"]
+        {
             assert!(
                 Rule::of(&term(accepted)).describes(),
                 "{accepted}"

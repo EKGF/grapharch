@@ -106,6 +106,30 @@ fn hints_count_in_any_rdf_file_and_the_build_names_it() -> Result<()> {
 }
 
 #[test]
+fn footer_notes_of_several_files_add_up_below_a_themes_footer() -> Result<()> {
+    let root = harbour(&[
+        (
+            ".grapharch/grapharch.ttl",
+            "<urn:x:port> a ga:Project ; ga:theme ga:EkgfTheme ; \
+             ga:footerNote <urn:x:fund> .\n<urn:x:fund> ga:order 1 ; \
+             dct:description \"Funded by the *Harbour Fund*.\" .\n",
+        ),
+        (
+            "docs/about.ttl",
+            "<urn:x:about> a ga:SiteOverlay ; ga:footerNote <urn:x:tide> \
+             .\n<urn:x:tide> ga:order 1 ; dct:description \"Mind the tide.\" \
+             .\n",
+        ),
+    ]);
+    build(root.path())?;
+    let home = home(root.path());
+    let fund = home.find("Funded by the <em>Harbour Fund</em>.");
+    let tide = home.find("Mind the tide.");
+    assert!(fund.is_some() && fund < tide, "{home}");
+    Ok(())
+}
+
+#[test]
 fn every_rdf_file_in_the_grapharch_directory_counts() -> Result<()> {
     let root = harbour(&[
         (

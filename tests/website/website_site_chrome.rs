@@ -29,11 +29,22 @@ const DEFINITIONS: &str = r##"
 "##;
 
 async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
+    publish_as("EkgfProjectTheme", profile).await
+}
+
+/// The website with a theme based on `base`.
+async fn publish_as(
+    base: &str,
+    profile: &str,
+) -> Result<(tempfile::TempDir, PathBuf)> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
     async_fs_io::write_bytes(
         &definitions,
-        (DEFINITIONS.replace("PROFILE", profile)).as_ref(),
+        (DEFINITIONS
+            .replace("EkgfProjectTheme", base)
+            .replace("PROFILE", profile))
+        .as_ref(),
     )
     .await?;
     async_fs_io::write_bytes(
@@ -164,6 +175,68 @@ fn select_in<'a>(
     element
         .select(&scraper::Selector::parse(selector).unwrap())
         .collect()
+}
+
+fn notes(html: &str) -> Vec<String> {
+    let document = scraper::Html::parse_document(html);
+    select(&document, "footer.site-footer .site-footer-note")
+        .iter()
+        .map(text)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_projects_own_note_ends_the_notes_with_every_theme() -> Result<()> {
+    for base in [
+        "RepositoryTheme",
+        "ReaderTheme",
+        "SpecificationTheme",
+        "OverviewTheme",
+        "EkgfTheme",
+        "EkgfDocumentationTheme",
+        "EkgfSiteTheme",
+        "EkgfProjectTheme",
+    ] {
+        let (_plain, directory) = publish_as(base, "ga:order 1").await?;
+        let page = directory.join("why/index.html");
+        let mut expected = notes(&tokio::fs::read_to_string(page).await?);
+        let (_output, directory) = publish_as(
+            base,
+            "ga:footerNote <urn:own> . <urn:own> ga:order 1; dct:description \
+             \"Funded by the *Harbour Fund*.\"",
+        )
+        .await?;
+        let page = directory.join("why/index.html");
+        expected.push("Funded by the Harbour Fund.".to_owned());
+        assert_eq!(
+            notes(&tokio::fs::read_to_string(page).await?),
+            expected,
+            "{base}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_projects_own_notes_follow_those_of_its_own_footer() -> Result<()> {
+    let (_output, directory) = publish(
+        "ga:siteFooter <urn:footer>; ga:footerNote <urn:b>, <urn:a>, \
+         <urn:note1> . <urn:a> ga:order 1; dct:description \"Quay.\" . \
+         <urn:b> ga:order 1; dct:description \"Pier.\"",
+    )
+    .await?;
+    let html = tokio::fs::read_to_string(directory.join("index.html")).await?;
+    assert_eq!(
+        notes(&html),
+        [
+            "Copyright © 2026 Example, Inc.",
+            "A standard of the Object Management Group (OMG)",
+            "Quay.",
+            "Pier."
+        ],
+        "a shared note appears once, and equal orders follow the IRIs"
+    );
+    Ok(())
 }
 
 #[tokio::test]
