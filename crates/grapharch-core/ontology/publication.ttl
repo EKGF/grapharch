@@ -1090,6 +1090,14 @@ ga:nativeAnchor a owl:DatatypeProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .
 
+ga:termAnchor a owl:DatatypeProperty ;
+    rdfs:label "Term anchor"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the readable anchor of the term that a fragment describes: the preferred prefix of its namespace and its local name, joined by a hyphen."@en ;
+    dct:description "Records the readable anchor of the term that a fragment describes: the preferred prefix of its namespace and its local name, joined by a hyphen."@en ;
+    rdfs:domain ga:Fragment ;
+    rdfs:range xsd:string .
+
 ga:headingAnchor a owl:DatatypeProperty ;
     rdfs:label "Original section heading anchor"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

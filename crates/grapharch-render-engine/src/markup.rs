@@ -13,6 +13,15 @@ pub struct Markdown<'a> {
     base_level:          usize,
     heading_depth:       usize,
     pub component_depth: usize,
+    named:               Option<NamedHeading>,
+}
+
+/// The heading of a term's fragment, whose anchor is that of the term.
+#[derive(Clone, Debug)]
+struct NamedHeading {
+    id:     String,
+    /// The anchor that it has without the term's name.
+    former: String,
 }
 
 impl<'a> Markdown<'a> {
@@ -115,6 +124,9 @@ impl<'a> Markdown<'a> {
         });
         let mut headings = HashMap::new();
         let mut heading_ids = HashSet::new();
+        // The first heading of a term's fragment names the term.
+        let mut term = plan.term_anchor(prefix);
+        let mut named = None;
         let mut links = HashMap::new();
         // bounded: one replacement per image in this capped fragment.
         let mut external_images = Vec::new();
@@ -230,7 +242,17 @@ impl<'a> Markdown<'a> {
                             heading_ids.insert(label.clone()),
                             "duplicate heading or explicit anchor {label}"
                         );
-                        *id = Some(label.into());
+                        *id = Some(match term.take() {
+                            Some(name) => {
+                                let id = name.to_owned().into();
+                                named = Some(NamedHeading {
+                                    id:     name.to_owned(),
+                                    former: label,
+                                });
+                                id
+                            },
+                            None => label.into(),
+                        });
                     }
                 },
                 Event::Start(Tag::Link { dest_url, .. }) => {
@@ -316,8 +338,34 @@ impl<'a> Markdown<'a> {
                 }
             }
         }
+        if let Some(NamedHeading { id, former }) = &named {
+            let former = format!("#{former}");
+            for event in &mut events {
+                if let Event::Start(Tag::Link { dest_url, .. }) = event &&
+                    dest_url.as_ref() == former
+                {
+                    *dest_url = format!("#{id}").into();
+                }
+            }
+        }
         for (range, alt) in external_images.into_iter().rev() {
             events.splice(range, [Event::Text(alt.into())]);
+        }
+        if let Some(name) = term {
+            // Without a heading, the term's anchor precedes its content.
+            let anchor = Tag::Link {
+                link_type: pulldown_cmark::LinkType::Inline,
+                dest_url:  format!("{}{name}", grapharch_core::anchor::PREFIX)
+                    .into(),
+                title:     "".into(),
+                id:        "".into(),
+            };
+            events.splice(0..0, [
+                Event::Start(Tag::Paragraph),
+                Event::Start(anchor),
+                Event::End(TagEnd::Link),
+                Event::End(TagEnd::Paragraph),
+            ]);
         }
         let events =
             grapharch_renderers_class_diagram::resolve(events, |iri| {
@@ -335,6 +383,7 @@ impl<'a> Markdown<'a> {
             base_level,
             heading_depth,
             component_depth,
+            named,
             abbreviations: plan.abbreviations.clone(),
             conformance: plan.conformance,
         })
@@ -348,7 +397,21 @@ impl<'a> Markdown<'a> {
             base_level: self.base_level,
             heading_depth: self.heading_depth,
             component_depth: self.component_depth,
+            named: self.named.clone(),
         }
+    }
+
+    /// The anchor that the heading `id` had before it was named after its
+    /// term. Links to it from elsewhere still work.
+    pub fn former_anchor(&self, id: &str) -> Option<Event<'static>> {
+        let named = self.named.as_ref().filter(|named| named.id == id)?;
+        Some(Event::InlineHtml(
+            format!(
+                "<span id=\"{}\"></span>",
+                html_escape(&named.former)
+            )
+            .into(),
+        ))
     }
 
     /// Place the fragment's leading heading at `depth` below its component.
@@ -392,6 +455,15 @@ impl<'a> Markdown<'a> {
                 event => event,
             }
         });
+        // bounded: this capped fragment.
+        let mut with_former = Vec::with_capacity(self.events.len() + 1);
+        for (event, source) in events.zip(&self.events) {
+            with_former.push(event);
+            if let Event::Start(Tag::Heading { id: Some(id), .. }) = source {
+                with_former.extend(self.former_anchor(id));
+            }
+        }
+        let events = with_former.into_iter();
         let mut output = String::new();
         pulldown_cmark::html::push_html(
             &mut output,

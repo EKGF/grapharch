@@ -310,14 +310,19 @@ impl TermAnchor {
     pub(crate) fn plain(iri: &str) -> Self {
         let local = split(iri).1;
         let mut anchor = String::from("term:");
-        for byte in local.bytes() {
+        Self::escape(local, &mut anchor);
+        Self(anchor)
+    }
+
+    /// Append `value`, with bytes outside `[A-Za-z0-9_-]` as `.hh`.
+    fn escape(value: &str, anchor: &mut String) {
+        for byte in value.bytes() {
             if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_') {
                 anchor.push(char::from(byte));
             } else {
                 anchor.push_str(&format!(".{byte:02x}"));
             }
         }
-        Self(anchor)
     }
 
     /// The plain anchor followed by `-` and the first `bytes` bytes of the
@@ -332,6 +337,41 @@ impl TermAnchor {
     }
 
     /// The anchor label, without `#`.
+    pub fn as_str(&self) -> &str { &self.0 }
+}
+
+/// The anchor of a term in a specification, `<prefix>-<local name>`, such as
+/// `ekg-artgov-Authority`, with the bytes of both that are escaped in a
+/// [`TermAnchor`] escaped here too.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedTermAnchor(String);
+
+impl NamedTermAnchor {
+    /// Most bytes of an anchor.
+    const MAX: usize = 512;
+
+    /// The anchor of the compact IRI `prefix:local`. `None` when one of the
+    /// two is empty, or the anchor would be too long.
+    pub fn new(prefix: &str, local: &str) -> Option<Self> {
+        if prefix.is_empty() || local.is_empty() {
+            return None;
+        }
+        let mut anchor = String::new();
+        TermAnchor::escape(prefix, &mut anchor);
+        anchor.push('-');
+        TermAnchor::escape(local, &mut anchor);
+        // The hash of a qualified anchor must fit as well.
+        (anchor.len() + 17 <= Self::MAX).then_some(Self(anchor))
+    }
+
+    /// `name` for one of several terms that have it: followed by `-` and the
+    /// first 16 hex digits of the SHA-256 of the term's IRI.
+    pub fn qualified(name: &str, iri: &str) -> String {
+        let digest = Sha256::digest(iri.as_bytes());
+        format!("{name}-{}", hex::encode(&digest[..8]))
+    }
+
+    /// The anchor, without `#`.
     pub fn as_str(&self) -> &str { &self.0 }
 }
 

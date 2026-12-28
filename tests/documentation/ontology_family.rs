@@ -166,6 +166,50 @@ async fn ekgf_family_publishes_documented_terms_from_restored_kg() -> Result<()>
         "named individuals must expose their declared types as an instance \
          summary"
     );
+    let term = doc
+        .select(
+            &scraper::Selector::parse("[id='ekg-artgov-Authority']").unwrap(),
+        )
+        .next()
+        .expect("a term has a readable anchor");
+    assert!(
+        term.value().name().starts_with('h'),
+        "the heading of a term carries its anchor"
+    );
+    assert_eq!(
+        term.select(&scraper::Selector::parse("a.self-link").unwrap())
+            .next()
+            .unwrap()
+            .value()
+            .attr("href"),
+        Some("#ekg-artgov-Authority")
+    );
+    assert!(
+        doc.select(
+            &scraper::Selector::parse("nav a[href='#ekg-artgov-Authority']")
+                .unwrap()
+        )
+        .next()
+        .is_some(),
+        "the table of contents links to the readable anchor"
+    );
+    let former = term
+        .select(&scraper::Selector::parse("span[id]").unwrap())
+        .next()
+        .and_then(|span| span.value().id())
+        .expect("links to the anchor it had before still work");
+    let fragment = term
+        .ancestors()
+        .filter_map(scraper::ElementRef::wrap)
+        .find(|element| element.value().classes().any(|c| c == "fragment"))
+        .and_then(|element| element.value().id())
+        .expect("the fragment keeps its anchor");
+    assert!(former.starts_with(&format!("{fragment}-h-")));
+    let mut ids = std::collections::HashSet::new();
+    for element in doc.select(&scraper::Selector::parse("[id]").unwrap()) {
+        let id = element.value().id().unwrap();
+        assert!(ids.insert(id), "duplicate anchor {id}");
+    }
     let links = scraper::Selector::parse("a[href^='#']").unwrap();
     for link in doc.select(&links) {
         let id = link.value().attr("href").unwrap().trim_start_matches('#');

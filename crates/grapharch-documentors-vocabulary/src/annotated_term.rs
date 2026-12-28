@@ -17,6 +17,7 @@ use {
         diagnostics::Severity,
         documentor::Documentor,
         namespace::{RDF_TYPE, term},
+        stable_route::NamedTermAnchor,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -210,6 +211,16 @@ impl AnnotatedTermDocumentor {
     }
 
     pub(crate) fn compact(&self, iri: &NamedNode) -> String {
+        self.prefixed(iri)
+            .map(|(prefix, local)| format!("{prefix}:{local}"))
+            .unwrap_or_else(|| iri.as_str().into())
+    }
+
+    /// The prefix of the longest known namespace of `iri`, and the rest.
+    fn prefixed<'a>(
+        &'a self,
+        iri: &'a NamedNode,
+    ) -> Option<(&'a str, &'a str)> {
         self.prefixes
             .iter()
             .filter_map(|(namespace, prefix)| {
@@ -218,8 +229,13 @@ impl AnnotatedTermDocumentor {
                     .map(|local| (namespace.len(), prefix, local))
             })
             .max_by_key(|(length, _, _)| *length)
-            .map(|(_, prefix, local)| format!("{prefix}:{local}"))
-            .unwrap_or_else(|| iri.as_str().into())
+            .map(|(_, prefix, local)| (prefix.as_str(), local))
+    }
+
+    /// The readable anchor of the term, which no language changes.
+    fn named_anchor(&self) -> Option<NamedTermAnchor> {
+        self.prefixed(&self.subject)
+            .and_then(|(prefix, local)| NamedTermAnchor::new(prefix, local))
     }
 
     async fn union(
@@ -801,9 +817,12 @@ impl AnnotatedTermDocumentor {
             u8::from(self.source_annotations),
             u8::from(self.label_heading),
         ]);
+        if let Some(anchor) = self.named_anchor() {
+            hash.update(anchor.as_str());
+        }
         hash.update(body.as_bytes());
         let revision = format!(
-            "annotated-term-v7:{}:{}",
+            "annotated-term-v8:{}:{}",
             self.language,
             hex::encode(hash.finalize())
         );
@@ -919,6 +938,16 @@ impl TermTopic<'_> {
                     subject,
                     predicate,
                     object,
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
+        }
+        if let Some(anchor) = term_documentor.named_anchor() {
+            stream
+                .write(Quad::new(
+                    fragment.clone(),
+                    term("termAnchor"),
+                    Literal::new_simple_literal(anchor.as_str()),
                     GraphName::DefaultGraph,
                 ))
                 .await?;

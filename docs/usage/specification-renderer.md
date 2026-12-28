@@ -239,6 +239,17 @@ Skipped heading levels and depths beyond HTML h6 fail explicitly. Shared body,
 fragment, and entry budgets also apply to both streaming passes used to write
 the ToC and document body.
 
+The heading of an ontology term has a readable anchor: the prefix of its
+namespace and its local name, joined by a hyphen, such as
+`#ekg-artgov-Authority`. Bytes other than letters, digits, `_` and `-` are
+written as `.` and two hex digits. The anchor is the same in every language.
+A term that the document describes more than once has it at the first place.
+When two terms would have the same anchor, or the document already uses it,
+each of these terms gets `-` and the first 16 hex digits of the SHA-256 of its
+IRI after it. A term in a namespace without a prefix keeps the anchor that
+GraphArch derives from its place in the document. That anchor works for every
+term.
+
 The CSS provides a fixed desktop ToC, an inline ToC on narrow screens, visible
 keyboard focus, a skip link, code and table styling, and print rules. It uses
 system fonts and local assets only. This initial implementation does not include
