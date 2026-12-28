@@ -200,8 +200,6 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
                 .is_none(),
             "site title rendered as a tab in {route}"
         );
-        // The project switcher lists the EKGF members; only this one is
-        // current.
         let home = document
             .select(&selector("header .site-bar a.site-title"))
             .next()
@@ -211,47 +209,8 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
                 .as_str(),
             "https://example.org/docs/"
         );
-        assert!(
-            document
-                .select(&selector(
-                    "header .umbrella-projects summary[aria-label='Switch \
-                     project']"
-                ))
-                .next()
-                .is_some()
-        );
-        assert_eq!(
-            texts(
-                &document,
-                "header .umbrella-projects li .umbrella-project-title"
-            ),
-            [
-                "GraphArch",
-                "DPROD",
-                "Triplify",
-                "EKG Ontologies",
-                "Method",
-                "Catalog",
-                "Maturity Model",
-                "Principles"
-            ]
-        );
-        assert_eq!(
-            texts(
-                &document,
-                "header .umbrella-projects a[aria-current=true]                  .umbrella-project-title"
-            ),
-            ["GraphArch"]
-        );
-        assert!(
-            document
-                .select(&selector(
-                    "header .umbrella-bar .umbrella-projects"
-                ))
-                .next()
-                .is_none(),
-            "project switcher must be in the site bar"
-        );
+        // No owner of repository families was asked, so there is no menu.
+        assert!(document.select(&selector(".family-menu")).next().is_none());
         for selector_text in [
             "header.umbrella-header .umbrella-bar .brand-identity",
             "header .umbrella-bar .umbrella-marks .identity-mark",
@@ -481,18 +440,13 @@ fn project(profile: &str, extra: &str) -> String {
 }
 
 const FAMILY: &str = r#"
-<urn:family> a ga:Umbrella; dct:title "Example"; ga:brandLogo <urn:brand>;
-    ga:umbrellaMember <urn:guide>, <urn:tool> .
+<urn:family> a ga:Umbrella; dct:title "Example"; ga:brandLogo <urn:brand> .
 <urn:brand> a ga:BrandMark; dct:title "Example"; ga:wordmark "Example"; ga:url "https://example.org/";
     ga:image "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=" .
-<urn:tool> a ga:UmbrellaMember; dct:title "Tool"; dct:description "The tool"; ga:url "https://example.org/tool/"; ga:order 1;
-    ga:repository <https://github.com/example/tool.git> .
-<urn:guide> a ga:UmbrellaMember; dct:title "Guide"; dct:description "The guide"; ga:url "https://example.org/guide/"; ga:order 2 .
 "#;
 
 #[tokio::test]
-async fn profile_umbrella_replaces_the_theme_family_and_marks_the_current_member()
--> Result<()> {
+async fn profile_umbrella_replaces_that_of_the_theme() -> Result<()> {
     let document = publish(&project(
         "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
         FAMILY,
@@ -502,20 +456,6 @@ async fn profile_umbrella_replaces_the_theme_family_and_marks_the_current_member
         texts(
             &document,
             "header .site-bar .umbrella-site-brand > a.site-title"
-        ),
-        ["Tool"]
-    );
-    assert_eq!(
-        texts(
-            &document,
-            "header .umbrella-projects .umbrella-project-title"
-        ),
-        ["Tool", "Guide"]
-    );
-    assert_eq!(
-        texts(
-            &document,
-            "header .umbrella-projects [aria-current] .umbrella-project-title"
         ),
         ["Tool"]
     );
@@ -548,7 +488,6 @@ async fn website_without_umbrella_keeps_the_single_bar_header() -> Result<()> {
         ".umbrella-header",
         ".umbrella-bar",
         ".site-bar",
-        ".umbrella-projects",
         ".header-drawer-toggle",
     ] {
         assert!(
@@ -575,40 +514,10 @@ async fn invalid_umbrella_is_a_diagnostic_error() -> Result<()> {
             "is not a declared ga:Umbrella",
         ),
         (
-            "no members",
-            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
-            FAMILY.replace(
-                "ga:umbrellaMember <urn:guide>, <urn:tool>",
-                "ga:url \"https://example.org/\"",
-            ),
-            "declares no ga:umbrellaMember",
-        ),
-        (
-            "member without description",
-            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
-            FAMILY.replace("dct:description \"The guide\"; ", ""),
-            "requires dct:description",
-        ),
-        (
-            "duplicate order",
-            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
-            FAMILY.replace("ga:order 2", "ga:order 1"),
-            "distinct ga:order",
-        ),
-        (
             "no brand",
             "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
-            FAMILY.replace("ga:brandLogo <urn:brand>;", ""),
+            FAMILY.replace("; ga:brandLogo <urn:brand>", ""),
             "requires ga:brandLogo",
-        ),
-        (
-            "ambiguous current",
-            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
-            FAMILY.replace(
-                "ga:order 2 .",
-                "ga:order 2; ga:repository <https://github.com/example/tool> .",
-            ),
-            "several members",
         ),
         (
             "unsupported skin",

@@ -8,10 +8,20 @@ use {
         statement::HintNode,
     },
     anyhow::{Result, bail},
-    grapharch_core::source_file::SourceRoot,
-    oxrdf::NamedNode,
-    std::path::{Path, PathBuf},
+    grapharch_core::{
+        dataset::{CONTROL, Dataset},
+        namespace::term,
+        source_file::SourceRoot,
+    },
+    oxrdf::{NamedNode, Term, vocab::rdf},
+    std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+    },
 };
+
+/// The vocabulary that describes repositories.
+const ARTGOV: &str = "https://ekgf.org/ontology/artifact-governance#";
 
 /// What the project's own definitions ask for.
 pub(in crate::app::quick_build) enum Requested {
@@ -81,8 +91,11 @@ impl Requested {
             ));
         }
         if projects.is_empty() && !own.files.is_empty() {
-            Self::check_overlays(&inspection, &own.files, overlays.is_empty())
-                .await?;
+            if overlays.is_empty() {
+                Self::check_undeclared(&inspection, &own.files).await?;
+            } else {
+                Self::check_overlays(&inspection, &own.files).await?;
+            }
         }
         SiteHints::read(source, &names, own, inspection, output, imported)
             .await
@@ -129,26 +142,75 @@ impl Requested {
         Ok(!own.files.is_empty() || !own.issues.is_empty())
     }
 
-    /// Definitions without a project configure an overlay, or nothing.
+    /// Definitions without a project or an overlay configure nothing, which
+    /// is a mistake, unless they describe a repository, such as the family
+    /// that it belongs to.
+    async fn check_undeclared(
+        inspection: &Inspection,
+        files: &[HintFile],
+    ) -> Result<()> {
+        let describing = Self::describing(inspection).await?;
+        // bounded: `files`.
+        let others: Vec<&str> = files
+            .iter()
+            .map(|file| file.file.name())
+            .filter(|file| !describing.contains(*file))
+            .collect();
+        if others.is_empty() {
+            return Ok(());
+        }
+        bail!(
+            "{} declares no ga:Project and no ga:SiteOverlay. To add a theme, \
+             a site registry, exclusions or footer groups to the \
+             zero-configuration website, declare them on one `a \
+             ga:SiteOverlay` resource; a complete publication declares a \
+             ga:Project with a ga:target",
+            others.join(", ")
+        )
+    }
+
+    /// The names of the files that describe a repository by its address.
+    ///
+    /// Any repository counts, not only the one that is built: a fork or a
+    /// source archive carries the file of the original. Only the repository
+    /// that the file names gets what it states.
+    async fn describing(inspection: &Inspection) -> Result<BTreeSet<String>> {
+        let mut files = BTreeSet::new(); // bounded: the own files.
+        let mut rows = inspection
+            .view
+            .dataset()
+            .select(format!(
+                "SELECT DISTINCT ?file WHERE {{ {} GRAPH <{CONTROL}> {{ {} \
+                 ?_attempt0 {} ?file }} FILTER(isIRI(?node) && \
+                 REGEX(STR(?node), \"^https?://\", \"i\") && (?property IN \
+                 (<{ARTGOV}inFamily>, <{ARTGOV}inModule>) || (?property = {} \
+                 && ?value = <{ARTGOV}Repository>))) }}",
+                inspection.view.pattern("?node ?property ?value", 0),
+                Dataset::logical_attempt(0),
+                term("source"),
+                rdf::TYPE
+            ))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            if let Term::Literal(file) = &row["file"] &&
+                inspection.places.contains_key(file.value())
+            {
+                files.insert(file.value().to_owned());
+            }
+        }
+        Ok(files)
+    }
+
+    /// An overlay refines the website, and does not define one.
     async fn check_overlays(
         inspection: &Inspection,
         files: &[HintFile],
-        none: bool,
     ) -> Result<()> {
         let path = files
             .iter()
             .map(|file| file.file.name())
             .collect::<Vec<_>>()
             .join(", ");
-        if none {
-            bail!(
-                "{path} declares no ga:Project and no ga:SiteOverlay. To add \
-                 a theme, a site registry, exclusions or footer groups to the \
-                 zero-configuration website, declare them on one `a \
-                 ga:SiteOverlay` resource; a complete publication declares a \
-                 ga:Project with a ga:target"
-            )
-        }
         for kind in ["Scope", "Target"] {
             if !HintNode::declared(&inspection.view, kind, &inspection.places)
                 .await?

@@ -34,8 +34,8 @@ impl UmbrellaHeader<'_> {
             ""
         };
         format!(
-            "{strip}<div class=\"site-bar\"><div \
-             class=\"header-grid\">{switcher}<div \
+            "{strip}<div class=\"site-bar\"><div class=\"header-grid\"><div \
+             class=\"umbrella-site-brand\">{site}</div><div \
              class=\"site-bar-navigation\">{tabs}{links}</div><div \
              class=\"site-links\">{search}{toggle}{pdf}{repository}</\
              div><button class=\"header-drawer-toggle\" type=\"button\" \
@@ -44,7 +44,10 @@ impl UmbrellaHeader<'_> {
              aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 \
              17h16\"/></svg></button></div></div>",
             strip = umbrella.strip_html(prefix),
-            switcher = umbrella.switcher_html(&header.title, prefix),
+            site = header.with_family_menu(&format!(
+                "<a class=\"site-title\" href=\"{home}\">{title}</a>",
+                home = if prefix.is_empty() { "./" } else { prefix },
+            )),
             toggle = super::theme::COLOR_TOGGLE,
             pdf = header.pdf_download(prefix),
             repository = header.repository,

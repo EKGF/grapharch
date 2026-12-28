@@ -45,9 +45,10 @@ const CONFIGURED_ONLY: [&str; 8] = [
 ];
 
 /// Statements that a renderer reads from the project.
-const OF_THE_PROJECT: [&str; 6] = [
+const OF_THE_PROJECT: [&str; 7] = [
     "abbreviationScheme",
     "collector",
+    "listedRepository",
     "publishedSeparately",
     "repository",
     "sourceLinkBase",
@@ -77,7 +78,7 @@ const OF_THE_TARGET: [&str; 17] = [
 
 /// Statements that add up when several files make them. Of any other
 /// statement, one value counts.
-const ADDITIVE: [&str; 19] = [
+const ADDITIVE: [&str; 20] = [
     "abbreviationScheme",
     "authoritativeFor",
     "collector",
@@ -91,6 +92,7 @@ const ADDITIVE: [&str; 19] = [
     "headerLink",
     "issueSeverity",
     "keyword",
+    "listedRepository",
     "metadataRow",
     "notice",
     "omitChapter",
@@ -261,6 +263,7 @@ mod tests {
             "contentRevision",
             "includeRoot",
             "publishedSeparately",
+            "listedRepository",
             "aPropertyOfALaterVersion",
         ] {
             assert!(!Rule::of(&term(refused)).describes(), "{refused}");

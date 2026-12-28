@@ -24,6 +24,7 @@ use {
         PageIdentifiers,
         RepositoryInput,
     },
+    grapharch_collectors_repository::{ForgeAccess, RepositoryFamilies},
     grapharch_core::{
         Collector,
         UnreadableSource,
@@ -54,6 +55,8 @@ pub(super) struct Repository<'a> {
     pub(super) web:     Option<url::Url>,
     /// The network access of the build.
     pub(super) network: grapharch_core::network::Network,
+    /// Whether the build may ask the forge.
+    pub(super) forge:   ForgeAccess,
     /// Whether PDFs are compiled now.
     pub(super) pdfs:    grapharch_preview::Pdfs,
 }
@@ -404,6 +407,15 @@ pub(super) async fn plain(
         )
         .await?;
         clock.lap("ontology-specifications");
+        RepositoryFamilies::collect(
+            &inventory.root,
+            &dataset,
+            &writer,
+            &project,
+            repository.forge,
+        )
+        .await?;
+        clock.lap("repository-families");
         crate::app::website::document(
             &dataset,
             &writer,

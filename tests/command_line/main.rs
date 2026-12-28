@@ -34,6 +34,7 @@ mod discovery_by_configuration;
 mod docusaurus_discovery;
 mod earlier_specifications;
 mod example_websites;
+mod family_statement;
 mod imported_site_hints;
 mod large_code_reference;
 mod large_site;

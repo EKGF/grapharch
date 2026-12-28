@@ -22,13 +22,15 @@ impl DocumentationHeader<'_> {
             ""
         };
         format!(
-            "<div class=\"documentation-identity-row\">{brand}<a \
-             class=\"site-title\" href=\"{prefix}\">{title}</a><div \
+            "<div class=\"documentation-identity-row\">{brand}{title}<div \
              class=\"identity-marks\">{marks}</div></div><div \
              class=\"documentation-tabs-row\">{tabs}<div \
              class=\"site-links\">{toggle}{search}{pdf}</div></div>",
             brand = header.identity.brand_html(prefix),
-            title = esc(&header.title),
+            title = header.with_family_menu(&format!(
+                "<a class=\"site-title\" href=\"{prefix}\">{}</a>",
+                esc(&header.title)
+            )),
             marks = header.identity.marks_html(prefix),
             toggle = super::theme::COLOR_TOGGLE,
             pdf = header.pdf_download(prefix),

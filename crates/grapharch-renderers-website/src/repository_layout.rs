@@ -281,7 +281,7 @@ pub(super) fn render(
             ""
         },
         favicon = header.favicon.html(prefix),
-        wordmark = match header.tagline.as_deref() {
+        wordmark = header.with_family_menu(&match header.tagline.as_deref() {
             _ if inline_identity => header.identity.brand_html(prefix),
             Some(tagline) =>
                 format!(
@@ -296,7 +296,7 @@ pub(super) fn render(
                     "<a class=\"repository-wordmark\" \
                      href=\"{prefix}\">{title}</a>"
                 ),
-        },
+        }),
         page_title = esc(page.title),
         id = esc(page.id),
         revision = esc(plan.revision.as_str()),

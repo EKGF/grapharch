@@ -27,7 +27,9 @@ pub(super) struct Header {
     pub(super) decorations:          site_chrome::Decorations,
     /// The documented software project, when the repository was discovered.
     pub(super) software:             Option<super::software::Software>,
-    /// The project family whose strip tops the two-level header.
+    /// The families of repositories beside the project's own.
+    pub(super) family_menu:          Option<site_chrome::FamilyMenu>,
+    /// The parent site whose strip tops the two-level header.
     pub(super) umbrella:             Option<site_chrome::Umbrella>,
     /// Quality issues known before any page renders, by chapter; each
     /// chapter's sidebar ends with a link to its report.
@@ -40,6 +42,20 @@ impl Header {
     /// Whether the companion shell has a desktop sidebar width preference.
     pub(super) fn companion_sidebar_resizable(&self) -> bool {
         self.umbrella.is_some() || self.theme.documentation_identity()
+    }
+
+    /// `brand`, which names the website, with the menu of repository families
+    /// beside it.
+    pub(super) fn with_family_menu(&self, brand: &str) -> String {
+        match &self.family_menu {
+            Some(menu) => {
+                format!(
+                    "<div class=\"family-brand\">{brand}{}</div>",
+                    menu.html()
+                )
+            },
+            None => brand.to_owned(),
+        }
     }
 
     pub(super) fn primary_navigation(

@@ -132,7 +132,7 @@ validation are dropped with an issue, never published.
 `grapharch build --offline` and `grapharch serve --offline` make no network
 request at all.
 They use what earlier builds kept of remote images, RDF documents, Git
-repositories, umbrellas, people and forges. Whatever is missing is reported as
+repositories, people and forges. Whatever is missing is reported as
 an issue, and the rest is published. Run the build once without `--offline` to
 fill the cache.
 

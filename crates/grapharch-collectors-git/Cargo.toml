@@ -1,6 +1,6 @@
 [package]
 name = "grapharch-collectors-git"
-description = "GraphArch Git Collector Suite: Git discovery and provenance, configured Git dependencies, umbrella sources and source checkouts"
+description = "GraphArch Git Collector Suite: Git discovery and provenance, configured Git dependencies and source checkouts"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true
@@ -16,7 +16,6 @@ grapharch-rdf-io.workspace = true
 grapharch-collector-support.workspace = true
 grapharch-collectors-image.workspace = true
 grapharch-collectors-markdown.workspace = true
-grapharch-collectors-rdf.workspace = true
 grapharch-core.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
@@ -25,7 +24,6 @@ tracing.workspace = true
 tokio.workspace = true
 url.workspace = true
 percent-encoding.workspace = true
-futures.workspace = true
 async-trait.workspace = true
 gix.workspace = true
 sha2.workspace = true

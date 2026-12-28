@@ -719,8 +719,8 @@ ga:repository a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the source repository of a documentation project, enabling source links and repository-specific presentation."@en ;
     dct:description "Identifies the source repository of a documentation project, enabling source links and repository-specific presentation."@en ;
-    skos:scopeNote "On a ga:RegisteredSite it names the repository a sibling website is published from. On a ga:UmbrellaMember it identifies the member a publishing project is, so the project switcher marks it as current."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:RegisteredSite ga:UmbrellaMember ) ] ;
+    skos:scopeNote "On a ga:RegisteredSite it names the repository a sibling website is published from."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:RegisteredSite ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:showcase a owl:ObjectProperty ;
@@ -1534,7 +1534,7 @@ ga:contentDigest a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
     dct:description "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:SourceFileVersion ga:UmbrellaSource ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:SourceFileVersion ) ] ;
     rdfs:range xsd:string .
 
 ga:contentSize a owl:DatatypeProperty ;
@@ -3869,50 +3869,75 @@ ga:identityMark a owl:ObjectProperty ;
 ga:Umbrella a owl:Class ;
     rdfs:label "Umbrella"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A family of projects whose websites are grouped under one parent site, such as a community or suite, with the parent's identity and the list of its member projects."@en ;
-    dct:description "A family of projects whose websites are grouped under one parent site, such as a community or suite, with the parent's identity and the list of its member projects."@en ;
-    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges, and one to twenty-four ga:umbrellaMember projects. A website selecting it shows a two-level header: a slim parent strip with the brand, links and badges, above the site's own bar where its title opens the project switcher alongside its sections and controls. Missing or invalid umbrella data fails the build; nothing is defaulted."@en .
+    skos:definition "The parent site, such as a community or suite, under which the websites of several projects are grouped, with its identity and links."@en ;
+    dct:description "The parent site, such as a community or suite, under which the websites of several projects are grouped, with its identity and links."@en ;
+    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges. A website selecting it shows a two-level header: a slim parent strip with the brand, links and badges, above the site's own bar with its title, sections and controls. The repositories beside a website are in its ga:familyMenu. Missing or invalid umbrella data fails the build; nothing is defaulted."@en .
 
 ga:umbrella a owl:ObjectProperty ;
     rdfs:label "Website umbrella"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Places a website in the project family whose parent strip and project switcher top its header."@en ;
-    dct:description "Places a website in the project family whose parent strip and project switcher top its header."@en ;
-    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one or a ga:umbrellaSource, applies; a subject declares at most one, and not together with a ga:umbrellaSource. Declare the family once, on a shared theme or in a hub's published umbrella document, so member repositories do not copy it. Without an umbrella the website keeps its single-bar header. The EKGF and EKGF project skins support it; other skins reject it. On a ga:UmbrellaSource it names the umbrella read from the document: stated, it selects one of several; otherwise collection records the document's only umbrella."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ga:UmbrellaSource ) ] ;
+    skos:definition "Places a website under the umbrella whose parent strip tops its header."@en ;
+    dct:description "Places a website under the umbrella whose parent strip tops its header."@en ;
+    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the umbrella once, on a shared theme, so that its projects do not copy it. Without an umbrella the website keeps its single-bar header. The EKGF and EKGF project skins support it; other skins reject it."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
     rdfs:range ga:Umbrella .
 
-ga:UmbrellaSource a owl:Class ;
-    rdfs:label "Umbrella source"@en ;
+ga:FamilyMenu a owl:Class ;
+    rdfs:label "Family menu"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A Turtle document, published by a family's hub site or kept in the project, that holds the ga:Umbrella its member websites show."@en ;
-    dct:description "A Turtle document, published by a family's hub site or kept in the project, that holds the ga:Umbrella its member websites show."@en ;
-    skos:scopeNote "Its ga:source is an http or https URL, fetched at every website build, or a path relative to the project source root without traversal. The document must declare exactly one ga:Umbrella unless the source names one with ga:umbrella, and may only describe that umbrella and the brand marks, header links and members it presents; at most 2 MiB and 4096 statements are read. An optional ga:contentDigest pins the document's SHA-256 digest. A failed fetch, a non-2xx response, invalid Turtle, a digest mismatch or invalid umbrella data fails the build; no built-in umbrella is substituted. The contribution's revision records the digest, and an unpinned source records it as ga:contentDigest."@en ;
-    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:profile> a ga:Profile ; ga:theme ga:EkgfProjectTheme ;\n    ga:umbrellaSource <urn:example:family-source> .\n<urn:example:family-source> a ga:UmbrellaSource ;\n    ga:source \"https://hub.example/grapharch/umbrella.ttl\" ."@en .
+    skos:definition "The menu of a website that offers the other repositories of the same owner, grouped by family."@en ;
+    dct:description "The menu of a website that offers the other repositories of the same owner, grouped by family."@en ;
+    skos:scopeNote "A build records it for a project whose repository is on GitHub and whose owner describes families in .grapharch/families.ttl of its .github repository. Its dct:title is the owner, and its ga:menuPart values are the families. It holds only repositories that the readers of the website may know: a public website names public repositories only."@en .
 
-ga:umbrellaSource a owl:ObjectProperty ;
-    rdfs:label "Website umbrella source"@en ;
+ga:FamilyMenuPart a owl:Class ;
+    rdfs:label "Family menu part"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Places a website in the project family described by an umbrella document a hub site publishes."@en ;
-    dct:description "Places a website in the project family described by an umbrella document a hub site publishes."@en ;
-    skos:scopeNote "It takes the place of ga:umbrella and follows the same precedence: the profile's, else that of the nearest theme of its lineage declaring either, applies. Only the umbrella data comes from the document; colours, fonts and layout remain those of the selected theme."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
-    rdfs:range ga:UmbrellaSource .
+    skos:definition "A family, a module or a repository in a family menu."@en ;
+    dct:description "A family, a module or a repository in a family menu."@en ;
+    skos:scopeNote "It has a dct:title, a ga:order within its containing part and optionally a dct:description. Its dct:subject is the family, module or repository. A repository has a ga:url, and a family or module has parts of its own."@en .
 
-ga:UmbrellaMember a owl:Class ;
-    rdfs:label "Umbrella member"@en ;
+ga:familyMenu a owl:ObjectProperty ;
+    rdfs:label "Family menu"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A project of an umbrella, listed in its project switcher."@en ;
-    dct:description "A project of an umbrella, listed in its project switcher."@en ;
-    skos:scopeNote "A member has a dct:title, a short dct:description, a ga:url following the ga:headerLink URL rules, and a ga:order distinct among the umbrella's members. Its optional ga:repository identifies it as the current project when that is the publishing project's repository."@en .
+    skos:definition "Gives a project the menu of repository families that its website shows."@en ;
+    dct:description "Gives a project the menu of repository families that its website shows."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range ga:FamilyMenu .
 
-ga:umbrellaMember a owl:ObjectProperty ;
-    rdfs:label "Umbrella member"@en ;
+ga:menuPart a owl:ObjectProperty ;
+    rdfs:label "Menu part"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Lists a member project of an umbrella, presented as an entry of its project switcher."@en ;
-    dct:description "Lists a member project of an umbrella, presented as an entry of its project switcher."@en ;
-    rdfs:domain ga:Umbrella ;
-    rdfs:range ga:UmbrellaMember .
+    skos:definition "Lists a part of a family menu, or of a family or module in it."@en ;
+    dct:description "Lists a part of a family menu, or of a family or module in it."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:FamilyMenu ga:FamilyMenuPart ) ] ;
+    rdfs:range ga:FamilyMenuPart .
+
+ga:menuHeading a owl:DatatypeProperty ;
+    rdfs:label "Menu heading"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The heading under which a family menu lists a family."@en ;
+    dct:description "The heading under which a family menu lists a family."@en ;
+    skos:scopeNote "The name of the authority that governs the family, from its rdfs:label. Only the families of a menu with several authorities have one. Families in succession with the same heading are listed under it together."@en ;
+    rdfs:domain ga:FamilyMenuPart ;
+    rdfs:range xsd:string .
+
+ga:currentEntry a owl:DatatypeProperty ;
+    rdfs:label "Current entry"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Marks the repository in a family menu that the website itself is built from."@en ;
+    dct:description "Marks the repository in a family menu that the website itself is built from."@en ;
+    rdfs:domain ga:FamilyMenuPart ;
+    rdfs:range xsd:boolean .
+
+ga:listedRepository a owl:ObjectProperty ;
+    rdfs:label "Listed repository"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a private repository that the family menu of a private website may show."@en ;
+    dct:description "Names a private repository that the family menu of a private website may show."@en ;
+    skos:scopeNote "A website built from a private repository shows no other private repository unless its project names it here. The statement has no effect on a website built from a public or internal repository, but its definitions then name the repository themselves. Public repositories, and internal ones on an internal or private website, need no statement."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:project> a ga:Project ;\n    ga:listedRepository <https://github.com/example/internal-tool> ."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range rdfs:Resource .
 
 ga:image a owl:DatatypeProperty ;
     rdfs:label "Brand mark image"@en ;

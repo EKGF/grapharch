@@ -108,7 +108,7 @@ as panels or cards. See [Project websites](project-websites.md).
 
 | Component | Visual and interaction rule | PDF treatment |
 | --- | --- | --- |
-| Navigation | Show the current page; use descriptive labels and semantic links. Navigation, project switcher and search must remain keyboard usable. | Linked contents and bookmarks, not a printed copy of the browser header. |
+| Navigation | Show the current page; use descriptive labels and semantic links. Navigation, the menu of repository families and search must remain keyboard usable. | Linked contents and bookmarks, not a printed copy of the browser header. |
 | Cards | A short heading, useful description and an identifiable destination. Card grids collapse to a single column on narrow screens. | Content remains in document order; card arrangement is not a reading-order dependency. |
 | Tables | Preserve headers and captions. Keep wide data within a scroll container on screen. | Typeset within the page; check column widths and page breaks. |
 | Code | Preserve literal text, whitespace and language highlighting; do not expand identifiers into prose. | Monospaced source with readable wrapping and no clipped lines. |

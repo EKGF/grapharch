@@ -120,19 +120,6 @@ async (page) => {
   check(await page.locator('.primary-navigation [aria-current]').count() === 0, 'The homepage has no active chapter');
   await page.goto(new URL('overview/', home).href);
   check(await page.locator('.site-navigation').getByRole('link', { name: 'Overview', exact: true }).getAttribute('aria-current') === 'page', 'The documentation Overview remains in the sidebar');
-  // The project switcher marks the current project and closes on Escape.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(start);
-  const switcher = page.locator('.site-bar .umbrella-projects');
-  const disclosure = switcher.locator('summary[aria-label="Switch project"]');
-  check(await disclosure.isVisible(), 'The chevron is a separate project switcher');
-  check(await page.locator('.umbrella-bar .umbrella-projects').count() === 0, 'The parent strip has no duplicate switcher');
-  await disclosure.focus();
-  await page.keyboard.press('Enter');
-  check(await switcher.locator('a[aria-current]').count() === 1, 'Exactly one current project');
-  await page.keyboard.press('Escape');
-  check(!await switcher.evaluate(node => node.open), 'Escape closes the project switcher');
-  check(await disclosure.evaluate(node => node === document.activeElement), 'Escape returns focus to the chevron');
   // Narrow screens fold the sections and the strip into one drawer.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(start);
@@ -141,16 +128,9 @@ async (page) => {
   await toggle.focus();
   await page.keyboard.press('Enter');
   check(await toggle.getAttribute('aria-expanded') === 'true', 'Drawer toggle reports its state');
-  check(!await switcher.locator('li').first().isVisible(), 'The project list stays separate from site navigation');
   check(await page.locator('.site-bar .primary-navigation a').first().isVisible(), 'Drawer lists the sections');
   await page.keyboard.press('Escape');
   check(await toggle.getAttribute('aria-expanded') === 'false', 'Escape closes the drawer');
   check(await toggle.evaluate(node => node === document.activeElement), 'Escape restores focus to the toggle');
-  await disclosure.click();
-  check(await switcher.locator('li').first().isVisible(), 'Mobile chevron opens the project list');
-  const menu = await switcher.locator('ul').boundingBox();
-  check(menu.x >= 0 && menu.x + menu.width <= 390, 'Project list fits on the mobile screen');
-  await page.keyboard.press('Escape');
-  check(await disclosure.evaluate(node => node === document.activeElement), 'Mobile Escape restores focus to the chevron');
   return results;
 }

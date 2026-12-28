@@ -44,10 +44,6 @@ const SUITE_EDGES: &[(&str, &str)] = &[
         "grapharch-collectors-markdown",
     ),
     (
-        "grapharch-collectors-git",
-        "grapharch-collectors-rdf",
-    ),
-    (
         "grapharch-collectors-markdown",
         "grapharch-collectors-image",
     ),
