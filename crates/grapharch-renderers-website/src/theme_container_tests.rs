@@ -8,6 +8,20 @@ const EKGF: &str = include_str!("ekgf.css");
 const DOCUMENTATION: &str = include_str!("ekgf_documentation.css");
 const REPOSITORY: &str = include_str!("repository_site.css");
 
+/// The gallery has no sidebar, yet it kept an empty column as wide as the
+/// sidebar saved on another page.
+#[test]
+fn pages_without_a_sidebar_ignore_its_saved_width() {
+    assert!(UMBRELLA.contains(
+        "html body:has(>.umbrella-header):not(:has(.\
+         site-navigation)){--grid-rail:var(--grid-rail-default)}"
+    ));
+    assert!(UMBRELLA.contains(
+        ".site-layout.gallery-home>main{grid-column:1/-1;margin-inline-start:\
+         var(--rail-text-inset)}"
+    ));
+}
+
 /// Without these rules the general navigation styles pushed the Repository
 /// tab to the far end, lowered every tab but the first and drew the marker of
 /// the current tab twice. The ekgf.org site has its own tabs.

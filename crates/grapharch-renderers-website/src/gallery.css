@@ -37,6 +37,7 @@ body[data-layout=documentation] .gallery-home article>h1{font-size:clamp(2.5rem,
 .gallery-home main>article>p{max-width:680px;font-size:1.1rem;line-height:1.65;color:var(--muted);margin:0 0 32px}
 .gallery-home .showcase-discovery{margin:0 0 32px;padding:24px;border-radius:16px}
 .gallery-home .showcase-gallery{gap:32px}
+@media(min-width:901px){.gallery-home .showcase-gallery{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
 .gallery-home .showcase-card{border-radius:16px;box-shadow:0 4px 18px rgb(0 0 0/.06);transition:box-shadow .16s ease,transform .16s ease}
 .gallery-home .showcase-card:hover{box-shadow:0 12px 30px rgb(0 0 0/.12);transform:translateY(-2px)}
 .gallery-home .showcase-info{padding:28px}
