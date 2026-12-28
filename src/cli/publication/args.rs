@@ -10,7 +10,6 @@ use {
         edition,
     },
     clap::Args,
-    grapharch_core::dataset::reasoning::ReasoningBudget,
     std::path::PathBuf,
 };
 
@@ -87,7 +86,7 @@ pub struct BuildFamilyArgs {
     pub(super) edition:          Option<Edition>,
 }
 
-/// Inputs and limits for a reasoning run.
+/// The input of a reasoning run.
 #[derive(Args)]
 #[group(skip)]
 pub struct ReasonArgs {
@@ -107,16 +106,4 @@ pub struct ReasonArgs {
     /// Select the original default graph.
     #[arg(long)]
     pub(super) default_graph: bool,
-    /// Most rounds, the final empty round included.
-    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_ROUNDS)]
-    pub(super) rounds:        std::num::NonZeroU32,
-    /// Most novel consequences.
-    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_INFERRED)]
-    pub(super) inferred:      std::num::NonZeroU64,
-    /// Most examined cursor rows.
-    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_MATCHES)]
-    pub(super) matches:       std::num::NonZeroU64,
-    /// Most staged scratch bytes.
-    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_SCRATCH_BYTES)]
-    pub(super) scratch_bytes: std::num::NonZeroU64,
 }

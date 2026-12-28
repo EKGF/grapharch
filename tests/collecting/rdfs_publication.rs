@@ -53,14 +53,6 @@ async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()
             "--profile",
             "rdfs-subclass",
             "--default-graph",
-            "--rounds",
-            "20",
-            "--inferred",
-            "100",
-            "--matches",
-            "10000",
-            "--scratch-bytes",
-            "1048576",
         ])
         .output()
         .await?;
@@ -104,17 +96,14 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
         grapharch_collectors_rdf::RdfFile,
         grapharch_core::{
             Collector,
-            dataset::reasoning::ReasoningConfig,
             documentor::Documentor,
             file_identity::testing::graph_writer,
             view::RevisionView,
         },
         grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
-        inference_engine::reasoning::RunLimits,
         oxrdf::{GraphName, NamedNode},
         std::{
             collections::{BTreeMap, HashSet},
-            num::{NonZeroU32, NonZeroU64},
             sync::Arc,
         },
     };
@@ -137,19 +126,10 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
     RdfFile::new("urn:p", "urn:c", source.clone())?
         .collect(&writer)
         .await?;
-    let config = ReasoningConfig::new(
-        GraphName::DefaultGraph,
-        RunLimits::new(
-            NonZeroU32::new(20).unwrap(),
-            NonZeroU64::new(100).unwrap(),
-            NonZeroU64::new(10000).unwrap(),
-        ),
-        NonZeroU64::new(1024 * 1024).unwrap(),
-    );
     dataset
         .reason_subclasses(
             "urn:p",
-            config.clone(),
+            GraphName::DefaultGraph,
             tokio_util::sync::CancellationToken::new(),
         )
         .await?;
@@ -230,7 +210,7 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
     restored
         .reason_subclasses(
             "urn:p",
-            config,
+            GraphName::DefaultGraph,
             tokio_util::sync::CancellationToken::new(),
         )
         .await?;

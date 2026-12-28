@@ -10,51 +10,49 @@ grapharch:
 The Reason stage derives facts between collection and documentation. Every
 build runs it.
 Its `rdfs-subclass` profile executes exactly subclass transitivity (`rdfs11`)
-and inherited type membership (`rdfs9`), using the published native
-`inference-engine`. It does not implement full RDFS entailment, OWL reasoning,
-datatype reasoning, or automatic import fetching. The engine also supplies
-broader APIs; GraphArch currently exposes only this tested profile.
+and inherited type membership (`rdfs9`), with
+[`inference-engine`](https://github.com/legra-ai/inference-engine). It does not
+implement full RDFS entailment, OWL reasoning, datatype reasoning, or automatic
+import fetching.
 
 A build reasons over each original logical graph that holds subclass
-assertions, separately, before documentation reads it. Each graph has finite
-budgets: 64 rounds, 250,000 inferred tuples, 25,000,000 examined rows and
-512 MiB of scratch. A graph whose budget runs out or whose reasoning fails is
-published without its inference, and the build reports a
-`reasoning-budget-exhausted` or `reasoning-failed` error-level quality issue;
-`--strict` and `--fail-fast` then fail the build.
+assertions, separately, before documentation reads it. There is no implicit
+union of graphs. Previously inferred facts and generated documentation are never
+input. A fact that a source states is not inferred again.
 
-To reason explicitly after collecting into a persistent store, select one
-original logical graph; the budgets default to the build's and can be
-overridden:
+## Memory and disk space
 
-```sh
-grapharch publication reason --store output/kg --project urn:project \
-  --default-graph --rounds 20 --inferred 100000 --matches 1000000 \
-  --scratch-bytes 67108864
-```
+There is no fixed limit to the size of a graph or to the number of facts. The
+stage uses what the machine, or its container, has free when it starts:
 
-Use `--graph https://example.org/ontology` instead of `--default-graph` for a
-named graph. Selection never means an implicit union. Physical contribution,
-control, generated documentation and previous inferred graphs are excluded from
-reasoning input. Collectors' retained skolem IRIs remain distinct RDF terms.
+- The engine gets half of the free memory. What has no room there goes to
+  temporary files, in the temporary folder of the system (`TMPDIR`).
+- The facts it finds are stored in the memory of the build. The stage stops
+  before the machine runs out: 5% of the memory stays free, or 1 GiB on a
+  machine with more than 20 GiB.
 
-The command prints completed work counters as JSON. An exhausted budget,
-read/write error, cancellation, superseded attempt or changed collected input
-fails the command. Private scratch is cleaned before promotion. Contribution cleanup
-and head changes share one transaction. A failed run cannot replace the previous
-successful contribution; existing pinned revisions remain readable.
+A graph for which the machine has enough gets the same facts on every machine,
+and `documentation.nq` is the same.
 
-Current documentor inputs can include the completed inference contribution,
-while the reasoner always recomputes from collected assertions. Collection edits
-or deletion invalidate dependent reasoning. Recompute before assembling a new
-revision; an outdated inference contribution is rejected rather than reused.
-Builds recompute it automatically.
+If the machine has too little for a graph, that graph is published without any
+inferred facts, never with a part of them. The build reports a
+`reasoning-out-of-resources` quality issue of level error. It says what ran out,
+how much was free, and how many facts were found by then. Any other failure is
+reported as `reasoning-failed`. `--strict` and `--fail-fast` then fail the build.
 
-Each completed contribution retains its input snapshot, exact profile revision,
-engine and catalogue versions, selected rules, logical graph and resource limits.
-Statement records retain their RDF subject, predicate and object, asserted or
-inferred origin, rule and premise links. These records survive dataset export
-and import. Retained class diagrams show inferred generalizations with a dashed
-shaft, a triangle and an `inferred` label in both the picture and accessible
-description. An asserted duplicate remains one solid relationship. HTML and PDF
-consume the same retained diagram projection without rerunning inference.
+## What is kept
+
+The inferred facts are a contribution of their own in the knowledge graph, so
+they can be told apart from what the sources state. Each reasoned graph also has
+a record with its input snapshot, the profile and its revision, the versions of
+the engine and of the rule catalogue, and the rules. These records survive export
+and import.
+
+A changed or deleted source invalidates the inference that depends on it, and
+the next build computes it again. A failed run never replaces an earlier
+successful one.
+
+Class diagrams show inferred generalizations with a dashed shaft, a triangle and
+an `inferred` label, in both the picture and the accessible description. If a
+source states the same relationship, the diagram has only one solid line. HTML
+and PDF use the same diagrams.

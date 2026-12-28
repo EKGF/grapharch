@@ -75,12 +75,13 @@ Use six explicit stages:
    generate HTML, Typst/PDF, or a future format, and record the publication result.
 
 The Reason stage reads an immutable collected-only snapshot and publishes a
-separate owned inference contribution for each original logical graph, within
-finite default budgets. A graph whose budget runs out or whose reasoning fails
-is published without its inference and reported as a quality issue.
+separate owned inference contribution for each original logical graph, with the
+memory and temporary disk space that the machine has free. A graph for which
+these run out, or whose reasoning fails, is published without its inference and
+reported as a quality issue.
 Documentors may consume current assertions and inference; inference never consumes
 its own earlier output. Record the precise executable profile, rule catalogue,
-engine version, input selection, resource limits and statement origins. Reject
+engine version and input selection, but not what the machine had free. Reject
 stale inference after source changes. The initial [RDFS subclass profile](../../usage/reasoning.md)
 is deliberately narrower than full RDFS entailment.
 

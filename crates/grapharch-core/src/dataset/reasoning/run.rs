@@ -1,251 +1,223 @@
+//! One run over one graph.
 use {
-    super::{Adapter, Dataset, error, identity, original_graph, term},
-    crate::dataset::Stage,
-    anyhow::{Context, Result, ensure},
-    inference_engine::reasoning::{
-        ExecutionProfile,
-        Reasoner,
-        RunLimits,
-        RunReport,
-        TripleCursor,
-        TripleSource,
+    super::{
+        facts::InferredFacts,
+        premises::Premises,
+        resources::{FreeAtStart, OutOfResources, Shortage},
+        stage::PROCESSOR,
     },
-    oxrdf::{GraphName, Literal, NamedNode, NamedOrBlankNode, Quad, Term},
-    std::num::NonZeroU64,
+    crate::{
+        dataset::{Attempt, Dataset, Stage, identity, original_graph},
+        namespace::term,
+    },
+    anyhow::{Context, Result, bail},
+    inference_engine::{
+        engine::{Engine, RuleSet, RunEnd},
+        reasoning::{ExecutionProfile, Reasoner, RuleBlock, RunLimits},
+    },
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    serde::Serialize,
+    std::num::{NonZeroU32, NonZeroU64},
     tokio_util::sync::CancellationToken,
 };
 
-/// Explicit single-logical-graph scope and finite execution/scratch budgets.
-#[derive(Clone)]
-pub struct ReasoningConfig {
-    graph:         GraphName,
-    limits:        RunLimits,
-    scratch_bytes: NonZeroU64,
+/// What a completed run found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ReasoningReport {
+    /// The facts that follow and are not stated.
+    pub inferred: u64,
 }
-impl ReasoningConfig {
-    /// Select exactly one original logical graph; no implicit union or imports.
-    pub fn new(
-        graph: GraphName,
-        limits: RunLimits,
-        scratch_bytes: NonZeroU64,
-    ) -> Self {
-        Self { graph, limits, scratch_bytes }
+
+/// What the facts of a run depend on: the statements, the rules and the
+/// engine. What the machine has is no part of it, so every machine writes
+/// the same.
+struct Derivation<'a> {
+    snapshot:  &'a NamedNode,
+    selected:  &'a GraphName,
+    engine:    &'static str,
+    catalogue: &'static str,
+    rules:     String,
+    revision:  NamedNode,
+}
+
+impl<'a> Derivation<'a> {
+    const PROFILE: ExecutionProfile = ExecutionProfile::RdfsSubclass;
+
+    fn new(snapshot: &'a NamedNode, selected: &'a GraphName) -> Result<Self> {
+        // It only tells the versions here; the limits are not used.
+        let reasoner = Reasoner::new(
+            Self::PROFILE,
+            RunLimits::new(NonZeroU32::MAX, NonZeroU64::MAX, NonZeroU64::MAX),
+        );
+        let engine = reasoner.implementation_version();
+        let catalogue = reasoner.rule_catalogue();
+        let rules = serde_json::to_string(Self::PROFILE.rules())?;
+        let revision = identity("reason-revision", &[
+            snapshot.as_str(),
+            original_graph(selected).value(),
+            Self::PROFILE.name(),
+            &Self::PROFILE.revision().to_string(),
+            engine,
+            catalogue,
+            &rules,
+        ]);
+        Ok(Self {
+            snapshot,
+            selected,
+            engine,
+            catalogue,
+            rules,
+            revision,
+        })
+    }
+
+    /// The record of this run. It has the same size for any number of facts.
+    fn provenance(&self) -> Vec<Quad> {
+        let graph = identity("reason-provenance", &[self.revision.as_str()]);
+        let text = |value: &str| Literal::new_simple_literal(value);
+        let record: [(NamedNode, Term); 7] = [
+            (
+                NamedNode::new_unchecked(
+                    "http://www.w3.org/ns/prov#wasDerivedFrom",
+                ),
+                self.snapshot.clone().into(),
+            ),
+            (
+                term("reasonProfile"),
+                text(Self::PROFILE.name()).into(),
+            ),
+            (
+                term("reasonProfileRevision"),
+                Literal::from(Self::PROFILE.revision()).into(),
+            ),
+            (term("reasonEngine"), text(self.engine).into()),
+            (
+                term("reasonRuleCatalogue"),
+                text(self.catalogue).into(),
+            ),
+            (
+                term("reasonRuleSelection"),
+                text(&self.rules).into(),
+            ),
+            (
+                term("reasonSelectedGraph"),
+                original_graph(self.selected).into(),
+            ),
+        ];
+        record
+            .into_iter()
+            .map(|(predicate, value)| {
+                Quad::new(
+                    self.revision.clone(),
+                    predicate,
+                    value,
+                    graph.clone(),
+                )
+            })
+            .collect()
     }
 }
 
 impl Dataset {
-    /// Execute only RDFS subclass transitivity and inherited type membership.
+    /// Infer what follows in one original logical graph from its subclass
+    /// assertions: the superclasses of superclasses, and the types of
+    /// instances. There is no implicit union with other graphs.
     ///
-    /// Recomputes from immutable collected assertions, never earlier inference.
-    /// Cancellation, budgets, storage failure or changed input abort
-    /// publication.
+    /// It starts from the collected assertions, never from earlier
+    /// inference. A run that is cancelled, fails, or finds the collected
+    /// input changed publishes nothing, and neither does one for which the
+    /// machine has too little memory and disk space.
     pub async fn reason_subclasses(
         &self,
         project: &str,
-        config: ReasoningConfig,
+        graph: GraphName,
         cancellation: CancellationToken,
-    ) -> Result<RunReport> {
-        let profile = ExecutionProfile::RdfsSubclass;
+    ) -> Result<ReasoningReport> {
         let snapshot = self.snapshot_collected_for(project).await?;
-        let selected = original_graph(&config.graph).value().to_owned();
-        let limits = serde_json::to_string(&config.limits)?;
-        let reasoner = Reasoner::new(profile, config.limits);
-        let engine = reasoner.implementation_version();
-        let catalogue = reasoner.rule_catalogue();
-        let rules = serde_json::to_string(profile.rules())?;
-        let revision = identity("reason-revision", &[
-            snapshot.as_str(),
-            &selected,
-            profile.name(),
-            &profile.revision().to_string(),
-            engine,
-            catalogue,
-            &rules,
-            &limits,
-            &config.scratch_bytes.to_string(),
-        ]);
+        let derivation = Derivation::new(&snapshot, &graph)?;
         let attempt = self
             .begin_stage(
                 project,
-                super::stage::PROCESSOR,
-                &selected,
-                revision.as_str(),
+                PROCESSOR,
+                original_graph(&graph).value(),
+                derivation.revision.as_str(),
                 Stage::Reason,
             )
             .await?;
-        if let Err(error) = attempt.bind_reason_input(&snapshot, project).await
-        {
-            attempt.abort().await?;
-            return Err(error);
-        }
-        let adapter = Adapter::configured(
-            self.clone(),
-            snapshot.clone(),
-            config.graph.clone(),
-            config.scratch_bytes.get(),
-            cancellation.clone(),
-        )
-        .await;
-        let mut adapter = match adapter {
-            Ok(adapter) => adapter,
-            Err(error) => {
-                attempt.abort().await?;
-                return Err(error.into());
-            },
-        };
-        let result: Result<RunReport> = async {
-            let report = reasoner.run(&mut adapter).await?;
-            let round = super::Round::new(
-                self.clone(),
-                adapter.graph.clone(),
-                adapter.ordinal,
-                true,
-                cancellation.clone(),
-            );
-            let mut rows = round.scan([None, None, None]).await?;
-            while let Some([subject, predicate, object]) = rows.next().await? {
-                let subject: NamedOrBlankNode = match subject {
-                    Term::NamedNode(value) => value.into(),
-                    Term::BlankNode(value) => value.into(),
-                    _ => {
-                        anyhow::bail!(
-                            "subclass profile derived a non-RDF subject"
-                        )
-                    },
-                };
-                let Term::NamedNode(predicate) = predicate else {
-                    anyhow::bail!(
-                        "subclass profile derived a non-IRI predicate"
-                    );
-                };
-                // bounded: one standard RDF consequence per write.
-                attempt
-                    .push(vec![Quad::new(
-                        subject,
-                        predicate,
-                        object,
-                        config.graph.clone(),
-                    )])
-                    .await?;
-            }
-            let provenance =
-                identity("reason-provenance", &[revision.as_str()]);
-            // bounded: finite execution identity metadata, independent of fact
-            // count.
-            attempt
-                .push(vec![
-                    Quad::new(
-                        revision.clone(),
-                        NamedNode::new_unchecked(
-                            "http://www.w3.org/ns/prov#wasDerivedFrom",
-                        ),
-                        snapshot.clone(),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonProfile"),
-                        Literal::new_simple_literal(profile.name()),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonProfileRevision"),
-                        Literal::from(profile.revision()),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonEngine"),
-                        Literal::new_simple_literal(engine),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonRuleCatalogue"),
-                        Literal::new_simple_literal(catalogue),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonRuleSelection"),
-                        Literal::new_simple_literal(&rules),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonConfiguration"),
-                        Literal::new_simple_literal(&limits),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonSelectedGraph"),
-                        original_graph(&config.graph),
-                        provenance.clone(),
-                    ),
-                    Quad::new(
-                        revision.clone(),
-                        term("reasonScratchBytes"),
-                        Literal::from(config.scratch_bytes.get()),
-                        provenance.clone(),
-                    ),
-                ])
-                .await?;
-            super::evidence::retain(
-                &adapter,
-                &attempt,
-                &revision,
-                &provenance,
-                &config.graph,
-            )
-            .await?;
-            ensure!(
-                !cancellation.is_cancelled(),
-                "reasoning cancelled before publication"
-            );
+        let result = async {
+            attempt.bind_reason_input(&snapshot, project).await?;
+            let report = tokio::select! {
+                biased;
+                () = cancellation.cancelled() => bail!("reasoning cancelled"),
+                report = self.derive(&attempt, &derivation) => report?,
+            };
+            attempt.push(derivation.provenance()).await?;
             Ok(report)
         }
         .await;
-        finish_attempt(attempt, result, adapter.discard(), cancellation).await
+        publish(attempt, result, cancellation).await
+    }
+
+    /// Run the engine over the selected graph and store what it infers.
+    async fn derive(
+        &self,
+        attempt: &Attempt,
+        derivation: &Derivation<'_>,
+    ) -> Result<ReasoningReport> {
+        let resources = self.reasoning.resources();
+        let memory = resources.machine.memory();
+        let free = FreeAtStart {
+            memory: memory.map(|memory| memory.free),
+            disk:   resources.machine.temporary_disk(),
+        };
+        let mut engine = Engine::new()
+            .rule_sets([RuleSet::Block(RuleBlock::RdfsSubclass)])
+            .scratch(resources.scratch.clone());
+        if let Some(memory) = memory {
+            engine = engine.memory(memory.for_engine());
+        }
+        let premises =
+            Premises::of(self, derivation.snapshot, derivation.selected)
+                .await?;
+        let mut facts =
+            InferredFacts::new(attempt, derivation.selected, resources);
+        let end = engine.run(premises, &mut facts).await;
+        if let Some(shortage) = Shortage::behind(&end) {
+            let found = facts.found();
+            return Err(OutOfResources { shortage, found, free }.into());
+        }
+        match end.context("the engine failed")? {
+            RunEnd::Complete(_) => {
+                Ok(ReasoningReport { inferred: facts.finish().await? })
+            },
+            RunEnd::Limit(limit, _) => {
+                bail!("a statement is over the {limit:?} limit of the engine")
+            },
+        }
     }
 }
 
-pub(super) async fn finish_attempt(
-    attempt: super::super::Attempt,
-    result: Result<RunReport>,
-    cleanup: impl std::future::Future<Output = std::io::Result<()>>,
+/// Publish the facts of a completed run, and discard those of another one.
+async fn publish(
+    attempt: Attempt,
+    result: Result<ReasoningReport>,
     cancellation: CancellationToken,
-) -> Result<RunReport> {
-    let cleanup = cleanup
-        .await
-        .map_err(error)
-        .context("reasoning scratch cleanup failed");
-    let result = match (result, cleanup) {
-        (Ok(report), Ok(())) => Ok(report),
-        (Err(failure), Ok(())) | (Ok(_), Err(failure)) => Err(failure),
-        (Err(failure), Err(cleanup)) => {
-            Err(failure.context(format!("{cleanup:#}")))
-        },
-    };
-    let report = match result {
-        Ok(report) => report,
-        Err(failure) => {
+) -> Result<ReasoningReport> {
+    let result = match result {
+        Ok(report) => {
             attempt
-                .abort()
+                .clone()
+                .complete_cancellable(cancellation)
                 .await
-                .context("aborting failed reasoning attempt")?;
-            return Err(failure);
+                .map(|()| report)
         },
+        Err(failure) => Err(failure),
     };
-    if let Err(failure) =
-        attempt.clone().complete_cancellable(cancellation).await
-    {
+    if result.is_err() {
         attempt
             .abort()
             .await
-            .context("aborting rejected reasoning promotion")?;
-        return Err(failure);
+            .context("aborting a failed reasoning run")?;
     }
-    Ok(report)
+    result
 }

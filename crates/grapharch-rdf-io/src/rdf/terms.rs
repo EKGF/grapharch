@@ -49,6 +49,15 @@ impl TermBridge {
     /// A bridge for the document whose blank nodes live in `scope`.
     pub fn new(scope: Iri<String>) -> Self { Self { scope } }
 
+    /// A bridge for statements of the dataset itself. [`Self::labelled_quad`]
+    /// gives them back with the same blank nodes.
+    pub fn of_dataset() -> Self {
+        Self::new(
+            Iri::parse_owned("urn:grapharch:dataset".to_owned())
+                .expect("the scope is an IRI"),
+        )
+    }
+
     /// The blank-node scope of the document.
     pub fn scope(&self) -> &Iri<String> { &self.scope }
 
@@ -169,9 +178,7 @@ impl TermBridge {
 
     /// A model quad read from the dataset's own statements, whose blank
     /// nodes keep their labels.
-    pub(super) fn labelled_quad(
-        quad: &model::Quad,
-    ) -> Result<Quad, RdfCodecError> {
+    pub fn labelled_quad(quad: &model::Quad) -> Result<Quad, RdfCodecError> {
         Self::quad_named(quad, BlankNaming::Label)
     }
 
