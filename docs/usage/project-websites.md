@@ -41,7 +41,8 @@ that selects it:
 - `ga:siteFooter` supplies the footer.
 
 The profile's declaration replaces a theme's, except that header links of the
-theme and the profile combine. A `ga:BrandMark` has a `dct:title` (the
+theme and the profile combine. The marks of the profile also replace those of
+an [umbrella](#umbrellas). A `ga:BrandMark` has a `dct:title` (the
 accessible name), a `ga:url`, a `ga:image` and optionally a `ga:wordmark` shown
 beside the image. The image is a base64 SVG or PNG `data:` URL, published once
 beside the pages, or an image URL following the header link rules.
@@ -56,6 +57,16 @@ beside the pages, or an image URL following the header link rules.
     ga:url "https://umbrella.example/" ; ga:image "assets/umbrella.svg" ;
     ga:order 1 .
 ```
+
+An empty list leaves out the marks that a theme or its umbrella has. The brand
+logo stays:
+
+```turtle
+<urn:example:project> a ga:Project ; ga:theme ga:EkgfTheme ;
+    ga:identityMark () .
+```
+
+A project with targets states this on its profile.
 
 ## Footer
 
@@ -239,6 +250,10 @@ are the parent's, as described above:
 <urn:example:parent> a ga:Umbrella ; dct:title "Example" ;
     ga:brandLogo <urn:example:brand> ; ga:headerLink <urn:example:about> .
 ```
+
+A website's own `ga:identityMark` replaces the parent's badges, and
+`ga:identityMark ()` leaves them out. A theme's does the same, unless the
+umbrella is declared nearer to the website than that theme.
 
 A website under an umbrella has a two-level header. A slim, muted strip shows the
 parent's brand, links and badges. Below it are the project's `dct:title` with

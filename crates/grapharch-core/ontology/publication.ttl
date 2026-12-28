@@ -3862,9 +3862,10 @@ ga:identityMark a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Adds a further organization identity, such as an umbrella or standards organization, at the end of a website header."@en ;
     dct:description "Adds a further organization identity, such as an umbrella or standards organization, at the end of a website header."@en ;
-    skos:scopeNote "The identity marks of the profile, else those of the nearest theme of its lineage declaring any, apply in ga:order; up to four are supported. Narrow screens omit them."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
-    rdfs:range ga:BrandMark .
+    skos:scopeNote "The identity marks of the profile, else those of the nearest theme of its lineage declaring any, apply in ga:order; up to four are supported. They replace the marks of the umbrella, unless the umbrella is declared nearer. An empty list, (), declares that there are no marks; the ga:brandLogo stays. A ga:Project without targets states it for its website; a project with targets states it on the profile. Narrow screens omit the marks."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:project> a ga:Project ; ga:theme ga:EkgfTheme ; ga:identityMark () ."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:Profile ga:Theme ga:Umbrella ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ga:BrandMark rdf:List ) ] .
 
 ga:Umbrella a owl:Class ;
     rdfs:label "Umbrella"@en ;

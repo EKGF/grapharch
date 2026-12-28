@@ -2,16 +2,18 @@
 //! (`ga:brandLogo`) and further identity marks (`ga:identityMark`) at its end.
 //! The profile declares them, or else the nearest theme of its lineage, so a
 //! house theme carries its organization's identity to every site using it.
+//! An empty list, `ga:identityMark ()`, declares that there are no marks.
 use {
     super::{brand_mark::BrandMark, chrome_sources::ChromeSources},
     crate::site_base::SiteBases,
     anyhow::{Result, ensure},
     grapharch_render_engine::model::Plan,
-    oxrdf::NamedNode,
+    oxrdf::{NamedNode, Term},
     std::path::Path,
 };
 
 const MAX_MARKS: usize = 4;
+const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
 
 pub(crate) struct SiteIdentity {
     brand: Option<BrandMark>,
@@ -37,10 +39,12 @@ impl SiteIdentity {
     }
 
     /// The identity a single subject, such as a `ga:Umbrella`, declares
-    /// itself: its required brand logo and its identity marks.
+    /// itself: its required brand logo, with the identity marks that
+    /// `marks_of` declares.
     pub async fn of(
         plan: &Plan,
         subject: &NamedNode,
+        marks_of: &NamedNode,
         bases: &SiteBases,
     ) -> Result<Option<Self>> {
         if plan.source.optional(subject, "brandLogo").await?.is_none() {
@@ -48,7 +52,7 @@ impl SiteIdentity {
         }
         Ok(Some(Self {
             brand: Some(Self::brand(plan, subject, bases).await?),
-            marks: Self::marks(plan, subject, bases).await?,
+            marks: Self::marks(plan, marks_of, bases).await?,
         }))
     }
 
@@ -75,6 +79,10 @@ impl SiteIdentity {
         let mut marks = Vec::new();
         let mut rows = plan.source.objects(subject, "identityMark").await?;
         while let Some(row) = rows.next().await? {
+            if matches!(&row["value"], Term::NamedNode(list) if list.as_str() == NIL)
+            {
+                continue;
+            }
             ensure!(
                 marks.len() < MAX_MARKS,
                 "{subject} declares more than {MAX_MARKS} identity marks"

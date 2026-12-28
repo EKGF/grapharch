@@ -130,6 +130,32 @@ fn footer_notes_of_several_files_add_up_below_a_themes_footer() -> Result<()> {
 }
 
 #[test]
+fn a_project_leaves_out_the_partner_marks_of_its_theme() -> Result<()> {
+    // The first has an umbrella, the other has none.
+    for theme in ["EkgfTheme", "EkgfDocumentationTheme"] {
+        for (marks, partners) in [("", 1), (" ; ga:identityMark ()", 0)] {
+            let root = harbour(&[(
+                ".grapharch/grapharch.ttl",
+                &format!("[] a ga:Project ; ga:theme ga:{theme}{marks} .\n"),
+            )]);
+            build(root.path())?;
+            let home = home(root.path());
+            assert_eq!(
+                home.matches("class=\"identity-mark\"").count(),
+                partners,
+                "{theme}{marks}"
+            );
+            assert_eq!(
+                home.matches("class=\"brand-identity\"").count(),
+                1,
+                "{theme}{marks}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn every_rdf_file_in_the_grapharch_directory_counts() -> Result<()> {
     let root = harbour(&[
         (
