@@ -102,6 +102,8 @@ async fn malformed_or_unsafe_mermaid_is_kept_as_source_with_an_issue()
 -> anyhow::Result<()> {
     for code in [
         "flowchart LR\n A[unclosed",
+        "flowchart LR\n A[\"Unclosed] --> B[\"Closed\"]\n C --> D",
+        "flowchart LR\n A -->|one| B -->|two| C",
         "flowchart LR\n A --> B\n click A \"https://example.org\"",
     ] {
         let source = tempfile::tempdir()?;

@@ -1,5 +1,6 @@
 //! Draw one Mermaid diagram, or say why it cannot be drawn.
 use {
+    super::source::Source,
     grapharch_core::diagnostics::{Diagnostic, Severity},
     mermaid_rs_renderer::DiagramKind,
     std::fmt,
@@ -21,6 +22,9 @@ pub(super) enum Undrawable {
     Kind(String),
     /// Source that is not Mermaid, with the reason.
     Invalid(String),
+    /// A statement of which the drawing library left something out, on this
+    /// line of the diagram.
+    Lost { line: usize, statement: String },
     /// Something of the diagram that a static drawing does not have.
     Feature(&'static str),
     /// More of something than the layout places.
@@ -42,6 +46,13 @@ impl fmt::Display for Undrawable {
                 )
             },
             Self::Invalid(reason) => write!(f, "invalid Mermaid: {reason}"),
+            Self::Lost { line, statement } => {
+                write!(
+                    f,
+                    "GraphArch cannot read all of line {line} of a Mermaid \
+                     diagram: {statement}"
+                )
+            },
             Self::Feature(feature) => {
                 write!(f, "native Mermaid does not support {feature}")
             },
@@ -86,6 +97,11 @@ impl Undrawable {
                  include it as an SVG image"
             },
             Self::Invalid(_) => "Correct the source of the diagram",
+            Self::Lost { .. } => {
+                "Close every quotation mark and bracket on its own line, write \
+                 each arrow that has a label as a statement of its own, and \
+                 give every subgraph a member"
+            },
             Self::Feature(_) => {
                 "Leave it out of the diagram, or include the diagram as an SVG \
                  image"
@@ -100,7 +116,7 @@ impl Undrawable {
     }
 
     /// `message` as one line of limited length.
-    fn line(message: &str) -> String {
+    pub(super) fn line(message: &str) -> String {
         let mut line = message.split_whitespace().collect::<Vec<_>>().join(" "); // bounded: one message.
         if let Some((end, _)) = line.char_indices().nth(MAX_MESSAGE) {
             line.truncate(end);
@@ -193,9 +209,8 @@ impl Drawing {
         {
             return Err(Undrawable::Feature("directives"));
         }
-        let parsed = mermaid_rs_renderer::parse_mermaid_strict(code).map_err(
-            |error| Undrawable::Invalid(Undrawable::line(&error.to_string())),
-        )?;
+        let source = Source::try_new(code)?;
+        let parsed = source.parse()?;
         let graph = &parsed.graph;
         if !matches!(
             graph.kind,
@@ -224,7 +239,7 @@ impl Drawing {
         {
             return Err(Undrawable::Invalid(Undrawable::line(&format!(
                 "malformed node {}",
-                node.id
+                source.authored(&node.id)
             ))));
         }
         let options = mermaid_rs_renderer::RenderOptions::default();
@@ -282,6 +297,41 @@ mod tests {
                 "{step} is missing"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_drawing_has_each_label_as_the_author_wrote_it() {
+        let drawing = Drawing::of(
+            "flowchart LR\n A[\"The maker's plan\"] -->|\"in June\"| B[\"The \
+             buyer\u{2019}s kite\"]\n"
+                .into(),
+        )
+        .await
+        .expect("a drawing");
+        for label in [
+            "The maker&apos;s plan",
+            ">in June<",
+            "The buyer\u{2019}s kite",
+        ] {
+            assert!(drawing.svg.contains(label), "{label} is missing");
+        }
+        assert!(!drawing.svg.contains('\u{fdd0}'));
+    }
+
+    #[tokio::test]
+    async fn a_diagram_that_would_lose_text_names_the_statement() {
+        let lost = Drawing::of(
+            "flowchart LR\n A --> B\n B[\"The maker's] --> C[\"Kite\"]\n"
+                .into(),
+        )
+        .await;
+        assert_eq!(
+            lost,
+            Err(Undrawable::Lost {
+                line:      3,
+                statement: "B[\"The maker's] --> C[\"Kite\"]".into(),
+            })
+        );
     }
 
     #[tokio::test]

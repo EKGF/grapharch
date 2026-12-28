@@ -120,7 +120,11 @@ A diagram that GraphArch cannot draw never ends the build: the page shows its
 source, and an `unsupported-mermaid-diagram` warning names the file, the line
 and the reason. That applies to the other Mermaid diagram types, to source with
 a mistake, to interactive links and initialization directives, and to a diagram
-of more than 128 nodes or 256 edges. When an arrow of a drawn diagram crosses a
+of more than 128 nodes or 256 edges. It also applies to a flowchart statement
+that GraphArch cannot read completely, such as a label with an unclosed
+quotation mark, or an arrow with a label followed by another arrow in the same
+statement: write those arrows as separate statements. The same goes for a
+subgraph without members. When an arrow of a drawn diagram crosses a
 box that it does not connect, a `mermaid-arrow-crosses-box` observation says so. A strict build policy can reject them. HTML and PDF reuse the retained diagram without a browser-side
 diagram service.
 
