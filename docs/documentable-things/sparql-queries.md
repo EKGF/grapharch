@@ -47,17 +47,8 @@ fail explicitly. Collection does not execute or validate the query against an
 endpoint. A scope and profile must select the fragment before it appears in a
 publication.
 
-For example, collect the file into an existing publication project:
-
-```sh
-grapharch publication collect --store output/kg \
-  --project urn:mixed:project --collector urn:mixed:sparql \
-  --kind sparql --source examples/mixed-sources/query.rq
-```
-
-This collects documentation; it does not publish the guide by itself. See the
-[publication pipeline](../usage/publication-pipeline.md) for assembly and target
-planning.
+See the [publication pipeline](../usage/publication-pipeline.md) for assembly and
+target planning.
 
 ## Query text versus endpoint results
 

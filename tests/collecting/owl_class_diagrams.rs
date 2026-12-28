@@ -1,4 +1,5 @@
 use {
+    crate::own_process,
     anyhow::Result,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
@@ -6,11 +7,13 @@ use {
         dataset::Dataset,
         documentor::Documentor,
         file_identity::testing::graph_writer,
+        resolved_plan::ResolvedPlan,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, HashSet},
+        path::Path,
         sync::Arc,
     },
 };
@@ -198,32 +201,54 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     assert!(html.contains("Any resource is associated with"));
     assert!(html.contains("delegates control to"));
     assert!(html.contains("title=\"https://example.org/incoming\""));
-    let store_path = output.path().join("retained-store");
-    let disk = Dataset::open(store_path.clone()).await?;
-    disk.import(archive).await?;
-    drop(disk);
-    let empty_path = output.path().join("no-layout-tools");
-    async_fs_io::create_dir(&empty_path).await?;
-    let rendered =
-        tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .env("PATH", &empty_path)
-            .env_remove("JAVA_HOME")
-            .args(["publication", "render", "--store"])
-            .arg(store_path)
-            .args([
-                "--plan",
-                plan.id.as_str(),
-                "--snapshot",
-                plan.snapshot.as_str(),
-                "--output-root",
-            ])
-            .arg(output.path().join("without-tools"))
-            .output()
-            .await?;
+    rendering_needs_no_layout_tools(&archive, &plan).await
+}
+
+/// Render the diagrams of `archive` where neither PlantUML nor Java is found.
+async fn rendering_needs_no_layout_tools(
+    archive: &Path,
+    plan: &ResolvedPlan,
+) -> Result<()> {
+    let tools = tempfile::tempdir()?;
+    own_process::output_of(
+        module_path!(),
+        "retained_diagrams_render_without_layout_tools",
+        |command| {
+            command
+                .arg("--ignored")
+                .env("PATH", tools.path())
+                .env_remove("JAVA_HOME")
+                .env(GRAPH, archive)
+                .env(PLAN, plan.id.as_str())
+                .env(SNAPSHOT, plan.snapshot.as_str());
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+const GRAPH: &str = "GRAPHARCH_TEST_GRAPH";
+const PLAN: &str = "GRAPHARCH_TEST_PLAN";
+const SNAPSHOT: &str = "GRAPHARCH_TEST_SNAPSHOT";
+
+#[tokio::test]
+#[ignore = "runs in a process of its own, without layout tools"]
+async fn retained_diagrams_render_without_layout_tools() -> Result<()> {
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
+    let Some(graph) = std::env::var_os(GRAPH) else {
+        return Ok(());
+    };
+    let dataset = Dataset::memory()?;
+    dataset.import(graph.into()).await?;
+    let plan = ResolvedPlan {
+        id:       NamedNode::new(std::env::var(PLAN)?)?,
+        snapshot: NamedNode::new(std::env::var(SNAPSHOT)?)?,
+    };
+    let output = tempfile::tempdir()?;
+    let outcome = Publisher::new(dataset).render(&plan, output.path()).await?;
     assert!(
-        rendered.status.success(),
-        "restored rendering must not require PlantUML or Java: {}",
-        String::from_utf8_lossy(&rendered.stderr)
+        matches!(outcome, PublishOutcome::Published(_)),
+        "restored rendering must not require PlantUML or Java"
     );
     Ok(())
 }

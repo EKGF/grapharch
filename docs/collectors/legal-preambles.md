@@ -58,8 +58,7 @@ ex:legal-notice ga:order 1 ; ga:fragment ex:legal-preamble .
 ex:profile ga:requiredMetadata ga:notice .
 ```
 
-There is no `publication collect --kind preamble` CLI switch. Library
-integrations call `HtmlPreambleFile::new` with the source path, base URL and
+Library integrations call `HtmlPreambleFile::new` with the source path, base URL and
 fragment IRI, or `HtmlPreambleFile::from_git` for a pinned repository blob.
 Arbitrary repository templates are not automatically treated as legal
 preambles. See [the architecture](../other/architecture/README.md) for the

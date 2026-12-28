@@ -1,74 +1,19 @@
-//! Independently invocable operations for the graph-backed publication
-//! pipeline.
+//! The `publication` commands: builds from explicit definitions.
 
 use {
     crate::registry::renderers::{PublishOutcome, Publisher},
     anyhow::{Context, Result, ensure},
-    clap::{Args, Subcommand, ValueEnum},
-    grapharch_collectors_data::TabularFile,
-    grapharch_collectors_git::checkouts::Checkouts,
-    grapharch_collectors_markdown::{MarkdownFile, SparqlFile},
-    grapharch_collectors_rdf::RdfFile,
-    grapharch_collectors_w3c::W3cSpecificationFile,
+    clap::{Args, Subcommand},
     grapharch_core::{
-        Collector,
         dataset::Dataset,
-        declared_terms::Vocabulary,
         issue_listing::IssueListing,
         network::Network,
         pdf_name::Edition,
         resolved_plan::ResolvedPlan,
-        source_file::SourceFile,
         stage_clock::StageClock,
-        validation::validate,
-        view::RevisionView,
-        writer::GraphWriter,
     },
-    grapharch_planner::{
-        assembly::Assembler,
-        plan::TargetPlanner,
-        scope::ScopeResolver,
-    },
-    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
-    oxigraph::store::Store,
-    oxrdf::{NamedNode, Term},
-    std::{
-        path::{Path, PathBuf},
-        sync::Arc,
-    },
+    std::path::{Path, PathBuf},
 };
-
-/// Exactly one store location is selected for every independent pipeline stage.
-#[derive(Args)]
-pub struct StoreOptions {
-    #[arg(
-        long,
-        required_unless_present = "sparql_store",
-        conflicts_with = "sparql_store"
-    )]
-    store:        Option<PathBuf>,
-    /// YAML configuration for a transaction-capable external SPARQL KG.
-    #[arg(long)]
-    sparql_store: Option<PathBuf>,
-}
-impl StoreOptions {
-    /// The store, for a command that may use the network: these commands
-    /// have no `--offline`.
-    async fn open(&self) -> Result<Dataset> {
-        let dataset = if let Some(path) = &self.sparql_store {
-            let bytes = bounded_file(path, 64 * 1024).await?;
-            Dataset::sparql(grapharch_yaml::from_slice(&bytes)?).await
-        } else {
-            Dataset::open(
-                self.store
-                    .clone()
-                    .ok_or_else(|| anyhow::anyhow!("a store is required"))?,
-            )
-            .await
-        }?;
-        Ok(dataset.with_network(Network::online()))
-    }
-}
 
 #[derive(Args)]
 pub struct BuildStoreOptions {
@@ -78,7 +23,8 @@ pub struct BuildStoreOptions {
     sparql_store: Option<PathBuf>,
 }
 impl BuildStoreOptions {
-    /// As [`StoreOptions::open`].
+    /// The store, for a command that may use the network: these commands
+    /// have no `--offline`.
     async fn open(&self) -> Result<Dataset> {
         let dataset = match (&self.store, &self.sparql_store) {
             (Some(path), None) => Dataset::open(path.clone()).await,
@@ -96,10 +42,9 @@ impl BuildStoreOptions {
 }
 
 mod args;
-pub use args::{BuildFamilyArgs, BuildSiteArgs, ReasonArgs};
+pub use args::{BuildFamilyArgs, BuildSiteArgs};
 
-/// Independently executable publication operations using a persistent shared
-/// dataset.
+/// Builds from explicit publication definitions.
 #[derive(Subcommand)]
 pub enum PublicationCommand {
     /// Build selected targets from definitions at an exact controlling commit
@@ -138,113 +83,9 @@ pub enum PublicationCommand {
     /// Collect an explicitly registered family of RDF ontologies and publish
     /// its reference.
     BuildFamily(BuildFamilyArgs),
-    /// Render a pinned target plan without rereading its original sources.
-    Render {
-        #[command(flatten)]
-        store:       StoreOptions,
-        #[arg(long)]
-        plan:        String,
-        #[arg(long)]
-        snapshot:    String,
-        #[arg(long)]
-        output_root: PathBuf,
-        /// Edition of this build: `default` for the declared default branch,
-        /// otherwise the branch slug, `pr-<number>` or release version.
-        /// Required whenever the target renders a PDF.
-        #[arg(long, value_parser = edition)]
-        edition:     Option<Edition>,
-    },
-    /// Assemble and atomically promote a validated project revision.
-    Assemble {
-        #[command(flatten)]
-        store:   StoreOptions,
-        #[arg(long)]
-        project: String,
-    },
-    /// Resolve one target or every registered target from a validated revision.
-    Plan {
-        #[command(flatten)]
-        store:    StoreOptions,
-        #[arg(long)]
-        project:  String,
-        #[arg(long)]
-        revision: String,
-        #[arg(long, required_unless_present = "all", conflicts_with = "all")]
-        target:   Option<String>,
-        #[arg(long)]
-        all:      bool,
-    },
-    /// Validate a bounded standalone Turtle definition document.
-    Validate {
-        #[arg(long)]
-        definitions: PathBuf,
-    },
-    /// Collect one source through a bounded writer into the selected KG.
-    Collect {
-        #[command(flatten)]
-        store:      StoreOptions,
-        #[arg(long)]
-        project:    String,
-        #[arg(long)]
-        collector:  String,
-        #[arg(long, value_enum)]
-        kind:       SourceKind,
-        #[arg(long)]
-        source:     PathBuf,
-        /// Original location IRI, required for w3c-specification and optional
-        /// for tabular.
-        #[arg(long)]
-        source_url: Option<String>,
-    },
-    /// Run the exact RDFS subclass profile over one explicit logical graph.
-    Reason(ReasonArgs),
-    /// Pin current complete source contributions without copying their
-    /// assertions.
-    Snapshot {
-        #[command(flatten)]
-        store: StoreOptions,
-    },
-    /// Resolve a scope against an explicit pinned snapshot.
-    ResolveScope {
-        #[command(flatten)]
-        store:    StoreOptions,
-        #[arg(long)]
-        project:  String,
-        #[arg(long)]
-        snapshot: String,
-        #[arg(long)]
-        scope:    String,
-    },
-    /// Export a complete dataset, including contributions and pinned snapshots.
-    Export {
-        #[command(flatten)]
-        store:  StoreOptions,
-        #[arg(long)]
-        output: PathBuf,
-    },
-    /// Import into an empty dataset; existing data is never merged implicitly.
-    Import {
-        #[command(flatten)]
-        store: StoreOptions,
-        #[arg(long)]
-        input: PathBuf,
-    },
 }
 
-/// Supported narrowly specialized source adapters.
-#[derive(Clone, Copy, ValueEnum)]
-pub enum SourceKind {
-    Markdown,
-    Sparql,
-    Rdf,
-    Owl,
-    SparqlEndpoint,
-    Tabular,
-    W3cSpecification,
-}
-
-/// Dispatch one operation. No source access is required for
-/// snapshot/resolve/export.
+/// Dispatch one operation.
 pub async fn run(
     command: &PublicationCommand,
     policy: grapharch_core::build_policy::BuildPolicy,
@@ -480,273 +321,6 @@ pub async fn run(
                 );
             }
             publication.conclude(listing)?;
-        },
-        PublicationCommand::Render {
-            store,
-            plan,
-            snapshot,
-            output_root,
-            edition,
-        } => {
-            let dataset = store.open().await?;
-            let plan = ResolvedPlan {
-                id:       NamedNode::new(plan)?,
-                snapshot: NamedNode::new(snapshot)?,
-            };
-            match Publisher::new(dataset)
-                .with_book_workers(std::env::current_exe()?, 2)?
-                .with_policy(policy)
-                .with_edition_input(edition.clone())
-                .render(&plan, output_root)
-                .await?
-            {
-                PublishOutcome::Published(publication) => {
-                    println!("{}", publication.directory.display());
-                    publication.conclude(listing)?;
-                },
-                PublishOutcome::Superseded => println!("superseded"),
-            }
-        },
-        PublicationCommand::Assemble { store, project } => {
-            let dataset = store.open().await?;
-            println!(
-                "{}",
-                Assembler::new(dataset).assemble(project).await?.as_str()
-            );
-        },
-        PublicationCommand::Plan {
-            store,
-            project,
-            revision,
-            target,
-            all: _,
-        } => {
-            let dataset = store.open().await?;
-            let revision = NamedNode::new(revision)?;
-            Assembler::new(dataset.clone())
-                .require_validated(project, &revision)
-                .await?;
-            let planner = TargetPlanner::new(dataset.clone(), revision.clone());
-            let (writer, task) =
-                GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
-            let result = async {
-                if let Some(target) = target {
-                    let plan = planner
-                        .resolve(project, &NamedNode::new(target)?, &writer)
-                        .await?;
-                    println!(
-                        "plan={}\nsnapshot={}",
-                        plan.id.as_str(),
-                        plan.snapshot.as_str()
-                    );
-                } else {
-                    let view = RevisionView::new(dataset, revision);
-                    let mut targets = view
-                        .objects(&NamedNode::new(project)?, "target")
-                        .await?;
-                    while let Some(row) = targets.next().await? {
-                        let Term::NamedNode(target) = &row["value"] else {
-                            anyhow::bail!("target must be an IRI")
-                        };
-                        let plan =
-                            planner.resolve(project, target, &writer).await?;
-                        println!(
-                            "plan={}\nsnapshot={}",
-                            plan.id.as_str(),
-                            plan.snapshot.as_str()
-                        );
-                    }
-                }
-                anyhow::Ok(())
-            }
-            .await;
-            drop(writer);
-            task.await??;
-            result?;
-        },
-        PublicationCommand::Validate { definitions } => {
-            let bytes = bounded_file(definitions, 256 * 1024).await?;
-            let source = definitions.display().to_string();
-            let store = Store::new()?;
-            // bounded: standalone definitions are capped at 256 KiB, not a
-            // corpus.
-            RdfDocument::new(
-                &bytes,
-                RdfSyntax::Turtle,
-                "urn:grapharch:definitions",
-            )
-            .load(&store)
-            .await?;
-            Vocabulary::shipped()
-                .await?
-                .require_store(&store, &source)?;
-            grapharch_core::catalogue::load(&store).await?;
-            validate(&store)?;
-            println!("Definitions valid");
-        },
-        PublicationCommand::Collect {
-            store,
-            project,
-            collector,
-            kind,
-            source,
-            source_url,
-        } => {
-            ensure!(
-                match kind {
-                    SourceKind::W3cSpecification => source_url.is_some(),
-                    SourceKind::Tabular => true,
-                    _ => source_url.is_none(),
-                },
-                "--source-url is required for w3c-specification and optional \
-                 for tabular"
-            );
-            let dataset = store.open().await?;
-            let (writer, task) =
-                GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
-            let writer = writer.identifying(Arc::new(
-                Checkouts::around(&NamedNode::new(project)?, source).await?,
-            ));
-            let file = SourceFile::in_repository(source).await?;
-            let result = match kind {
-                SourceKind::W3cSpecification => {
-                    W3cSpecificationFile::new(
-                        project,
-                        collector,
-                        file.clone(),
-                        source_url.as_deref().ok_or_else(|| {
-                            anyhow::anyhow!("missing --source-url")
-                        })?,
-                    )?
-                    .collect(&writer)
-                    .await
-                },
-                SourceKind::Markdown => {
-                    async {
-                        MarkdownFile::new(project, collector, file.clone())?
-                            .collect(&writer)
-                            .await?;
-                        let images =
-                            grapharch_collectors_image::http_image_collectors(
-                                &dataset, project,
-                            )
-                            .await?;
-                        grapharch_core::collect_all(images, &writer, 8).await
-                    }
-                    .await
-                },
-                SourceKind::Sparql => {
-                    SparqlFile::new(project, collector, file.clone())?
-                        .collect(&writer)
-                        .await
-                },
-                SourceKind::SparqlEndpoint => {
-                    let config = grapharch_yaml::from_slice(
-                        &bounded_file(source, 128 * 1024).await?,
-                    )?;
-                    grapharch_collectors_rdf::SparqlEndpointSource::new(
-                        project, collector, config,
-                    )?
-                    .collect(&writer)
-                    .await
-                },
-                SourceKind::Rdf => {
-                    RdfFile::new(project, collector, file.clone())?
-                        .collect(&writer)
-                        .await
-                },
-                SourceKind::Owl => {
-                    grapharch_collectors_owl::OwlFile::new(
-                        project,
-                        collector,
-                        file.clone(),
-                    )?
-                    .collect(&writer)
-                    .await
-                },
-                SourceKind::Tabular => {
-                    TabularFile::new(
-                        project,
-                        collector,
-                        file.clone(),
-                        source_url.as_deref(),
-                    )?
-                    .collect(&writer)
-                    .await
-                },
-            };
-            drop(writer);
-            task.await??;
-            result?;
-        },
-        PublicationCommand::Reason(ReasonArgs {
-            store,
-            project,
-            profile,
-            graph,
-            default_graph,
-        }) => {
-            ensure!(
-                profile == "rdfs-subclass",
-                "unsupported reasoning profile: {profile}"
-            );
-            let graph = match (graph, default_graph) {
-                (Some(iri), false) => {
-                    oxrdf::GraphName::NamedNode(NamedNode::new(iri)?)
-                },
-                (None, true) => oxrdf::GraphName::DefaultGraph,
-                _ => {
-                    anyhow::bail!(
-                        "select exactly one named graph or the default graph"
-                    )
-                },
-            };
-            let dataset = store.open().await?;
-            let cancellation = tokio_util::sync::CancellationToken::new();
-            let mut run = Box::pin(dataset.reason_subclasses(
-                project,
-                graph,
-                cancellation.clone(),
-            ));
-            let report = tokio::select! {
-                result = &mut run => result?,
-                signal = tokio::signal::ctrl_c() => {
-                    cancellation.cancel();
-                    let result = run.await;
-                    signal?;
-                    result?
-                },
-            };
-            println!("{}", serde_json::to_string(&report)?);
-        },
-        PublicationCommand::Snapshot { store } => {
-            let dataset = store.open().await?;
-            println!("{}", dataset.snapshot().await?.as_str());
-        },
-        PublicationCommand::ResolveScope {
-            store,
-            project,
-            snapshot,
-            scope,
-        } => {
-            let dataset = store.open().await?;
-            dataset.ensure_ready(project).await?;
-            let resolver =
-                ScopeResolver::new(dataset.clone(), NamedNode::new(snapshot)?);
-            let (writer, task) =
-                GraphWriter::spawn(dataset, 8, 4 * 1024 * 1024)?;
-            let result = resolver
-                .resolve(project, &NamedNode::new(scope)?, &writer)
-                .await;
-            drop(writer);
-            task.await??;
-            println!("{}", result?.id.as_str());
-        },
-        PublicationCommand::Export { store, output } => {
-            store.open().await?.export(output.clone()).await?
-        },
-        PublicationCommand::Import { store, input } => {
-            store.open().await?.import(input.clone()).await?
         },
     }
     Ok(())

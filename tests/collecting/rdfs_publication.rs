@@ -1,13 +1,18 @@
-//! Cross-process reasoning must retain its result and provenance in the KG.
+//! Reasoning must retain its result and provenance in the KG.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::dataset::Dataset,
-    tokio::process::Command,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
+    grapharch_planner::assembly::Assembler,
+    oxrdf::GraphName,
 };
 
 #[tokio::test]
-async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()>
-{
+async fn reasoning_survives_source_removal_export_and_restore() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let source = directory.path().join("source.ttl");
     let store = directory.path().join("store");
@@ -24,55 +29,23 @@ async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()
         .as_ref(),
     )
     .await?;
-    let collected = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "collect", "--store"])
-        .arg(&store)
-        .args([
-            "--project",
-            "urn:p",
-            "--collector",
-            "urn:c",
-            "--kind",
-            "rdf",
-            "--source",
-        ])
-        .arg(&source)
-        .output()
+    let dataset = Dataset::open(store.clone()).await?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
+    RdfFile::new("urn:p", "urn:c", source.clone())?
+        .collect(&writer)
         .await?;
-    ensure!(
-        collected.status.success(),
-        "{}",
-        String::from_utf8_lossy(&collected.stderr)
-    );
-    let reasoned = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "reason", "--store"])
-        .arg(&store)
-        .args([
-            "--project",
+    drop(writer);
+    worker.await??;
+    dataset
+        .reason_subclasses(
             "urn:p",
-            "--profile",
-            "rdfs-subclass",
-            "--default-graph",
-        ])
-        .output()
+            GraphName::DefaultGraph,
+            tokio_util::sync::CancellationToken::new(),
+        )
         .await?;
-    ensure!(
-        reasoned.status.success(),
-        "{}",
-        String::from_utf8_lossy(&reasoned.stderr)
-    );
     async_fs_io::remove_file(source).await?;
-    let assembled = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "assemble", "--store"])
-        .arg(&store)
-        .args(["--project", "urn:p"])
-        .output()
-        .await?;
-    ensure!(
-        assembled.status.success(),
-        "{}",
-        String::from_utf8_lossy(&assembled.stderr)
-    );
+    Assembler::new(dataset.clone()).assemble("urn:p").await?;
+    drop(dataset);
     let dataset = Dataset::open(store).await?;
     dataset.export(export.clone()).await?;
     let restored = Dataset::memory()?;
@@ -93,15 +66,9 @@ async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()
 async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
 {
     use {
-        grapharch_collectors_rdf::RdfFile,
-        grapharch_core::{
-            Collector,
-            documentor::Documentor,
-            file_identity::testing::graph_writer,
-            view::RevisionView,
-        },
+        grapharch_core::{documentor::Documentor, view::RevisionView},
         grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
-        oxrdf::{GraphName, NamedNode},
+        oxrdf::NamedNode,
         std::{
             collections::{BTreeMap, HashSet},
             sync::Arc,
@@ -257,54 +224,5 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
         !drawing["source"].as_str().unwrap().contains("{inferred}"),
         "asserted duplicate remained dashed"
     );
-    Ok(())
-}
-
-#[tokio::test]
-async fn invalid_reasoning_requests_fail_before_opening_a_store() -> Result<()>
-{
-    let directory = tempfile::tempdir()?;
-    for (index, (profile, rounds, graph)) in [
-        ("rdfs", "20", vec!["--default-graph"]),
-        ("owl2-rl", "20", vec!["--default-graph"]),
-        ("rdfs-core", "20", vec!["--default-graph"]),
-        ("rdfs-subclass", "0", vec!["--default-graph"]),
-        ("rdfs-subclass", "20", vec![]),
-        ("rdfs-subclass", "20", vec![
-            "--default-graph",
-            "--graph",
-            "urn:g",
-        ]),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let store = directory.path().join(format!("invalid-{index}"));
-        let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["publication", "reason", "--store"])
-            .arg(&store)
-            .args([
-                "--project",
-                "urn:p",
-                "--profile",
-                profile,
-                "--rounds",
-                rounds,
-                "--inferred",
-                "100",
-                "--matches",
-                "10000",
-                "--scratch-bytes",
-                "1048576",
-            ])
-            .args(graph)
-            .output()
-            .await?;
-        ensure!(
-            !output.status.success(),
-            "invalid request succeeded"
-        );
-        ensure!(!store.exists(), "invalid request opened a store");
-    }
     Ok(())
 }

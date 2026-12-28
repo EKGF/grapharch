@@ -38,21 +38,10 @@ Save the specification's HTML in the repository. Its published address is
     ga:sourcePath "specifications/n-triples.html" .
 ```
 
-## Collect the existing reference fixture
-
-The repository includes a saved RDF 1.2 N-Triples source used by its showcase:
-
-```sh
-grapharch publication collect --store output/w3c-kg \
-  --project urn:w3c:project --collector urn:w3c:n-triples \
-  --kind w3c-specification \
-  --source examples/w3c-rdf12-n-triples/source.html \
-  --source-url https://www.w3.org/TR/2026/WD-rdf12-n-triples-20261023/
-```
-
-Run this from the GraphArch repository. For another supported specification,
-supply its saved HTML and the matching publication URL. The command reads the
-saved file, rather than downloading a moving webpage during rendering.
+The build reads the saved file; it does not download the page of the publication
+URL. The repository of GraphArch has a saved [RDF 1.2 N-Triples
+source](https://github.com/EKGF/grapharch/tree/main/examples/w3c-rdf12-n-triples)
+that its showcase uses.
 
 The library adapter is `W3cSpecificationFile`. See [the specification guide](../usage/specification-renderer.md)
 for publication steps and [ReSpec compatibility](../other/architecture/respec-compatibility.md)

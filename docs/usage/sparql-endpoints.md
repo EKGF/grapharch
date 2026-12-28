@@ -95,25 +95,32 @@ logins.
 
 ## Collect RDF from an endpoint
 
-Create a source configuration, for example `ontology-source.yaml`:
+A [SPARQL endpoint collector](../collectors/sparql-endpoints.md) in the
+publication definitions reads an endpoint in `grapharch build`, with a
+[login](#log-in-to-an-endpoint) if it needs one.
+
+To publish an ontology family from several endpoint queries, write
+`family-sources.yaml`:
 
 ```yaml
-endpoint: https://data.example.org/sparql
-query: |
-  CONSTRUCT { ?subject ?predicate ?object }
-  WHERE { GRAPH <https://example.org/ontology> { ?subject ?predicate ?object } }
-max_source_bytes: 8388608
-http:
-  timeout_seconds: 30
-  authentication:
-    kind: bearer
-    token_env: ONTOLOGY_API_TOKEN
+- collector: urn:example:ontology-source
+  source:
+    endpoint: https://data.example.org/sparql
+    query: |
+      CONSTRUCT { ?subject ?predicate ?object }
+      WHERE { GRAPH <https://example.org/ontology> { ?subject ?predicate ?object } }
+    max_source_bytes: 8388608
+    http:
+      timeout_seconds: 30
+      authentication:
+        kind: bearer
+        token_env: ONTOLOGY_API_TOKEN
 ```
 
 ```sh
-grapharch publication collect --store output/kg \
-  --project urn:example:project --collector urn:example:ontology-source \
-  --kind sparql-endpoint --source ontology-source.yaml
+grapharch publication build-family --sparql-sources family-sources.yaml \
+  --definitions project.ttl --project urn:example:project \
+  --target urn:example:specification --output-root output/family
 ```
 
 Each configured collector makes one `CONSTRUCT` or `DESCRIBE` request and owns
@@ -126,16 +133,6 @@ nodes, and streams parsed assertions through its bounded graph writer. A bounded
 temporary file allows stable revision-scoped blank-node identities without
 holding the result graph in memory. Failed requests or malformed RDF do not
 replace the last successful contribution and block new assembly.
-
-To publish an ontology family directly from several endpoint queries, place a
-list in `family-sources.yaml`, with each item containing `collector` and the
-nested `source` configuration above. Run:
-
-```sh
-grapharch publication build-family --sparql-sources family-sources.yaml \
-  --definitions project.ttl --project urn:example:project \
-  --target urn:example:specification --output-root output/family
-```
 
 Source queries run concurrently with the configured collection concurrency.
 GraphArch does not automatically fetch ontology imports or query other endpoints.
@@ -164,9 +161,8 @@ http:
     password_env: GRAPHARCH_KG_PASSWORD
 ```
 
-Use `--sparql-store documentation-store.yaml` instead of `--store output/kg`
-for `collect`, `snapshot`, `assemble`, `resolve-scope`, `plan`, `render`, `query`,
-`export`, and `import`. `build-family` also accepts either backend; omitting both
+Use `--sparql-store documentation-store.yaml` with `build-family`, or
+`--store output/kg` for a store on disk; omitting both
 selects a fresh temporary in-memory KG. Its ownership manifest retires deleted
 inputs belonging to that family build while preserving other contributors and
 historical pinned revisions. Failed source discovery blocks promotion.

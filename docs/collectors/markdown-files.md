@@ -164,17 +164,10 @@ See [content and documentation hints](../features/content-and-hints.md) for the
 relationship between subjects, fragments, scopes, profiles, and publication
 placement. The next section shows how to select shared Markdown sections.
 
-## Collect a standalone fragment
+## Where the pages come from
 
 A website build discovers pages and their publication hints. Repository
-collection reads the selected revision, retaining its source provenance. To
-collect one local Markdown fragment without website navigation:
-
-```sh
-grapharch publication collect --store output/kg \
-  --project urn:example:project --collector urn:example:product-guide \
-  --kind markdown --source docs/product-guide.md
-```
+collection reads the selected revision, retaining its source provenance.
 
 For repository selection and caching, see the
 [Repository Publication Collector](repository-publications.md). All modes retain

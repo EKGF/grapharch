@@ -48,14 +48,7 @@ Add the file to the project in the website's definitions:
     ga:source "queries/products.rq" .
 ```
 
-Or collect it into a stored graph:
-
-```sh
-grapharch publication collect --store output/kg \
-  --project urn:example:project --collector urn:example:product-query \
-  --kind sparql --source products.rq
-```
-
-The library adapter is `SparqlFile`. Assembly and publication planning still need
-a scope and profile that include the fragment; collecting it alone produces no
-website. See [the staged pipeline](../usage/publication-pipeline.md).
+The library adapter is `SparqlFile`. In your own [publication
+definitions](../usage/publication-families.md), a scope and profile must include
+the fragment; without them it is collected and not published. See [the publication
+pipeline](../usage/publication-pipeline.md).

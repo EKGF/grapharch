@@ -1,5 +1,5 @@
 ---
-title: Publication pipeline foundation
+title: Publication pipeline
 layout: default
 parent: Usage
 nav_order: 2
@@ -8,20 +8,31 @@ grapharch:
 permalink: /usage/publication-pipeline/
 ---
 
-# Publication pipeline foundation
+# Publication pipeline
 
-The `publication` commands operate on the new graph-backed foundation. They
-support assembly, target planning, static HTML, and embedded Typst/PDF output.
-They do not yet implement the complete DPROD release. See
+Every GraphArch build runs the same stages over one documentation graph:
+
+| Stage | What it does |
+| --- | --- |
+| Collect | Reads each source and stores what it states, with where that came from |
+| Reason | Derives [class generalizations](reasoning.md) from the collected statements |
+| Document | Generates descriptions, diagrams and tables for the things in the graph |
+| Assemble | Checks the project's definitions and pins one revision of its content |
+| Plan | Selects and arranges the fragments of each publication target |
+| Render | Writes the HTML, PDF or RDF files of each target |
+
+[`grapharch build`](getting-started.md) runs all of them. A repository without
+configuration gets defaults for everything; publication definitions in the
+repository, such as `.grapharch/grapharch.ttl`, change what is published. To
+look at the result of the stages, [query the graph of a
+build](inspect-the-graph.md).
+
+This page describes the rules of the stages. See
 [implementation status](../other/status.md) and
-[the delivery contract](../other/architecture/deliverables.md).
+[the delivery contract](../other/architecture/deliverables.md) for what is
+complete.
 
-Run commands from the repository root. Validate the generic ontology-family,
-use-case-tree, and portfolio definitions:
-
-```bash
-cargo run -- publication validate --definitions tests/fixtures/publication/projects.ttl
-```
+## Definitions
 
 Definitions may use only terms of the GraphArch namespace
 (`https://ekgf.org/ontology/grapharch#`) that this GraphArch release declares
@@ -30,176 +41,39 @@ rejected with the term, the source file and the GraphArch version: the
 definitions either need a newer GraphArch release or contain a mistake. Mentions
 of such IRIs in collected content are not checked.
 
-Collect those RDF definitions into a persistent shared dataset:
+## Collect
 
-```bash
-cargo run -- publication collect --store /tmp/grapharch-example --project urn:project:fixtures --collector urn:collector:definitions --kind rdf --source tests/fixtures/publication/projects.ttl
-cargo run -- publication snapshot --store /tmp/grapharch-example
-```
+A separate collector reads each kind of source; see
+[the collectors](../collectors/README.md). Project, collector identity and source
+identity together determine which contribution a source owns.
 
-The second command prints an immutable snapshot IRI. Copy that IRI into the
-explicit `--snapshot` argument below:
+- Markdown supports an optional title and one normalized subject hint:
 
-```bash
-cargo run -- publication resolve-scope --store /tmp/grapharch-example --project urn:project:fixtures --snapshot SNAPSHOT_IRI --scope urn:example:family
-```
+  ```markdown
+  ---
+  title: Introduction
+  grapharch:
+    subject: urn:domain:ontology
+  ---
+  # Introduction
 
-Scope results are stored as a contribution in the same dataset. The command
-prints its plan IRI. Its input snapshot stays pinned even if source collection
-later changes. A snapshot captures complete contribution heads; it is not yet an
-assembled, validated publication revision.
+  Authored documentation.
+  ```
 
-## Assemble and resolve publication targets
-
-Assembly selects only the requested project's collected/documented contributions.
-Plans are excluded, so resolving targets does not change the next source revision.
-Schema validation reads the pinned logical data, not inactive or staging graphs.
-A guarded promotion rechecks pending/failed inputs and current contribution heads;
-an invalid edit cannot replace the last validated revision.
-
-The generic fixture declares `urn:example:ontology-project`, rather than the
-container identity `urn:project:fixtures` used in the inspection example above.
-For a publication project, collect its definitions under that declared project:
-
-```bash
-cargo run -- publication collect --store /tmp/grapharch-publication --project urn:example:ontology-project --collector urn:collector:definitions --kind rdf --source tests/fixtures/publication/projects.ttl
-cargo run -- publication assemble --store /tmp/grapharch-publication --project urn:example:ontology-project
-cargo run -- publication plan --store /tmp/grapharch-publication --project urn:example:ontology-project --revision VALIDATED_REVISION_IRI --all
-```
-
-Use the revision IRI printed by `assemble`. Alternatively select one target with
-`--target urn:example:spec`; `--target` and `--all` are mutually exclusive. Planning
-prints a `plan=...` identity and `snapshot=...` immutable plan view for each target.
-The plan view stays readable even after another run replaces the target's head.
-Historical validated source revisions remain selectable while newer drafts are
-invalid.
-
-Current placement rules are explicit: profile placement orders must be distinct
-nonnegative `xsd:integer` literals; multiple selected fragments in one component require
-explicit distinct fragment orders. A single selected fragment needs no extra
-order hint. Fragment subjects must fall within the resolved scope. Required
-references must resolve to selected profile content within that scope or to an
-explicit `ExternalReference`. A plain Markdown/SPARQL file without a subject hint
-documents its stable source artifact identity.
-
-Destination directories currently must be relative, without traversal or dot
-components. Equal or nested target destinations fail until explicit composition
-is implemented. Publication profiles and reference explanations are still incomplete.
-
-## Render a pinned plan
-
-Use the plan and snapshot printed by `plan`:
-
-```bash
-cargo run -- publication render --store /tmp/grapharch-publication --plan PLAN_IRI --snapshot PLAN_SNAPSHOT_IRI --output-root output/publications
-```
-
-Rendering reads the immutable plan and validated source revision from the dataset;
-it does not reopen original source files. HTML targets produce `index.html` and
-`style.css`; Typst targets produce `main.typ` and `document.pdf`. Each target
-includes `manifest.yaml` recording its inputs and generated files. Embedded fonts
-and the Rust Typst compiler require no system Typst installation or network.
-
-Run the complete three-target demonstration:
-
-```bash
-cargo run --example publish_showcase
-```
-
-The example writes specification HTML, reader HTML, and a review PDF under
-`output/pdf/grapharch-showcase`, together with an exported dataset. It demonstrates
-cross references, tables, code, a glossary, references, and an appendix.
-
-Run the mixed-source showcase with `cargo run --example publish_showcase -- --mixed`.
-It collects separate Markdown, SPARQL, and OWL files, generates an OWL class
-description, and publishes HTML and PDF. Both showcases share their execution
-code with `tests/website/showcases.rs`. See the [showcase catalog](examples.md)
-for assertions, explicit fixture wiring, and current limits.
-
-Profiles select named themes with IRIs, such as `ga:theme ga:SpecificationTheme`
-or `ga:theme ga:ReaderTheme` for single-document HTML. Components use
-`ga:sectionKind "section"`, `"appendix"`, `"glossary"`, or `"references"`.
-Titles use `dcterms:title`. Markdown heading levels are relative to each fragment's
-shallowest heading level; skipped heading levels fail. Internal subject links resolve
-to stable publication anchors. External references may supply `ga:url`.
-
-Supported bodies are Markdown, plain text, SPARQL, Turtle, and N-Triples. Raw HTML,
-images, executable MDX, and unsupported Markdown constructs fail explicitly.
-Relative asset links require an asset collection implementation and currently fail.
-The renderer caps each fragment at 1 MiB, each target at 10,000 entries and 16 MiB
-of body text, and tables at 32 columns. These are resource bounds, not performance
-acceptance measurements.
-
-`Publisher` clones share bounded rendering and compilation workers. Requests carry
-monotonic sequence numbers assigned before future polling; superseded work cannot
-replace a newer request. Output is staged privately before directory promotion.
-Native file locks serialize filesystem promotion and release on process exit.
-Interrupted directory promotion is recovered on the next request. Existing
-unowned directories and extra files fail ownership checks and are preserved.
-Publication jobs and their outcomes are recorded in `urn:grapharch:publications`
-without changing source contribution heads. A watcher and editor integration are
-still outstanding.
-
-For standards-style publication front matter and numbered navigation, use the
-[specification renderer](specification-renderer.md) with `ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer>`.
-
-## Export and restore
-
-Export and restore into a new, empty dataset without the original sources:
-
-```bash
-cargo run -- publication export --store /tmp/grapharch-example --output /tmp/grapharch-example.nq
-cargo run -- publication import --store /tmp/grapharch-restored --input /tmp/grapharch-example.nq
-```
-
-Imports reject nonempty datasets. Export includes ownership metadata, retained
-versions, and snapshots. Large-import transaction memory behavior still needs
-scale verification before D2 can be considered complete.
-
-## Specialized adapters
-
-`--kind markdown`, `--kind sparql`, `--kind rdf`, `--kind tabular`, and
-`--kind w3c-specification` select separate collectors. The W3C collector
-requires `--source-url` and reads a pinned, already-published W3C HTML file.
-[Specification renderer](specification-renderer.md)
-Project, collector-instance IRI, and source identity jointly determine ownership.
-Use stable source paths across invocations; changing the path changes the source
-identity. A later project configuration layer will define repository-relative
-source identities and source-set reconciliation.
-
-Markdown supports an optional title and one normalized subject hint:
-
-```markdown
----
-title: Introduction
-grapharch:
-  subject: urn:domain:ontology
----
-# Introduction
-
-Authored documentation.
-```
-
-Other frontmatter fields are left uninterpreted. Unsupported keys inside the
-`grapharch` mapping fail explicitly. MDX components are
-[never executed](../collectors/markdown-files.md#mdx-pages).
-
-SPARQL files support `# grapharch:subject urn:domain:subject`. Statements are
-stored as documentable content and are never executed by the collector.
-
-RDF input uses its file extension to select a supported parser. Named graphs
-are preserved through contribution mappings. Blank nodes are deterministically
-skolemized by project, collector, source, source revision, and encounter order;
-this guarantees identical source bytes recollect identically, not graph
-canonicalization across differently serialized RDF.
-
-Tabular collection uses Triplify to read the first record of a CSV or TSV
-file as a header. It preserves the header columns, source description, and
-whole-file checksum in a source-specific named graph without retaining rows or
-cell values. The header may occupy up to 1 MiB. An optional `--source-url`
-records the source location, such as a revision-qualified repository URL.
-Supply a stable local source path across collections to update the same
-contribution.
+  Other frontmatter fields are left uninterpreted. Unsupported keys inside the
+  `grapharch` mapping fail explicitly. MDX components are
+  [never executed](../collectors/markdown-files.md#mdx-pages).
+- SPARQL files support `# grapharch:subject urn:domain:subject`. Statements are
+  stored as documentable content and are never executed by the collector.
+- RDF input uses its file extension to select a supported parser. Named graphs
+  are preserved through contribution mappings. Blank nodes are deterministically
+  skolemized by project, collector, source, source revision, and encounter order;
+  this guarantees identical source bytes recollect identically, not graph
+  canonicalization across differently serialized RDF.
+- Tabular collection uses Triplify to read the first record of a CSV or TSV
+  file as a header. It preserves the header columns, source description, and
+  whole-file checksum in a source-specific named graph without retaining rows or
+  cell values. The header may occupy up to 1 MiB.
 
 Authored files are capped at 256 KiB, RDF files at 8 MiB. A larger RDF content
 file is skipped with an `rdf-file-too-large` quality issue; see
@@ -210,7 +84,61 @@ not measured performance claims. Every attempt is registered before source I/O;
 parse or read failures preserve the previous contribution and block readiness
 checks until the source is successfully recollected or explicitly removed.
 
+## Assemble
+
+Assembly selects only the requested project's collected and documented
+contributions. Plans are excluded, so resolving targets does not change the next
+source revision. Schema validation reads the pinned logical data, not inactive or
+staging graphs. A guarded promotion rechecks pending and failed inputs and current
+contribution heads; an invalid edit cannot replace the last validated revision.
+
+## Plan
+
+Placement rules are explicit: profile placement orders must be distinct
+nonnegative `xsd:integer` literals; multiple selected fragments in one component require
+explicit distinct fragment orders. A single selected fragment needs no extra
+order hint. Fragment subjects must fall within the resolved scope. Required
+references must resolve to selected profile content within that scope or to an
+explicit `ExternalReference`. A plain Markdown or SPARQL file without a subject hint
+documents its stable source artifact identity.
+
+Destination directories must be relative, without traversal or dot
+components. Equal or nested target destinations fail.
+
+A plan stays readable after another run replaces the plan of its target.
+
+## Render
+
+Rendering reads the immutable plan and validated source revision from the graph;
+it does not reopen original source files. HTML targets produce `index.html` and
+`style.css`; Typst targets produce `main.typ` and `document.pdf`. Each target
+includes `manifest.yaml` recording its inputs and generated files. Embedded fonts
+and the Rust Typst compiler require no system Typst installation or network.
+
+Profiles select named themes with IRIs, such as `ga:theme ga:SpecificationTheme`
+or `ga:theme ga:ReaderTheme` for single-document HTML. Components use
+`ga:sectionKind "section"`, `"appendix"`, `"glossary"`, or `"references"`.
+Titles use `dcterms:title`. Markdown heading levels are relative to each fragment's
+shallowest heading level; a skipped heading level is a quality issue. Internal
+subject links resolve to stable publication anchors. External references may
+supply `ga:url`.
+
+The renderer caps each fragment at 1 MiB, each target at 10,000 entries and 16 MiB
+of body text, and tables at 32 columns. These are resource bounds, not performance
+acceptance measurements.
+
+Output is staged privately before directory promotion. Native file locks serialize
+filesystem promotion and release on process exit. Interrupted directory promotion
+is recovered on the next request. Existing unowned directories and extra files fail
+ownership checks and are preserved. Publication jobs and their outcomes are
+recorded in `urn:grapharch:publications` without changing source contribution heads.
+
+For standards-style publication front matter and numbered navigation, use the
+[specification renderer](specification-renderer.md) with `ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer>`.
+
 ## Library interfaces
+
+The stages are separate in the Rust library:
 
 - `Collector::produce` streams normalized assertions into `ContributionStream`;
   the shared `collect` lifecycle registers, finalizes, or aborts the attempt.
@@ -221,13 +149,20 @@ checks until the source is successfully recollected or explicitly removed.
 - `GraphWriter` owns the embedded backend's serial write queue; `write` splits
   output on both byte and quad counts, while `push` accepts already bounded chunks.
 - `Dataset` supports memory/disk storage, source attempts, immutable snapshots,
-  streaming inspection SELECT results, and dataset export/import.
+  streaming inspection SELECT results, and dataset export and import. An import
+  needs an empty dataset. An export includes ownership metadata, retained
+  versions, and snapshots, so a publication can be rendered again without its
+  sources.
 - `Dataset::logical_pattern` scopes triple patterns to a pinned snapshot so
   inactive and staging data cannot enter publication queries.
+- `Dataset::reason_subclasses` derives [class generalizations](reasoning.md) of
+  one graph.
 - `Assembler` validates a project revision and records a guarded current pointer.
 - `TargetPlanner` records target-specific entries, validates references and output
   directory separation, and returns an immutable plan snapshot.
 - `Publisher` renders a pinned plan with bounded workers and guarded artifact promotion.
+  Its clones share the workers. Requests carry monotonic sequence numbers;
+  superseded work cannot replace a newer request.
 - `ScopeResolver` uses graph-backed working sets for membership and traversal.
   Composition cycles fail; domain relationship cycles terminate through visited
   membership. Composition nesting has an explicit 64-level limit.
@@ -235,10 +170,9 @@ checks until the source is successfully recollected or explicitly removed.
   fragments. The OWL-class path has behavioral coverage, including removal of
   obsolete generated fragments while preserving historical snapshots. The other
   documentor types and complete SHACL interpretation need additional acceptance
-  coverage. Multiple comments currently require explicit selection and fail.
+  coverage.
 
-The old `generate` CLI and original source/book/Typst prototype remain separate.
-No command above deploys a website or claims OMG template compliance.
+The [showcase catalog](examples.md) runs these stages for its examples.
 
 ### Execution policy and diagnostic fragments
 
@@ -357,5 +291,4 @@ destination.
 ## Reasoning
 
 Every build runs the Reason stage. See [RDFS reasoning](reasoning.md) for its
-exact two-rule profile, graph selection, finite budgets and the independently
-invocable command.
+exact two-rule profile, graph selection and finite budgets.

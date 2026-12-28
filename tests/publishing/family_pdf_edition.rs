@@ -6,7 +6,12 @@ use {
         app::ontology_family,
         registry::renderers::{Publication, PublishOutcome, Publisher},
     },
-    grapharch_core::pdf_name::Edition,
+    grapharch_core::{
+        dataset::Dataset,
+        pdf_name::Edition,
+        resolved_plan::ResolvedPlan,
+    },
+    oxrdf::NamedNode,
     std::path::PathBuf,
 };
 
@@ -205,36 +210,28 @@ async fn competing_labels_are_one_warning_rule_for_build_and_render()
         "build-family reports the warning: {stderr}"
     );
     let report: serde_json::Value = serde_json::from_slice(&built.stdout)?;
-    let store = fixture.output.join("store");
-    let imported = Command::new(binary)
-        .args(["publication", "import", "--store"])
-        .arg(&store)
-        .arg("--input")
-        .arg(fixture.output.join("documentation.nq"))
-        .output()
+    let graph = Dataset::memory()?;
+    graph
+        .import(fixture.output.join("documentation.nq"))
         .await?;
+    let PublishOutcome::Published(rendered) = Publisher::new(graph)
+        .render(
+            &ResolvedPlan {
+                id:       NamedNode::new(report["plan"].as_str().unwrap())?,
+                snapshot: NamedNode::new(report["snapshot"].as_str().unwrap())?,
+            },
+            &fixture.output.join("rerendered"),
+        )
+        .await?
+    else {
+        anyhow::bail!("a warning-only publication renders")
+    };
     assert!(
-        imported.status.success(),
-        "{}",
-        String::from_utf8_lossy(&imported.stderr)
-    );
-    let rendered = Command::new(binary)
-        .args(["publication", "render", "--store"])
-        .arg(&store)
-        .args(["--plan", report["plan"].as_str().unwrap()])
-        .args(["--snapshot", report["snapshot"].as_str().unwrap()])
-        .arg("--output-root")
-        .arg(fixture.output.join("rerendered"))
-        .output()
-        .await?;
-    let stderr = String::from_utf8_lossy(&rendered.stderr).into_owned();
-    assert!(
-        rendered.status.success(),
-        "a warning-only publication renders: {stderr}"
-    );
-    assert!(
-        stderr.contains("competing-source-annotations"),
-        "{stderr}"
+        rendered
+            .manifest
+            .diagnostics
+            .iter()
+            .any(|issue| issue.code == "competing-source-annotations")
     );
     Ok(())
 }

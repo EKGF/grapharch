@@ -62,12 +62,4 @@ sources are.
 A configured source that does not parse fails collection instead, as an RDF
 source does.
 
-## Collect one file
-
-```sh
-grapharch publication collect --store output/kg \
-  --project urn:example:project --collector urn:example:pizza \
-  --kind owl --source pizza.ofn
-```
-
 The local implementation is `OwlFile`.

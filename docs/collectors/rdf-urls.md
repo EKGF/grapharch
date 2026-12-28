@@ -41,7 +41,6 @@ This is a collector configuration fragment, not a complete publication project.
 The surrounding definitions must supply the project, scope, profile and target.
 The configured collector runs during the [website build](../usage/self-hosting.md);
 publication scope determines which collected terms become documentation.
-There is no separate `publication collect --kind rdf-url` CLI option.
 
 The example URL serves the publisher's RDF/XML document. `ga:source` is a URL
 **string literal**; `ga:format` explicitly supplies the RDF media type. Supported

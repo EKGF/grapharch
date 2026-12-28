@@ -141,6 +141,33 @@ async fn html_and_typst_pdf_publish_the_same_pinned_content_without_original_sou
 }
 
 #[tokio::test]
+async fn rendering_restarts_from_the_persisted_plan_after_source_removal()
+-> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let store = dir.path().join("store");
+    let source = dir.path().join("project.ttl");
+    let (dataset, html, _) = plans_in(
+        Dataset::open(store.clone()).await?,
+        "Shared introduction.",
+        &source,
+    )
+    .await?;
+    drop(dataset);
+    async_fs_io::remove_file(source).await?;
+    let output = directory(
+        Publisher::new(Dataset::open(store).await?)
+            .render(&html, &dir.path().join("publications"))
+            .await?,
+    );
+    assert!(
+        tokio::fs::read_to_string(output?.join("index.html"))
+            .await?
+            .contains("Shared introduction.")
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn unowned_output_directories_are_not_replaced() -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let (dataset, html, _) =
