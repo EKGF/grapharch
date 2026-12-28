@@ -3,6 +3,7 @@ mod code;
 mod figure;
 mod measure;
 mod outline;
+mod table_code;
 
 use {
     super::callouts,
@@ -123,7 +124,8 @@ pub fn events<'a>(
             semantic_table = false;
         }
     }
-    let events = code::events(events)?;
+    let mut events = code::events(events)?;
+    table_code::events(&mut events);
     let mut items = Vec::new();
     let mut tasks = HashSet::new();
     for (index, event) in events.iter().enumerate() {
