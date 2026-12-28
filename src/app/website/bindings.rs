@@ -210,10 +210,8 @@ async fn place_within(
             target.as_str(),
             fragment.as_str(),
         ]);
-        let placement = identity("website-placement", &[
-            target.as_str(),
-            fragment.as_str(),
-        ]);
+        let placement =
+            grapharch_core::page::website_placement(&target, fragment);
         let title =
             grapharch_render_engine::page_title(&view, fragment).await?;
         let bindings: [(NamedNode, NamedNode, oxrdf::Term); 6] = [

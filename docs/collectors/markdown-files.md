@@ -336,6 +336,10 @@ model. The profile chooses content and presentation; it does not rewrite prose.
     ga:fragment <urn:example:content:product-identity> .
 ```
 
+A website has every page once, with all its sections. When your own placement
+has a fragment of one of its pages, the whole page gets that place among the
+pages.
+
 A component with several whole-body fragments needs a different `ga:order` on
 each fragment. The order of a section is its place on its page, so give sections
 of several pages a component and a placement each. When the order is open, the

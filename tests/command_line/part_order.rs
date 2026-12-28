@@ -246,3 +246,34 @@ async fn an_order_of_a_project_does_not_clash_with_those_of_pages() -> Result<()
     ensure!(published(&root, "berths")?.contains("A berth."));
     Ok(())
 }
+
+#[tokio::test]
+async fn a_page_that_the_project_places_is_on_the_website_once() -> Result<()> {
+    let project = PROJECT.replace("ga:order 900", "ga:order 1").replace(
+        "ORDERS",
+        "<urn:harbour:berths> ga:order 2 .\n<urn:harbour:quays> ga:order 1 .",
+    );
+    let berths = format!("{BERTHS}\n## Cranes\n\nA crane.\n");
+    let (root, output) = build(&[
+        ("anchors.md", "# Anchors\n"),
+        ("berths.md", &berths),
+        ("index.md", "# Harbour\n"),
+        ("quays.md", QUAYS),
+        ("grapharch.ttl", &project),
+    ])
+    .await?;
+    let log = String::from_utf8_lossy(&output.stderr);
+    ensure!(output.status.success(), "{log}");
+    ensure!(!log.contains("order"), "{log}");
+    let page = published(&root, "berths")?;
+    for text in ["A berth.", "A crane."] {
+        let article = page.split("<article").nth(1).unwrap_or_default();
+        ensure!(
+            article.matches(text).count() == 1,
+            "{text}: {article}"
+        );
+    }
+    ensure!(published(&root, "quays")?.contains("A quay."));
+    ensure!(published(&root, "anchors")?.contains("Anchors"));
+    Ok(())
+}

@@ -2,6 +2,7 @@
 //! these numbers are compared only with each other: the placements that
 //! GraphArch makes, such as one for each page, fit around them.
 use {
+    super::placed_pages::PlacedPages,
     anyhow::{Context, Result, ensure},
     grapharch_core::dataset::is_identity,
     oxrdf::NamedNode,
@@ -15,13 +16,22 @@ pub(super) struct PlacementOrder(
 
 impl PlacementOrder {
     /// Order the placements of `profile`. At the same number, that of the
-    /// project goes first; those after it get the next free numbers.
+    /// project goes first, and then the pages that it places; those after
+    /// it get the next free numbers.
     pub(super) fn of(
         profile: &NamedNode,
         mut placements: Vec<(u32, NamedNode)>,
+        pages: &PlacedPages,
     ) -> Result<Self> {
         placements.sort_by_cached_key(|(order, placement)| {
-            (*order, is_identity(placement), placement.clone())
+            let place = pages.place(placement);
+            (
+                place.map_or(*order, |place| place.order),
+                is_identity(placement),
+                place.is_none(),
+                place,
+                placement.clone(),
+            )
         });
         for pair in placements.windows(2) {
             ensure!(
@@ -31,8 +41,9 @@ impl PlacementOrder {
             );
         }
         let mut next = 0;
-        for (order, _) in &mut placements {
-            *order = next.max(*order);
+        for (order, placement) in &mut placements {
+            let stated = pages.place(placement).map_or(*order, |p| p.order);
+            *order = next.max(stated);
             next = order
                 .checked_add(1)
                 .with_context(|| format!("{profile} has no order left"))?;
@@ -54,12 +65,16 @@ mod tests {
     #[test]
     fn the_numbers_of_a_project_leave_room_for_those_of_grapharch() {
         let page = |name| identity("website-placement", &[name]);
-        let placed = PlacementOrder::of(&named("profile"), vec![
-            (1, page("a")),
-            (2, page("b")),
-            (1, named("own")),
-            (900, named("last")),
-        ])
+        let placed = PlacementOrder::of(
+            &named("profile"),
+            vec![
+                (1, page("a")),
+                (2, page("b")),
+                (1, named("own")),
+                (900, named("last")),
+            ],
+            &PlacedPages::default(),
+        )
         .unwrap()
         .into_placements();
         assert_eq!(placed, [
@@ -72,10 +87,11 @@ mod tests {
 
     #[test]
     fn a_project_gives_each_of_its_placements_a_number() {
-        let placed = PlacementOrder::of(&named("profile"), vec![
-            (4, named("one")),
-            (4, named("two")),
-        ]);
+        let placed = PlacementOrder::of(
+            &named("profile"),
+            vec![(4, named("one")), (4, named("two"))],
+            &PlacedPages::default(),
+        );
         assert!(placed.is_err());
     }
 }
