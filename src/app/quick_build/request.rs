@@ -327,6 +327,7 @@ impl BuildRequest {
             hints.definitions().among(
                 &[inventory.files.as_slice(), &hints.own_paths()].concat(),
             ),
+            hints.published(),
             settings,
             ContentRepository {
                 name: facts.name().as_deref(),

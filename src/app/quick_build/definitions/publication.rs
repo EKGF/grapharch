@@ -54,10 +54,12 @@ pub(in crate::app::quick_build) struct DefinedPublication {
 }
 
 impl DefinedPublication {
-    /// Detect, select and collect the repository's publication definitions.
+    /// Select and collect the repository's publication definitions in
+    /// `files`, of which the project's own name the files `named`.
     pub(in crate::app::quick_build) async fn read(
         root: &Path,
         files: DefinitionFiles,
+        named: &[String],
         settings: Option<&SiteOverlay>,
         repository: ContentRepository<'_>,
         edition: &Edition,
@@ -66,7 +68,6 @@ impl DefinedPublication {
         let network = repository.network;
         let mut report = RevisionReport::default();
         let mut previews = PullRequestPreviews::new(repository);
-        let named = settings.map_or(&[][..], SiteOverlay::definitions);
         let files = files.naming(named);
         let mut issues = Vec::new();
         let mut projects = Vec::new();

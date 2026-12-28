@@ -324,6 +324,15 @@ impl SiteHints {
         &self.definitions
     }
 
+    /// The files whose specifications the project publishes. A website of
+    /// another tool has none.
+    pub(in crate::app::quick_build) fn published(&self) -> &[String] {
+        match (&self.imported, &self.settings) {
+            (None, Some(settings)) => settings.definitions(),
+            _ => &[],
+        }
+    }
+
     pub(in crate::app::quick_build) fn issues(&self) -> &[SiteIssue] {
         &self.issues
     }

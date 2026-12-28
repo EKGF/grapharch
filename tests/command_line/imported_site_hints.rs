@@ -337,7 +337,7 @@ fn a_setting_of_the_reference_that_is_not_used_is_reported() -> Result<()> {
                 .log
                 .lines()
                 .filter(|line| {
-                    line.contains("unusable-grapharch-hint") &&
+                    line.starts_with("warning: unusable-grapharch-hint") &&
                         line.contains(text)
                 })
                 .count()
