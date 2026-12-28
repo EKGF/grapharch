@@ -873,7 +873,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1214,7 +1214,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33d852cb9b869c2a9b3df2f71a3074817f01e1844f839a144f5fcef059a4eb5d"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3249,11 +3249,11 @@ dependencies = [
  "oxigraph",
  "oxrdf",
  "rdf-jsonld-codec",
- "rdf-line-codec",
+ "rdf-line-codec 0.0.36",
  "rdf-n3-codec",
  "rdf-rdfa-codec",
  "rdf-structural-model",
- "rdf-turtle-codec",
+ "rdf-turtle-codec 0.0.52",
  "rdf-xml-codec",
  "sha2 0.11.3",
  "tokio",
@@ -4341,14 +4341,17 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.50"
+version = "0.1.86"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c93f19028c13353bbb7a7f9d59a7f14b7fc0eade7b763e4b85d818d56dbd832f"
+checksum = "2cdff9b73957ecc59a434a618ce2eac13e26db9fc68bdbfc2a4f551a0dc4c9e0"
 dependencies = [
+ "blake3",
  "datalog-structural-model",
  "iri-rfc3987",
+ "num-bigint 0.5.1",
  "rdf-reasoning",
  "rdf-structural-model",
+ "regex",
  "rhusky",
  "serde",
  "shacl-structural-model",
@@ -5208,17 +5211,20 @@ dependencies = [
 
 [[package]]
 name = "owl-uml-class-diagram"
-version = "0.0.3"
+version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "482920aa6d30b2c3f3d48051e46c1bafc7d7bf65fa1511fc89e7e8eeae39f28a"
+checksum = "cdb48fdc3b563f534f8a3df1f819eaf7c29ca533618ebff82b90029e1b063eed"
 dependencies = [
  "anyhow",
  "futures",
  "getrandom 0.3.1",
  "hex",
+ "iri-rfc3987",
  "oxigraph",
  "oxrdf",
- "oxttl",
+ "rdf-line-codec 0.0.22",
+ "rdf-structural-model",
+ "rdf-turtle-codec 0.0.14",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -5227,9 +5233,9 @@ dependencies = [
 
 [[package]]
 name = "owl-uml-class-diagram-svg"
-version = "0.0.3"
+version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0c02a55a5db2788f9cc95b6c9c002e242ae1f0c6d80f15832f7a6fd16a52844"
+checksum = "930fc1de5a49fc431421ba4f1c7a8278fbe31c21c5e349a21a576333b705a8bb"
 dependencies = [
  "owl-uml-class-diagram",
  "thiserror",
@@ -5901,7 +5907,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6040,6 +6046,23 @@ dependencies = [
 
 [[package]]
 name = "rdf-line-codec"
+version = "0.0.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73eac6e96f2d319a514b22957ee0c0902c2faf86ec2a11b1285f40176cc8b22f"
+dependencies = [
+ "borrow-or-share",
+ "iri-rfc3987",
+ "memchr",
+ "memory-budget",
+ "rdf-structural-model",
+ "rdf-winnow",
+ "thiserror",
+ "tokio",
+ "winnow 1.0.5",
+]
+
+[[package]]
+name = "rdf-line-codec"
 version = "0.0.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85d0e181321b37afe0e8ab24355c2326282b7e9362e4791d7a0dccbf850f4b15"
@@ -6115,6 +6138,22 @@ dependencies = [
  "rhusky",
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "rdf-turtle-codec"
+version = "0.0.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7753a51851fdbdf6bdc03479d93654bf5eebf7fa471dc45e611787ff00e4672"
+dependencies = [
+ "borrow-or-share",
+ "iri-namespace",
+ "iri-rfc3987",
+ "memchr",
+ "memory-budget",
+ "rdf-structural-model",
+ "rdf-winnow",
+ "tokio",
 ]
 
 [[package]]
@@ -6520,7 +6559,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6578,7 +6617,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7370,10 +7409,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.1",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -8817,7 +8856,7 @@ version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf221c93e13a30d793f7645a0e7762c55d169dbb0a49671918a2319d289b10bb"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
