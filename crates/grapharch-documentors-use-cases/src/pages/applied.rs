@@ -2,19 +2,21 @@
 //! the standards it conforms to.
 use {
     super::{
-        address::destination,
         body::CaseBody,
         issues::{Issues, Problem},
         kind::Part,
         profiles::Applied,
         relations::{Note, Relations},
         site::{MAX_NAMED, Site},
-        table::{Column, Room, Table, stated},
         text::cell,
         vocabulary::PROFILE_OF,
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
+    grapharch_documentor_support::object_pages::{
+        address::destination,
+        table::{Column, Room, Table, stated},
+    },
     oxrdf::NamedNode,
     std::fmt::Write,
 };

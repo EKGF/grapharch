@@ -4,13 +4,16 @@ use {
     super::{
         body::CaseBody,
         kind::{Kind, Part},
-        routes::relative,
-        table::{Column, Room, Table, stated},
         text::{cell, code},
         things::stereotype,
     },
     anyhow::Result,
     grapharch_core::{anchor, content_blocks::Boundary, measure::NOT_STATED},
+    grapharch_documentor_support::object_pages::{
+        kind::ObjectPart,
+        routes::relative,
+        table::{Column, Room, Table, stated},
+    },
     oxrdf::NamedNode,
     std::{collections::BTreeSet, fmt::Write},
 };

@@ -1,6 +1,6 @@
 //! Keeping the Markdown of one page within what a page can hold.
 use {
-    super::{landmarks::Landmarks, rail::Entry},
+    super::{kind::ObjectPart, landmarks::Landmarks, rail::Entry},
     anyhow::Result,
     grapharch_core::content_blocks::{Boundary, LANGUAGE, Stack},
 };
@@ -11,17 +11,18 @@ const REMARK: usize = 1024;
 
 /// The bytes of `text` in the graph, where a page is one statement and some
 /// characters are written as two.
-pub(super) fn stored(text: &str) -> usize {
+pub fn stored(text: &str) -> usize {
     let escaped = |byte: &u8| matches!(byte, b'"' | b'\\' | 0..32 | 127);
     text.len() + text.bytes().filter(|byte| escaped(byte)).count()
 }
 
 /// A part of a page as it is when there is no room for it: links lead to its
 /// heading, also from other pages.
-pub(super) struct LeftOut(String);
+pub struct LeftOut(String);
 
 impl LeftOut {
-    pub(super) fn of(entry: &Entry) -> Self {
+    /// `entry` without what its part says.
+    pub fn of(entry: &Entry<impl ObjectPart>) -> Self {
         let count = entry
             .count
             .filter(|count| *count > 0)
@@ -40,10 +41,11 @@ impl LeftOut {
 }
 
 /// The Markdown of one page.
-pub(super) struct PageText {
-    pub(super) text: String,
+pub struct PageText {
+    /// The Markdown itself.
+    pub text: String,
     /// Whether the end was left out.
-    pub(super) cut:  bool,
+    pub cut:  bool,
 }
 
 /// What a line is, as far as cutting after it goes.
@@ -63,7 +65,7 @@ impl PageText {
     /// a container that must be whole, and closes the containers around it.
     /// Each of `parts`, in their order on the page, keeps its heading, and
     /// no link leads to anything else that is left out.
-    pub(super) fn within(
+    pub fn within(
         mut text: String,
         most: usize,
         parts: &[LeftOut],
@@ -188,7 +190,7 @@ impl Containers {
 #[cfg(test)]
 mod tests {
     use {
-        super::{super::kind::Part, *},
+        super::{super::sample::Part, *},
         grapharch_core::content_blocks::Fragments,
     };
 

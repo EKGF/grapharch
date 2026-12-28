@@ -12,6 +12,7 @@ use {
         vocabulary::FILE_PATH,
     },
     anyhow::Result,
+    grapharch_documentor_support::object_pages::routes::relative,
     oxrdf::NamedNode,
     std::fmt::Write,
 };
@@ -50,10 +51,7 @@ impl CaseBody<'_> {
             writeln!(
                 body,
                 "A use case at the top of the tree. See [all use cases]({}).\n",
-                super::routes::relative(
-                    route,
-                    &format!("{}index.md", self.site.root)
-                )
+                relative(route, &format!("{}index.md", self.site.root))
             )?;
         }
         if !tree.is_empty() && !rows.is_empty() {

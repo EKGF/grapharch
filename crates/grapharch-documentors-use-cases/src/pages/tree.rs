@@ -4,11 +4,14 @@ use {
     super::{
         kind::Part,
         model::{Model, UseCase},
-        routes::relative,
         text::cell,
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
+    grapharch_documentor_support::object_pages::{
+        kind::ObjectPart,
+        routes::relative,
+    },
     oxrdf::NamedNode,
 };
 

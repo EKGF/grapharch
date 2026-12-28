@@ -1,7 +1,7 @@
-//! The addresses of the pages that people wrote, which no page of a use case
-//! or of what it shares ever takes.
+//! The addresses of the pages that people wrote, which no page of a
+//! thing ever takes.
 use {
-    super::kind::{Kind, Part},
+    super::kind::{ObjectKind, ObjectPart},
     anyhow::Result,
     grapharch_core::{namespace::term, view::RevisionView},
     oxrdf::Term,
@@ -10,7 +10,7 @@ use {
 
 /// The collected pages, by address.
 #[derive(Default)]
-pub(super) struct Authored {
+pub struct Authored {
     /// The source path of each page. An address is in lower case and has no
     /// final slash: two that differ in nothing else are one file on many
     /// computers.
@@ -20,7 +20,7 @@ pub(super) struct Authored {
 
 impl Authored {
     /// Read the pages of a revision that holds what was collected only.
-    pub(super) async fn read(collected: &RevisionView) -> Result<Self> {
+    pub async fn read(collected: &RevisionView) -> Result<Self> {
         let mut rows = collected
             .dataset()
             .select(format!(
@@ -60,16 +60,16 @@ impl Authored {
     }
 
     /// The file whose page is at `route`.
-    pub(super) fn at(&self, route: &str) -> Option<&str> {
+    pub fn at(&self, route: &str) -> Option<&str> {
         self.pages.get(&Self::key(route)).map(String::as_str)
     }
 
     /// The file whose page is where a thing of `kind` at `route`, or one of
     /// its parts, would be.
-    pub(super) fn within(&self, kind: Kind, route: &str) -> Option<&str> {
+    pub fn within(&self, kind: impl ObjectKind, route: &str) -> Option<&str> {
         kind.parts()
             .iter()
-            .find_map(|part: &Part| self.at(&part.beneath(route)))
+            .find_map(|part| self.at(&part.beneath(route)))
     }
 }
 
@@ -86,7 +86,7 @@ impl Authored {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::sample::Persona, *};
 
     #[test]
     fn a_page_at_a_part_takes_the_address_of_the_whole() {
@@ -98,7 +98,7 @@ mod tests {
             ),
             ("persona/cook/recipes/", "persona/cook/recipes.md"),
         ]);
-        let within = |route| authored.within(Kind::Persona, route);
+        let within = |route| authored.within(Persona, route);
         assert_eq!(within("persona/mate/"), Some("persona/Mate.md"));
         assert_eq!(
             within("persona/pilot/"),

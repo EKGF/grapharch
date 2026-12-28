@@ -2,14 +2,12 @@
 //! use cases and stories use each.
 use {
     super::{
-        authored::Authored,
         contents::Contents,
         facts::{Facts, anonymous},
         issues::{Issues, Problem},
         kind::Kind,
         model::{Model, slug},
         object::Object,
-        routes::{Segment, Segments},
         vocabulary::{
             OUTCOME_STEREOTYPE,
             PERSONA_PART_OF,
@@ -17,6 +15,11 @@ use {
             SUB_PERSONA_OF,
             UC_STEREOTYPE,
         },
+    },
+    grapharch_documentor_support::object_pages::{
+        authored::Authored,
+        kind::ObjectKind,
+        routes::{Segment, Segments},
     },
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},

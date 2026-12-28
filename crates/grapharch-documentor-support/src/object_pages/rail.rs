@@ -1,10 +1,9 @@
 //! The rail every page of one thing shows: its parts, with what each holds.
 use {
     super::{
-        facts::Facts,
-        kind::Part,
-        lifecycle::{current_states, phase},
-        object::{Object, ObjectBody},
+        kind::{ObjectKind, ObjectPart},
+        object::Object,
+        state::ThingState,
     },
     anyhow::Result,
     grapharch_core::{
@@ -15,12 +14,12 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
 
-const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+pub(super) const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 
 /// States shown beside a title, which counts the others: a line or two.
 const STATES: usize = 8;
 
-fn count(count: usize) -> Term {
+pub(super) fn count(count: usize) -> Term {
     Literal::new_typed_literal(
         count.to_string(),
         NamedNode::new_unchecked(
@@ -32,21 +31,25 @@ fn count(count: usize) -> Term {
 
 /// The rail entry of one part: what it counts and whether it has a page.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Entry {
-    pub(super) part:  Part,
-    pub(super) count: Option<usize>,
-    pub(super) note:  Option<String>,
-    pub(super) shown: bool,
+pub struct Entry<P> {
+    /// The part it is about.
+    pub part:  P,
+    /// How many things the part holds.
+    pub count: Option<usize>,
+    /// What is said in place of the count.
+    pub note:  Option<String>,
+    /// Whether the part has a page.
+    pub shown: bool,
 }
 
-impl Entry {
+impl<P: ObjectPart> Entry<P> {
     /// A part that always says something.
-    pub(super) fn always(part: Part) -> Self {
+    pub fn always(part: P) -> Self {
         Self { part, count: None, note: None, shown: true }
     }
 
     /// A part that holds `count` things, and has no page without any.
-    pub(super) fn counted(part: Part, count: usize) -> Self {
+    pub fn counted(part: P, count: usize) -> Self {
         Self {
             part,
             count: Some(count),
@@ -56,7 +59,7 @@ impl Entry {
     }
 
     /// Say `note` in place of the count.
-    pub(super) fn noted(mut self, note: Option<String>) -> Self {
+    pub fn noted(mut self, note: Option<String>) -> Self {
         if note.is_some() {
             self.count = None;
             self.note = note;
@@ -65,117 +68,78 @@ impl Entry {
     }
 
     /// Give the part a page although it may hold nothing.
-    pub(super) fn shown(mut self, shown: bool) -> Self {
+    pub fn shown(mut self, shown: bool) -> Self {
         self.shown |= shown;
         self
     }
 }
 
-pub(super) struct Rail<'a> {
-    iri:                NamedNode,
-    object:             &'a Object,
-    pub(super) entries: Vec<Entry>, // bounded: Kind::parts.
+/// The rail of one thing.
+pub struct Rail<'a, K: ObjectKind> {
+    iri:         NamedNode,
+    object:      &'a Object<K>,
+    /// Its entries, in order.
+    pub entries: Vec<Entry<K::Part>>, // bounded: ObjectKind::parts.
     /// The first states the thing is in, by name.
     // bounded: STATES.
     states: Vec<NamedNode>,
     /// How many others it is in.
-    more_states:        usize,
+    more_states: usize,
     /// Whether each part has a page of its own.
-    apart:              bool,
+    apart:       bool,
 }
 
-impl<'a> Rail<'a> {
-    pub(super) fn new(
+impl<'a, K: ObjectKind> Rail<'a, K> {
+    /// The rail of `object` with `entries`. It is in `states`, by name, and
+    /// each of its parts has a page of its own when they are `apart`.
+    pub fn new(
         project: &str,
-        body: &'a dyn ObjectBody,
+        object: &'a Object<K>,
+        entries: Vec<Entry<K::Part>>,
+        states: &[&NamedNode],
         apart: bool,
     ) -> Self {
-        let object = body.object();
-        let site = body.site();
-        let states = site.by_title(current_states(site.facts, &object.iri));
         Self {
-            iri: identity("use-case-rail", &[
+            iri: identity(&format!("{}-rail", K::DOCUMENTOR), &[
                 project,
                 object.kind.root(),
                 object.iri.as_str(),
             ]),
             object,
-            entries: body.entries(),
+            entries,
             more_states: states.len().saturating_sub(STATES),
             states: states
-                .into_iter()
+                .iter()
                 .take(STATES)
-                .map(|state| Self::state(project, state))
+                .map(|state| ThingState::badge(project, state))
                 .collect(),
             apart,
         }
     }
 
-    /// The badge of `state`, which all things in that state share.
-    fn state(project: &str, state: &NamedNode) -> NamedNode {
-        identity("thing-state", &[project, state.as_str()])
-    }
-
-    /// State the badge of `state` once for the website.
-    pub(super) async fn write_state(
-        stream: &mut ContributionStream,
-        project: &str,
-        facts: &Facts,
-        state: &NamedNode,
-    ) -> Result<()> {
-        let iri = Self::state(project, state);
-        let text = |text: &str| Term::from(Literal::new_simple_literal(text));
-        let mut stated: Vec<(NamedNode, Term)> = vec![
-            // bounded: four facts.
-            (
-                NamedNode::new_unchecked(RDF_TYPE),
-                term("ThingState").into(),
-            ),
-            (
-                NamedNode::new_unchecked(LABEL),
-                text(&facts.title(state)),
-            ),
-        ];
-        if let Some((phase, position)) = phase(facts, state) {
-            stated.push((term("statePhase"), text(&phase)));
-            stated.push((term("statePhaseOrder"), count(position)));
-        }
-        for (predicate, object) in stated {
-            stream
-                .write(Quad::new(
-                    iri.clone(),
-                    predicate,
-                    object,
-                    GraphName::DefaultGraph,
-                ))
-                .await?;
-        }
-        Ok(())
-    }
-
     /// The parts each page shows, the page of the thing itself first.
-    pub(super) fn pages(&self) -> Vec<Vec<Part>> {
+    pub fn pages(&self) -> Vec<Vec<K::Part>> {
         let parts = self
             .entries
             .iter()
             .filter(|entry| entry.shown)
             .map(|entry| entry.part);
         if self.apart {
-            parts.map(|part| vec![part]).collect() // bounded: Kind::parts.
+            parts.map(|part| vec![part]).collect() // bounded: ObjectKind::parts.
         } else {
             vec![parts.collect()]
         }
     }
 
-    fn entry(&self, part: Part) -> NamedNode {
-        identity("use-case-rail-entry", &[
+    fn entry(&self, part: K::Part) -> NamedNode {
+        identity(&format!("{}-rail-entry", K::DOCUMENTOR), &[
             self.iri.as_str(),
             part.label(),
         ])
     }
 
     /// State the rail and its entries once.
-    pub(super) async fn write(
+    pub async fn write(
         &self,
         stream: &mut ContributionStream,
         project: &str,
@@ -248,7 +212,7 @@ impl<'a> Rail<'a> {
                 let page = if self.apart {
                     entry.part
                 } else {
-                    Part::Overview
+                    K::Part::OVERVIEW
                 };
                 facts.push((
                     iri,
@@ -271,7 +235,7 @@ impl<'a> Rail<'a> {
     }
 
     /// The facts that show the rail on the page of `part`.
-    pub(super) fn on(&self, part: Part) -> Vec<(NamedNode, Term)> {
+    pub fn on(&self, part: K::Part) -> Vec<(NamedNode, Term)> {
         let mut facts = vec![
             // bounded: three facts.
             (term("pageRail"), self.iri.clone().into()),

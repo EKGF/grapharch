@@ -129,7 +129,10 @@ impl Part {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use {
+        super::*,
+        grapharch_documentor_support::object_pages::kind::ObjectKind,
+    };
 
     #[test]
     fn every_section_says_what_it_lists() {

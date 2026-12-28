@@ -1,6 +1,14 @@
 //! The kinds of thing that have pages of their own, and the parts each is
 //! described in.
-use super::routes::ROOT;
+use grapharch_documentor_support::object_pages::kind::{
+    ObjectKind,
+    ObjectPart,
+};
+
+/// The route of the Use cases chapter.
+pub(super) const ROOT: &str = "uc/";
+/// The route segment of a use case without a stereotype.
+pub(super) const NO_STEREOTYPE: &str = "use-case";
 
 /// A kind of thing with a page of its own and one page for each part of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -13,16 +21,14 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    /// The first route segment of its pages.
-    pub(super) const fn root(self) -> &'static str {
-        match self {
-            Self::UseCase => ROOT,
-            Self::Story => "story/",
-            Self::Outcome => "outcome/",
-            Self::Persona => "persona/",
-            Self::DataElement => "data-element/",
-        }
-    }
+    /// The kinds, the one whose pages matter most first.
+    pub(super) const ORDER: [Self; 5] = [
+        Self::UseCase,
+        Self::Story,
+        Self::Persona,
+        Self::Outcome,
+        Self::DataElement,
+    ];
 
     /// What one is called in a sentence.
     pub(super) const fn name(self) -> &'static str {
@@ -74,9 +80,24 @@ impl Kind {
             _ => "UseCasesSection",
         }
     }
+}
 
-    /// The parts it is described in, in the order of its rail.
-    pub(super) const fn parts(self) -> &'static [Part] {
+impl ObjectKind for Kind {
+    type Part = Part;
+
+    const DOCUMENTOR: &'static str = "use-case";
+
+    fn root(&self) -> &str {
+        match self {
+            Self::UseCase => ROOT,
+            Self::Story => "story/",
+            Self::Outcome => "outcome/",
+            Self::Persona => "persona/",
+            Self::DataElement => "data-element/",
+        }
+    }
+
+    fn parts(&self) -> &[Part] {
         match self {
             Self::UseCase => {
                 &[
@@ -168,11 +189,10 @@ pub(super) enum Part {
     Quality,
 }
 
-impl Part {
-    /// The line of Markdown that starts the part.
-    pub(super) fn heading(self) -> String { format!("## {}", self.label()) }
+impl ObjectPart for Part {
+    const OVERVIEW: Self = Self::Overview;
 
-    pub(super) const fn label(self) -> &'static str {
+    fn label(&self) -> &'static str {
         match self {
             Self::Overview => "Overview",
             Self::Lifecycle => "Lifecycle",
@@ -198,9 +218,7 @@ impl Part {
         }
     }
 
-    /// The part's route beneath the page of its thing. No slug is `-`, so a
-    /// part never has the address of another thing.
-    pub(super) const fn segment(self) -> &'static str {
+    fn segment(&self) -> &'static str {
         match self {
             Self::Overview => "",
             Self::Lifecycle => "-/lifecycle/",
@@ -224,11 +242,6 @@ impl Part {
             Self::Files => "-/files/",
             Self::Quality => "-/quality/",
         }
-    }
-
-    /// The part's route when the thing's own page is at `route`.
-    pub(super) fn beneath(self, route: &str) -> String {
-        format!("{route}{}", self.segment())
     }
 }
 

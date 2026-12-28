@@ -3056,8 +3056,10 @@ dependencies = [
  "async-fs-io",
  "grapharch-core",
  "grapharch-rdf-io",
+ "hex",
  "oxrdf",
  "pulldown-cmark",
+ "sha2 0.11.3",
  "tokio",
 ]
 

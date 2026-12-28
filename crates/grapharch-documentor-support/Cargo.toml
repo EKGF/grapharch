@@ -18,6 +18,8 @@ async-fs-io.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
 pulldown-cmark.workspace = true
+sha2.workspace = true
+hex.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true

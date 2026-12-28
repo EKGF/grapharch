@@ -4,66 +4,41 @@ use {
         issues::Issues,
         kind::{Kind, Part},
         long::{InFull, Long},
-        rail::Entry,
         sentence::Sentence,
         site::Site,
         text::{cell, summary},
     },
     anyhow::Result,
-    grapharch_core::dataset::identity,
-    oxrdf::NamedNode,
+    grapharch_documentor_support::object_pages::{
+        kind::{ObjectKind, ObjectPart},
+        object,
+        rail,
+    },
     std::fmt::Write,
 };
 
-/// What the page of a thing needs to know about it.
-#[derive(Clone, Debug)]
-pub(super) struct Object {
-    pub(super) kind:  Kind,
-    pub(super) iri:   NamedNode,
-    pub(super) title: String,
-    /// The kind of thing it is, shown beside its title.
-    pub(super) badge: Option<String>,
-    pub(super) route: String,
-    /// The use case in whose tree its pages are shown.
-    pub(super) home:  Option<NamedNode>,
-}
+/// A use case, or something that use cases share or have.
+pub(super) type Object = object::Object<Kind>;
+/// The rail entry of one part of it.
+pub(super) type Entry = rail::Entry<Part>;
 
-impl Object {
-    /// The identity of the page of `part`.
-    pub(super) fn page(&self, project: &str, part: Part) -> NamedNode {
-        Self::page_of(project, self.kind, &self.iri, part)
-    }
-
-    pub(super) fn page_of(
-        project: &str,
-        kind: Kind,
-        iri: &NamedNode,
-        part: Part,
-    ) -> NamedNode {
-        identity("use-case-object-page", &[
-            project,
-            kind.root(),
-            iri.as_str(),
-            part.segment(),
-        ])
-    }
-
+impl Site<'_> {
     /// The title and the lines beneath it that open every page of a thing.
-    fn heading(&self, site: &Site<'_>, route: &str, overview: bool) -> String {
-        let mut body = format!("# {}\n\n", cell(&self.title));
+    fn heading(&self, object: &Object, route: &str, overview: bool) -> String {
+        let mut body = format!("# {}\n\n", cell(&object.title));
         // The overview shows the sentence of a story by itself.
-        let sentence = (self.kind == Kind::Story && !overview)
-            .then(|| Sentence::of(site.facts, &self.iri))
+        let sentence = (object.kind == Kind::Story && !overview)
+            .then(|| Sentence::of(self.facts, &object.iri))
             .flatten();
         let lead = sentence
-            .map(|sentence| sentence.linked(site, route))
-            .or_else(|| self.lead(site));
+            .map(|sentence| sentence.linked(self, route))
+            .or_else(|| self.lead(object));
         if let Some(lead) = lead {
             body.push_str(&lead);
             body.push_str("\n\n");
         }
         if overview &&
-            let Some(name) = site.facts.named(&self.iri) &&
+            let Some(name) = self.facts.named(&object.iri) &&
             Long(&name).is_too_long()
         {
             let mut full = InFull::default();
@@ -76,12 +51,12 @@ impl Object {
     /// One short text that says what it is: its subtitle, or the start of
     /// its description. The descriptions of a use case and of a story are in
     /// their overview.
-    pub(super) fn lead(&self, site: &Site<'_>) -> Option<String> {
-        if let Some(subtitle) = site.facts.subtitle(&self.iri) {
+    pub(super) fn lead(&self, object: &Object) -> Option<String> {
+        if let Some(subtitle) = self.facts.subtitle(&object.iri) {
             return Some(cell(subtitle));
         }
-        (!matches!(self.kind, Kind::UseCase | Kind::Story))
-            .then(|| site.facts.descriptions(&self.iri))?
+        (!matches!(object.kind, Kind::UseCase | Kind::Story))
+            .then(|| self.facts.descriptions(&object.iri))?
             .find(|text| !text.trim().is_empty())
             .map(summary)
     }
@@ -125,8 +100,8 @@ pub(super) trait ObjectBody {
         issues: &mut Issues,
     ) -> Result<String> {
         let kind = self.object().kind;
-        let mut body = self.object().heading(
-            self.site(),
+        let mut body = self.site().heading(
+            self.object(),
             route,
             parts.contains(&Part::Overview),
         );
