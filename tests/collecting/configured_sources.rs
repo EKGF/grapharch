@@ -251,7 +251,7 @@ async fn wrong_settings_name_the_problem() -> Result<()> {
         ),
         (
             r#"s:project ga:collector s:use . s:use a ga:CollectorUse ; ga:collectorType ga:SparqlEndpointCollector ; ga:source "https://user:secret@data.example.org/sparql" ; ga:sourcePath "all.rq" ."#,
-            "SPARQL credentials belong in the authentication configuration",
+            "must not contain a user name or password",
         ),
         (
             r#"s:project ga:collector s:use . s:use a ga:CollectorUse ; ga:collectorType ga:SparqlEndpointCollector ; ga:source "https://data.example.org/sparql" ; ga:sourcePath "../all.rq" ."#,

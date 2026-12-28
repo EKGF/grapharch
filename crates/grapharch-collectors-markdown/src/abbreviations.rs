@@ -10,6 +10,7 @@ use {
         SourceIdentity,
         dataset::identity,
         diagnostics::{Diagnostic, Severity},
+        environment_file::EnvironmentFile,
         namespace::RDF_TYPE,
         quality_result::QualityResult,
         source_file::SourceRoot,
@@ -54,6 +55,7 @@ impl AbbreviationFile {
             "abbreviation source escapes project root or is not a file: \
              {source}"
         );
+        EnvironmentFile::refuse(&path)?;
         Ok(Self {
             input:    FileInput::new(
                 project,

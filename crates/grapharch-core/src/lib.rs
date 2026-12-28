@@ -23,6 +23,7 @@ pub mod diagnostics;
 pub mod disabled_renderers;
 pub mod documentor;
 pub mod documentor_kind;
+pub mod environment_file;
 pub mod exact_commit;
 pub mod family_arrangement;
 pub mod family_limits;

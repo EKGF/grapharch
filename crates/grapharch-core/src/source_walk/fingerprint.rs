@@ -1,15 +1,22 @@
 //! Whether anything a build may read has changed.
 use {
     super::walker::GRAPHARCH_IGNORE,
+    crate::environment_file::EnvironmentFile,
     anyhow::{Context, Result},
     sha2::{Digest, Sha256},
-    std::{path::Path, time::UNIX_EPOCH},
+    std::{
+        fs::Metadata,
+        path::{Path, PathBuf},
+        time::UNIX_EPOCH,
+    },
 };
 
 /// The names, sizes and modification times of the files beneath a source,
 /// as one digest. It covers every file the repository's ignore files keep,
 /// hidden ones included, because configuration and images count as much as
-/// pages. Two equal fingerprints need no new build.
+/// pages. A `.env` file beside the source counts even when it is ignored, as
+/// it usually is, because it can hold the login of an endpoint. Two equal
+/// fingerprints need no new build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SourceFingerprint([u8; 32]);
 
@@ -38,21 +45,49 @@ impl SourceFingerprint {
             let Ok(metadata) = entry.metadata() else {
                 continue;
             };
-            if metadata.is_dir() {
-                continue;
-            }
-            let modified = metadata
-                .modified()
-                .context("read a modification time")?
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |time| time.as_nanos());
-            let path = entry.path().as_os_str().as_encoded_bytes();
-            digest.update((path.len() as u64).to_le_bytes());
-            digest.update(path);
-            digest.update(metadata.len().to_le_bytes());
-            digest.update(modified.to_le_bytes());
+            Self::add(&mut digest, entry.path(), &metadata)?;
+        }
+        for (path, metadata) in Self::environment_files(source) {
+            Self::add(&mut digest, &path, &metadata)?;
         }
         Ok(Self(digest.finalize().into()))
+    }
+
+    fn add(
+        digest: &mut Sha256,
+        path: &Path,
+        metadata: &Metadata,
+    ) -> Result<()> {
+        if metadata.is_dir() {
+            return Ok(());
+        }
+        let modified = metadata
+            .modified()
+            .context("read a modification time")?
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |time| time.as_nanos());
+        let path = path.as_os_str().as_encoded_bytes();
+        digest.update((path.len() as u64).to_le_bytes());
+        digest.update(path);
+        digest.update(metadata.len().to_le_bytes());
+        digest.update(modified.to_le_bytes());
+        Ok(())
+    }
+
+    /// The environment files directly in `source`, ignored ones included.
+    fn environment_files(source: &Path) -> Vec<(PathBuf, Metadata)> {
+        let Ok(entries) = std::fs::read_dir(source) else {
+            // A single source file has no folder of its own.
+            return Vec::new();
+        };
+        // bounded: the environment files of one folder.
+        let mut files: Vec<_> = entries
+            .flatten()
+            .filter(|entry| EnvironmentFile::is(&entry.path()))
+            .filter_map(|entry| Some((entry.path(), entry.metadata().ok()?)))
+            .collect();
+        files.sort_by(|(a, _), (b, _)| a.cmp(b));
+        files
     }
 }
 
@@ -69,7 +104,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, body).unwrap();
         };
-        write(".gitignore", "target/\n");
+        write(".gitignore", "target/\n.env.local\n");
         write("guide.md", "# Guide");
         let read = || SourceFingerprint::read(root.path());
         let first = read().await?;
@@ -80,6 +115,11 @@ mod tests {
         write(".grapharch/project.ttl", "# overlay");
         let configured = read().await?;
         assert_ne!(first, configured, "hidden configuration counts");
+        write(".env.local", "A=1");
+        let signed_in = read().await?;
+        assert_ne!(configured, signed_in, "an ignored login counts");
+        write(".env.local", "A=12");
+        assert_ne!(signed_in, read().await?);
         write("guide.md", "# Longer guide");
         assert_ne!(configured, read().await?);
         Ok(())

@@ -137,3 +137,13 @@ async fn recorded_answers_are_verified() -> Result<()> {
     assert!(result.is_err());
     Ok(())
 }
+
+/// Logins are for a project's own sources, in a build that may send them.
+#[test]
+fn only_a_build_that_asks_for_logins_uses_them() {
+    assert!(!Network::online().uses_logins());
+    assert!(!Network::offline().with_logins().uses_logins());
+    let own = Network::online().with_logins();
+    assert!(own.uses_logins() && own.clone().uses_logins());
+    assert!(!own.without_logins().uses_logins());
+}

@@ -42,8 +42,9 @@ to the project in the website's definitions:
 The query must be a `CONSTRUCT` or `DESCRIBE` query of at most 64 KiB. Choose
 graphs with `FROM` or `GRAPH` in the query.
 
-- The endpoint must be public. Definitions cannot hold credentials, nor name the
-  environment variables that do.
+- An endpoint can ask for a login. It belongs in the environment of the build or
+  in a `.env` file, not in the definitions. See
+  [Log in to an endpoint](../usage/sparql-endpoints.md#log-in-to-an-endpoint).
 - An RDF/XML answer is read in the `charset` of its `Content-Type`, or else in
   the encoding of its XML declaration. A byte order mark comes before both. The
   other RDF syntaxes are always UTF-8.

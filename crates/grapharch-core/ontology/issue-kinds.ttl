@@ -146,6 +146,12 @@ ga:EmptyChapter a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "empty-chapter" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:EndpointLoginUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Endpoint login unreadable"@en ;
+    rdfs:comment "A SPARQL endpoint answered without a login, while the build has a login variable that it cannot read. The answer may lack statements that only a login shows."@en ;
+    skos:notation "endpoint-login-unreadable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:IconAttributeIgnored a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Icon attribute not reproduced"@en ;
     rdfs:comment "An icon shortcode in Markdown has an attribute GraphArch does not reproduce. The icon is shown without it."@en ;
@@ -936,6 +942,7 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:comment "Sources, or parts of them, that could not be read or fetched, or that state what GraphArch cannot represent. What they state is missing from the documentation."@en ;
     skos:member
         ga:CollectionFailed ,
+        ga:EndpointLoginUnreadable ,
         ga:ImageDarkVariantMissing ,
         ga:ImageUnresolved ,
         ga:InvalidImageSkipped ,

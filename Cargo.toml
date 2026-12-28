@@ -83,6 +83,7 @@ anyhow = "1.0.97"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { version = "1", features = ["full"] }
+dotenvage = "0.8.75"
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "blocking", "rustls-tls-native-roots"] }
 url = { version = "2.5.4", features = ["serde"] }
 percent-encoding = "2.3.1"
@@ -229,6 +230,7 @@ pkg-fmt = "zip"
 disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
+dotenvage.workspace = true
 grapharch-core = { workspace = true, features = ["select-counter", "query-work"] }
 roxmltree.workspace = true
 base64.workspace = true

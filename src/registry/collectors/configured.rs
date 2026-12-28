@@ -12,6 +12,7 @@ use {
     grapharch_collectors_markdown as markdown,
     grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::{
+        EndpointLogins,
         RdfFile,
         RdfUrl,
         SparqlEndpointSource,
@@ -25,6 +26,7 @@ use {
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
+        environment_file::EnvironmentFile,
         source_discovery::exclusions::SourceExclusions,
         source_file::SourceRoot,
         view::RevisionView,
@@ -35,7 +37,7 @@ use {
         path::{Component, Path},
         sync::Arc,
     },
-    tokio::io::AsyncReadExt,
+    tokio::{io::AsyncReadExt, sync::OnceCell},
 };
 
 mod git_rdf;
@@ -61,6 +63,8 @@ pub async fn collect(
     // collector instances.
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
     let names = SourceRoot::enclosing(root).await?;
+    // Read only when a source can need one.
+    let logins = OnceCell::new();
     for CollectorUse { processor, kind } in &uses {
         let source = view.text(processor, "source").await?;
         if kind.reads_collected_people() {
@@ -269,14 +273,21 @@ pub async fn collect(
                     query_text(&local_source(root, &path, "query").await?)
                         .await
                         .with_context(|| format!("SPARQL query {path}"))?;
-                Arc::new(
-                    SparqlEndpointSource::new(
-                        project,
-                        processor.as_str(),
-                        SparqlSourceConfig::public(source, query),
-                    )?
-                    .as_content(),
-                )
+                let mut endpoint = SparqlEndpointSource::new(
+                    project,
+                    processor.as_str(),
+                    SparqlSourceConfig::public(source, query),
+                )?
+                .as_content();
+                if dataset.network().uses_logins() {
+                    let logins = logins
+                        .get_or_try_init(async || {
+                            EndpointLogins::read(root).await.map(Arc::new)
+                        })
+                        .await?;
+                    endpoint = endpoint.with_logins(logins.clone());
+                }
+                Arc::new(endpoint)
             },
             CollectorKind::W3cPublishedSpecification => {
                 let path = view.text(processor, "sourcePath").await?;
@@ -338,5 +349,6 @@ async fn local_source(
         path.starts_with(root),
         "configured {kind} source escapes documentation root"
     );
+    EnvironmentFile::refuse(&path)?;
     Ok(path)
 }

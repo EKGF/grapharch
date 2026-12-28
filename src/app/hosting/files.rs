@@ -1,5 +1,6 @@
 use {
     anyhow::{Result, ensure},
+    grapharch_core::environment_file::EnvironmentFile,
     grapharch_render_engine::files::is_coordination,
     std::{collections::BTreeSet, path::Path},
 };
@@ -41,8 +42,7 @@ impl Inventory {
                     })?;
                 ensure!(
                     name != ".git" &&
-                        name != ".env" &&
-                        !name.starts_with(".env.") &&
+                        !EnvironmentFile::is(Path::new(&name)) &&
                         name != ".vercel",
                     "private source file is not a publication artifact: {name}"
                 );
