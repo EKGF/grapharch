@@ -103,12 +103,8 @@ async fn sidebar_groups_collapse_like_branches() -> Result<()> {
         collapsed > 0,
         "the fixture must render a collapsed group"
     );
-    let script = Selector::parse("script").unwrap();
-    let page = site_fixture::page(&built.site(), "data/elements");
-    let scripts: String = page
-        .select(&script)
-        .map(|script| script.inner_html())
-        .collect();
+    let scripts =
+        tokio::fs::read_to_string(built.site().join("grapharch.js")).await?;
     // Branches outside the first tree are restored too, the group of the
     // current page stays open, and print expands every group.
     assert!(scripts.contains("sidebar.querySelectorAll('details[data-id]')"));

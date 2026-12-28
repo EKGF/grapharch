@@ -105,6 +105,7 @@ pub async fn write(
             include_str!("search.css"),
             include_str!("gallery.css"),
             concat!(
+                include_str!("page_parts.css"),
                 include_str!("site_footer.css"),
                 include_str!("site_pdf.css")
             ),
@@ -237,8 +238,12 @@ pub async fn write(
         software,
         umbrella,
         chapter_issues,
+        parts: super::page_parts::PageParts::default(),
     };
     header.favicon.assets(stage, &mut files).await?;
+    super::page_script::PageScript::of(&header)
+        .write(stage, &mut files)
+        .await?;
     if header.theme.repository() || header.companion_sidebar_resizable() {
         async_fs_io::write_bytes(
             stage.join("sidebar-resize.js"),
@@ -292,6 +297,7 @@ pub async fn write(
                     &mut tab_files,
                 )
                 .await?;
+            header.parts.write(stage, &mut files).await?;
             body.clear();
             fragments.clear();
         }
@@ -444,6 +450,7 @@ pub async fn write(
         .await?;
         files.push(route);
     }
+    header.parts.write(stage, &mut files).await?;
     files.append(&mut assets);
     async_fs_io::write_bytes(
         stage.join(grapharch_core::reference::RECORD_FILE),
@@ -462,9 +469,14 @@ pub async fn write(
         .iter()
         .filter(|file| super::social_card::owns(file))
         .count();
+    let parts = files
+        .iter()
+        .filter(|file| super::page_parts::owns(file))
+        .count();
     artifacts.validate(
         files.len() - before_aliases + tab_files,
         cards,
+        parts,
         ontology_downloads.published(),
         files.len(),
     )?;

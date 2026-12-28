@@ -1,5 +1,6 @@
 //! The files that a website writes at fixed addresses, which no page can have.
 use {
+    crate::page_parts,
     grapharch_core::reference::RECORD_FILE,
     grapharch_render_engine::{diagram_notes, social_card},
     grapharch_renderers_ontology_formats::DownloadFormat,
@@ -11,7 +12,7 @@ pub struct WebsiteFile(String);
 
 impl WebsiteFile {
     // The other files are in `named`.
-    const FIXED: [&str; 18] = [
+    const FIXED: [&str; 19] = [
         "style.css",
         ".nojekyll",
         "404.html",
@@ -20,6 +21,7 @@ impl WebsiteFile {
         "brand/ofl.txt",
         "brand/roboto.ttf",
         "grapharch-icon-licenses.txt",
+        "grapharch.js",
         "manifest.yaml",
         "provenance.html",
         "publication-versions.json",
@@ -37,7 +39,7 @@ impl WebsiteFile {
     /// the same in some of them.
     pub fn at(route: &str) -> Option<Self> {
         let route = route.to_ascii_lowercase();
-        if social_card::owns(&route) {
+        if social_card::owns(&route) || page_parts::owns(&route) {
             return Some(Self(
                 route.split('/').next().unwrap_or_default().into(),
             ));
@@ -101,6 +103,8 @@ mod tests {
             ("brand/NOTICE.txt/", "brand/notice.txt"),
             ("references.nq/", "references.nq"),
             ("social-cards/", "social-cards"),
+            ("GraphArch-Parts/more/", "grapharch-parts"),
+            ("grapharch.js/", "grapharch.js"),
         ] {
             assert_eq!(WebsiteFile::at(route).unwrap().path(), file);
         }

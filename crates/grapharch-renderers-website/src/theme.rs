@@ -173,15 +173,14 @@ impl Theme {
         }
     }
 
-    pub fn prepaint(self) -> String {
-        if !self.color_scheme() {
-            return String::new();
+    /// What the head of a page says about light and dark; the page script
+    /// applies the reader's choice.
+    pub fn color_scheme_head(self) -> &'static str {
+        if self.color_scheme() {
+            "<meta name=\"color-scheme\" content=\"light dark\">"
+        } else {
+            ""
         }
-        format!(
-            "<meta name=\"color-scheme\" content=\"light dark\"><script \
-             data-color-scheme-controller>{}</script>",
-            include_str!("color_scheme.js")
-        )
     }
 
     pub fn body_attribute(self) -> &'static str {

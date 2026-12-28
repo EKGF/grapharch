@@ -10,7 +10,7 @@ pub const ALIASES: usize = 2048;
 // provenance, diagrams) and one quality report per declared chapter; one
 // publication inventory; two search files; at most sixteen retained showcase
 // introduction pages; the repository overview with one page per topic; and
-// the sidebar interaction script.
+// the page script and the sidebar interaction script.
 pub const SHELL: usize = 3 +
     (4 + 2) +
     2 +
@@ -19,7 +19,10 @@ pub const SHELL: usize = 3 +
     2 +
     16 +
     REPOSITORY_PAGES +
-    1;
+    2;
+/// Files with a part that pages have in common, such as a menu. A page whose
+/// part is one more has the whole part itself.
+pub const PAGE_PARTS: usize = 4096;
 /// Files an ontology page publishes beside itself: its original and one per
 /// other RDF and OWL 2 serialization.
 pub const ONTOLOGY_DOWNLOADS_PER_PAGE: usize = 12;
@@ -37,6 +40,7 @@ pub const MAX_ARTIFACTS: usize =
         ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE +
         PAGES +
         REPOSITORY_PAGES +
+        PAGE_PARTS +
         2;
 /// Files and directories of the largest publication: each page has its own
 /// directory, and one more when it is a part of another page.

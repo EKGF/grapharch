@@ -10,6 +10,8 @@ pub(crate) const MAX_WHOLE_TREE: usize = 512;
 /// longer one a page shows [`WINDOW`], and a link to the page that has all.
 const MAX_LEVEL: usize = 256;
 const WINDOW: usize = 100;
+/// Items beneath one another whose pages show the same [`WINDOW`].
+const STEP: usize = WINDOW / 2;
 
 /// The items of one level that a page shows.
 pub(crate) struct Level<'a, T> {
@@ -28,7 +30,10 @@ impl<'a, T> Level<'a, T> {
             return Self { shown: all, cut: None }
         }
         let current = all.iter().position(is_current).unwrap_or(0);
-        let start = current.saturating_sub(WINDOW / 2).min(all.len() - WINDOW);
+        // The pages of one step show the same items, so they share a menu.
+        let start = (current / STEP * STEP)
+            .saturating_sub(STEP / 2)
+            .min(all.len() - WINDOW);
         Self {
             shown: &all[start..start + WINDOW],
             cut:   Some(all.len()),
@@ -45,7 +50,9 @@ mod tests {
         let items: Vec<usize> = (0..MAX_LEVEL + 1).collect();
         let level = Level::around(&items[..MAX_LEVEL], |_| false);
         assert_eq!((level.shown.len(), level.cut), (MAX_LEVEL, None));
-        for (current, first) in [(0, 0), (120, 70), (256, 157)] {
+        for (current, first) in
+            [(0, 0), (99, 25), (100, 75), (149, 75), (256, 157)]
+        {
             let level = Level::around(&items, |item| *item == current);
             assert_eq!(level.cut, Some(items.len()));
             assert_eq!(level.shown.len(), WINDOW);

@@ -218,8 +218,8 @@ number. The menu and the links to it follow, and a `page-address-claimed` issue
 names both pages. With a `repository.md`, the whole Repository chapter moves to
 `/repository-2/`. The website's PDF gets another name if a page has its address.
 
-The website writes some files that cannot move, such as `style.css` and
-`search.js`. A page with such an address, from a file `style.css.md` for example,
+The website writes some files that cannot move, such as `style.css`,
+`search.js` and `grapharch.js`. A page with such an address, from a file `style.css.md` for example,
 is not published. A `page-address-claimed` issue names it, and `--strict` fails.
 
 A tab of a page has an address beneath that of the page, such as `/setup/linux/`.

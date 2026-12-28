@@ -42,6 +42,14 @@ list of all of them: at the end of the folder's own page, or on
 `documentation-pages.html` for the top level. Search, **Previous** and **Next**
 cover every page.
 
+A sidebar menu of more than 8 KB is not repeated in every page. It is in one
+file in `grapharch-parts/`, and the pages with the same menu load that file and
+show the menu before the reader sees the page. This works on every static host,
+and also when a page is opened from disk. Without JavaScript, such a page shows
+only the way to itself: its own link and those above it. A page with a smaller
+menu has all of it. The website writes the folder itself, so no page can have
+that address.
+
 ## Sidebar headings
 
 Every sidebar renders through one shared component. A heading names a real
@@ -65,8 +73,8 @@ current page, which is always open so a reader never lands on a page whose
 entry is hidden. The top level is the list of pages without a heading; in a
 sidebar without such pages it is the first group. A reader's own choice is kept
 per site in the browser and applies on every page, except that the current
-page's group always opens. Without JavaScript, the groups start the same way
-and still open and close. Printing expands every group.
+page's group always opens. Without JavaScript, the groups of a menu that
+is in the page start the same way and still open and close. Printing expands every group.
 
 Heading and item text align with the site title in the header and footer;
 the current-page highlight extends to the left of that edge. Labels wrap only

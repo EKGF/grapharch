@@ -558,9 +558,11 @@ impl Catalog {
         ensure!(
             !asset ||
                 !super::social_card::owns(&artifact) &&
+                    !super::page_parts::owns(&artifact) &&
                     !matches!(
                         artifact.as_str(),
                         "style.css" |
+                            super::page_script::FILE |
                             "manifest.yaml" |
                             "404.html" |
                             ".nojekyll" |

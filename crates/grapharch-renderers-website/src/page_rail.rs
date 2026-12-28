@@ -24,9 +24,6 @@ const MAX_STATES: usize = 16;
 /// The styles of rails, title badges and trees.
 pub(super) const CSS: &str = include_str!("page_rail.css");
 
-/// Brings the current entry of a scrolling rail or tree into view.
-const SCRIPT: &str = include_str!("page_rail.js");
-
 const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 
 /// One entry of a rail.
@@ -290,7 +287,7 @@ impl PageRail<'_> {
         format!(
             "{lead}<div class=\"railed\"><div class=\"railed-frame\">{}<div \
              class=\"railed-content\">{sections}</div></div></\
-             div><script>{SCRIPT}</script>",
+             div><script>graphArch.rail()</script>",
             self.html(page, headings, catalog)
         )
     }

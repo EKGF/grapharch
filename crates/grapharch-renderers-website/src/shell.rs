@@ -297,23 +297,26 @@ pub(super) fn render(
     } else {
         ""
     };
+    let mut parts = header.parts.of_page(prefix);
     let navigation_panel = if without_sidebar ||
         page.hidden.navigation() ||
         (project_page && header.navigation.documentation)
     {
         String::new()
     } else if let Some(sidebar) = explicit_sidebar {
-        let content = match &integrated_outline {
-            Some(outline) => outline.place(&sidebar),
-            None => sidebar,
-        } + &quality_item;
         super::sidebar_panel::render(
             plan,
-            &content,
+            &super::sidebar_panel::Contents {
+                title:   "",
+                menu:    &sidebar,
+                outline: integrated_outline.as_ref(),
+                end:     &quality_item,
+            },
             super::sidebar_panel::Layout::Standard {
                 sections: header.chrome.sidebar_sections(),
             },
             rail_handle,
+            &mut parts,
         )
     } else if project_page && !header.chrome.project_navigation() {
         String::new()
@@ -323,15 +326,19 @@ pub(super) fn render(
              aria-label=\"Project\">{navigation}</nav>"
         )
     } else {
-        let content = format!(
-            "<nav aria-label=\"Documentation\">{navigation}</\
-             nav>{quality_item}"
-        );
         super::sidebar_panel::render(
             plan,
-            &content,
+            &super::sidebar_panel::Contents {
+                title:   "",
+                menu:    &format!(
+                    "<nav aria-label=\"Documentation\">{navigation}</nav>"
+                ),
+                outline: None,
+                end:     &quality_item,
+            },
             super::sidebar_panel::Layout::Standard { sections: false },
             rail_handle,
+            &mut parts,
         )
     };
     let search_dialog = if header.chrome.search() {
@@ -382,7 +389,9 @@ pub(super) fn render(
     } else {
         page_outline
     };
-    let prepaint = header.theme.prepaint();
+    let color_scheme = header.theme.color_scheme_head();
+    let page_script = super::page_script::PageScript::of(header).head(prefix);
+    let page_parts = parts.head();
     let body_attribute = if project_page && !header.theme.project() {
         if header.theme.documentation_identity() {
             " class=\"theme-ekgf ekgf-documentation project-website\""
@@ -407,12 +416,12 @@ pub(super) fn render(
     let status_band = header.status_band.html();
     Ok(format!(
         r##"<!doctype html>
-<html lang="en"{html_attribute}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {project_title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{rail_prepaint}{extra_head}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head>
+<html lang="en"{html_attribute}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {project_title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-fragment-count" content="{fragment_count}">{color_scheme}{page_script}{page_parts}{extra_head}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head>
 <body{body_attribute}{layout_attribute}{linked_tabs}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
 <header class="site-header{header_class}" id="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
 <main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}</main>
-{page_outline}</div>{footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}{rail_script}</body></html>"##,
+{page_outline}</div>{footer}{search_dialog}<script>graphArch.navigation()</script>{back_to_top}{rail_script}</body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         extra_head = page.extra_head,
@@ -420,7 +429,6 @@ pub(super) fn render(
         project_title = esc(project_title),
         revision = esc(plan.revision.as_str()),
         target = esc(plan.target.as_str()),
-        navigation_script = include_str!("nav.js"),
         decorations = header.decorations.body_attributes(),
         linked_tabs = header.chrome.content_tabs_attribute(),
         back_to_top = super::back_to_top::BackToTop::html(),
@@ -431,11 +439,6 @@ pub(super) fn render(
             )
         } else {
             String::new()
-        },
-        rail_prepaint = if resizable_sidebar {
-            super::sidebar_resize::PREPAINT
-        } else {
-            ""
         },
         rail_script = if resizable_sidebar {
             format!("<script src=\"{prefix}sidebar-resize.js\" defer></script>")

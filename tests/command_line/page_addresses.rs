@@ -291,6 +291,7 @@ async fn a_page_at_the_address_of_a_file_is_left_out() -> Result<()> {
         "quay/index.html/north.md",
         "quality-issues-data.html.md",
         "social-cards.md",
+        "grapharch-parts.md",
         "data/ontologies/ship/ship.ttl.md",
     ];
     let mut files = vec![

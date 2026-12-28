@@ -52,8 +52,11 @@ async fn pages_offer_an_accessible_back_to_top_control() -> Result<()> {
         .next()
         .expect("arrow");
     assert_eq!(icon.value().attr("aria-hidden"), Some("true"));
+    assert!(html.contains("graphArch.backToTop()"));
+    let script =
+        tokio::fs::read_to_string(site.directory.join("grapharch.js")).await?;
     assert!(
-        html.contains("prefers-reduced-motion"),
+        script.contains("prefers-reduced-motion"),
         "script respects motion"
     );
     let css =
