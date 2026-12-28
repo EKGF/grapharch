@@ -102,7 +102,9 @@ async (page) => {
     const persisted = await lines();
     aligned(header(persisted), `header after reload of ${url}`);
     aligned(reading(persisted), `line B after reload of ${url}`);
-    check(Math.abs(persisted.b.footerSecond - resized.b.footerSecond) <= 1, `Saved width not applied on ${url}`);
+    // Only a page with a sidebar uses the saved width.
+    const expected = url === start ? resized : before;
+    check(Math.abs(persisted.b.footerSecond - expected.b.footerSecond) <= 1, `Wrong rail width on ${url}: ${persisted.b.footerSecond}`);
     check(Math.abs(persisted.b.tab - before.b.tab) <= 1, `The saved rail width moved the header of ${url}`);
     results.push({ width: 1440, kind: 'resized', url, ...persisted });
   }

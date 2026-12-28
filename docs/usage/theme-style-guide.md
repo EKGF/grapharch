@@ -53,8 +53,10 @@ Align the site's title and rail text on their grid line, and content and primary
 tabs on the content grid line at the sidebar's default width. Resizing the
 sidebar moves the content and the footer grid. It must not move the tabs of an
 umbrella header: the saved width applies to every site on the same origin,
-including pages without a sidebar. Do not apply landing-page width rules to
-sidebar layouts.
+including pages without a sidebar. Those pages ignore the saved width
+altogether. A gallery has no sidebar and uses the whole container, from the
+site title's line to the right content edge. Do not apply landing-page width
+rules to sidebar layouts.
 
 EKGF's orange symbol may overhang the wordmark's left alignment. `ga:edgeAnchor`
 defines which fraction of a brand image lies inside its alignment edge. The OMG
