@@ -1,6 +1,8 @@
 //! Bounded native layout of collected Mermaid diagrams into retained SVG.
 //! A diagram that cannot be drawn stays its fenced source, with a warning.
 mod drawing;
+mod source;
+mod statement;
 
 use {
     anyhow::{Result, ensure},
@@ -62,7 +64,7 @@ impl MermaidDocumentor {
         writer: &GraphWriter,
     ) -> Result<std::result::Result<Crossings, Undrawable>> {
         let processor = identity("mermaid-asset-documentor", &[&self.project]);
-        let revision = format!("mermaid-svg-0.3.1-v2:{asset}");
+        let revision = format!("mermaid-svg-0.3.1-v3:{asset}");
         if self
             .dataset
             .is_current(
