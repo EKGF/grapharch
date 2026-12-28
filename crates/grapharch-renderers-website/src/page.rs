@@ -134,6 +134,7 @@ impl PageWriter<'_> {
                 let path = format!("{}index.html", variant.route);
                 ensure!(
                     !super::social_card::owns(&variant.route) &&
+                        !super::page_parts::owns(&variant.route) &&
                         !catalog.routes.contains_key(&variant.route) &&
                         !files.iter().any(|file| file == &path),
                     "inline tab route collides with a published artifact: \

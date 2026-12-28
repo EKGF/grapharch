@@ -5,6 +5,7 @@ pub(super) use grapharch_render_engine::artifact_budget::{
     ASSETS,
     ONTOLOGY_DOWNLOAD_PAGES,
     ONTOLOGY_DOWNLOADS_PER_PAGE,
+    PAGE_PARTS,
     PAGES,
     PROJECTIONS,
     REPOSITORY_PAGES,
@@ -45,6 +46,7 @@ impl ArtifactBudget {
         &self,
         aliases: usize,
         cards: usize,
+        parts: usize,
         downloads: usize,
         total: usize,
     ) -> Result<()> {
@@ -59,10 +61,14 @@ impl ArtifactBudget {
             "website exceeds its social card budget"
         );
         ensure!(
+            parts <= PAGE_PARTS,
+            "website exceeds {PAGE_PARTS} shared page parts"
+        );
+        ensure!(
             aliases <= ALIASES,
             "website exceeds {ALIASES} route aliases"
         );
-        let semantic = self.selected + aliases + cards + downloads;
+        let semantic = self.selected + aliases + cards + parts + downloads;
         let shell = total.checked_sub(semantic).ok_or_else(|| {
             anyhow::anyhow!("website artifact inventory omits selected content")
         })?;
@@ -84,11 +90,13 @@ mod tests {
             0,
             0,
             0,
+            0,
             210 + 193 + 193 + SHELL,
         )?;
         ArtifactBudget::new(PAGES, ASSETS, PROJECTIONS)?.validate(
             ALIASES,
             PAGES + REPOSITORY_PAGES,
+            PAGE_PARTS,
             ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE,
             ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE +
                 PAGES +
@@ -97,7 +105,8 @@ mod tests {
                 ALIASES +
                 SHELL +
                 PAGES +
-                REPOSITORY_PAGES,
+                REPOSITORY_PAGES +
+                PAGE_PARTS,
         )?;
         Ok(())
     }
@@ -108,12 +117,12 @@ mod tests {
         // font and licence files with an embedded mark and favicon, two
         // crawler indexes, three reports and one per-chapter quality report,
         // the inventory, two search files, sixteen showcase introductions,
-        // the repository overview with its four topics, and the sidebar
-        // script.
-        let shell = 3 + 6 + 2 + 4 + 1 + 2 + 16 + 5 + 1;
-        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, 0, shell)?;
+        // the repository overview with its four topics, and the page and
+        // sidebar scripts.
+        let shell = 3 + 6 + 2 + 4 + 1 + 2 + 16 + 5 + 2;
+        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, 0, 0, shell)?;
         // Every declared chapter may have a quality report of its own.
-        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, 0, SHELL)
+        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, 0, 0, SHELL)
     }
     #[test]
     fn every_producer_keeps_its_existing_hard_bound() {
@@ -121,10 +130,12 @@ mod tests {
         assert!(ArtifactBudget::new(0, ASSETS + 1, 0).is_err());
         assert!(ArtifactBudget::new(0, 0, PROJECTIONS + 1).is_err());
         let budget = ArtifactBudget::new(1, 1, 1).unwrap();
-        assert!(budget.validate(ALIASES + 1, 0, 0, ALIASES + 4).is_err());
-        assert!(budget.validate(0, 0, 0, 3 + SHELL + 1).is_err());
-        assert!(budget.validate(0, 0, 0, 2).is_err());
+        assert!(budget.validate(ALIASES + 1, 0, 0, 0, ALIASES + 4).is_err());
+        assert!(budget.validate(0, 0, 0, 0, 3 + SHELL + 1).is_err());
+        assert!(budget.validate(0, 0, 0, 0, 2).is_err());
         let downloads = ONTOLOGY_DOWNLOADS_PER_PAGE + 1;
-        assert!(budget.validate(0, 0, downloads, 3 + downloads).is_err());
+        assert!(budget.validate(0, 0, 0, downloads, 3 + downloads).is_err());
+        let parts = PAGE_PARTS + 1;
+        assert!(budget.validate(0, 0, parts, 0, 3 + parts).is_err());
     }
 }

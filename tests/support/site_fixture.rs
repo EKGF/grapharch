@@ -2,6 +2,8 @@
 //! read the generated pages.
 // Several test crates include this module; each uses a subset of it.
 #![allow(dead_code)]
+mod page_parts;
+
 use {
     anyhow::{Result, ensure},
     scraper::{Html, Selector},
@@ -91,12 +93,12 @@ pub async fn build(fixture: &str) -> Result<Built> {
     build_prepared(root, source).await
 }
 
+/// The page at `route`, with the parts that it shares with other pages.
 pub fn page(site: &Path, route: &str) -> Html {
     let file = site.join(route).join("index.html");
-    Html::parse_document(
-        &std::fs::read_to_string(&file)
-            .unwrap_or_else(|error| panic!("{}: {error}", file.display())),
-    )
+    let html = std::fs::read_to_string(&file)
+        .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+    Html::parse_document(&page_parts::whole(&html, site))
 }
 
 pub fn texts(html: &Html, selector: &str) -> Vec<String> {

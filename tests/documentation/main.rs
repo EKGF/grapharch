@@ -6,6 +6,8 @@ mod definitions;
 mod family_repository;
 #[path = "../support/family_showcase.rs"]
 mod family_showcase;
+#[path = "../support/page_parts.rs"]
+mod page_parts;
 #[path = "../support/recorded_images.rs"]
 mod recorded_images;
 #[path = "../support/revision_fixture.rs"]

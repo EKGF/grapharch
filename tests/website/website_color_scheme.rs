@@ -115,12 +115,16 @@ Project cards share the selected color scheme.
             } else {
                 assert_eq!(controls, 1, "{style}/{route} theme toggle");
                 let script = html
-                    .find("<script data-color-scheme-controller>")
+                    .find(" data-color-scheme-controller")
                     .expect("pre-paint controller");
                 assert!(
                     script < html.find("<link rel=\"stylesheet\"").unwrap()
                 );
-                assert!(html.contains("grapharch:color-scheme"));
+                let script = tokio::fs::read_to_string(
+                    publication.directory.join("grapharch.js"),
+                )
+                .await?;
+                assert!(script.contains("grapharch:color-scheme"));
             }
         }
     }

@@ -66,7 +66,7 @@ pub(super) fn render(
             (header.navigation.sectioned() || follows_tab) &&
             configured_sidebar.is_none());
     let navigation = page.navigation;
-    let mut nav = if repository_page {
+    let nav = if repository_page {
         header
             .repository_area
             .as_ref()
@@ -82,16 +82,12 @@ pub(super) fn render(
             }
         })
     };
-    if !hidden_sidebar &&
-        !page.hidden.outline() &&
-        header.chrome.outline_in_sidebar() &&
-        let Some(outline) =
+    let integrated_outline =
+        if header.chrome.outline_in_sidebar() && !page.hidden.outline() {
             super::integrated_outline::IntegratedOutline::of(page.outline)
-    {
-        nav = outline.place(&nav);
-    }
-    // The chapter's quality-issues report is the sidebar's last item.
-    nav.push_str(&header.quality_item(page.id, repository_page, prefix));
+        } else {
+            None
+        };
     let search = if header.chrome.search() {
         super::search::button()
     } else {
@@ -214,14 +210,22 @@ pub(super) fn render(
     } else {
         String::new()
     };
+    let mut parts = header.parts.of_page(prefix);
     let sidebar = if hidden_sidebar {
         String::new()
     } else {
         super::sidebar_panel::render(
             plan,
-            &format!("{sidebar_title}{nav}"),
+            &super::sidebar_panel::Contents {
+                title:   &sidebar_title,
+                menu:    &nav,
+                outline: integrated_outline.as_ref(),
+                // The chapter's quality-issues report is the last item.
+                end:     &header.quality_item(page.id, repository_page, prefix),
+            },
             super::sidebar_panel::Layout::Repository,
             super::sidebar_resize::HANDLE,
+            &mut parts,
         )
     };
     let sidebar_state = if hidden_sidebar {
@@ -257,10 +261,12 @@ pub(super) fn render(
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}{title_separator}{title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{frame_attribute}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{toggle}{pdf}{source}{marks}{menu}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}{title_separator}{title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{color_scheme}{page_script}{page_parts}{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{frame_attribute}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{toggle}{pdf}{source}{marks}{menu}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>graphArch.navigation()</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         title_separator = header.theme.title_separator(),
-        prepaint = header.theme.prepaint(),
+        color_scheme = header.theme.color_scheme_head(),
+        page_script = super::page_script::PageScript::of(header).head(prefix),
+        page_parts = parts.head(),
         frame_attribute = page.hidden.frame_attribute(),
         toggle = if header.theme.color_scheme() {
             super::theme::COLOR_TOGGLE
@@ -315,7 +321,6 @@ pub(super) fn render(
             String::new()
         },
         gallery = page.gallery,
-        back_to_top = super::back_to_top::BackToTop::html(),
-        navigation_script = include_str!("nav.js")
+        back_to_top = super::back_to_top::BackToTop::html()
     ))
 }

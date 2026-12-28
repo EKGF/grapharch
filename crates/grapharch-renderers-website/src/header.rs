@@ -32,6 +32,8 @@ pub(super) struct Header {
     /// Quality issues known before any page renders, by chapter; each
     /// chapter's sidebar ends with a link to its report.
     pub(super) chapter_issues:       super::chapter_issues::ChapterIssues,
+    /// Large parts that pages have in common, such as the menu.
+    pub(super) parts:                super::page_parts::PageParts,
 }
 
 impl Header {

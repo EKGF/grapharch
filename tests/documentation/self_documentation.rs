@@ -1,5 +1,5 @@
 use {
-    crate::{definitions as definitions_fixture, recorded_images},
+    crate::{definitions as definitions_fixture, page_parts, recorded_images},
     anyhow::Result,
     grapharch::{
         app::website,
@@ -227,6 +227,10 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
 
     let navigation_page =
         tokio::fs::read_to_string(site.join("usage/index.html")).await?;
+    // The menu of the documentation is large, so its pages share one file.
+    let shared = "<script src=\"../grapharch-parts/";
+    assert!(navigation_page.contains(shared));
+    let navigation_page = page_parts::whole(&navigation_page, site);
     assert!(navigation_page.contains("features/targets/"));
     let document = scraper::Html::parse_document(&navigation_page);
     assert_eq!(
@@ -296,6 +300,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     assert!(!identities.contains("urn:grapharch:docs:collectors:readme"));
     let renderer_page =
         tokio::fs::read_to_string(site.join("renderers/index.html")).await?;
+    let renderer_page = page_parts::whole(&renderer_page, site);
     for (section, child) in
         [("collectors", "rdf-files"), ("renderers", "website")]
     {
@@ -304,7 +309,8 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             (format!("{section}/{child}/index.html"), "../../"),
         ] {
             let html = tokio::fs::read_to_string(site.join(&route)).await?;
-            let page = scraper::Html::parse_document(&html);
+            let page =
+                scraper::Html::parse_document(&page_parts::whole(&html, site));
             let sidebar = page
                 .select(
                     &scraper::Selector::parse(".sidebar-navigation").unwrap(),
@@ -388,48 +394,58 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             (attributes, script.text().collect::<String>())
         })
         .collect();
-    let expected_inline =
-        |source: &str| source.replace("\r\n", "\n").replace('\r', "\n");
     let actual: Vec<_> = script_signature
         .iter()
         .map(|(attributes, body)| (attributes.as_slice(), body.trim()))
         .collect();
+    let part = navigation_page
+        .split_once("<script src=\"")
+        .and_then(|(_, rest)| rest.split_once("<script src=\""))
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(address, _)| address)
+        .unwrap();
     assert_eq!(actual, [
         (
-            &[("data-color-scheme-controller", "")][..],
-            expected_inline(include_str!(
-                "../../crates/grapharch-renderers-website/src/color_scheme.js"
-            ))
-            .trim(),
+            &[
+                ("data-color-scheme-controller", ""),
+                ("data-sidebar-prepaint", ""),
+                ("src", "../grapharch.js"),
+            ][..],
+            ""
         ),
-        (
-            &[("data-sidebar-prepaint", "")][..],
-            expected_inline(include_str!(
-                "../../crates/grapharch-renderers-website/src/\
-                 sidebar-prepaint.js"
-            ))
-            .trim(),
-        ),
+        (&[("src", part)][..], ""),
         (&[("defer", ""), ("src", "../search.js")][..], ""),
-        (
-            &[][..],
-            expected_inline(include_str!(
-                "../../crates/grapharch-renderers-website/src/nav.js"
-            ))
-            .trim(),
-        ),
+        (&[][..], "graphArch.navigation()"),
         (
             &[("data-back-to-top", "")][..],
-            expected_inline(include_str!(
-                "../../crates/grapharch-renderers-website/src/back_to_top.js"
-            ))
-            .trim(),
+            "graphArch.backToTop()"
         ),
         (
             &[("defer", ""), ("src", "../sidebar-resize.js")][..],
             ""
         ),
     ],);
+    let shared = tokio::fs::read_to_string(site.join("grapharch.js")).await?;
+    for source in [
+        include_str!(
+            "../../crates/grapharch-renderers-website/src/grapharch.js"
+        ),
+        include_str!("../../crates/grapharch-renderers-website/src/nav.js"),
+        include_str!(
+            "../../crates/grapharch-renderers-website/src/back_to_top.js"
+        ),
+        include_str!(
+            "../../crates/grapharch-renderers-website/src/page_rail.js"
+        ),
+        include_str!(
+            "../../crates/grapharch-renderers-website/src/sidebar-prepaint.js"
+        ),
+        include_str!(
+            "../../crates/grapharch-renderers-website/src/color_scheme.js"
+        ),
+    ] {
+        assert!(shared.contains(source));
+    }
     assert_eq!(
         tokio::fs::read_to_string(site.join("search.js")).await?,
         include_str!("../../crates/grapharch-renderers-website/src/search.js")
@@ -948,10 +964,12 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
     let read = |route: &str| {
         let path = site.join(route).join("index.html");
         async move {
-            Ok::<_, anyhow::Error>(scraper::Html::parse_document(
-                &tokio::fs::read_to_string(&path).await.map_err(|error| {
+            let html =
+                tokio::fs::read_to_string(&path).await.map_err(|error| {
                     anyhow::anyhow!("{}: {error}", path.display())
-                })?,
+                })?;
+            Ok::<_, anyhow::Error>(scraper::Html::parse_document(
+                &page_parts::whole(&html, site),
             ))
         }
     };

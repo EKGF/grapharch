@@ -22,7 +22,7 @@ struct Destination {
 pub(super) fn free_file(route: &str, files: &[String]) -> Result<String> {
     let file = format!("{route}index.html");
     ensure!(
-        !super::social_card::owns(route),
+        !super::social_card::owns(route) && !super::page_parts::owns(route),
         "route alias collides with reserved artifact directory: {route}"
     );
     grapharch_render_engine::files::validate_artifact_path(&file)?;
