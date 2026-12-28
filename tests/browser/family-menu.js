@@ -17,13 +17,15 @@ async (page) => {
       await page.evaluate(scheme => { document.documentElement.dataset.colorScheme = scheme; }, scheme);
       const header = await page.locator('header').first().boundingBox();
       check(await opener.isVisible(), `The menu can be opened at ${at}`);
+      const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
+      const closed = await pageWidth();
       await opener.focus();
       await page.keyboard.press('Enter');
       check(await isOpen(menu), `Enter opens the menu at ${at}`);
       const box = await panel.boundingBox();
       check(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, `The menu fits at ${at}: ${JSON.stringify(box)}`);
       check(box.y >= header.y, `The menu is below its title at ${at}`);
-      check(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `The page scrolls sideways at ${at}`);
+      check(await pageWidth() <= closed, `The menu makes the page wider at ${at}`);
       // One family is open at a time.
       check(await menu.locator('li > details[open]').count() === 1, `One family is open at ${at}`);
       const last = families.last();
@@ -47,6 +49,18 @@ async (page) => {
       check(!await isOpen(menu), `A click elsewhere closes the menu at ${at}`);
       results.push({ width, scheme, box });
     }
+  }
+  // The menu needs no JavaScript.
+  const plain = await page.context().browser().newContext({ javaScriptEnabled: false });
+  try {
+    const still = await plain.newPage();
+    await still.goto(page.url());
+    await still.locator('.family-menu > summary').click();
+    const last = still.locator('.family-menu li > details').last();
+    if (await last.getAttribute('open') === null) await last.locator(':scope > summary').click();
+    check(await last.locator('a').first().isVisible(), 'The menu opens without JavaScript');
+  } finally {
+    await plain.close();
   }
   return results;
 }

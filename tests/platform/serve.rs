@@ -777,7 +777,8 @@ ex:berths a ga:CollectorUse ; ga:collectorType ga:GitRdfFileCollector ;
         "# Harbour\n\nOpen.\n",
     );
     serving.until_page_shows("", "Open.").await?;
-    let issues = serving.page("quality-issues.html").await?;
-    assert!(!issues.contains("harbour#berths"), "{issues}");
+    // That was the only issue, so the page with issues is gone.
+    let issues = serving.page("quality-issues.html").await.unwrap_err();
+    assert!(issues.to_string().contains("404"), "{issues}");
     Ok(())
 }
