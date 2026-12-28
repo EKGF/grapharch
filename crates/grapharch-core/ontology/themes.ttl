@@ -263,7 +263,7 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
     ga:url "https://ekgf.org/maturity/" ; ga:repository <https://github.com/EKGF/maturity> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-principles> a ga:UmbrellaMember ; dct:title "Principles" ; ga:order 8 ;
     dct:description "The principles behind enterprise knowledge graphs" ;
-    ga:url "https://ekgf.org/principles/principle/#10-principles" ; ga:repository <https://github.com/EKGF/principles> .
+    ga:url "https://ekgf.org/principles/principle/" ; ga:repository <https://github.com/EKGF/principles> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#about> dct:title "About" ; ga:url "https://ekgf.org/about/" ; ga:order 1 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#quadrants> dct:title "Quadrants" ; ga:url "https://ekgf.org/quadrants/" ; ga:order 2 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#resources> dct:title "Resources" ; ga:url "https://ekgf.org/resources/" ; ga:order 3 .
@@ -280,7 +280,7 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-method> dct:title "Method" ; ga:url "https://ekgf.org/method/" ; ga:order 2 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-catalog> dct:title "Catalog" ; ga:url "https://ekgf.org/catalog/" ; ga:order 3 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity> dct:title "Maturity Model" ; ga:url "https://ekgf.org/maturity/" ; ga:order 4 .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles> dct:title "Principles" ; ga:url "https://ekgf.org/principles/principle/#10-principles" ; ga:order 5 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles> dct:title "Principles" ; ga:url "https://ekgf.org/principles/principle/" ; ga:order 5 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-dprod> dct:title "DPROD" ; ga:url "https://ekgf.org/dprod/" ; ga:order 6 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-grapharch> dct:title "GraphArch" ; ga:url "https://ekgf.org/grapharch/" ; ga:order 7 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-resources> dct:title "Resources" ; ga:order 3 ;
