@@ -151,7 +151,6 @@ fn a_setting_that_a_website_does_not_use_is_reported() {
                     place,
                     Project,
                 ),
-                stated("tagLine", "x", "a.ttl", place, Target),
                 stated("editor", "x", "a.ttl", place, Target),
             ],
             true,
@@ -166,13 +165,11 @@ fn a_setting_that_a_website_does_not_use_is_reported() {
                 "ga:Target of a specification",
             ),
             ("ga:showcaseArtifactsUrl", "whole directory"),
-            // In two parts, because every whole name must be declared.
-            (concat!("ga:", "tagLine"), "no such property"),
         ]) {
             assert_eq!(found.0, property);
             assert!(found.1.contains(reason), "{found:?}");
         }
-        assert_eq!(refused.len(), 3);
+        assert_eq!(refused.len(), 2);
     }
 }
 

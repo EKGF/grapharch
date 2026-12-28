@@ -47,10 +47,6 @@ impl Merged {
             // What a resource of the specifications too states can be about
             // them, and is then no mistake.
             let shared = statement.shared && rule.is_shared();
-            if !rule.is_known() {
-                merged.refuse(&statement, "GraphArch has no such property");
-                continue;
-            }
             if !shared &&
                 rule.needs_a_target() &&
                 let Some(decided) = content_rule.or(targeted.then_some(

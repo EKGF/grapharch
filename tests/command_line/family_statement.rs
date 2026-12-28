@@ -153,7 +153,7 @@ impl Checkout {
         ensure!(result.status.success(), "{log}");
         Ok(log
             .lines()
-            .filter(|line| line.contains("unusable-grapharch-hint"))
+            .filter(|line| line.starts_with("warning: unusable-grapharch-hint"))
             .map(str::to_owned)
             .collect())
     }
@@ -243,15 +243,13 @@ fn only_a_mistake_beside_the_statements_is_reported() -> Result<()> {
                  <https://port.example.org/> .\n";
     let alone = Checkout::harbour()?.stating(FILE, entry)?.unusable()?;
     assert!(alone.is_empty(), "{alone:#?}");
-    // In two parts, because every whole name must be declared.
-    let misspelled = concat!("ga:", "tagLine");
-    let beside = format!(
-        "{entry}[] a ga:SiteOverlay ; {misspelled} \"Mind the tide\" .\n"
-    );
+    // A setting of specifications, which a website does not use.
+    let beside =
+        format!("{entry}[] a ga:SiteOverlay ; ga:tocFrontMatter true .\n");
     let reported = Checkout::harbour()?.stating(FILE, &beside)?.unusable()?;
     assert_eq!(reported.len(), 1, "{reported:#?}");
     assert!(
-        reported[0].contains(&format!("the {misspelled} in {FILE}")),
+        reported[0].contains(&format!("the ga:tocFrontMatter in {FILE}")),
         "{reported:#?}"
     );
     Ok(())

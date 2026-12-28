@@ -171,10 +171,10 @@ build finds.
 
 A statement about the website that has no effect is an
 `unusable-grapharch-hint` issue too, with its file and the place where it does
-belong. Examples are a misspelled property, `ga:conformanceLanguage` on a website
-target instead of a specification, and `ga:contentSource`: a website is made
-from the whole directory, and `ga:excludeSourcePath` leaves files out. What a
-project or profile states for its specifications as well is not reported.
+belong. Examples are `ga:conformanceLanguage` on a website target instead of a
+specification, and `ga:contentSource`: a website is made from the whole
+directory, and `ga:excludeSourcePath` leaves files out. What a project or profile
+states for its specifications as well is not reported.
 A `ga:excludeSourcePath` with nothing at its path is reported, unless a `.gitignore`
 file names it: build output need not exist. A `ga:excludeSourcePattern` can match
 nothing, since it is a rule for later files too.

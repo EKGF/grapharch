@@ -1,10 +1,6 @@
 //! Which statements refine a website, and what each of them is about.
 use {
-    grapharch_core::{
-        namespace::NAMESPACE,
-        ontology,
-        website_address::WebsiteAddress,
-    },
+    grapharch_core::{namespace::NAMESPACE, website_address::WebsiteAddress},
     oxrdf::NamedNode,
 };
 
@@ -270,18 +266,6 @@ impl<'a> Rule<'a> {
         !self.needs_a_target() || self.is_in(&["documentor"])
     }
 
-    /// Whether the GraphArch vocabulary has the property. A retired one that
-    /// defined a publication counts, since the build names its replacement.
-    pub(super) fn is_known(self) -> bool {
-        self.is_defining() ||
-            self.local().is_none_or(|name| {
-                let declaration = format!("\nga:{name} a ");
-                ontology::FILES
-                    .iter()
-                    .any(|file| file.text().contains(&declaration))
-            })
-    }
-
     pub(super) fn is_additive(self) -> bool { self.is_in(&ADDITIVE) }
 
     /// Whether the statement counts outside the project's own definitions.
@@ -302,7 +286,10 @@ impl<'a> Rule<'a> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, grapharch_core::namespace::term};
+    use {
+        super::*,
+        grapharch_core::{namespace::term, ontology},
+    };
 
     #[test]
     fn a_copied_file_can_only_describe() {
@@ -329,26 +316,6 @@ mod tests {
                 "{accepted}"
             );
         }
-    }
-
-    #[test]
-    fn only_the_vocabulary_has_settings() {
-        for known in [
-            "theme",
-            "contentSource",
-            "editor",
-            "vendored",
-            "specificationVersion",
-        ] {
-            assert!(Rule::of(&term(known)).is_known(), "{known}");
-        }
-        for unknown in ["tagLine", "theme a", "tag"] {
-            let property =
-                NamedNode::new_unchecked(format!("{NAMESPACE}{unknown}"));
-            assert!(!Rule::of(&property).is_known(), "{unknown}");
-        }
-        let title = NamedNode::new_unchecked(DCT_TITLE);
-        assert!(Rule::of(&title).is_known());
     }
 
     /// A property that the vocabulary gives to a target only is no setting
