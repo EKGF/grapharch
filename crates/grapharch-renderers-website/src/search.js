@@ -2,9 +2,46 @@
 const dialog=document.querySelector('.site-search');if(!dialog)return;
 const input=dialog.querySelector('input'),status=dialog.querySelector('.site-search-status'),results=dialog.querySelector('.site-search-results');
 const highlight = dialog.hasAttribute('data-search-highlight');
-const indexUrl=new URL(dialog.dataset.searchIndex,location.href);let pending,records,opener,serial=0;
-async function load(){if(records)return records;if(!pending)pending=(async()=>{const response=await fetch(indexUrl);if(!response.ok)throw new Error('Search index could not be loaded.');const data=await response.json();if(!Array.isArray(data)||data.length>10000||data.some(p=>typeof p.title!=='string'||typeof p.route!=='string'||typeof p.text!=='string'))throw new Error('Search index is invalid.');records=data;return data;})();return pending;}
-async function search(){const request=++serial,query=input.value.trim().toLocaleLowerCase();results.replaceChildren();if(!query){status.textContent='Enter words to search this site.';return;}const terms=query.split(/\s+/).slice(0,8);status.textContent='Searching…';try{const pages=await load();if(request!==serial)return;const matches=[];for(const page of pages){const title=page.title.toLocaleLowerCase(),text=page.text.toLocaleLowerCase();if(!terms.every(term=>title.includes(term)||text.includes(term)))continue;const score=terms.reduce((sum,term)=>sum+(title.includes(term)?10:1),0);matches.push({page,score});}matches.sort((a,b)=>b.score-a.score||a.page.title.localeCompare(b.page.title)||a.page.route.localeCompare(b.page.route));status.textContent=matches.length?`${matches.length} matching ${matches.length===1?'page':'pages'}${matches.length>20?'; showing the first 20':''}.`:'No matching pages.';for(const {page} of matches.slice(0,20)){const item=document.createElement('li'),link=document.createElement('a'),snippet=document.createElement('p');const target=new URL(page.route||'./',indexUrl);if(highlight)target.searchParams.set('highlight',query);link.href=target.href;link.textContent=page.title;const lower=page.text.toLocaleLowerCase(),positions=terms.map(term=>lower.indexOf(term)).filter(i=>i>=0),start=Math.max(0,(positions.length?Math.min(...positions):0)-60);snippet.textContent=(start?'…':'')+page.text.slice(start,start+220)+(page.text.length>start+220?'…':'');item.append(link,snippet);results.append(item);}}catch(error){if(request===serial)status.textContent=error.message;}}
+const indexUrl = new URL(dialog.dataset.searchIndex, location.href);
+const shown = 20;
+let index, opener, serial = 0;
+const excerpt = (text, terms) => {
+  const lower = text.toLowerCase();
+  const positions = terms.map(term => lower.indexOf(term)).filter(position => position >= 0);
+  const start = Math.max(0, (positions.length ? Math.min(...positions) : 0) - 60);
+  return (start ? '…' : '') + text.slice(start, start + 220) + (text.length > start + 220 ? '…' : '');
+};
+async function search() {
+  const request = ++serial;
+  const query = input.value.trim().toLowerCase();
+  results.replaceChildren();
+  if (!query) {
+    status.textContent = 'Enter words to search this site.';
+    return;
+  }
+  const terms = query.split(/\s+/).slice(0, 8);
+  status.textContent = 'Searching…';
+  try {
+    index ??= loadSearchIndex(indexUrl);
+    const { count, pages } = await (await index).find(terms, shown);
+    if (request !== serial) return;
+    status.textContent = count
+      ? `${count} matching ${count === 1 ? 'page' : 'pages'}${count > shown ? `; showing the first ${shown}` : ''}.`
+      : 'No matching pages.';
+    for (const page of pages) {
+      const item = document.createElement('li'), link = document.createElement('a'), snippet = document.createElement('p');
+      const target = new URL(page.route || './', indexUrl);
+      if (highlight) target.searchParams.set('highlight', query);
+      link.href = target.href;
+      link.textContent = page.title;
+      snippet.textContent = excerpt(page.text, terms);
+      item.append(link, snippet);
+      results.append(item);
+    }
+  } catch (error) {
+    if (request === serial) status.textContent = error.message;
+  }
+}
 function highlightPage() {
   const query = new URLSearchParams(location.search).get('highlight');
   const article = document.querySelector('main article');

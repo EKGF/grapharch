@@ -448,7 +448,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     }
     assert_eq!(
         tokio::fs::read_to_string(site.join("search.js")).await?,
-        include_str!("../../crates/grapharch-renderers-website/src/search.js")
+        concat!(
+            include_str!(
+                "../../crates/grapharch-renderers-website/src/search_index.js"
+            ),
+            include_str!(
+                "../../crates/grapharch-renderers-website/src/search.js"
+            )
+        )
     );
     assert_eq!(
         tokio::fs::read_to_string(site.join("sidebar-resize.js")).await?,

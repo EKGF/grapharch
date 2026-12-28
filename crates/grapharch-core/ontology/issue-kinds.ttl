@@ -634,13 +634,13 @@ ga:ProjectPagesNotInHeader a owl:NamedIndividual , ekg-data-quality:IssueKind ;
 
 ga:SearchPagesOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Pages missing from search"@en ;
-    rdfs:comment "The search index holds a limited number of pages. The pages beyond that are published, but search does not find them."@en ;
+    rdfs:comment "The search index has a limited size. The pages that do not fit are published, but search does not find them."@en ;
     skos:notation "search-pages-over-budget" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:SearchTextOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Search index full"@en ;
-    rdfs:comment "The search index holds a limited amount of text. The text of the pages beyond that is not searchable; search finds them by title."@en ;
+    rdfs:comment "The search index has a limited size. The text of the pages that do not fit is not searchable; search finds them by title."@en ;
     skos:notation "search-text-over-budget" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 

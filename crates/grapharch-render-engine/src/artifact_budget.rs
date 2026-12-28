@@ -23,6 +23,9 @@ pub const SHELL: usize = 3 +
 /// Files with a part that pages have in common, such as a menu. A page whose
 /// part is one more has the whole part itself.
 pub const PAGE_PARTS: usize = 4096;
+/// Files with the texts that search shows of a large website: the content of a
+/// publication in files of 256 KiB, and the last of them.
+pub const SEARCH_TEXTS: usize = 1024;
 /// Files an ontology page publishes beside itself: its original and one per
 /// other RDF and OWL 2 serialization.
 pub const ONTOLOGY_DOWNLOADS_PER_PAGE: usize = 12;
@@ -41,6 +44,7 @@ pub const MAX_ARTIFACTS: usize =
         PAGES +
         REPOSITORY_PAGES +
         PAGE_PARTS +
+        SEARCH_TEXTS +
         2;
 /// Files and directories of the largest publication: each page has its own
 /// directory, and one more when it is a part of another page.

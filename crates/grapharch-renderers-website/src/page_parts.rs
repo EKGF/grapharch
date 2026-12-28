@@ -22,7 +22,8 @@ use {
     },
 };
 
-const DIRECTORY: &str = "grapharch-parts";
+/// The directory of the parts and of the texts that search shows.
+pub(super) const DIRECTORY: &str = "grapharch-parts";
 
 /// Largest part, in bytes, that every page has itself. The pages of a small
 /// website are then complete without JavaScript.

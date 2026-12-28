@@ -243,15 +243,6 @@ impl Rails {
         let place = self.pages.get(page.as_str())?;
         Some(PageRail { rail: self.rails.get(&place.rail)?, place })
     }
-
-    /// Whether `page` shows a part of a thing that has another page first.
-    pub(super) fn is_part(&self, page: &NamedNode) -> bool {
-        self.of(page).is_some_and(|shown| {
-            shown.rail.entries.first().is_some_and(|(_, first)| {
-                first.page.as_deref() != Some(page.as_str())
-            })
-        })
-    }
 }
 
 /// The rail of one page.
