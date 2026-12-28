@@ -4,3 +4,8 @@
    a link's underline, so a linked token takes it explicitly. */
 :not(pre)>code{display:inline-block;max-inline-size:100%;overflow-wrap:anywhere}
 a code{text-decoration:inherit}
+/* A narrow table column would break short code at a hyphen. Code of up to 8
+   characters stays whole everywhere, and of up to 24 characters where the
+   page is wider than a phone: on a phone it would widen the table. */
+td .ga-whole-code{white-space:nowrap}
+@media(min-width:760px){td .ga-whole-code-page{white-space:nowrap}}
