@@ -2,7 +2,7 @@
 use {
     anyhow::{Result, bail},
     serde::{Deserialize, Serialize},
-    std::{fmt, str::FromStr},
+    std::{cmp::Ordering, fmt, str::FromStr},
 };
 
 /// Diagnostic importance, independent of the build policy. Ordered from
@@ -220,6 +220,26 @@ impl Diagnostic {
         self
     }
 
+    /// The order in which a reader meets issues: the most severe first, then
+    /// by kind, and those of one kind by the place they are at. A reference
+    /// only orders what is at the same place: it is often an identifier that
+    /// GraphArch made up.
+    pub fn reading_order(&self, other: &Self) -> Ordering {
+        other
+            .severity
+            .cmp(&self.severity)
+            .then_with(|| self.code.cmp(&other.code))
+            .then_with(|| self.place().cmp(&other.place()))
+            .then_with(|| self.message.cmp(&other.message))
+            .then_with(|| self.reference.cmp(&other.reference))
+    }
+
+    fn place(&self) -> Option<(&str, Option<u32>)> {
+        self.location
+            .as_ref()
+            .map(|location| (location.file.as_str(), location.line))
+    }
+
     /// How to fix the source.
     pub fn suggest(mut self, fix: impl Into<String>) -> Self {
         self.suggestion = Some(fix.into());
@@ -402,6 +422,26 @@ pub async fn record(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn issues_of_one_kind_are_in_the_order_of_their_places() {
+        let issue = |severity, reference: &str, file: &str, line| {
+            Diagnostic::new(severity, "code", "message", reference)
+                .at(SourceLocation::line(file, line))
+        };
+        // The references are in another order.
+        let mut issues = [
+            issue(Severity::Info, "urn:grapharch:a", "a.md", 1),
+            issue(Severity::Warning, "urn:grapharch:b", "b.md", 10),
+            issue(Severity::Warning, "urn:grapharch:c", "b.md", 9),
+            issue(Severity::Warning, "urn:grapharch:d", "a.md", 20),
+        ];
+        issues.sort_by(Diagnostic::reading_order);
+        assert_eq!(
+            issues.map(|issue| issue.location.unwrap().to_string()),
+            ["a.md:20", "b.md:9", "b.md:10", "a.md:1"]
+        );
+    }
 
     #[test]
     fn diagnostic_fragments_preserve_untrusted_messages_as_literal_text() {

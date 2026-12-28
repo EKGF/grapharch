@@ -261,6 +261,12 @@ pub(super) async fn read(
         section: CodeSection::Deliverables,
         ..Node::default()
     })?;
+    // Pages list the deliverables of a kind in this order.
+    let mut found: Vec<_> = found.into_iter().collect(); // bounded: MAX_PAGES deliverables.
+    found.sort_by(|(a_id, a), (b_id, b)| {
+        (&a.plural, &a.name, &a.title, a_id)
+            .cmp(&(&b.plural, &b.name, &b.title, b_id))
+    });
     for (id, facts) in found {
         index.insert(facts.node(id)?)?;
     }

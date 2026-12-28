@@ -224,3 +224,46 @@ async fn npm_package_and_bin_command_without_code_modules() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn deliverables_of_a_kind_are_listed_by_name() -> Result<()> {
+    // Enough names that the order of their identifiers is another one.
+    const NAMES: [&str; 8] = [
+        "anchor", "berth", "crane", "dock", "ferry", "harbour", "pier", "quay",
+    ];
+    let root = tempfile::tempdir()?;
+    fs::write(
+        root.path().join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/*\"]\n",
+    )
+    .await?;
+    fs::write(root.path().join("README.md"), "# Harbour\n").await?;
+    for name in NAMES {
+        let package = root.path().join("crates").join(name);
+        fs::create_dir_all(package.join("src")).await?;
+        fs::write(
+            package.join("Cargo.toml"),
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \
+                 \"2024\"\nlicense = \"MIT\"\n"
+            ),
+        )
+        .await?;
+        fs::write(package.join("src/lib.rs"), "//! A part.\n").await?;
+    }
+    let output = build(root.path()).await?;
+    let landing = fs::read_to_string(
+        output.path().join("site/code/deliverables/index.html"),
+    )
+    .await?;
+    let (_, listed) = landing
+        .split_once(">Crates</h2>")
+        .or_else(|| landing.split_once("id=\"crates\""))
+        .expect("a list of crates");
+    let places: Vec<_> = NAMES
+        .iter()
+        .map(|name| listed.find(&format!(">{name} (Crate)<")).expect(name))
+        .collect();
+    assert!(places.is_sorted(), "{places:?}");
+    Ok(())
+}
