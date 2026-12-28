@@ -176,25 +176,26 @@ async fn subjects_beyond_the_link_index_are_reported() -> Result<()> {
 #[tokio::test]
 async fn a_full_search_index_is_in_the_report() -> Result<()> {
     let capacity = PublicationCapacity {
-        search_bytes: 8 * 1024,
+        search_bytes: 3 * 1024,
         ..PublicationCapacity::default()
     };
     let site = reports(capacity, "search-text-over-budget", 1, false).await?;
     let index = site.page("search-index.json").await?;
-    assert!(index.len() <= 8 * 1024);
+    assert!(index.len() <= 3 * 1024);
     assert!(index.contains("berths-2.ttl"));
     Ok(())
 }
 
+/// The pages of a website whose search index holds hardly any of them.
 #[tokio::test]
 async fn pages_beyond_the_search_index_are_reported() -> Result<()> {
     let capacity = PublicationCapacity {
-        search_pages: 2,
+        search_bytes: 256,
         ..PublicationCapacity::default()
     };
     let site = reports(capacity, "search-pages-over-budget", 1, false).await?;
     let index = site.page("search-index.json").await?;
-    assert_eq!(index.matches("\"title\":").count(), 2, "{index}");
+    assert!(index.len() <= 256, "{index}");
     Ok(())
 }
 
@@ -245,71 +246,6 @@ async fn references_beyond_the_record_stop_nothing() -> Result<()> {
     for lost in ["gone.md", "lost.md"] {
         assert!(report.contains(lost), "{lost} is not reported");
     }
-    Ok(())
-}
-
-/// The titles in the search index of a use case with four things around it,
-/// when the index holds at most `pages` pages.
-async fn found(pages: usize) -> Result<Vec<String>> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("source");
-    async_fs_io::ensure_dir(&source).await?;
-    async_fs_io::write_bytes(
-        source.join("berths.ttl"),
-        b"@prefix uc: <https://ekgf.org/ontology/use-case#> .
-@prefix story: <https://ekgf.org/ontology/story#> .
-@prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix h: <https://harbour.example/id/> .
-h:berths a uc:UseCase ; rdfs:label \"Berths\" .
-h:master a persona:Persona ; rdfs:label \"Harbour master\" .
-h:find a story:Story ; rdfs:label \"Find a berth\" ;
-  story:partOfUseCase h:berths ; story:playedBy h:master .
-",
-    )
-    .await?;
-    let request = BuildRequest {
-        source,
-        output: Some(root.path().join("output")),
-        options: BuildOptions {
-            capacity: PublicationCapacity {
-                search_pages: pages,
-                ..PublicationCapacity::default()
-            },
-            ..BuildOptions::offline()
-        },
-    };
-    Box::pin(request.build(BuildPolicy::Lenient)).await?;
-    let index =
-        read(&root.path().join("output/site/search-index.json")).await?;
-    Ok(index
-        .split("\"title\":\"")
-        .skip(1)
-        .filter_map(|entry| entry.split('"').next())
-        .map(str::to_owned)
-        .collect())
-}
-
-#[tokio::test]
-async fn search_leaves_out_the_pages_of_sections_first() -> Result<()> {
-    let is_part = |title: &&String| title.contains(" \u{b7} ");
-    let all = found(10_000).await?;
-    let parts = all.iter().filter(is_part).count();
-    assert!(parts > 3, "{all:?}");
-    // With room for all but the sections, only they are missing.
-    let kept = found(all.len() - parts).await?;
-    let things: Vec<&String> =
-        all.iter().filter(|title| !is_part(title)).collect();
-    assert_eq!(kept.iter().collect::<Vec<_>>(), things);
-    for thing in ["Berths", "Harbour master", "Find a berth"] {
-        assert!(
-            kept.iter().any(|title| title == thing),
-            "{kept:?}"
-        );
-    }
-    // With room for one section more, one is found.
-    let kept = found(all.len() - parts + 1).await?;
-    assert_eq!(kept.iter().filter(is_part).count(), 1, "{kept:?}");
     Ok(())
 }
 

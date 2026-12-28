@@ -9,6 +9,7 @@ pub(super) use grapharch_render_engine::artifact_budget::{
     PAGES,
     PROJECTIONS,
     REPOSITORY_PAGES,
+    SEARCH_TEXTS,
     SHELL,
 };
 // An ontology page's downloads, its original and one file per format,
@@ -61,8 +62,8 @@ impl ArtifactBudget {
             "website exceeds its social card budget"
         );
         ensure!(
-            parts <= PAGE_PARTS,
-            "website exceeds {PAGE_PARTS} shared page parts"
+            parts <= PAGE_PARTS + SEARCH_TEXTS,
+            "website exceeds its budget of shared page parts and search texts"
         );
         ensure!(
             aliases <= ALIASES,
@@ -96,7 +97,7 @@ mod tests {
         ArtifactBudget::new(PAGES, ASSETS, PROJECTIONS)?.validate(
             ALIASES,
             PAGES + REPOSITORY_PAGES,
-            PAGE_PARTS,
+            PAGE_PARTS + SEARCH_TEXTS,
             ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE,
             ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE +
                 PAGES +
@@ -106,7 +107,8 @@ mod tests {
                 SHELL +
                 PAGES +
                 REPOSITORY_PAGES +
-                PAGE_PARTS,
+                PAGE_PARTS +
+                SEARCH_TEXTS,
         )?;
         Ok(())
     }
@@ -135,7 +137,7 @@ mod tests {
         assert!(budget.validate(0, 0, 0, 0, 2).is_err());
         let downloads = ONTOLOGY_DOWNLOADS_PER_PAGE + 1;
         assert!(budget.validate(0, 0, 0, downloads, 3 + downloads).is_err());
-        let parts = PAGE_PARTS + 1;
+        let parts = PAGE_PARTS + SEARCH_TEXTS + 1;
         assert!(budget.validate(0, 0, parts, 0, 3 + parts).is_err());
     }
 }

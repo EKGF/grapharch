@@ -352,7 +352,10 @@ redirects, pages marked `noindex`, and generated publication reports are omitted
 
 The index is generated from the pinned publication graph and remains usable
 when the original Markdown and RDF files are unavailable. The renderer streams
-one page at a time and leaves pages beyond 32 MiB or 10,000 pages out of the index, with an issue. Search
+one page at a time. The index of up to 4 MiB of text and 10,000 pages is that text. A larger
+website has an index of its words instead, so that a browser needs little memory; the
+texts of the results that it shows are in files of their own. Both find the same pages,
+also by a part of a word. An index of more than 32 MiB leaves pages out, with an issue. Search
 results show at most 20 pages. Failed index loading is reported in the dialog.
 
 ## Search metadata and social cards
