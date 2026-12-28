@@ -20,7 +20,9 @@ fn write(root: &Path, path: &str, body: &str) {
     std::fs::write(path, body).unwrap();
 }
 
-use crate::{harbour, site_fixture};
+use crate::harbour;
+#[cfg(unix)]
+use crate::site_fixture;
 
 struct Serving {
     sources: tempfile::TempDir,
