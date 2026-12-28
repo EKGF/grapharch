@@ -38,10 +38,11 @@ async (page) => {
       await page.keyboard.press('Tab');
       check(await focused(link), `Tab goes to the first repository at ${at}`);
       // The links are what a pointer meets, not something behind them.
-      check(await link.evaluate(node => {
+// Opening the menu scrolls it to the website's own repository.
+      await page.waitForFunction(node => {
         const box = node.getBoundingClientRect();
         return node.contains(document.elementFromPoint(box.left + 12, box.top + 12));
-      }), `Nothing covers the repositories at ${at}`);
+      }, await link.elementHandle(), { timeout: 2000 }).catch(() => check(false, `Something covers the repositories at ${at}`));
       await page.keyboard.press('Escape');
       check(!await isOpen(menu) && await focused(opener), `Escape closes the menu and returns to its button at ${at}`);
       await opener.click();
