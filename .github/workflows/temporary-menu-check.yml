@@ -1,0 +1,157 @@
+# Temporary: builds websites with this branch for a check in a browser.
+name: Temporary menu check
+on:
+  push:
+    branches: [feat/repository-families]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+jobs:
+  sites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-plantuml
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-shared-key: rust-ci
+          cache-save-if: false
+      - name: Native build dependencies
+        run: python3 -B packaging/install_build_dependencies.py
+      - name: Build
+        run: |
+          cargo build --locked --bin grapharch
+          mkdir -p "$RUNNER_TEMP/bin"
+          cp "$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)/debug/grapharch" "$RUNNER_TEMP/bin/"
+      - uses: actions/checkout@v7
+        with:
+          repository: legra-ai/xml-input
+          path: sources/legra
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: EKGF/triplify
+          path: sources/ekgf
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Move the sources out of this repository
+        run: mv sources "$RUNNER_TEMP/sources"
+      - name: Websites with the menu that this token can read
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > state.py <<'PY'
+          # Adds a family to a checkout: the last one of the owner's own file.
+          import base64, json, os, re, sys, urllib.request
+          owner, name, directory = sys.argv[1:]
+          request = urllib.request.Request(
+              f"https://api.github.com/repos/{owner}/.github/contents/.grapharch/families.ttl",
+              headers={"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "User-Agent": "grapharch"})
+          text = base64.b64decode(json.load(urllib.request.urlopen(request))["content"]).decode()
+          family = re.findall(r"^<(urn:uuid:[^>]+)>\s+a artgov:Family", text, re.M)[-1]
+          os.makedirs(directory + "/.grapharch", exist_ok=True)
+          path = directory + "/.grapharch/grapharch.ttl"
+          print("definitions before:", os.path.exists(path))
+          with open(path, "a") as file:
+              file.write(f"\n<https://github.com/{owner}/{name}> a <https://ekgf.org/ontology/artifact-governance#Repository> ;\n"
+                         f"  <https://ekgf.org/ontology/artifact-governance#inFamily> <{family}> .\n")
+          PY
+          python3 -B state.py legra-ai xml-input sources/legra
+          python3 -B state.py EKGF triplify sources/ekgf
+          for site in legra ekgf; do
+            export XDG_CACHE_HOME="$RUNNER_TEMP/cache-real"
+            directory="sources/$site"; [ "$site" = ekgf ] && directory="$directory/docs/site"
+            (cd "$directory" && "$RUNNER_TEMP/bin/grapharch" build --output "$RUNNER_TEMP/out/$site-real") || exit 1
+            grep -o '<details class="family-menu".*' "out/$site-real/site/index.html" | head -c 1500; echo
+          done
+      - name: Websites with full menus, and what the token lists
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > server.py <<'PY'
+          # Answers what the family menu asks with the owner's public
+          # repositories, spread over the owner's families: which one is in
+          # which family is made up, by position.
+          import json, os, re, sys, urllib.request
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          A = "https://ekgf.org/ontology/artifact-governance#"
+          QUERY = 'query($owner:String!,$after:String){repositoryOwner(login:$owner){repositories(first:50,after:$after,visibility:PUBLIC,ownerAffiliations:[OWNER],orderBy:{field:NAME,direction:ASC}){pageInfo{hasNextPage endCursor} nodes{name description homepageUrl visibility isFork isArchived definitions:object(expression:"HEAD:.grapharch/grapharch.ttl"){... on Blob{text isTruncated}} families:object(expression:"HEAD:.grapharch/families.ttl"){... on Blob{text isTruncated}}}}}}'
+          SECOND = f'''
+          <urn:example:harbour-authority> a <{A}Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Harbour Authority" .
+          <urn:example:berths> a <{A}Family> ; <http://www.w3.org/2000/01/rdf-schema#label> "Berths" ; <{A}governedBy> <urn:example:harbour-authority> .
+          <urn:example:vessels> a <{A}Family> ; <http://www.w3.org/2000/01/rdf-schema#label> "Vessels" ; <{A}governedBy> <urn:example:harbour-authority> .
+          '''
+          def ask(owner, after):
+              request = urllib.request.Request("https://api.github.com/graphql",
+                  json.dumps({"query": QUERY, "variables": {"owner": owner, "after": after}}).encode(),
+                  {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "User-Agent": "grapharch"})
+              return json.load(urllib.request.urlopen(request))
+          def load(owner, two):
+              nodes, after = [], None
+              while True:
+                  answer = ask(owner, after)
+                  page = answer["data"]["repositoryOwner"]["repositories"]
+                  print(owner, "errors", answer.get("errors"), "listed", len(page["nodes"]), "null", page["nodes"].count(None))
+                  nodes += [node for node in page["nodes"] if node]
+                  after = page["pageInfo"]["endCursor"]
+                  if not page["pageInfo"]["hasNextPage"]: break
+              assert {node["visibility"] for node in nodes} == {"PUBLIC"}
+              readable = lambda key: [node["name"] for node in nodes if (node[key] or {}).get("text")]
+              print("  readable grapharch.ttl:", readable("definitions"), "families.ttl:", readable("families"))
+              own = next(node for node in nodes if node["name"] == ".github")
+              if two: own["families"]["text"] += SECOND
+              groups = [(g, "inFamily" if kind == "Family" else "inModule") for g, kind in
+                        re.findall(r"^\s*<([^>]+)>\s+a (?:artgov:|<" + re.escape(A) + r")(Family|Module)", own["families"]["text"], re.M)]
+              for at, node in enumerate(n for n in nodes if n is not own):
+                  group, term = groups[at % len(groups)]
+                  node["definitions"] = {"isTruncated": False, "text": f'<https://github.com/{owner}/{node["name"]}> <{A}{term}> <{group}> .'}
+              return nodes
+          OWNERS = {"legra-ai": load("legra-ai", False), "ekgf": load("EKGF", sys.argv[1] == "two")}
+          class Handler(BaseHTTPRequestHandler):
+              def log_message(self, *_): pass
+              def answer(self, status, value):
+                  body = json.dumps(value).encode()
+                  self.send_response(status); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+              def do_GET(self): self.answer(404, {})
+              def do_POST(self):
+                  asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["variables"]
+                  nodes = OWNERS[asked["owner"].lower()]
+                  if "name" in asked:
+                      return self.answer(200, {"data": {"repository": {"visibility": "PUBLIC"}}})
+                  start, count = int(asked.get("after") or 0), asked["first"]
+                  self.answer(200, {"data": {"repositoryOwner": {"repositories": {
+                      "pageInfo": {"hasNextPage": start + count < len(nodes), "endCursor": str(start + count)},
+                      "nodes": nodes[start:start + count]}}}})
+          print("ready", flush=True)
+          ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), Handler).serve_forever()
+          PY
+          python3 -B -u server.py one 18473 > one.log 2>&1 &
+          python3 -B -u server.py two 18474 > two.log 2>&1 &
+          for log in one two; do
+            for _ in $(seq 60); do grep -q '^ready' $log.log && break; sleep 1; done
+            cat $log.log; grep -q '^ready' $log.log || exit 1
+          done
+          # The checkouts keep no made-up statement of the step before.
+          for site in legra ekgf; do git -C "sources/$site" checkout -q -- .; git -C "sources/$site" clean -fdq; done
+          build() {
+            (cd "$1" && XDG_CACHE_HOME="$RUNNER_TEMP/cache-$2" GITHUB_API_URL="http://127.0.0.1:$3" "$RUNNER_TEMP/bin/grapharch" build --output "$RUNNER_TEMP/out/$2")
+          }
+          build sources/legra legra 18473 && build sources/ekgf/docs/site ekgf 18473 && build sources/ekgf/docs/site two-authorities 18474 || exit 1
+          mkdir upload; cp bin/grapharch upload/
+          for site in out/*; do mkdir -p "upload/$(basename "$site")"; cp -r "$site/site/." "upload/$(basename "$site")/"; done
+          tar -C upload --zstd -cf menu-check.tar.zst .; ls -l menu-check.tar.zst
+      - uses: actions/upload-artifact@v7
+        with:
+          name: menu-check
+          path: ${{ runner.temp }}/menu-check.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
