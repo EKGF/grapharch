@@ -1,5 +1,5 @@
 use {
-    crate::support,
+    crate::{own_process, support},
     anyhow::Result,
     grapharch_collectors_rdf::{SparqlEndpointSource, SparqlSourceConfig},
     grapharch_core::{
@@ -266,53 +266,47 @@ async fn source_timeout_fails_without_promoting_a_contribution() -> Result<()> {
     worker.await??;
     Ok(())
 }
+/// The endpoint has a token variable of its own: the configuration names it,
+/// and neither the graph nor the output has its value.
 #[tokio::test]
-async fn bearer_credentials_are_read_from_the_child_environment() -> Result<()>
-{
+async fn bearer_credentials_are_read_from_the_named_variable() -> Result<()> {
+    const TOKEN: &str = "grapharch-test-only";
+    let own = own_process::output_of(
+        module_path!(),
+        "bearer_credentials_are_read_from_the_named_variable",
+        |command| {
+            command
+                .env("GRAPHARCH_TEST_TOKEN", TOKEN)
+                .env("RUST_LOG", "trace");
+        },
+    )
+    .await?;
+    if let Some(output) = own {
+        for printed in [&output.stdout, &output.stderr] {
+            assert!(!String::from_utf8_lossy(printed).contains(TOKEN));
+        }
+        return Ok(());
+    }
     let server = support::Server::new(true)?;
-    let root = tempfile::tempdir()?;
-    let config = root.path().join("source.yaml");
-    std::fs::write(
-        &config,
-        format!(
-            "endpoint: {}/source\nquery: CONSTRUCT {{ ?s ?p ?o }} WHERE {{ ?s \
-             ?p ?o }}\nhttp:\n  authentication:\n    kind: bearer\n    \
-             token_env: GRAPHARCH_TEST_TOKEN\n",
-            server.base
-        ),
-    )?;
-    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args([
-            "publication",
-            "collect",
-            "--project",
-            "urn:project",
-            "--collector",
-            "urn:source",
-            "--kind",
-            "sparql-endpoint",
-            "--source",
-        ])
-        .arg(config)
-        .arg("--store")
-        .arg(root.path().join("store"))
-        .env("GRAPHARCH_TEST_TOKEN", "grapharch-test-only")
-        .output()
+    let config: SparqlSourceConfig = grapharch_yaml::from_str(&format!(
+        "endpoint: {}/source\nquery: CONSTRUCT {{ ?s ?p ?o }} WHERE {{ ?s ?p \
+         ?o }}\nhttp:\n  authentication:\n    kind: bearer\n    token_env: \
+         GRAPHARCH_TEST_TOKEN\n",
+        server.base
+    ))?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
+    let (writer, worker) =
+        GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
+    SparqlEndpointSource::new("urn:project", "urn:source", config)?
+        .collect(&writer)
         .await?;
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    drop(writer);
+    worker.await??;
     assert!(server.authenticated());
-    assert!(
-        !String::from_utf8_lossy(&output.stdout)
-            .contains("grapharch-test-only")
-    );
-    assert!(
-        !String::from_utf8_lossy(&output.stderr)
-            .contains("grapharch-test-only")
-    );
+    let directory = tempfile::tempdir()?;
+    let graph = directory.path().join("graph.nq");
+    dataset.export(graph.clone()).await?;
+    assert!(!std::fs::read_to_string(graph)?.contains(TOKEN));
     Ok(())
 }
 /// Regression: the mock wrote each response in several small writes, so on

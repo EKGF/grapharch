@@ -148,19 +148,6 @@ impl Vocabulary {
         Self::owns(iri) && !self.declares(iri)
     }
 
-    /// Reject `iri` when it is a GraphArch term this release does not declare.
-    pub(crate) fn require(
-        &self,
-        iri: &str,
-        role: TermRole,
-        source: &str,
-    ) -> Result<()> {
-        if Self::owns(iri) && !self.declares(iri) {
-            bail!(UnknownTerm::new(iri, role, source))
-        }
-        Ok(())
-    }
-
     /// The first undeclared GraphArch term `quad` uses as a predicate, class
     /// or individual, if any.
     pub fn unknown_in(&self, quad: &oxrdf::Quad) -> Option<(String, TermRole)> {
@@ -180,36 +167,6 @@ impl Vocabulary {
         };
         (Self::owns(object.as_str()) && !self.declares(object.as_str()))
             .then(|| (object.as_str().to_owned(), role))
-    }
-
-    /// Reject every undeclared GraphArch term a definitions store uses;
-    /// `source` names the file the definitions were read from.
-    pub fn require_store(
-        &self,
-        store: &oxigraph::store::Store,
-        source: &str,
-    ) -> Result<()> {
-        for quad in store.iter() {
-            let quad = quad?;
-            self.require(
-                quad.predicate.as_str(),
-                TermRole::Predicate,
-                source,
-            )?;
-            let ga_predicate = Self::owns(quad.predicate.as_str());
-            if let Term::NamedNode(object) = &quad.object {
-                if quad.predicate.as_str() == RDF_TYPE {
-                    self.require(object.as_str(), TermRole::Class, source)?;
-                } else if ga_predicate {
-                    self.require(
-                        object.as_str(),
-                        TermRole::Individual,
-                        source,
-                    )?;
-                }
-            }
-        }
-        Ok(())
     }
 }
 

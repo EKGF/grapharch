@@ -21,7 +21,7 @@ GitHub Pages.
 | A repository of related ontologies | [Ontology-family builds](../usage/ontology-families.md) |
 | A tree of authored documentation | [Website builds](../usage/self-hosting.md) |
 | Several independently arranged publications | [Publication targets](../usage/publication-families.md) |
-| Explicit control over collection, planning, and rendering | [Staged publication commands](../usage/publication-pipeline.md) |
+| Rust code that collects, plans or renders by itself | [Library interfaces](../usage/publication-pipeline.md#library-interfaces) |
 
 Use [Getting started](../usage/getting-started.md) for prebuilt installation
 options and the [GitHub Actions guide](../usage/github-actions.md) for CI setup.

@@ -1,39 +1,31 @@
 //! Retain Triplify metadata as a source-scoped GraphArch contribution.
 
 use {
-    anyhow::{Result, ensure},
-    grapharch_core::dataset::Dataset,
+    anyhow::Result,
+    grapharch_collectors_data::TabularFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        file_identity::testing::graph_writer,
+    },
     oxrdf::NamedNode,
     std::path::Path,
-    tokio::{fs, process::Command},
+    tokio::fs,
 };
 
 const PROJECT: &str = "urn:test:tabular-project";
 const COLLECTOR: &str = "urn:test:tabular-collector";
 
 async fn collect(store: &Path, file: &Path, url: &str) -> Result<()> {
-    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "collect", "--store"])
-        .arg(store)
-        .args([
-            "--kind",
-            "tabular",
-            "--project",
-            PROJECT,
-            "--collector",
-            COLLECTOR,
-            "--source-url",
-            url,
-            "--source",
-        ])
-        .arg(file)
-        .output()
-        .await?;
-    ensure!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    let dataset = Dataset::open(store.to_owned()).await?;
+    let (writer, worker) = graph_writer(dataset, 8, 4 * 1024 * 1024)?;
+    let collected =
+        TabularFile::new(PROJECT, COLLECTOR, file.to_owned(), Some(url))?
+            .collect(&writer)
+            .await;
+    drop(writer);
+    worker.await??;
+    collected?;
     Ok(())
 }
 
@@ -108,7 +100,7 @@ async fn retains_distinct_sightings_and_replaces_one_observed_revision()
     // An oversized source header must not replace a completed contribution.
     fs::write(&first, vec![b'x'; 1024 * 1024 + 1]).await?;
     let rejected = collect(&store, &first, urls[0]).await.unwrap_err();
-    assert!(rejected.to_string().contains("header exceeds"));
+    assert!(format!("{rejected:#}").contains("header exceeds"));
     let dataset = Dataset::open(store.clone()).await?;
     let after_failure = dataset.snapshot().await?;
     assert_eq!(values(&dataset, &after_failure, labels).await?, [

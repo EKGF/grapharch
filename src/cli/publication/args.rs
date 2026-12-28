@@ -2,13 +2,7 @@
 //! Clap subcommand builder to bound transient parser stack use.
 
 use {
-    super::{
-        BuildStoreOptions,
-        Edition,
-        ExplicitDefinitions,
-        StoreOptions,
-        edition,
-    },
+    super::{BuildStoreOptions, Edition, ExplicitDefinitions, edition},
     clap::Args,
     std::path::PathBuf,
 };
@@ -84,26 +78,4 @@ pub struct BuildFamilyArgs {
     /// Required whenever the target renders a PDF.
     #[arg(long, value_parser = edition)]
     pub(super) edition:          Option<Edition>,
-}
-
-/// The input of a reasoning run.
-#[derive(Args)]
-#[group(skip)]
-pub struct ReasonArgs {
-    #[command(flatten)]
-    pub(super) store:         StoreOptions,
-    #[arg(long)]
-    pub(super) project:       String,
-    #[arg(long, value_parser = ["rdfs-subclass"], default_value = "rdfs-subclass")]
-    pub(super) profile:       String,
-    /// Select one original named graph by its IRI.
-    #[arg(
-        long,
-        required_unless_present = "default_graph",
-        conflicts_with = "default_graph"
-    )]
-    pub(super) graph:         Option<String>,
-    /// Select the original default graph.
-    #[arg(long)]
-    pub(super) default_graph: bool,
 }

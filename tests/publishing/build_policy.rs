@@ -493,3 +493,46 @@ async fn issues_are_summarized_by_kind() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn build_policy_flags_are_global_and_mutually_exclusive() {
+    use {
+        clap::Parser,
+        grapharch::cli::Cli,
+        grapharch_core::{build_policy::BuildPolicy, diagnostics::Severity},
+    };
+    let parse = |flags: &[&str]| {
+        let mut args = vec!["grapharch", "build", "docs"];
+        args.extend_from_slice(flags);
+        Cli::try_parse_from(args)
+    };
+    assert_eq!(parse(&[]).unwrap().policy(), BuildPolicy::Lenient);
+    assert_eq!(
+        parse(&["--strict"]).unwrap().policy(),
+        BuildPolicy::Strict { threshold: Severity::Error }
+    );
+    assert_eq!(
+        parse(&["--strict=warning"]).unwrap().policy(),
+        BuildPolicy::Strict { threshold: Severity::Warning }
+    );
+    assert_eq!(
+        parse(&["--fail-fast"]).unwrap().policy(),
+        BuildPolicy::FailFast
+    );
+    assert!(parse(&["--strict=fatal"]).is_err());
+    assert!(parse(&["--keep-going"]).is_err());
+    let conflict = Cli::try_parse_from([
+        "grapharch",
+        "--fail-fast",
+        "--strict",
+        "build",
+        "docs",
+    ]);
+    assert!(
+        conflict
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("cannot be used with")
+    );
+}

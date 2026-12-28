@@ -49,14 +49,9 @@ Save this as `terms.ttl`:
     rdfs:comment "An item offered to a customer."@en .
 ```
 
-```sh
-grapharch publication collect --store output/kg \
-  --project urn:example:project --collector urn:example:terms \
-  --kind rdf --source terms.ttl
-```
-
-This collects assertions; it does not yet publish a website. To discover and
-publish several RDF files together, use the [family workflow](../usage/ontology-families.md).
+Run `grapharch build` in the directory of the file to publish it. To
+publish several related ontologies together, see the
+[family workflow](../usage/ontology-families.md).
 Publication definitions select what gets documented and rendered.
 
 The local implementation is `RdfFile`. Pinned repository blobs use the separate

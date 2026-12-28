@@ -36,7 +36,7 @@ pub enum Commands {
         #[command(subcommand)]
         command: super::book_worker::BookWorkerCommand,
     },
-    /// Operate on the shared RDF documentation dataset.
+    /// Build from explicit publication definitions.
     Publication {
         #[command(subcommand)]
         command: Box<super::publication::PublicationCommand>,

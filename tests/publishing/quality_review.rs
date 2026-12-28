@@ -5,6 +5,7 @@ use {
         Collector,
         dataset::Dataset,
         file_identity::testing::graph_writer,
+        issue_listing::IssueListing,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
 };
@@ -231,45 +232,17 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     ));
     assert!(typst.contains("Alternate label"));
     assert!(typst.contains("#ga-callout(\"Warning\""));
-    let store = output.path().join("restored-store");
-    let binary = env!("CARGO_BIN_EXE_grapharch");
-    let imported = tokio::process::Command::new(binary)
-        .args(["publication", "import", "--store"])
-        .arg(&store)
-        .arg("--input")
-        .arg(output.path().join("documentation.nq"))
-        .output()
-        .await?;
+    let listed = IssueListing::Summary
+        .of(&publication.manifest.diagnostics, None)
+        .to_string();
     assert!(
-        imported.status.success(),
-        "{}",
-        String::from_utf8_lossy(&imported.stderr)
-    );
-    let rendered = tokio::process::Command::new(binary)
-        .args(["publication", "render", "--store"])
-        .arg(&store)
-        .args([
-            "--plan",
-            plan.id.as_str(),
-            "--snapshot",
-            plan.snapshot.as_str(),
-            "--edition",
-            "default",
-            "--output-root",
-        ])
-        .arg(output.path().join("cli"))
-        .output()
-        .await?;
-    let stderr = String::from_utf8(rendered.stderr)?;
-    assert!(rendered.status.success(), "{stderr}");
-    assert!(
-        stderr.lines().any(|line| {
+        listed.lines().any(|line| {
             line.contains("missing-source-definition") &&
                 line.contains("urn:quality:missing") &&
                 line.contains("No English or language-neutral description")
         }),
         "the SHACL shape and the missing-description warning must appear on \
-         the same line: {stderr}"
+         the same line: {listed}"
     );
     Ok(())
 }

@@ -107,35 +107,3 @@ async fn foreign_mentions_of_unknown_terms_are_content() -> Result<()> {
     )
     .await
 }
-
-fn validate(definitions: &str) -> Result<std::process::Output> {
-    let directory = tempfile::tempdir()?;
-    let path = directory.path().join("definitions.ttl");
-    std::fs::write(&path, format!("{PREFIXES}{definitions}"))?;
-    Ok(
-        std::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["publication", "validate", "--definitions"])
-            .arg(&path)
-            .output()?,
-    )
-}
-
-#[test]
-fn standalone_validation_rejects_an_unknown_term_and_names_the_file()
--> Result<()> {
-    let output =
-        validate("<urn:test:project> a ga:Project ; ga:noSuchTerm 1 .")?;
-    assert!(!output.status.success());
-    let message = String::from_utf8_lossy(&output.stderr);
-    assert!(message.contains("ga:noSuchTerm"), "{message}");
-    assert!(message.contains("definitions.ttl"), "{message}");
-    assert!(message.contains("newer GraphArch"), "{message}");
-    Ok(())
-}
-
-#[test]
-fn standalone_validation_accepts_known_terms() -> Result<()> {
-    let output = validate("<urn:test:project> a ga:Project .")?;
-    assert!(output.status.success(), "{output:?}");
-    Ok(())
-}

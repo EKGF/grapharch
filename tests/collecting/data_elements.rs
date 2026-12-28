@@ -1,6 +1,9 @@
 //! Declared EKGF data elements cross source contributions and retain evidence.
 use {
     anyhow::{Result, ensure},
+    grapharch::registry::renderers::{PublishOutcome, Publisher},
+    grapharch_core::{dataset::Dataset, resolved_plan::ResolvedPlan},
+    oxrdf::NamedNode,
     serde::Deserialize,
     std::path::{Path, PathBuf},
     tokio::{fs, process::Command},
@@ -207,31 +210,22 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
         &fs::read_to_string(site.join("manifest.yaml")).await?,
     )?;
     fs::rename(&source, fixture.path().join("source-unavailable")).await?;
-    let store = fixture.path().join("store");
-    let archive = build.join("documentation.nq");
-    command(&[
-        "publication",
-        "import",
-        "--store",
-        store.to_str().unwrap(),
-        "--input",
-        archive.to_str().unwrap(),
-    ])
-    .await?;
+    let graph = Dataset::memory()?;
+    graph.import(build.join("documentation.nq")).await?;
     let restored = fixture.path().join("restored");
-    command(&[
-        "publication",
-        "render",
-        "--store",
-        store.to_str().unwrap(),
-        "--plan",
-        &publication.plan,
-        "--snapshot",
-        &publication.plan_snapshot,
-        "--output-root",
-        restored.to_str().unwrap(),
-    ])
-    .await?;
+    let outcome = Publisher::new(graph)
+        .render(
+            &ResolvedPlan {
+                id:       NamedNode::new(publication.plan)?,
+                snapshot: NamedNode::new(publication.plan_snapshot)?,
+            },
+            &restored,
+        )
+        .await?;
+    ensure!(
+        matches!(outcome, PublishOutcome::Published(_)),
+        "the restored graph must publish"
+    );
     assert_eq!(
         overview,
         fs::read_to_string(restored.join("site/data/elements/index.html"))

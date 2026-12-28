@@ -36,7 +36,6 @@ mod companion_pdf;
 mod declared_targets;
 mod hosting_package;
 mod pdf_structure;
-mod publication_cli;
 mod python_repository_reference;
 mod quick_build;
 mod repository_aware_build;

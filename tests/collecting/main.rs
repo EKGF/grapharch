@@ -8,6 +8,8 @@ mod family_repository;
 mod frontmatter;
 #[path = "../support/http.rs"]
 mod http;
+#[path = "../support/own_process.rs"]
+mod own_process;
 #[path = "../support/rdf_targets.rs"]
 mod rdf_targets;
 #[path = "../support/recorded_images.rs"]

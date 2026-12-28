@@ -52,32 +52,11 @@ graphs with `FROM` or `GRAPH` in the query.
   build: the source is left out and reported as a quality issue. With `--strict`,
   the build fails.
 
-## Select a source graph
+## Requests
 
-Save `source.yaml`:
-
-```yaml
-endpoint: https://data.example.org/sparql
-query: |
-  CONSTRUCT { ?s ?p ?o }
-  WHERE { GRAPH <https://example.org/vocabulary> { ?s ?p ?o } }
-max_source_bytes: 8388608
-http:
-  timeout_seconds: 30
-```
-
-Replace the endpoint and graph with your own source, then run:
-
-```sh
-grapharch publication collect --store output/kg \
-  --project urn:example:project --collector urn:example:vocabulary-query \
-  --kind sparql-endpoint --source source.yaml
-```
-
-Use distinct collector identities for different queries. Requests have explicit
-size/time limits; response content type identifies the RDF serialization. Failed
-requests and malformed responses are errors. Separate queries do not promise one
-atomic source-endpoint snapshot.
+Use one collector for each query. Requests have explicit
+size and time limits; the response content type identifies the RDF serialization.
+Separate queries do not promise one atomic source-endpoint snapshot.
 
 The adapter is `SparqlEndpointSource`. For authenticated requests, protocol graph
 parameters, several concurrent family sources, and the separate writable-KG

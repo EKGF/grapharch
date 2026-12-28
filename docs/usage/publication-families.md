@@ -165,9 +165,7 @@ companion PDF and no download link.
 
 ## CLI and implementation boundaries
 
-All these renderers are part of the same Rust library and CLI. The persistent
-`publication assemble`, `publication plan`, and `publication render` operations
-can work with explicit targets. `publication build-revision` collects and
+All these renderers are part of the same Rust library and CLI. `publication build-revision` collects and
 documents one exact content commit with definitions from an exact controlling
 commit, then resolves and renders the selected targets from a restored KG; see
 [exact-revision builds](publication-pipeline.md#exact-revision-builds). The

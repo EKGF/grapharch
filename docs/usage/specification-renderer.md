@@ -172,7 +172,6 @@ only graph authority metadata is tested with another publisher name and accent.
 
 ```bash
 cargo run --example publish_showcase -- --w3c
-cargo run -- publication collect --store /tmp/grapharch-w3c --project urn:w3c:project --collector urn:w3c:collector --kind w3c-specification --source examples/w3c-rdf12-n-triples/source.html --source-url https://www.w3.org/TR/2026/WD-rdf12-n-triples-20261023/
 ```
 
 This specialized collector accepts a local snapshot of supported published W3C
@@ -182,8 +181,7 @@ and bibliography entries. Original public anchors are retained. Examples without
 native IDs receive content-derived IDs. Source DOM markup is retained separately
 for provenance and fidelity comparisons.
 
-The source URL is required for this collector, and is rejected for other collector
-kinds. Input is limited to 2 MiB. Unsupported native elements, executable event
+The source URL is required for this collector. Input is limited to 2 MiB. Unsupported native elements, executable event
 attributes, and unresolved local references fail. Inert RDF script examples
 inside `pre` are emitted as escaped source text. Native `text/html` fragments
 currently work only in the specification renderer; Markdown's raw-HTML restriction
