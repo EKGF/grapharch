@@ -125,3 +125,22 @@ fn an_iri_resolver_route_is_computed_from_the_iri_alone() {
         IriSlug::new("https://example.org/a/b").route()
     );
 }
+
+#[test]
+fn a_named_term_anchor_is_the_prefix_and_the_local_name() {
+    let anchor = |prefix, local| {
+        super::NamedTermAnchor::new(prefix, local)
+            .map(|anchor| anchor.as_str().to_owned())
+    };
+    assert_eq!(
+        anchor("ekg-artgov", "Authority").as_deref(),
+        Some("ekg-artgov-Authority")
+    );
+    assert_eq!(
+        anchor("ex", "a/b é").as_deref(),
+        Some("ex-a.2fb.20.c3.a9")
+    );
+    assert_eq!(anchor("", "Authority"), None);
+    assert_eq!(anchor("ex", ""), None);
+    assert_eq!(anchor("ex", &"a".repeat(600)), None);
+}

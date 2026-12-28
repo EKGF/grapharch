@@ -1,4 +1,5 @@
 use {
+    super::term_anchors::{TermAnchors, TermPlace},
     anyhow::{Result, ensure},
     grapharch_core::{
         dataset::{Dataset, Rows, identity},
@@ -25,6 +26,7 @@ pub struct Plan {
     pub destination:      String,
     pub title:            String,
     link_index:           HashMap<NamedNode, String>,
+    term_anchors:         TermAnchors,
     pub abbreviations:    std::sync::Arc<super::abbreviations::Abbreviations>,
     pub conformance:      super::normative::Conformance,
     /// What quality issues found while rendering do to the publication.
@@ -210,6 +212,7 @@ impl Plan {
             destination,
             title,
             link_index: HashMap::new(),
+            term_anchors: TermAnchors::default(),
             images: Default::default(),
             abbreviations: Default::default(),
             conformance,
@@ -489,6 +492,12 @@ impl Plan {
         .replace(':', "-")
     }
 
+    /// The readable anchor of the term whose fragment has the anchor
+    /// `fragment`, when it has one. The heading of the term carries it.
+    pub fn term_anchor(&self, fragment: &str) -> Option<&str> {
+        self.term_anchors.get(fragment)
+    }
+
     async fn index_links(&mut self) -> Result<()> {
         let entries = Dataset::logical_pattern(
             &self.handle.snapshot,
@@ -516,15 +525,22 @@ impl Plan {
             ),
             2,
         );
+        let names = self.source.pattern(
+            &format!("?fragment {} ?name", term("termAnchor")),
+            3,
+        );
         let mut rows = self
             .dataset
             .select(format!(
                 "SELECT DISTINCT ?subject ?fragment ?placement ?order \
-                 ?fragmentOrder ?entry WHERE {{ {entries} {fields} {subjects} \
-                 }} ORDER BY ?order ?fragmentOrder ?entry"
+                 ?fragmentOrder ?entry ?name WHERE {{ {entries} {fields} \
+                 {subjects} OPTIONAL {{ {names} }} }} ORDER BY ?order \
+                 ?fragmentOrder ?entry ?subject"
             ))
             .await?;
         let mut count = 0;
+        let mut found = Vec::new(); // bounded: LINK_INDEX_ENTRIES.
+        let mut places: Vec<TermPlace> = Vec::new(); // bounded: as above.
         while let Some(row) = rows.next().await? {
             count += 1;
             ensure!(
@@ -533,14 +549,28 @@ impl Plan {
                 grapharch_core::family_limits::LINK_INDEX_ENTRIES
             );
             let subject = node(&row["subject"])?;
-            let anchor = format!(
-                "#{}",
-                self.anchor(
-                    node(&row["placement"])?,
-                    Some(node(&row["fragment"])?)
-                )
+            let anchor = self.anchor(
+                node(&row["placement"])?,
+                Some(node(&row["fragment"])?),
             );
-            self.link_index.entry(subject.clone()).or_insert(anchor);
+            if let Some(Term::Literal(name)) = row.get("name") &&
+                places.last().is_none_or(|last| last.fragment != anchor)
+            {
+                places.push(TermPlace {
+                    fragment: anchor.clone(),
+                    subject:  subject.clone(),
+                    name:     name.value().to_owned(),
+                });
+            }
+            found.push((subject.clone(), anchor));
+        }
+        let names = places.iter().map(|place| place.name.as_str()).collect();
+        let taken = TermAnchors::taken(self, &names).await?;
+        self.term_anchors = TermAnchors::of(places, &taken);
+        for (subject, anchor) in found {
+            let anchor = self.term_anchor(&anchor).unwrap_or(&anchor);
+            let link = format!("#{anchor}");
+            self.link_index.entry(subject).or_insert(link);
         }
         self.index_row_links().await
     }

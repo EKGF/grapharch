@@ -199,6 +199,7 @@ pub(super) fn markdown_html(
                     )
                     .into(),
                 ));
+                events.extend(markdown.former_anchor(id));
             },
             Event::End(TagEnd::Heading(_)) => {
                 let (level, id) = current.take().ok_or_else(|| {

@@ -59,6 +59,7 @@ pub mod site_links;
 pub mod social_card;
 pub mod staging;
 pub(crate) mod table_captions;
+mod term_anchors;
 pub(crate) mod typst_breaks;
 pub mod typst_markdown;
 
