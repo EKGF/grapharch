@@ -26,6 +26,7 @@ use {
         page::{PageFormat, source_path},
         repository::resources::Document,
         source_file::SourceRoot,
+        source_walk::LooseCode,
     },
     grapharch_rdf_io::rdf::{OwlSyntax, RdfSyntax},
     oxrdf::NamedNode,
@@ -35,6 +36,61 @@ use {
         sync::Arc,
     },
 };
+
+/// Which Python files of a website are code, with a home in the Code chapter.
+#[derive(Clone, Debug)]
+pub enum PythonCode {
+    /// None: the website has no code from its source directory.
+    Omitted,
+    /// Every file that the rule shows, but those with database models, which
+    /// are a schema.
+    Loose(LooseCode),
+    /// Every file: the source directory is a Python project.
+    Project,
+}
+
+impl PythonCode {
+    /// The code of the directory `source`, where `rule` holds for files
+    /// outside a Python project.
+    pub async fn of(source: &Path, rule: LooseCode) -> Result<Self> {
+        match async_fs_io::symlink_metadata(source.join("pyproject.toml")).await
+        {
+            Ok(metadata) if metadata.is_file() => Ok(Self::Project),
+            Ok(_) => Ok(Self::Loose(rule)),
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+            {
+                Ok(Self::Loose(rule))
+            },
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Whether the file at `relative` is code.
+    pub fn holds(&self, relative: &Path) -> bool {
+        python::supported(relative) &&
+            match self {
+                Self::Omitted => false,
+                Self::Loose(rule) => rule.shows(relative),
+                Self::Project => true,
+            }
+    }
+
+    /// Whether the file at `relative` would be code if it were no script or
+    /// test.
+    pub fn leaves_out(&self, relative: &Path) -> bool {
+        python::supported(relative) &&
+            matches!(self, Self::Loose(rule) if !rule.shows(relative))
+    }
+
+    /// Whether the file at `relative` can be a schema.
+    pub fn allows_schema(&self, relative: &Path) -> bool {
+        !matches!(self, Self::Project) || !python::supported(relative)
+    }
+
+    /// Whether files with database models are left to their schema.
+    pub fn leaves_models(&self) -> bool { matches!(self, Self::Loose(_)) }
+}
 
 /// One way to read a discovered file. A file can have several: a Turtle file
 /// is a data file as well as a graph.
@@ -64,15 +120,16 @@ pub enum Reader {
 
 impl Reader {
     /// How the file at `relative`, a path below the content root, is read:
-    /// empty when nothing reads it. `python` is whether the repository is a
-    /// Python project, whose code is documented.
-    pub fn of(relative: &Path, python: bool) -> Vec<Self> {
+    /// empty when nothing reads it. `python` decides which Python files are
+    /// code.
+    pub fn of(relative: &Path, python: &PythonCode) -> Vec<Self> {
         if Document::at(relative).is_some() ||
             PageFormat::of(relative).is_some()
         {
             return vec![Self::Page];
         }
-        let python = python && python::supported(relative);
+        let schema = python.allows_schema(relative);
+        let python = python.holds(relative);
         let format = DataFormat::of(relative);
         let graph =
             RdfSyntax::discovered(relative) || OwlSyntax::discovered(relative);
@@ -87,7 +144,7 @@ impl Reader {
             ),
             // Collected Python code is code: its home is Code, never Schemas.
             (
-                !python && SchemaLanguage::of(relative).is_some(),
+                schema && SchemaLanguage::of(relative).is_some(),
                 Self::Schema,
             ),
             (python, Self::Python),
@@ -106,7 +163,7 @@ impl Reader {
 
     /// Whether a build collects the file at `relative` as something besides a
     /// download: every website finds these files.
-    pub fn collects(relative: &Path, python: bool) -> bool {
+    pub fn collects(relative: &Path, python: &PythonCode) -> bool {
         Self::of(relative, python)
             .iter()
             .any(|reader| *reader != Self::Download)
@@ -157,8 +214,8 @@ pub struct DiscoveredFiles<'a> {
     /// The content root, which holds every file.
     pub root:       &'a Path,
     pub names:      &'a SourceRoot,
-    /// Whether the repository is a Python project.
-    pub python:     bool,
+    /// Which Python files are code.
+    pub python:     PythonCode,
     /// The collectors that the project configures for a file, by its path
     /// below the content root.
     // bounded: the configured collector budget.
@@ -169,7 +226,7 @@ impl DiscoveredFiles<'_> {
     /// How the file at `relative` is read, besides by the collectors that the
     /// project configures for it.
     pub fn readers(&self, relative: &str) -> Vec<Reader> {
-        let mut readers = Reader::of(Path::new(relative), self.python);
+        let mut readers = Reader::of(Path::new(relative), &self.python);
         if let Some(kinds) = self.configured.get(relative) {
             readers.retain(|reader| !kinds.iter().any(|kind| reader.is(*kind)));
         }
@@ -270,12 +327,15 @@ impl DiscoveredFiles<'_> {
                 Arc::new(ApiFile::new(self.project, self.root, file)?)
             },
             Reader::Python => {
-                Arc::new(PythonFile::new(
-                    self.project,
-                    &NamedNode::new(owner)?,
-                    file,
-                    relative.to_owned(),
-                )?)
+                Arc::new(
+                    PythonFile::new(
+                        self.project,
+                        &NamedNode::new(owner)?,
+                        file,
+                        relative.to_owned(),
+                    )?
+                    .leaving_models(self.python.leaves_models()),
+                )
             },
             Reader::Query => Arc::new(SparqlFile::new(project, owner, file)?),
             Reader::Image => {

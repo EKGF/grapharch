@@ -42,7 +42,7 @@ impl UseCaseFiles {
             files,
             mkdocs: inventory.mkdocs.clone(),
             mdbook: inventory.mdbook.clone(),
-            python: inventory.python,
+            python: inventory.python.clone(),
             left_out: inventory.left_out.clone(),
             ontology: inventory.ontology.clone(),
         };

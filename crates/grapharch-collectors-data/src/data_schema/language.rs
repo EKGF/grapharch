@@ -1,5 +1,10 @@
 //! Which files are schemas, in which language, at which modelling level.
-use {grapharch_core::namespace::term, oxrdf::NamedNode, std::path::Path};
+use {
+    anyhow::Result,
+    grapharch_core::namespace::term,
+    oxrdf::NamedNode,
+    std::path::Path,
+};
 
 /// A schema language recognised from a file's name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +75,14 @@ impl SchemaLanguage {
             "py" if name == "models.py" || in_models => Self::PythonOrm,
             _ => return None,
         })
+    }
+
+    /// Whether the Python file at `relative` declares database models.
+    pub(crate) fn holds_models(relative: &Path, source: &str) -> Result<bool> {
+        Ok(
+            matches!(Self::of(relative), Some(Self::PythonOrm)) &&
+                !super::extract::orm(source)?.entities.is_empty(),
+        )
     }
 
     pub(crate) fn label(self) -> &'static str {

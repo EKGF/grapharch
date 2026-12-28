@@ -16,7 +16,7 @@ use {
     },
     crate::{
         app::own_ontology::{OntologySource, OwnOntology},
-        registry::collectors::discovered::Reader,
+        registry::collectors::discovered::{PythonCode, Reader},
     },
     anyhow::{Result, bail},
     grapharch_class_diagram::ClassDiagrams,
@@ -68,7 +68,7 @@ impl DataSources {
         skip: Option<&Path>,
         configured: &ConfiguredSpecifications,
         ontology: Option<Arc<OwnOntology>>,
-        python: bool,
+        python: PythonCode,
     ) -> Result<Self> {
         let mut files = Vec::new(); // bounded: the discovery source budget.
         let mut collected = Vec::new(); // bounded: the discovery source budget.
@@ -117,7 +117,7 @@ impl DataSources {
                 SourceRoot::enclosing(root).await?,
                 Some(definitions.to_owned()),
                 Vec::new(),
-                false,
+                PythonCode::Omitted,
             ),
             use_cases: UseCaseFiles::default(),
         })
@@ -177,12 +177,15 @@ impl DataSources {
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             if readers.contains(&Reader::Python) {
-                work.push(Arc::new(PythonFile::new(
-                    project,
-                    &collector,
-                    file.clone(),
-                    relative.clone(),
-                )?));
+                work.push(Arc::new(
+                    PythonFile::new(
+                        project,
+                        &collector,
+                        file.clone(),
+                        relative.clone(),
+                    )?
+                    .leaving_models(self.inventory.python.leaves_models()),
+                ));
             }
             if !readers.contains(&Reader::Graph) ||
                 configured.collected.contains(&relative)

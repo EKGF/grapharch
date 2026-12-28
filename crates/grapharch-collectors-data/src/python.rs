@@ -1,5 +1,6 @@
 //! Static Python declaration collector. The repository's code is never run.
 use {
+    crate::data_schema::SchemaLanguage,
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_collector_support::source::FileInput,
@@ -23,8 +24,9 @@ pub fn supported(relative: &Path) -> bool {
 }
 
 pub struct PythonFile {
-    input:    FileInput,
-    relative: String,
+    input:         FileInput,
+    relative:      String,
+    leaves_models: bool,
 }
 
 impl PythonFile {
@@ -37,7 +39,19 @@ impl PythonFile {
         Ok(Self {
             input: FileInput::new(project.as_str(), collector.as_str(), file)?,
             relative,
+            leaves_models: false,
         })
+    }
+
+    /// Whether a file of database models is left to its schema.
+    pub fn leaving_models(mut self, leaves: bool) -> Self {
+        self.leaves_models = leaves;
+        self
+    }
+
+    fn is_schema(&self, source: &str) -> Result<bool> {
+        Ok(self.leaves_models &&
+            SchemaLanguage::holds_models(Path::new(&self.relative), source)?)
     }
 }
 
@@ -176,6 +190,9 @@ impl Collector for PythonFile {
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (source, revision) = self.input.authored().await?;
         let path = &self.relative;
+        if self.is_schema(&source)? {
+            return Ok(format!("python-models-v1:{path}:{revision}"))
+        }
         let declarations = declarations(&source, path)?;
         let mut root = self.input.path().to_owned();
         for _ in Path::new(path).components() {

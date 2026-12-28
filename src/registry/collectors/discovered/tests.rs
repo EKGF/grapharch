@@ -2,34 +2,45 @@ use {super::*, grapharch_core::dataset::Dataset};
 
 #[test]
 fn every_kind_of_file_has_its_readers() {
-    use Reader::*;
+    use {PythonCode::*, Reader::*};
+    let loose = || Loose(LooseCode::default());
     for (path, python, expected) in [
-        ("guide/index.md", false, vec![Page]),
-        ("guide/index.mdx", false, vec![Page]),
-        ("LICENSE", false, vec![Page]),
-        ("LICENSE.txt", false, vec![Page]),
-        ("terms.ttl", false, vec![Data, Graph, Download]),
-        ("terms.omn", false, vec![Graph]),
-        ("berths.csv", false, vec![Data, Table]),
-        ("tides.tsv", false, vec![Data, Table]),
-        ("depths.parquet", false, vec![Data]),
-        ("berth.schema.json", false, vec![Schema]),
-        ("berth.proto", false, vec![Schema]),
-        ("openapi.yaml", false, vec![Api, Schema]),
-        ("src/main.rs", false, vec![Api]),
-        ("harbour/models.py", false, vec![Api, Schema]),
-        ("harbour/models.py", true, vec![Api, Python]),
-        ("queries/berths.rq", false, vec![Query]),
-        ("crane.svg", false, vec![Image]),
-        ("manual.pdf", false, vec![Pdf]),
-        ("robots.txt", false, vec![Download]),
-        ("CNAME", false, vec![Download]),
-        ("guide/CNAME", false, vec![]),
-        ("package.json", false, vec![]),
-        ("Makefile", false, vec![]),
+        ("guide/index.md", Omitted, vec![Page]),
+        ("guide/index.mdx", Omitted, vec![Page]),
+        ("LICENSE", Omitted, vec![Page]),
+        ("LICENSE.txt", Omitted, vec![Page]),
+        ("terms.ttl", Omitted, vec![Data, Graph, Download]),
+        ("terms.omn", Omitted, vec![Graph]),
+        ("berths.csv", Omitted, vec![Data, Table]),
+        ("tides.tsv", Omitted, vec![Data, Table]),
+        ("depths.parquet", Omitted, vec![Data]),
+        ("berth.schema.json", Omitted, vec![Schema]),
+        ("berth.proto", Omitted, vec![Schema]),
+        ("openapi.yaml", Omitted, vec![Api, Schema]),
+        ("src/main.rs", Omitted, vec![Api]),
+        ("harbour/models.py", Omitted, vec![Api, Schema]),
+        ("harbour/models.py", loose(), vec![
+            Api, Schema, Python,
+        ]),
+        ("harbour/models.py", Omitted, vec![Api, Schema]),
+        ("harbour/models.py", Project, vec![Api, Python]),
+        ("tools/dredge.py", Omitted, vec![Api]),
+        ("tools/dredge.py", loose(), vec![Api, Python]),
+        ("scripts/dredge.py", loose(), vec![Api]),
+        ("scripts/dredge.py", Project, vec![Api, Python]),
+        ("scripts/models.py", loose(), vec![Api, Schema]),
+        ("test_dredge.py", loose(), vec![Api]),
+        ("queries/berths.rq", Omitted, vec![Query]),
+        ("crane.svg", Omitted, vec![Image]),
+        ("manual.pdf", Omitted, vec![Pdf]),
+        ("robots.txt", Omitted, vec![Download]),
+        ("CNAME", Omitted, vec![Download]),
+        ("guide/CNAME", Omitted, vec![]),
+        ("package.json", Omitted, vec![]),
+        ("Makefile", Omitted, vec![]),
     ] {
         assert_eq!(
-            Reader::of(Path::new(path), python),
+            Reader::of(Path::new(path), &python),
             expected,
             "{path}"
         );
@@ -52,7 +63,7 @@ async fn collected(
         project: &project,
         root: &directory,
         names: &names,
-        python: false,
+        python: PythonCode::Omitted,
         configured,
     };
     let mut work = Vec::new();

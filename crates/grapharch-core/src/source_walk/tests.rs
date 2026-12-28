@@ -5,8 +5,8 @@ use {
         SourceBudget,
         SourceSelection,
         SourceWalk,
+        inclusions::SourceInclusions,
     },
-    crate::source_discovery::exclusions::SourcePattern,
     std::path::Path,
 };
 
@@ -80,11 +80,9 @@ async fn archive_copies_honour_ignore_files_and_default_exclusions() {
 async fn inclusions_bring_default_exclusions_back() {
     let root = archive();
     let files = SourceWalk::new(root.path(), markdown)
-        .with_inclusions(vec![
-            SourcePattern::parse("**/AGENTS.md").unwrap(),
-            SourcePattern::parse("tests/**").unwrap(),
-        ])
-        .unwrap()
+        .with_inclusions(
+            SourceInclusions::of(&["**/AGENTS.md", "tests/**"]).unwrap(),
+        )
         .select()
         .await
         .unwrap()

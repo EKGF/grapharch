@@ -11,7 +11,7 @@ use {
                 ImportedHints,
             },
         },
-        registry::collectors::discovered::Reader,
+        registry::collectors::discovered::{PythonCode, Reader},
     },
     anyhow::{Result, bail, ensure},
     grapharch_collectors_asset::TextAssetFile,
@@ -108,16 +108,17 @@ impl SitePages<'_> {
         project: &str,
         root: super::DataRoot,
         ontology: Option<Arc<OwnOntology>>,
-        python: bool,
+        python: PythonCode,
     ) -> Result<(DataSources, Vec<LeftOutReport>)> {
         let project = NamedNode::new(project)?;
         let content =
             discovery::content_root(self.source, view, &project).await?;
         let base = self.source.to_owned();
+        let walked = python.clone();
         let discovered = SourceWalk::new(self.source, move |path| {
             discovery::website_source(path) ||
                 path.strip_prefix(&base).is_ok_and(|relative| {
-                    Reader::of(relative, python)
+                    Reader::of(relative, &walked)
                         .into_iter()
                         .any(Reader::is_data)
                 })

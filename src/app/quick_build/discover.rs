@@ -6,7 +6,7 @@ use {
     },
     crate::{
         app::own_ontology::OwnOntology,
-        registry::collectors::discovered::Reader,
+        registry::collectors::discovered::{PythonCode, Reader},
     },
     anyhow::{Result, ensure},
     grapharch_collectors_git::checkouts::{Checkouts, PinnedTree},
@@ -16,6 +16,7 @@ use {
         source_file::{SourceFile, SourceRoot},
         source_walk::{
             LeftOutSources,
+            LooseCode,
             SourceBudget,
             SourceSelection,
             SourceWalk,
@@ -41,8 +42,8 @@ pub(super) struct Inventory {
     pub files:    Vec<PathBuf>,
     pub mkdocs:   Option<PathBuf>,
     pub mdbook:   Option<PathBuf>,
-    /// Python sources are collected as code: the root has a pyproject.toml.
-    pub python:   bool,
+    /// Which Python files are code.
+    pub python:   PythonCode,
     /// The files that discovery had no room for.
     pub left_out: Option<LeftOutSources>,
     /// The GraphArch ontology, whose files are among the files when the
@@ -56,7 +57,7 @@ impl Inventory {
         names: SourceRoot,
         defined: Option<PathBuf>,
         files: Vec<PathBuf>,
-        python: bool,
+        python: PythonCode,
     ) -> Self {
         Self {
             root,
@@ -76,7 +77,7 @@ impl Inventory {
     pub fn readers(&self, path: &Path) -> Result<Vec<Reader>> {
         Ok(Reader::of(
             Path::new(&self.relative(path)?),
-            self.python,
+            &self.python,
         ))
     }
 
@@ -137,7 +138,7 @@ impl Inventory {
                 files:    vec![source.to_owned()],
                 mkdocs:   None,
                 mdbook:   None,
-                python:   false,
+                python:   PythonCode::Omitted,
                 left_out: None,
                 ontology: None,
             });
@@ -173,7 +174,7 @@ impl Inventory {
                 files: Vec::new(),
                 mkdocs,
                 mdbook: None,
-                python: false,
+                python: PythonCode::Omitted,
                 left_out: None,
                 ontology: None,
             });
@@ -193,7 +194,7 @@ impl Inventory {
                     files:    Vec::new(),
                     mkdocs:   None,
                     mdbook:   Some(book),
-                    python:   false,
+                    python:   PythonCode::Omitted,
                     left_out: None,
                     ontology: None,
                 });
@@ -227,12 +228,14 @@ impl Inventory {
                 files,
                 mkdocs: None,
                 mdbook: None,
-                python: false,
+                python: PythonCode::Omitted,
                 left_out,
                 ontology: None,
             });
         }
-        let collect_python = is_python(source).await?;
+        let collect_python =
+            PythonCode::of(source, LooseCode::default()).await?;
+        let discovered_python = collect_python.clone();
         let root = source.to_owned();
         // The project's own definitions are never a page or data.
         let own = hints.own_paths();
@@ -242,7 +245,7 @@ impl Inventory {
                     return false;
                 }
                 path.strip_prefix(&root).is_ok_and(|relative| {
-                    Reader::collects(relative, collect_python)
+                    Reader::collects(relative, &discovered_python)
                 })
             })
             .skipping(excluded)
@@ -267,18 +270,6 @@ impl Inventory {
         })
     }
 }
-/// Whether the directory `source` is a Python project, whose code is
-/// documented.
-pub(crate) async fn is_python(source: &Path) -> Result<bool> {
-    match async_fs_io::symlink_metadata(source.join("pyproject.toml")).await {
-        Ok(metadata) => Ok(metadata.is_file()),
-        Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {
-            Ok(false)
-        },
-        Err(error) => Err(error.into()),
-    }
-}
-
 /// The configuration files of a Docusaurus site.
 pub(super) const DOCUSAURUS: [&str; 6] = [
     "docusaurus.config.js",

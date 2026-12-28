@@ -52,7 +52,7 @@ pub(in crate::app) use request::references;
 pub(crate) use {
     claim::output_claim,
     data_chapter::{ConfiguredSpecifications, DataSources},
-    discover::{is_configured, is_python},
+    discover::is_configured,
     imported::ImportedHints,
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,

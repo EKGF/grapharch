@@ -241,7 +241,7 @@ ga:includeSourcePattern a owl:DatatypeProperty ;
     dct:description "Brings files matching a glob, relative to the project documentation root, back into automatic source discovery although a default exclusion skips them."@en ;
     rdfs:domain ga:Project ;
     rdfs:range xsd:string ;
-    skos:scopeNote "Default exclusions skip agent instructions (CLAUDE.md, AGENTS.md), planning and status notes (PLAN.md, *_STATUS.md), forge templates, test directories and fixtures (tests/, test/, __tests__/, fixtures/, testdata/, __snapshots__/, RDF beneath spec/) and dependency or build output. An inclusion overrides only these defaults: ignore files and authored exclusions still apply. The glob syntax is that of ga:excludeSourcePattern; at most 64 patterns."@en .
+    skos:scopeNote "Default exclusions skip agent instructions (CLAUDE.md, AGENTS.md), planning and status notes (PLAN.md, *_STATUS.md), forge templates, test directories and fixtures (tests/, test/, __tests__/, fixtures/, testdata/, __snapshots__/, RDF beneath spec/) and dependency or build output. Scripts and tests that are Python or Rust files outside a package (scripts/, tests/, test_*.py) have no page under Code by default either. An inclusion overrides only these defaults: ignore files and authored exclusions still apply. The glob syntax is that of ga:excludeSourcePattern; at most 64 patterns."@en .
 
 ga:maxDiscoveredSources a owl:DatatypeProperty ;
     rdfs:label "Maximum discovered sources"@en ;
@@ -768,9 +768,9 @@ ga:RustSourceFile a owl:Class ;
 ga:rustModule a owl:ObjectProperty ;
     rdfs:label "Rust module"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Links a Cargo package to a crate root or a Rust module to a module it declares."@en ;
-    dct:description "Links a Cargo package to a crate root or a Rust module to a module it declares."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CodePackage ga:RustModule ) ] ;
+    skos:definition "Links a Cargo package to a crate root, a project to a Rust file that no Cargo package holds, or a Rust module to a module it declares."@en ;
+    dct:description "Links a Cargo package to a crate root, a project to a Rust file that no Cargo package holds, or a Rust module to a module it declares."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CodePackage ga:Project ga:RustModule ) ] ;
     rdfs:range ga:RustModule .
 
 ga:documentsItem a owl:ObjectProperty ;

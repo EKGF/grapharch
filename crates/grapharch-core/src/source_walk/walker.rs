@@ -3,6 +3,7 @@ use {
     super::{
         budget::SourceBudget,
         defaults::DefaultExclusions,
+        inclusions::SourceInclusions,
         selection::{
             Candidate,
             Elsewhere,
@@ -13,11 +14,7 @@ use {
     },
     crate::{
         ontology,
-        source_discovery::exclusions::{
-            EntryKind,
-            SourceExclusions,
-            SourcePattern,
-        },
+        source_discovery::exclusions::{EntryKind, SourceExclusions},
         view::RevisionView,
     },
     anyhow::{Result, bail, ensure},
@@ -31,8 +28,6 @@ use {
 
 /// Project property whose globs bring default-excluded paths back.
 pub(crate) const INCLUDE_SETTING: &str = "includeSourcePattern";
-/// Most inclusion patterns a project may declare.
-const MAX_INCLUSIONS: usize = 64;
 /// Most files found but not yet selected or left out.
 const WAITING: usize = 1024;
 /// Most navigation entries honoured as explicit inclusions.
@@ -57,7 +52,7 @@ pub struct SourceWalk {
     accept:      Box<Accept>,
     skip:        Option<PathBuf>,
     authored:    SourceExclusions,
-    inclusions:  Vec<SourcePattern>, // bounded: MAX_INCLUSIONS.
+    inclusions:  SourceInclusions,
     /// Paths an explicit navigation entry names; they win over defaults.
     navigated:   std::collections::BTreeSet<String>, // bounded: MAX_NAVIGATED.
     budget:      SourceBudget,
@@ -74,7 +69,7 @@ impl SourceWalk {
             accept:      Box::new(accept),
             skip:        None,
             authored:    SourceExclusions::default(),
-            inclusions:  Vec::new(),
+            inclusions:  SourceInclusions::default(),
             navigated:   std::collections::BTreeSet::new(),
             budget:      SourceBudget::DEFAULT,
             definitions: Arc::new(Elsewhere),
@@ -114,14 +109,10 @@ impl SourceWalk {
 
     pub(crate) fn with_inclusions(
         mut self,
-        inclusions: Vec<SourcePattern>,
-    ) -> Result<Self> {
-        ensure!(
-            inclusions.len() <= MAX_INCLUSIONS,
-            "ga:{INCLUDE_SETTING} exceeds {MAX_INCLUSIONS} patterns"
-        );
+        inclusions: SourceInclusions,
+    ) -> Self {
         self.inclusions = inclusions;
-        Ok(self)
+        self
     }
 
     /// The project's exclusions, inclusions and budget.
@@ -133,23 +124,13 @@ impl SourceWalk {
         let authored =
             SourceExclusions::read(&self.root, view, project).await?;
         let budget = SourceBudget::read(view, project).await?;
-        let mut inclusions = Vec::new(); // bounded: MAX_INCLUSIONS.
-        let mut rows = view.objects(project, INCLUDE_SETTING).await?;
-        while let Some(row) = rows.next().await? {
-            let Term::Literal(value) = &row["value"] else {
-                bail!("ga:{INCLUDE_SETTING} must be a glob literal")
-            };
-            ensure!(
-                inclusions.len() < MAX_INCLUSIONS,
-                "ga:{INCLUDE_SETTING} exceeds {MAX_INCLUSIONS} patterns"
-            );
-            inclusions.push(SourcePattern::parse(value.value())?);
-        }
+        let inclusions = SourceInclusions::read(view, project).await?;
         let navigated = navigated(view).await?;
-        self.with_exclusions(authored)
+        Ok(self
+            .with_exclusions(authored)
             .with_budget(budget)
             .with_inclusions(inclusions)
-            .map(|walk| walk.with_navigated(navigated))
+            .with_navigated(navigated))
     }
 
     /// Paths, relative to the root, that explicit navigation (MkDocs `nav`,
@@ -237,9 +218,7 @@ impl SourceWalk {
             let named = self.navigated.contains(&relative);
             if defaults.excludes(&relative, EntryKind::File) &&
                 !named &&
-                !self.inclusions.iter().any(|pattern| {
-                    pattern.matches(&relative, EntryKind::File)
-                })
+                !self.inclusions.include(&relative)
             {
                 continue;
             }

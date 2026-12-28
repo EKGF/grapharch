@@ -11,6 +11,7 @@ impl Scan<'_> {
             return self.stop(&relative, format!("{MAX_FILES} files")).await
         }
         self.files += 1;
+        self.seen.insert(relative.clone());
         let nesting = if input.lineage.len() >= MAX_DEPTH {
             Err(anyhow::anyhow!(
                 "its module is nested more than {MAX_DEPTH} files deep"

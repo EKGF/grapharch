@@ -8,7 +8,9 @@ mod budget;
 mod configured;
 mod defaults;
 mod fingerprint;
+mod inclusions;
 mod left_out;
+mod loose_code;
 mod selection;
 mod walker;
 
@@ -17,6 +19,7 @@ pub use {
     configured::{GRAPHARCH_DIRECTORY, has_grapharch_directory},
     fingerprint::SourceFingerprint,
     left_out::{LeftOutReport, LeftOutSources},
+    loose_code::LooseCode,
     selection::{EverySource, SiteDefinitions, SourceSelection},
     walker::SourceWalk,
 };
