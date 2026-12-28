@@ -951,8 +951,20 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     );
     assert_eq!(
         texts(&page(&site, ""), ".primary-navigation a"),
-        ["Finance", "Why Finance?", "Documentation", "Repository"]
+        ["Why Finance?", "Documentation", "Repository"]
     );
+    // The site title leads home, so the menu does not repeat that page.
+    for (route, prefix) in [("", "./"), ("why/", "../")] {
+        let page = page(&site, route);
+        let home =
+            scraper::Selector::parse("header a.site-title, header a.brand")
+                .unwrap();
+        assert!(
+            page.select(&home)
+                .any(|link| matches!(link.attr("href"), Some(href) if href == prefix || href.is_empty())),
+            "{route}"
+        );
+    }
     // Project pages use the project layout; generated chapters the sidebar.
     for project in ["index.html", "why/index.html"] {
         let page = html(&site, project);
