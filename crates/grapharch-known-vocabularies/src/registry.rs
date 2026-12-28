@@ -135,6 +135,19 @@ impl Registry {
         })
     }
 
+    /// The namespaces of the vocabularies none of whose ontology IRIs
+    /// `collected` accepts.
+    pub fn namespaces_without(
+        &self,
+        collected: impl Fn(&NamedNode) -> bool,
+    ) -> Vec<String> {
+        self.vocabularies
+            .iter()
+            .filter(|vocabulary| !vocabulary.ontologies.iter().any(&collected))
+            .flat_map(|vocabulary| vocabulary.namespaces.iter().cloned())
+            .collect()
+    }
+
     pub(crate) fn vocabularies(&self) -> &[KnownVocabulary] {
         &self.vocabularies
     }

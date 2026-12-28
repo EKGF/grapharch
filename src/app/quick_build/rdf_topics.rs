@@ -3,6 +3,7 @@
 //! page outline lists the terms and a single entry for the instances.
 use {
     super::{
+        foreign_terms::ForeignTerms,
         rdf_page::{LANGUAGE, PageWriter, RdfPage, ShownSubject},
         rdf_page_limits::RdfPageLimits,
         rdf_sources::RdfSource,
@@ -35,6 +36,7 @@ pub(super) struct Topics<'a> {
     pub(super) project:        &'a NamedNode,
     pub(super) snapshot:       &'a NamedNode,
     pub(super) known:          &'a Arc<HashSet<NamedNode>>,
+    pub(super) foreign:        &'a ForeignTerms,
     pub(super) prefixes:       &'a Arc<BTreeMap<String, String>>,
     pub(super) class_diagrams: &'a ClassDiagrams,
     pub(super) page:           &'a NamedNode,
@@ -141,6 +143,11 @@ impl Topics<'_> {
                 .expect("every documented subject is anchored")
                 .as_str(),
         );
+        let documentor = if self.foreign.contains(subject) {
+            documentor.with_foreign_term()
+        } else {
+            documentor
+        };
         Ok(if entry.instance {
             documentor.with_arrangement(Decoration {
                 depth: Some(INSTANCE_DEPTH),

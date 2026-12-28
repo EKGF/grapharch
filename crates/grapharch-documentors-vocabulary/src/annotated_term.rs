@@ -42,6 +42,8 @@ pub struct AnnotatedTermDocumentor {
     prefixes:            Arc<BTreeMap<String, String>>,
     documented:          Arc<HashSet<NamedNode>>,
     source_annotations:  bool,
+    /// Whether the project is expected to describe the term.
+    own_term:            bool,
     family_reference:    bool,
     label_heading:       bool,
     /// An explicit anchor placed under the heading.
@@ -76,6 +78,7 @@ impl AnnotatedTermDocumentor {
             prefixes,
             documented,
             source_annotations: false,
+            own_term: true,
             family_reference: false,
             label_heading: false,
             term_anchor: None,
@@ -111,6 +114,13 @@ impl AnnotatedTermDocumentor {
     /// missing labels or definitions. Missing annotations become warnings.
     pub fn with_source_annotations(mut self) -> Self {
         self.source_annotations = true;
+        self
+    }
+
+    /// Document a term the project only uses, or a resource without a name
+    /// of its own: an annotation it misses is no gap in the sources.
+    pub fn with_foreign_term(mut self) -> Self {
+        self.own_term = false;
         self
     }
 
@@ -604,8 +614,9 @@ impl AnnotatedTermDocumentor {
             self.subject,
             self.language
         );
-        let missing_label = label.is_empty();
-        let missing_definition = markdown.is_none() && definitions.is_empty();
+        let missing_label = self.own_term && label.is_empty();
+        let missing_definition =
+            self.own_term && markdown.is_none() && definitions.is_empty();
         let defined = if markdown.is_some() {
             described
         } else {

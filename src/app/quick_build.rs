@@ -10,6 +10,7 @@ mod document;
 mod edition;
 mod file_placement;
 mod folder_groups;
+mod foreign_terms;
 mod generated_names;
 mod hints;
 mod imported;

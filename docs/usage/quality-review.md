@@ -48,6 +48,12 @@ does not satisfy an English publication. Missing labels and descriptions remain
 separate machine-readable diagnostic codes, while a resource missing both gets
 one concise inline warning. These findings do not mean the RDF is invalid.
 
+Only the project's own terms can miss a label or description. GraphArch reports
+none for a term of a well-known vocabulary, such as Dublin Core, or of an
+imported ontology, when no collected file declares that ontology. Its own
+publisher describes such a term. It reports none for a resource identified only
+by a `urn:uuid:` either.
+
 Source references recognise `rdfs:label`, `skos:prefLabel`, and `sh:name` as
 names; `dct:title` or the older `dc:title` supplies a name when no label is
 available. Preferred SKOS labels take precedence over general labels. Plain
