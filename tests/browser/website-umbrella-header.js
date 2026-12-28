@@ -31,7 +31,9 @@ async (page) => {
     b: {
       umbrellaLink: await textStart('.umbrella-links a'),
       tab: await textStart('.site-bar .primary-navigation a'),
-      content: await textStart('main .breadcrumbs, main article h1'),
+      // A landing page with a hero has no reading column. The breadcrumbs
+      // start with an icon, so the heading marks the line.
+      content: await textStart('.site-layout main article h1'),
       footerSecond: await textStart('.site-footer-grid > :nth-child(2)'),
     },
   });
@@ -51,7 +53,7 @@ async (page) => {
       // The footer's rule runs from line A to the grid's right content edge.
       const rule = await page.evaluate(() => {
         const notes = document.querySelector('.site-footer-notes').getBoundingClientRect();
-        const layout = document.querySelector('.site-layout');
+        const layout = document.querySelector('.site-layout, .site-bar .header-grid');
         const box = layout.getBoundingClientRect();
         const right = box.right - parseFloat(getComputedStyle(layout).paddingRight);
         return { left: Math.round(notes.left * 10) / 10, right: Math.round(notes.right * 10) / 10, edge: Math.round(right * 10) / 10 };
@@ -75,8 +77,8 @@ async (page) => {
       results.push({ width, kind, ...measured });
     }
   }
-  // Resizing the rail moves line B everywhere together; line A stays put, and
-  // the saved width applies before first paint on the next page.
+  // Resizing the rail moves the content and the footer together. Line A and the
+  // header stay put, on this page and on every page that reads the saved width.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(start);
   const before = await lines();
@@ -85,22 +87,28 @@ async (page) => {
   for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowRight');
   const resized = await lines();
   aligned(resized.a, 'line A after resize');
-  aligned(resized.b, 'line B after resize');
+  const header = ({ b }) => ({ umbrellaLink: b.umbrellaLink, tab: b.tab });
+  const reading = ({ b }) => ({ content: b.content, footerSecond: b.footerSecond });
+  aligned(header(resized), 'header after resize');
+  aligned(reading(resized), 'line B after resize');
   check(Math.abs(resized.a.title - before.a.title) <= 1, `Line A moved on resize: ${before.a.title} to ${resized.a.title}`);
-  check(Math.abs(resized.b.tab - before.b.tab - 64) <= 1, `Line B did not follow the rail: ${before.b.tab} to ${resized.b.tab}`);
+  check(Math.abs(resized.b.content - before.b.content - 64) <= 1, `Content did not follow the rail: ${before.b.content} to ${resized.b.content}`);
+  check(Math.abs(resized.b.tab - before.b.tab) <= 1, `The header followed the rail: ${before.b.tab} to ${resized.b.tab}`);
   for (const url of [home, start]) {
     await page.goto(url, { waitUntil: 'commit' });
     await page.waitForSelector('.site-bar .primary-navigation a');
     const early = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sidebar-width-preference'));
     check(early === '304px', `Saved rail width must apply before first paint, found ${early}`);
     const persisted = await lines();
-    aligned(persisted.b, `line B after reload of ${url}`);
-    check(Math.abs(persisted.b.tab - resized.b.tab) <= 1, `Saved width not applied on ${url}`);
+    aligned(header(persisted), `header after reload of ${url}`);
+    aligned(reading(persisted), `line B after reload of ${url}`);
+    check(Math.abs(persisted.b.footerSecond - resized.b.footerSecond) <= 1, `Saved width not applied on ${url}`);
+    check(Math.abs(persisted.b.tab - before.b.tab) <= 1, `The saved rail width moved the header of ${url}`);
     results.push({ width: 1440, kind: 'resized', url, ...persisted });
   }
   await handle.focus();
   await page.keyboard.press('Enter');
-  check(Math.abs((await lines()).b.tab - before.b.tab) <= 1, 'Enter restores the default rail');
+  check(Math.abs((await lines()).b.content - before.b.content) <= 1, 'Enter restores the default rail');
   // The home link replaces the redundant Overview tab.
   await page.goto(start);
   const wordmark = page.locator('.site-bar a.site-title');
