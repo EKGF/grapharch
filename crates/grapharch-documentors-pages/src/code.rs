@@ -7,6 +7,7 @@ mod render;
 mod rust;
 #[cfg(test)]
 mod tests;
+mod variants;
 use {
     anyhow::{Result, ensure},
     async_trait::async_trait,

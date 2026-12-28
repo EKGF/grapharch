@@ -112,6 +112,9 @@ impl Node {
         if !self.doc.is_empty() {
             writeln!(text, "{}\n", annotation(&self.doc, scope))?;
         }
+        if !self.listing.is_empty() {
+            writeln!(text, "{}\n", self.listing)?;
+        }
         if !self.source.is_empty() {
             text.push_str(&self.source_line(links)?);
         }

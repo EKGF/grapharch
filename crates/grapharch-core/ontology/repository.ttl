@@ -700,6 +700,22 @@ ga:declarationLine a owl:DatatypeProperty ;
     rdfs:domain ga:PythonCodeDeclaration ;
     rdfs:range xsd:unsignedLong .
 
+ga:declarationVariant a owl:ObjectProperty ;
+    rdfs:label "Declaration variant"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a Python function to one of the declarations it is made of: an overload, a registration for another type, or a getter that replaces it."@en ;
+    dct:description "Links a Python function to one of the declarations it is made of: an overload, a registration for another type, or a getter that replaces it."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range ga:PythonCodeDeclaration .
+
+ga:declarationSignature a owl:DatatypeProperty ;
+    rdfs:label "Declaration signature"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The name, parameters and result type of a variant of a Python function, as written in the source, on one line."@en ;
+    dct:description "The name, parameters and result type of a variant of a Python function, as written in the source, on one line."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range xsd:string .
+
 ga:requiresPython a owl:DatatypeProperty ;
     rdfs:label "Python requirement"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

@@ -84,6 +84,17 @@ they share a name. When several declarations have the same canonical URL, the
 first one is documented and a `code-reference-ambiguous` issue names the others;
 none gets an unstable numeric suffix.
 
+Python code declares some functions in parts. These parts are variants of one
+function, not repeated declarations. The page of the function lists their
+signatures and lines:
+
+- Each `@overload` belongs to the implementation. In a protocol or another class
+  without one, the first overload stands for the method.
+- A function `_` that `@area.register` registers belongs to `area`. A
+  registration with a name of its own also has a page of its own.
+- A getter that `@value.getter` declares after `@property` replaces the first one
+  and belongs to it. A setter and a deleter have their own pages.
+
 ## Current coverage
 
 Rust collection follows declared modules, including inline modules and external
