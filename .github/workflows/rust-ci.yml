@@ -65,6 +65,9 @@ jobs:
         with:
           cache-on-failure: false
           cache-shared-key: rust-ci
+          # GitHub keeps 10 GB of caches. A pull request reads those of main; its
+          # own copies would push them out, and then every build starts from zero.
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/setup-nextest
       - name: Verify archive transport without Cargo on the consumer PATH
         env:
@@ -207,8 +210,9 @@ jobs:
         # request asks for one only after Linux, in desktop-macos.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
-    # An uncached platform build and its tests finish well inside this.
-    timeout-minutes: 45
+    # A build without a cache takes about 40 minutes on Windows, and the tests
+    # come after it.
+    timeout-minutes: 60
     steps: &platform-test
       - uses: actions/checkout@v7
         with:
@@ -218,6 +222,7 @@ jobs:
         with:
           cache-on-failure: false
           cache-shared-key: rust-ci
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Bind the generator identity to this actual build
         shell: bash
         run: python3 -B packaging/build_context.py --revision "$GRAPHARCH_CI_REVISION"
@@ -235,7 +240,7 @@ jobs:
     needs: [scope, compile, linux-tests]
     if: github.event_name == 'pull_request' && needs.scope.outputs.desktop == 'true'
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps: *platform-test
   pages-deploy:
     needs: [scope, docs]
