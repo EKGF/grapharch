@@ -1,4 +1,4 @@
-//! The downloads of an ontology that uses well-known annotation properties
+//! The downloads of an ontology that uses annotation properties
 //! without declaring them: the OWL 2 formats declare them, the original and
 //! the RDF formats don't change, and what no declaration can solve is one
 //! quality issue.
@@ -20,8 +20,9 @@ const PREFIXES: &str = "\
 const OWL_EXTENSIONS: [&str; 5] = ["ofn", "omn", "owx", "owj", "owjl"];
 
 struct Built {
-    root:   tempfile::TempDir,
-    issues: Vec<String>,
+    root:    tempfile::TempDir,
+    issues:  Vec<String>,
+    guesses: Vec<String>,
 }
 
 impl Built {
@@ -40,12 +41,18 @@ impl Built {
             .await?;
         let report = String::from_utf8(result.stderr)?;
         assert!(result.status.success(), "{report}");
-        let issues = report
-            .lines()
-            .filter(|line| line.contains("ontology-format-skipped"))
-            .map(str::to_owned)
-            .collect();
-        Ok(Self { root, issues })
+        let [issues, guesses] = [
+            "ontology-format-skipped",
+            "undeclared-property-read-as-annotation",
+        ]
+        .map(|code| {
+            report
+                .lines()
+                .filter(|line| line.contains(code))
+                .map(str::to_owned)
+                .collect()
+        });
+        Ok(Self { root, issues, guesses })
     }
 
     /// The directory of the ontology's page, and the page.
@@ -88,6 +95,7 @@ async fn the_owl_formats_declare_known_annotation_properties() -> Result<()> {
     )
     .await?;
     assert_eq!(built.issues, Vec::<String>::new());
+    assert_eq!(built.guesses, Vec::<String>::new());
     let (directory, html) = built.page().await?;
     for extension in OWL_EXTENSIONS {
         let text = read(&directory, extension).await?;
@@ -148,12 +156,38 @@ async fn a_property_used_only_on_individuals_stays_undeclared() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_property_nothing_declares_is_declared_and_reported() -> Result<()> {
+    let built = Built::of(
+        "<https://example.org/kite> a owl:Ontology ; kite:status \"Draft\" .\n\
+         kite:Kite a owl:Class ; rdfs:label \"Kite\"@en ;\n\
+         dct:creator <https://example.org/maker> ; kite:tail \"long\" .\n",
+    )
+    .await?;
+    assert_eq!(built.issues, Vec::<String>::new());
+    let [guess] = built.guesses.as_slice() else {
+        panic!("{:?}", built.guesses)
+    };
+    for name in ["status", "tail"] {
+        assert!(guess.contains(&format!("https://example.org/kite#{name}")));
+    }
+    // Dublin Core is well known, so that is no guess.
+    assert!(!guess.contains("creator"), "{guess}");
+    let (directory, html) = built.page().await?;
+    for extension in OWL_EXTENSIONS {
+        assert!(read(&directory, extension).await?.contains("tail"));
+    }
+    assert!(html.contains("without declaring"), "{html}");
+    Ok(())
+}
+
+#[tokio::test]
 async fn one_issue_names_the_formats_and_the_undeclared_terms() -> Result<()> {
     let built = Built::of(
         "<https://example.org/kite> a owl:Ontology ;\n\
          dct:license <https://example.org/licence> .\n\
          kite:Kite a owl:Class ; rdfs:label \"Kite\"@en ;\n\
-         kite:tail \"long\" ; kite:string \"short\" .\n",
+         kite:tail \"long\" ; kite:string \"short\" .\n\
+         kite:tail rdfs:domain kite:Kite . kite:string rdfs:domain kite:Kite .\n",
     )
     .await?;
     let [issue] = built.issues.as_slice() else {

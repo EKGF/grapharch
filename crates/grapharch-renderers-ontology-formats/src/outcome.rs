@@ -90,8 +90,12 @@ pub struct Downloads {
     pub skipped:         Vec<Skipped>,
     /// The annotation properties the OWL 2 formats declare and the original
     /// only uses.
-    // bounded: the known vocabularies GraphArch ships.
+    // bounded: the properties of one collected source.
     pub(crate) declared: Vec<Iri<String>>,
+    /// Those of `declared` that no well-known vocabulary has: only the way
+    /// the original uses them says that they are annotation properties.
+    // bounded: as `declared`.
+    pub(crate) guessed: Vec<Iri<String>>,
 }
 
 impl Downloads {
@@ -116,6 +120,15 @@ impl Downloads {
                 .collect::<Vec<_>>()
                 .join("; nor as ")
         })
+    }
+
+    /// The added annotation properties that no well-known vocabulary has,
+    /// when a file declares them.
+    pub fn guessed_declarations(&self) -> Vec<&str> {
+        match self.added_declarations() {
+            Some(_) => self.guessed.iter().map(Iri::as_str).collect(),
+            None => Vec::new(),
+        }
     }
 
     /// The formats that declare annotation properties the original only
