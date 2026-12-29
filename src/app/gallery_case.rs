@@ -384,8 +384,16 @@ impl CaseBuild<'_> {
                 if is_pdf {
                     pdfs.insert(relative.clone());
                 }
-                artifacts.insert(relative, asset.id());
-                if name == "index.html" || is_pdf {
+                artifacts.insert(relative.clone(), asset.id());
+                // Neither is a page within that website that the gallery shows
+                // first a publication of its own.
+                let is_preview =
+                    case.preview.as_deref() == Some(relative.as_str());
+                if name == "index.html" || is_preview || is_pdf {
+                    let shown = match name.strip_suffix("/index.html") {
+                        Some(page) => format!("{title}: {page}"),
+                        None => title.clone(),
+                    };
                     metadata.push(quad(&case.id, "outputArtifact", asset.id()));
                     metadata.push(quad(
                         &asset.id(),
@@ -399,7 +407,7 @@ impl CaseBuild<'_> {
                             "http://purl.org/dc/terms/title",
                         ),
                         Literal::new_simple_literal(format!(
-                            "{title} ({})",
+                            "{shown} ({})",
                             if name.ends_with("pdf") { "PDF" } else { "HTML" }
                         )),
                         GraphName::DefaultGraph,

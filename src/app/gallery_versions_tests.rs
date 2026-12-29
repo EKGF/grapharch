@@ -103,7 +103,7 @@ impl Fixture {
 <urn:example:harbour> a ga:Showcase ; ga:slug "harbour" ; dct:title "Harbour" ;
     dct:description "A repository." ; ga:order 1 ;
     ga:showcaseRunner ga:RepositoryBuildShowcaseRunner ;
-    ga:source "harbour.ttl" ; ga:previewPath "site/index.html" .
+    ga:source "harbour.ttl" ; ga:previewPath "site/guide/index.html" .
 "#,
         )?;
         fs::write(
@@ -327,7 +327,17 @@ async fn a_published_gallery_shows_the_newest_commit_that_can_be_built()
             fs::read_to_string(output.path().join(
                 "site/showcases/artifacts/harbour/site/guide/index.html",
             ))?;
-        assert!(output.path().join("site/index.html").is_file());
+        // The gallery shows a page within the website first, and links to its
+        // home as well.
+        let shown = fs::read_to_string(
+            output.path().join("site/showcase-harbour.html"),
+        )?;
+        for page in ["site/index.html", "site/guide/index.html"] {
+            assert!(
+                shown.contains(&format!("artifacts/harbour/{page}")),
+                "no link to {page}"
+            );
+        }
         let warnings: Vec<_> = site
             .issues()
             .into_iter()
