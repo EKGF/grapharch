@@ -11,6 +11,7 @@ use {
         namespace_bindings::NamespaceBindings,
     },
     oxrdf::{NamedNode, Term},
+    std::collections::BTreeSet,
 };
 
 const PREFERRED_URI: &str = "http://purl.org/vocab/vann/preferredNamespaceUri";
@@ -26,9 +27,10 @@ pub(crate) enum SourcePolicy<'a> {
     /// An ontology discovered by a zero-configuration build: the VANN
     /// namespace is used when declared, absent front matter is omitted, and
     /// a term without one label and definition is shown with its
-    /// annotation gaps instead of failing the build. The abstract is the
-    /// ontology's `dct:description`, or else its `rdfs:comment`; `status` is
-    /// the generator's own statement of what the document is.
+    /// annotation gaps instead of failing the build. The abstract is what
+    /// the first of `grapharch_core::ONTOLOGY_DESCRIPTIONS` that the ontology
+    /// has says; `status` is the generator's own statement of what the
+    /// document is.
     Discovered { status: &'a str },
 }
 
@@ -99,48 +101,60 @@ impl SourcePolicy<'_> {
                 }
             },
             Self::Discovered { status } => {
-                let descriptions =
-                    english(source, ontology, DCT_DESCRIPTION).await?;
-                Ok(match kind {
-                    "abstract" if descriptions.is_empty() => {
-                        // The W3C front matter needs an Abstract; an
-                        // ontology that describes itself nowhere shows the
-                        // gap there, as the document does for terms.
-                        Some(
-                            joined(
-                                english(source, ontology, RDFS_COMMENT).await?,
-                            )
-                            .unwrap_or_else(|| {
-                                tracing::warn!(
-                                    code = "ontology-without-description",
-                                    %ontology,
-                                    "the ontology declares no English \
-                                     dct:description or rdfs:comment"
-                                );
-                                format!(
-                                    "*{ontology} declares no English \
-                                     `dct:description` or `rdfs:comment`.*"
-                                )
-                            }),
+                if kind == "status" {
+                    return Ok(Some(status.to_owned()));
+                }
+                let mut stated =
+                    descriptions(source, ontology).await?.into_iter();
+                let first = stated.next();
+                Ok(if kind == "abstract" {
+                    // The W3C front matter needs an Abstract; an ontology
+                    // that describes itself nowhere shows the gap there, as
+                    // the document does for terms.
+                    Some(first.unwrap_or_else(|| {
+                        tracing::warn!(
+                            code = "ontology-without-description",
+                            %ontology,
+                            "the ontology declares no English description, \
+                             such as dct:abstract, dct:description or \
+                             rdfs:comment"
+                        );
+                        format!(
+                            "*{ontology} declares no English description, \
+                             such as `dct:abstract`, `dct:description` or \
+                             `rdfs:comment`.*"
                         )
-                    },
-                    "abstract" => joined(descriptions),
-                    "status" => Some(status.to_owned()),
-                    _ if descriptions.is_empty() => None,
-                    _ => joined(english(source, ontology, RDFS_COMMENT).await?),
+                    }))
+                } else {
+                    joined(stated.collect()) // bounded: seven properties.
                 })
             },
         }
     }
 }
 
-const DCT_DESCRIPTION: &str = "http://purl.org/dc/terms/description";
 const RDFS_COMMENT: &str = "http://www.w3.org/2000/01/rdf-schema#comment";
 /// Most values of one annotation a discovered front-matter section joins.
 const MAX_VALUES: usize = 16;
 
 fn joined(values: Vec<String>) -> Option<String> {
     (!values.is_empty()).then(|| values.join("\n\n"))
+}
+
+/// What `ontology` says of itself, by property, without what an earlier
+/// property says too.
+async fn descriptions(
+    source: &RevisionView,
+    ontology: &NamedNode,
+) -> Result<Vec<String>> {
+    let mut seen = BTreeSet::new(); // bounded: MAX_VALUES per property.
+    let mut stated = Vec::new(); // bounded: ONTOLOGY_DESCRIPTIONS.
+    for property in grapharch_core::ONTOLOGY_DESCRIPTIONS {
+        let mut values = english(source, ontology, property).await?;
+        values.retain(|value| !value.is_empty() && seen.insert(value.clone()));
+        stated.extend(joined(values));
+    }
+    Ok(stated)
 }
 
 /// The English or untagged literals of one annotation of `subject` itself,

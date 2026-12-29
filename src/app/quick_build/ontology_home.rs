@@ -5,6 +5,7 @@ use {
     super::ontology_summary::{declared_date, licenses, version_iri},
     anyhow::Result,
     grapharch_core::{
+        ontology::DefinedTerms,
         source_file::SourceFile,
         stable_route::{OntologySlug, PdfRoute, SPECIFICATIONS},
         view::RevisionView,
@@ -132,7 +133,12 @@ impl Readiness {
         if !http(ontology) {
             return Ok(Self::Gap(SpecificationGap::NonHttpIdentity));
         }
-        if !defines_terms(view, ontology).await? {
+        if DefinedTerms::read(view, ontology)
+            .await?
+            .iter()
+            .next()
+            .is_none()
+        {
             return Ok(Self::Gap(SpecificationGap::NoDefinedTerms));
         }
         let date = match declared_date(view, ontology).await? {
@@ -161,29 +167,6 @@ impl Readiness {
     }
 
     pub(super) fn publishes(&self) -> bool { !matches!(self, Self::Gap(_)) }
-}
-
-async fn defines_terms(
-    view: &RevisionView,
-    ontology: &NamedNode,
-) -> Result<bool> {
-    let mut rows = view
-        .dataset()
-        .select(format!(
-            "SELECT ?subject WHERE {{ VALUES ?kind {{ \
-             <http://www.w3.org/2002/07/owl#Class> \
-             <http://www.w3.org/2002/07/owl#ObjectProperty> \
-             <http://www.w3.org/2002/07/owl#DatatypeProperty> }} {} \
-             FILTER(isIRI(?subject)) }} LIMIT 1",
-            view.pattern(
-                &format!(
-                    "?subject a ?kind ; <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> {ontology}"
-                ),
-                0
-            )
-        ))
-        .await?;
-    Ok(rows.next().await?.is_some())
 }
 
 /// The publication metadata a specification takes from its ontology.
@@ -226,8 +209,8 @@ impl SpecificationGap {
                 "the ontology IRI is not an HTTP(S) IRI to cite as its version"
             },
             Self::NoDefinedTerms => {
-                "no class or property of the file is rdfs:isDefinedBy the \
-                 ontology"
+                "no class or property of the file belongs to the ontology: \
+                 none is rdfs:isDefinedBy it or extends its address"
             },
             Self::NoPublicationDate => {
                 "the ontology declares no dct:modified or dct:issued date and \

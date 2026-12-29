@@ -18,6 +18,7 @@ use {
         writer::GraphWriter,
     },
     grapharch_known_vocabularies::Registry,
+    grapharch_render_engine::unofficial_copy::UnofficialCopy,
     oxrdf::NamedNode,
 };
 
@@ -80,6 +81,7 @@ impl SitePdfs {
         writer: &GraphWriter,
         ontologies: &[OntologyHome],
         site: HostSite<'_>,
+        copy: Option<&UnofficialCopy>,
     ) -> Result<()> {
         let mut failed = Vec::new();
         let mut issues = Vec::new();
@@ -95,7 +97,7 @@ impl SitePdfs {
                     }
                 })
                 .collect(); // bounded: the group's members.
-            let edition = GroupEdition { group, homes, site };
+            let edition = GroupEdition { group, homes, site, copy };
             if let Err(error) = edition.publish(site_project, writer).await {
                 tracing::warn!(
                     code = "pdf-group-failed",

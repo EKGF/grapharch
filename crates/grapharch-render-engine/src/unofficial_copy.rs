@@ -6,12 +6,22 @@ use {
         model::{Plan, declared_title},
     },
     anyhow::{Context, Result, bail},
-    grapharch_core::{governance, view::RevisionView},
-    oxrdf::{NamedNode, Term},
+    grapharch_core::{
+        governance,
+        namespace::{RDF_TYPE, term},
+        view::RevisionView,
+    },
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    std::fmt,
     url::Url,
 };
 
 const PUBLISHER: &str = "http://purl.org/dc/terms/publisher";
+const TITLE: &str = "http://purl.org/dc/terms/title";
+const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+/// The authorities that [`UnofficialCopy::statements`] describes.
+const MAKER_AUTHORITY: &str = "urn:grapharch:unofficial-copy-maker";
+const PUBLISHER_AUTHORITY: &str = "urn:grapharch:unofficial-copy-publisher";
 
 /// A project that publishes an unofficial copy (`ga:unofficialCopyOf`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,9 +31,22 @@ pub struct UnofficialCopy {
     /// Who made the copy.
     maker:     String,
     /// Who publishes the official work.
-    publisher: String,
+    publisher: Publisher,
     /// Where the official work is published.
     official:  Url,
+}
+
+/// The authority that publishes the official work.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Publisher {
+    name:    String,
+    acronym: String,
+}
+
+impl fmt::Display for Publisher {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} ({})", self.name, self.acronym)
+    }
 }
 
 impl UnofficialCopy {
@@ -36,7 +59,8 @@ impl UnofficialCopy {
         Self::of(&plan.source, &plan.project).await
     }
 
-    async fn of(
+    /// The same for the `project` that `view` describes.
+    pub async fn of(
         view: &RevisionView,
         project: &NamedNode,
     ) -> Result<Option<Self>> {
@@ -79,14 +103,13 @@ impl UnofficialCopy {
                 Some(Term::NamedNode(publisher)) => {
                     let name = governance::name(view, &publisher).await;
                     let short = governance::acronym(view, &publisher).await;
-                    format!(
-                        "{} ({})",
-                        name.context(format!(
+                    Publisher {
+                        name:    name.context(format!(
                             "the dct:publisher of the official work <{}>",
                             work.as_str()
                         ))?,
-                        short?
-                    )
+                        acronym: short?,
+                    }
                 },
                 _ => {
                     bail!(
@@ -105,6 +128,63 @@ impl UnofficialCopy {
         Ok(Some(Self { title, maker, publisher, official }))
     }
 
+    /// The statements that make `project` the same copy, for a publication
+    /// that is built apart from the website it belongs to.
+    pub fn statements(&self, project: &NamedNode) -> Vec<Quad> {
+        let work = NamedNode::new_unchecked(self.official.as_str());
+        let maker = NamedNode::new_unchecked(MAKER_AUTHORITY);
+        let publisher = NamedNode::new_unchecked(PUBLISHER_AUTHORITY);
+        let property = NamedNode::new_unchecked;
+        let text = |value: &str| -> Term {
+            Literal::new_language_tagged_literal_unchecked(value, "en").into()
+        };
+        let acronym =
+            |value: &str| Term::from(Literal::new_simple_literal(value));
+        let authority = || Term::from(property(governance::AUTHORITY));
+        [
+            (
+                project,
+                term("unofficialCopyOf"),
+                Term::from(work.clone()),
+            ),
+            (project, term("publisher"), maker.clone().into()),
+            (&maker, property(RDF_TYPE), authority()),
+            (&maker, property(LABEL), text(&self.maker)),
+            (
+                &maker,
+                property(governance::ACRONYM),
+                acronym(&self.maker),
+            ),
+            (&work, property(TITLE), text(&self.title)),
+            (
+                &work,
+                property(PUBLISHER),
+                publisher.clone().into(),
+            ),
+            (&publisher, property(RDF_TYPE), authority()),
+            (
+                &publisher,
+                property(LABEL),
+                text(&self.publisher.name),
+            ),
+            (
+                &publisher,
+                property(governance::ACRONYM),
+                acronym(&self.publisher.acronym),
+            ),
+        ]
+        .into_iter()
+        .map(|(subject, predicate, object)| {
+            Quad::new(
+                subject.clone(),
+                predicate,
+                object,
+                GraphName::DefaultGraph,
+            )
+        })
+        .collect() // bounded: ten statements.
+    }
+
     /// The banner with its layout, for a page whose stylesheet lacks
     /// [`Self::CSS`].
     pub fn html(&self, file: Option<&Url>) -> String {
@@ -121,7 +201,7 @@ impl UnofficialCopy {
             esc(&self.introduction()),
             esc(official.as_str()),
             esc(&Self::shown(official)),
-            esc(&self.publisher)
+            esc(&self.publisher.to_string())
         )
     }
 
@@ -177,7 +257,10 @@ mod tests {
         UnofficialCopy {
             title:     "Tides & Berths".into(),
             maker:     "HF".into(),
-            publisher: "Harbour Standards Group (HSG)".into(),
+            publisher: Publisher {
+                name:    "Harbour Standards Group".into(),
+                acronym: "HSG".into(),
+            },
             official:  Url::parse("https://www.example.org/spec/Tides/")
                 .unwrap(),
         }
