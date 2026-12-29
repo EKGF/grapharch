@@ -683,6 +683,28 @@ kv:ekgf-data-element-main-ttl a ga:VocabularyDistribution ;
     dct:description "The copy of EKGF Data Element ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-data-element.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-data-element.ttl> .
 
+kv:ekgf-data-quality a ga:KnownVocabulary ;
+    dct:description "EKGF Data Quality ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
+    rdfs:label "EKGF Data Quality ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/data-quality#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/data-quality#" ;
+    vann:preferredNamespacePrefix "ekg-data-quality" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-data-quality-main .
+kv:ekgf-data-quality-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Data Quality ontology main"@en ;
+    dct:description "Version main of EKGF Data Quality ontology."@en ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-data-quality-main-ttl .
+kv:ekgf-data-quality-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Data Quality ontology main distribution"@en ;
+    dct:description "The copy of EKGF Data Quality ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-data-quality.ttl."@en ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-data-quality.ttl> .
+
 kv:ekgf-dataops a ga:KnownVocabulary ;
     dct:description "EKGF Dataops ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Dataops ontology" ;
@@ -902,28 +924,6 @@ kv:ekgf-story-impl-sparql-main-ttl a ga:VocabularyDistribution ;
     rdfs:label "EKGF Story Impl SPARQL ontology main distribution"@en ;
     dct:description "The copy of EKGF Story Impl SPARQL ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-impl-sparql.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-impl-sparql.ttl> .
-
-kv:ekgf-story-service a ga:KnownVocabulary ;
-    dct:description "EKGF Story Service ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
-    rdfs:label "EKGF Story Service ontology" ;
-    ga:knownOntology <https://ekgf.org/ontology/story-service#> ;
-    vann:preferredNamespaceUri "https://ekgf.org/ontology/story-service#" ;
-    vann:preferredNamespacePrefix "ekg-story-service" ;
-    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
-    dct:publisher kv:ekgf ;
-    dct:license <https://opensource.org/licenses/MIT> ;
-    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
-    ga:vocabularyFamily kv:ekg-ontologies ;
-    ga:knownVersion kv:ekgf-story-service-main .
-kv:ekgf-story-service-main a ga:KnownVocabularyVersion ;
-    rdfs:label "EKGF Story Service ontology main"@en ;
-    dct:description "Version main of EKGF Story Service ontology."@en ;
-    owl:versionInfo "main" ;
-    ga:distribution kv:ekgf-story-service-main-ttl .
-kv:ekgf-story-service-main-ttl a ga:VocabularyDistribution ;
-    rdfs:label "EKGF Story Service ontology main distribution"@en ;
-    dct:description "The copy of EKGF Story Service ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-service.ttl."@en ;
-    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-service.ttl> .
 
 kv:ekgf-story a ga:KnownVocabulary ;
     dct:description "EKGF Story ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;

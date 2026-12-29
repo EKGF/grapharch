@@ -19,7 +19,7 @@ mod term_digest;
 mod tests;
 
 #[cfg(feature = "refresh")]
-pub use refresh::refresh;
+pub use refresh::{Refreshed, refresh};
 #[cfg(test)]
 pub(crate) use term_digest::TermDigests;
 pub use {

@@ -93,6 +93,24 @@ async fn copies_are_vendored_or_modified_and_own_ontologies_stay_own()
     Ok(())
 }
 
+/// The registry no longer lists the Story Service Ontology, which its
+/// publisher removed. A repository that still has a copy builds, and the
+/// copy counts as its own.
+#[tokio::test]
+async fn a_copy_of_a_removed_vocabulary_is_an_ontology_of_the_project()
+-> Result<()> {
+    let built = site_fixture::build_in_place("retired-vocabulary").await?;
+    assert_eq!(
+        outcome(
+            &graph(&built.output)?,
+            "https://ekgf.org/ontology/story-service#"
+        )
+        .as_deref(),
+        Some("OwnOntology")
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn the_authoritative_repository_owns_its_vocabulary_with_zero_config()
 -> Result<()> {
