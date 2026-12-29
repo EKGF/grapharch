@@ -2,64 +2,65 @@
 //!
 //! Python declares some functions in parts that share a name: the variants
 //! of an `@overload`, the registrations of a `@singledispatch` function, and
-//! a getter that replaces an earlier one. These are variants of one
-//! declaration. A name that is simply declared again is not.
+//! a getter that replaces an earlier one. The branches of an `if` or `try`
+//! statement declare alternatives of one name. All of these are variants of
+//! one declaration. A name that is simply declared again is not.
 use {
+    super::{
+        branch::Branch,
+        found::{Found, Part},
+    },
     anyhow::{Context, Result, ensure},
-    std::collections::BTreeMap,
+    std::collections::{BTreeMap, BTreeSet},
     tree_sitter::Node,
 };
 
-const GETTER: &str = "property getter";
-/// The name Python code gives a registration that is never called by name.
-const UNNAMED: &str = "_";
+/// Most declarations of one file.
+const DECLARATIONS: usize = 4096;
+/// Most bytes of a qualified name.
+const NAME_BYTES: usize = 2048;
 
 /// A class, function or method.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Declaration {
     /// The name, qualified by the enclosing classes.
-    pub(super) name:     String,
-    pub(super) kind:     &'static str,
-    pub(super) line:     usize,
-    pub(super) variants: Vec<Variant>, // bounded: DECLARATIONS.
+    pub(super) name:      String,
+    pub(super) kind:      &'static str,
+    pub(super) line:      usize,
+    /// The condition of the only branch that declares it.
+    pub(super) condition: Option<String>,
+    /// Whether it does not exist when the program runs.
+    pub(super) checkers:  bool,
+    pub(super) variants:  Vec<Variant>, // bounded: DECLARATIONS.
 }
 
-/// One of the signatures of a function that is declared in parts.
+/// One of the parts or alternatives of a declaration.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Variant {
     pub(super) name:      String,
     pub(super) kind:      &'static str,
     pub(super) line:      usize,
     pub(super) signature: String,
+    pub(super) condition: Option<String>,
 }
 
-/// A decorator that makes a function a variant of the function `of`.
-#[derive(Clone, Copy)]
-struct Part<'a> {
-    kind: &'static str,
-    of:   &'a str,
+/// What a declaration shares with its alternatives: the name and the slot.
+type Place<'a> = (&'a str, &'static str);
+
+/// The bodies that declare the members of one module or class: a class has
+/// one for each of its alternatives.
+struct Body<'a> {
+    prefix: String,
+    blocks: Vec<(Node<'a>, Branch)>, // bounded: DECLARATIONS.
 }
 
-/// A function or class as its scope declares it.
-struct Found<'a> {
-    node:   Node<'a>,
-    name:   &'a str,
-    kind:   &'static str,
-    source: &'a str,
-}
-
-/// The declarations of a module or class body.
-struct Scope<'a> {
-    prefix:       &'a str,
+/// The declarations of a module or class.
+struct Scope<'a, 'p> {
+    prefix:       &'p str,
     declarations: Vec<Declaration>, // bounded: DECLARATIONS.
-    /// The first function of each name, getters apart from the others.
-    functions:    BTreeMap<(&'a str, bool), usize>, // bounded: as above.
+    /// The declaration that stands for each name.
+    leads:        BTreeMap<Place<'a>, usize>, // bounded: as above.
 }
-
-/// Most declarations of one file.
-const DECLARATIONS: usize = 4096;
-/// Most bytes of a qualified name.
-const NAME_BYTES: usize = 2048;
 
 impl Declaration {
     /// The declarations of the file at `path`, whose text is `source`.
@@ -76,310 +77,176 @@ impl Declaration {
         );
         let mut declarations = Vec::new(); // bounded: DECLARATIONS.
         let mut count = 0;
-        let mut scopes = vec![(root, String::new())]; // bounded: DECLARATIONS classes.
-        while let Some((body, prefix)) = scopes.pop() {
-            let mut cursor = body.walk();
-            let mut found = Vec::new(); // bounded: DECLARATIONS.
-            for node in body.named_children(&mut cursor) {
-                let Some(item) = Found::of(node, &prefix, source)? else {
-                    continue
-                };
-                count += 1;
-                ensure!(
-                    count <= DECLARATIONS &&
-                        prefix.len() + item.name.len() <= NAME_BYTES,
-                    "Python declarations exceed count or name budget in {path}"
-                );
-                if item.kind == "class" {
-                    let body = item
-                        .node
-                        .child_by_field_name("body")
-                        .context("Python class has no body")?;
-                    scopes.push((body, format!("{prefix}{}.", item.name)));
-                }
-                found.push(item);
+        // bounded: DECLARATIONS classes.
+        let mut bodies = vec![Body {
+            prefix: String::new(),
+            blocks: vec![(root, Branch::default())],
+        }];
+        while let Some(body) = bodies.pop() {
+            let prefix = body.prefix.clone();
+            let found = body.found(source)?;
+            count += found.len();
+            ensure!(
+                count <= DECLARATIONS &&
+                    found.iter().all(|item| {
+                        prefix.len() + item.name.len() <= NAME_BYTES
+                    }),
+                "Python declarations exceed count or name budget in {path}"
+            );
+            let mut classes = BTreeMap::<&str, Vec<_>>::new(); // bounded: DECLARATIONS.
+            for class in found.iter().filter(|item| item.kind == "class") {
+                classes
+                    .entry(class.name)
+                    .or_default()
+                    .push((class.body()?, class.branch.clone()));
             }
+            bodies.extend(classes.into_iter().map(|(name, blocks)| {
+                Body { prefix: format!("{prefix}{name}."), blocks }
+            }));
             declarations.extend(Scope::arrange(&prefix, found)?);
         }
         Ok(declarations)
     }
 }
 
-impl<'a> Scope<'a> {
-    /// Give each variant to the function it is a part of.
+impl<'a> Body<'a> {
+    /// The functions and classes in these blocks and their branches, in the
+    /// order of the source. What only type checkers see is left out when the
+    /// name is also declared for the program.
+    fn found(self, source: &'a str) -> Result<Vec<Found<'a>>> {
+        let mut found = Vec::new(); // bounded: one 256 KiB source file.
+        let mut blocks = self.blocks;
+        while let Some((block, branch)) = blocks.pop() {
+            let mut cursor = block.walk();
+            for node in block.named_children(&mut cursor) {
+                match Found::of(node, &self.prefix, &branch, source)? {
+                    Some(item) => found.push(item),
+                    None => blocks.extend(branch.blocks(node, source)?),
+                }
+            }
+        }
+        found.sort_by_key(|item| item.node.start_byte());
+        // bounded: `found`.
+        let running: BTreeSet<&str> = found
+            .iter()
+            .filter(|item| !item.branch.is_for_checkers())
+            .map(|item| item.name)
+            .collect();
+        found.retain(|item| {
+            !item.branch.is_for_checkers() || !running.contains(item.name)
+        });
+        Ok(found)
+    }
+}
+
+impl<'a, 'p> Scope<'a, 'p> {
+    /// Give each part and each alternative to the declaration it belongs to.
     fn arrange(
-        prefix: &'a str,
+        prefix: &'p str,
         found: Vec<Found<'a>>,
     ) -> Result<Vec<Declaration>> {
         let mut scope = Self {
             prefix,
             declarations: Vec::new(),
-            functions: BTreeMap::new(),
+            leads: BTreeMap::new(),
         };
         let mut parts = Vec::new(); // bounded: DECLARATIONS.
+        let mut conditional = Vec::new(); // bounded: DECLARATIONS.
         for item in found {
-            match item.part()? {
-                Some(part) => parts.push((item, part)),
-                None => {
-                    scope.declare(&item);
-                },
+            if let Some(part) = item.part()? {
+                parts.push((item, part));
+            } else if item.branch.block().is_some() {
+                conditional.push(item);
+            } else {
+                scope.declare(&item);
             }
         }
-        let declared = scope.declarations.len();
+        scope.alternatives(&conditional)?;
+        scope.parts(&parts)?;
+        Ok(scope.declarations)
+    }
+
+    /// The first declaration of a name in each branch is an alternative. One
+    /// that stands alone is a declaration with a condition.
+    fn alternatives(&mut self, items: &[Found<'a>]) -> Result<()> {
+        let declared = self.declarations.len();
+        let mut seen = BTreeSet::new(); // bounded: `items`.
+        let mut alternatives = BTreeMap::<usize, Vec<Variant>>::new(); // bounded: `items`.
+        for item in items {
+            let place = (item.name, item.slot());
+            if !seen.insert((place, item.branch.block())) {
+                self.declare(item);
+                continue;
+            }
+            let lead = match self.leads.get(&place) {
+                Some(lead) => *lead,
+                None => self.declare(item),
+            };
+            alternatives
+                .entry(lead)
+                .or_default()
+                .push(self.variant(item, item.kind)?);
+        }
+        for (lead, variants) in alternatives {
+            if lead < declared || variants.len() > 1 {
+                self.declarations[lead].condition = None;
+                self.declarations[lead].variants = variants;
+            }
+        }
+        Ok(())
+    }
+
+    fn parts(&mut self, parts: &[(Found<'a>, Part<'a>)]) -> Result<()> {
+        let declared = self.declarations.len();
         for (item, part) in parts {
-            let getter = item.kind == GETTER;
-            let function = scope
-                .functions
-                .get(&(part.of, getter))
-                .or_else(|| scope.functions.get(&(item.name, getter)))
+            let lead = self
+                .leads
+                .get(&(part.of, item.slot()))
+                .or_else(|| self.leads.get(&(item.name, item.slot())))
                 .copied();
             // Without an implementation, as in a stub or a protocol, the
             // first variant stands for the function.
-            let function = function.unwrap_or_else(|| scope.declare(&item));
-            let variant = Variant {
-                name:      scope.qualified(item.name),
-                kind:      part.kind,
-                line:      item.line(),
-                signature: item.signature()?,
-            };
-            scope.declarations[function].variants.push(variant);
+            let lead = lead.unwrap_or_else(|| self.declare(item));
+            let variant = self.variant(item, part.kind)?;
+            self.declarations[lead].variants.push(variant);
         }
-        for alone in &mut scope.declarations[declared..] {
-            if alone.variants.len() == 1 {
-                alone.variants.clear();
+        for lead in &mut self.declarations[declared..] {
+            if lead.variants.len() == 1 {
+                lead.variants.clear();
+            } else {
+                lead.condition = None;
             }
         }
-        Ok(scope.declarations)
+        Ok(())
     }
 
     fn qualified(&self, name: &str) -> String {
         format!("{}{name}", self.prefix)
     }
 
-    /// Add `item` as a declaration of its own, and return its place.
-    fn declare(&mut self, item: &Found<'a>) -> usize {
-        let place = self.declarations.len();
-        if !matches!(
-            item.kind,
-            "class" | "property setter" | "property deleter"
-        ) {
-            self.functions
-                .entry((item.name, item.kind == GETTER))
-                .or_insert(place);
-        }
-        self.declarations.push(Declaration {
-            name:     self.qualified(item.name),
-            kind:     item.kind,
-            line:     item.line(),
-            variants: Vec::new(),
-        });
-        place
-    }
-}
-
-impl<'a> Found<'a> {
-    /// The class or function that `node` declares in the scope `prefix`.
-    fn of(
-        node: Node<'a>,
-        prefix: &str,
-        source: &'a str,
-    ) -> Result<Option<Self>> {
-        let node = if node.kind() == "decorated_definition" {
-            node.child_by_field_name("definition")
-                .context("decorated declaration has no definition")?
-        } else {
-            node
-        };
-        if !matches!(
-            node.kind(),
-            "class_definition" | "function_definition"
-        ) {
-            return Ok(None);
-        }
-        let name = node
-            .child_by_field_name("name")
-            .context("Python declaration has no name")?
-            .utf8_text(source.as_bytes())?;
-        let mut found = Self { node, name, kind: "class", source };
-        if node.kind() == "function_definition" {
-            found.kind = found.function_kind(prefix.is_empty())?;
-        }
-        Ok(Some(found))
-    }
-
-    fn line(&self) -> usize { self.node.start_position().row + 1 }
-
-    fn text(&self, node: Node<'a>) -> Result<&'a str> {
-        Ok(node.utf8_text(self.source.as_bytes())?)
-    }
-
-    fn function_kind(&self, in_module: bool) -> Result<&'static str> {
-        if !in_module && let Some(kind) = self.property_kind()? {
-            return Ok(kind);
-        }
-        let asynchronous = self
-            .node
-            .child(0)
-            .is_some_and(|child| child.kind() == "async");
-        Ok(match (asynchronous, in_module) {
-            (true, true) => "async function",
-            (true, false) => "async method",
-            (false, true) => "function",
-            (false, false) => "method",
+    fn variant(&self, item: &Found<'a>, kind: &'static str) -> Result<Variant> {
+        Ok(Variant {
+            name: self.qualified(item.name),
+            kind,
+            line: item.line(),
+            signature: item.signature()?,
+            condition: item.branch.condition(),
         })
     }
 
-    /// The expressions of the decorators, the first one first.
-    fn decorators(&self) -> Result<Vec<Node<'a>>> {
-        let Some(decorated) = self
-            .node
-            .parent()
-            .filter(|parent| parent.kind() == "decorated_definition")
-        else {
-            return Ok(Vec::new());
-        };
-        let mut cursor = decorated.walk();
-        decorated
-            .named_children(&mut cursor)
-            .filter(|child| child.kind() == "decorator")
-            .map(|decorator| {
-                decorator
-                    .named_child(0)
-                    .context("Python decorator has no expression")
-            })
-            .collect() // bounded: one 256 KiB source file.
-    }
-
-    /// The object and the attribute of the expression `object.attribute`.
-    fn attribute(
-        &self,
-        expression: Node<'a>,
-    ) -> Result<Option<(Node<'a>, &'a str)>> {
-        if expression.kind() != "attribute" {
-            return Ok(None);
-        }
-        let attribute = expression
-            .child_by_field_name("attribute")
-            .context("Python attribute decorator has no attribute")?;
-        let object = expression
-            .child_by_field_name("object")
-            .context("Python attribute decorator has no object")?;
-        Ok(Some((object, self.text(attribute)?)))
-    }
-
-    fn property_kind(&self) -> Result<Option<&'static str>> {
-        for expression in self.decorators()? {
-            if expression.kind() == "identifier" &&
-                self.text(expression)? == "property"
-            {
-                return Ok(Some(GETTER));
-            }
-            let Some((object, attribute)) = self.attribute(expression)? else {
-                continue
-            };
-            return Ok(Some(match attribute {
-                "getter" => GETTER,
-                "setter" => "property setter",
-                "deleter" => "property deleter",
-                "property"
-                    if object.kind() == "identifier" &&
-                        self.text(object)? == "builtins" =>
-                {
-                    GETTER
-                },
-                _ => continue,
-            }));
-        }
-        Ok(None)
-    }
-
-    /// What makes this function a part of another declaration.
-    fn part(&self) -> Result<Option<Part<'a>>> {
-        if self.kind == "class" {
-            return Ok(None);
-        }
-        for expression in self.decorators()? {
-            if expression.kind() == "identifier" &&
-                self.text(expression)? == "overload"
-            {
-                return Ok(Some(Part { kind: "overload", of: self.name }));
-            }
-            let called = expression.kind() == "call";
-            let expression = if called {
-                expression
-                    .child_by_field_name("function")
-                    .context("Python decorator call has no function")?
-            } else {
-                expression
-            };
-            let Some((object, attribute)) = self.attribute(expression)? else {
-                continue
-            };
-            let object = (object.kind() == "identifier")
-                .then(|| self.text(object))
-                .transpose()?;
-            match attribute {
-                "overload" if !called => {
-                    return Ok(Some(Part { kind: "overload", of: self.name }));
-                },
-                "getter"
-                    if self.kind == GETTER && object == Some(self.name) =>
-                {
-                    return Ok(Some(Part { kind: GETTER, of: self.name }));
-                },
-                "register" => {
-                    return Ok(Some(Part {
-                        kind: "registration",
-                        of:   object
-                            .filter(|_| self.name == UNNAMED)
-                            .unwrap_or(self.name),
-                    }));
-                },
-                _ => {},
-            }
-        }
-        Ok(None)
-    }
-
-    /// The declaration up to its body, on one line and without comments.
-    fn signature(&self) -> Result<String> {
-        let body = self
-            .node
-            .child_by_field_name("body")
-            .context("Python function has no body")?;
-        let mut comments = Vec::new(); // bounded: one 256 KiB source file.
-        let mut nodes = vec![self.node]; // bounded: as above.
-        while let Some(node) = nodes.pop() {
-            if node.kind() == "comment" {
-                comments.push(node.byte_range());
-            } else if node != body {
-                let mut cursor = node.walk();
-                nodes.extend(node.children(&mut cursor));
-            }
-        }
-        comments.sort_by_key(|comment| comment.start);
-        let mut text = String::new();
-        let mut start = self.node.start_byte();
-        for comment in comments {
-            if comment.start >= start && comment.end <= body.start_byte() {
-                text.push_str(&self.source[start..comment.start]);
-                start = comment.end;
-            }
-        }
-        text.push_str(&self.source[start..body.start_byte()]);
-        let mut signature = String::new();
-        for line in text.lines().map(str::trim).filter(|line| !line.is_empty())
-        {
-            if line.starts_with([')', ']']) {
-                let kept = signature.trim_end_matches(',').len();
-                signature.truncate(kept);
-            } else if !signature.is_empty() && !signature.ends_with(['(', '['])
-            {
-                signature.push(' ');
-            }
-            signature.push_str(line);
-        }
-        Ok(signature.trim_end_matches(':').trim_end().to_owned())
+    /// Add `item` as a declaration of its own, and return its index.
+    fn declare(&mut self, item: &Found<'a>) -> usize {
+        let index = self.declarations.len();
+        self.leads.entry((item.name, item.slot())).or_insert(index);
+        self.declarations.push(Declaration {
+            name:      self.qualified(item.name),
+            kind:      item.kind,
+            line:      item.line(),
+            condition: item.branch.condition(),
+            checkers:  item.branch.is_for_checkers(),
+            variants:  Vec::new(),
+        });
+        index
     }
 }
 

@@ -1,5 +1,7 @@
 //! Static Python declaration collector. The repository's code is never run.
+mod branch;
 mod declaration;
+mod found;
 
 use {
     self::declaration::Declaration,
@@ -94,6 +96,23 @@ impl PythonFile {
             item.kind,
             item.line,
         )?);
+        let condition = |id: &NamedNode, condition: &Option<String>| {
+            condition.as_deref().map(|condition| {
+                input.quad(
+                    id,
+                    "declarationCondition",
+                    Literal::new_simple_literal(condition),
+                )
+            })
+        };
+        quads.extend(condition(&declaration, &item.condition));
+        if item.checkers {
+            quads.push(input.quad(
+                &declaration,
+                "forTypeCheckersOnly",
+                Literal::from(true),
+            ));
+        }
         for variant in &item.variants {
             let id = named(
                 "python-declaration-variant",
@@ -111,6 +130,7 @@ impl PythonFile {
                 "declarationSignature",
                 Literal::new_simple_literal(variant.signature.as_str()),
             ));
+            quads.extend(condition(&id, &variant.condition));
             quads.push(input.quad(&declaration, "declarationVariant", id));
         }
         Ok(quads)
@@ -162,7 +182,7 @@ impl Collector for PythonFile {
             stream.push(self.quads(&module, &item)?).await?;
         }
         Ok(format!(
-            "python-syntax-v4:{path}:{qualified_name}:{revision}"
+            "python-syntax-v5:{path}:{qualified_name}:{revision}"
         ))
     }
 }

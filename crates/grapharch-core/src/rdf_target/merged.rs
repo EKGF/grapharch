@@ -115,21 +115,31 @@ mod tests {
         Ok(())
     }
     #[tokio::test]
-    async fn a_declared_n3_format_is_written_as_turtle() -> Result<()> {
+    async fn a_declared_n3_format_declares_its_prefixes_as_n3_does()
+    -> Result<()> {
         let source = SourceText::new(
-            "@prefix ex: <https://example.org/> . ex:s ex:p ex:o .".into(),
+            "@prefix ex: <https://example.org/> . ex:s ex:p ex:o, \"é\"@en, [ \
+             ex:p 5 ] ."
+                .into(),
             "text/turtle",
             "https://example.org/",
         )?;
         let merged = MergedSources::parse(&[source]).await?;
-        let turtle = merged
-            .serialize(&serialization("text/turtle")?, Vec::new())
-            .await?;
-        let n3 = merged
-            .serialize(&serialization("text/n3")?, Vec::new())
-            .await?;
-        assert_eq!(n3, turtle);
-        assert!(String::from_utf8(n3)?.contains("ex:s"));
+        let serialization = serialization("text/n3")?;
+        let n3 = merged.serialize(&serialization, Vec::new()).await?;
+        let text = std::str::from_utf8(&n3)?;
+        // RDFLib and other N3 readers refuse the `PREFIX` of Turtle.
+        assert!(
+            text.contains("@prefix ex: <https://example.org/> ."),
+            "{text}"
+        );
+        assert!(!text.contains("PREFIX"), "{text}");
+        assert!(text.contains("ex:s"), "{text}");
+        let quads =
+            RdfDocument::new(&n3, serialization.syntax, "https://example.org/")
+                .quads()
+                .await?;
+        assert_eq!(quads.len(), 4, "{text}");
         Ok(())
     }
 }
