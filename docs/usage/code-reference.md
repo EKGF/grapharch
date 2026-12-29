@@ -95,6 +95,17 @@ signatures and lines:
 - A getter that `@value.getter` declares after `@property` replaces the first one
   and belongs to it. A setter and a deleter have their own pages.
 
+A function or class that an `if` or `try` statement declares has a page too. The
+page says under which condition, as the source writes it. When several branches
+declare the same name, they share one page, which lists each alternative with its
+condition. A declaration outside the branches comes first. The alternatives of a
+class also share the pages of their methods. A name that is declared twice within
+one branch is still reported.
+
+What `if TYPE_CHECKING:` declares is marked "for type checkers only", and is left
+out when the program declares the same name. Declarations under
+`if __name__ == "__main__":` and inside functions have no page.
+
 ## Current coverage
 
 Rust collection follows declared modules, including inline modules and external

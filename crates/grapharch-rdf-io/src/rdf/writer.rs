@@ -1,7 +1,7 @@
 //! One streaming writer over the RDF syntaxes the Legra codecs write:
-//! N-Triples, N-Quads, Turtle, TriG, RDF/XML and JSON-LD.
+//! N-Triples, N-Quads, Turtle, TriG, N3, RDF/XML and JSON-LD.
 use {
-    super::{Prefixes, RdfCodecError, RdfSyntax},
+    super::{Prefixes, RdfCodecError, RdfSyntax, n3_writer::N3Writer},
     iri_rfc3987::Iri,
     rdf_structural_model::{self as model, DatasetItem},
     std::num::NonZeroUsize,
@@ -19,7 +19,7 @@ const SOURCE_ITEM_BYTES: NonZeroUsize =
 /// The deepest triple-term nesting a line writer accepts.
 const DEPTH: usize = 32;
 
-/// The most prefixes one written Turtle or TriG document declares.
+/// The most prefixes one written Turtle, TriG or N3 document declares.
 const PREFIXES: usize = 4096;
 
 enum Codec<W> {
@@ -31,6 +31,7 @@ enum Codec<W> {
         writer: Box<rdf_turtle_codec::TurtleWriter<W>>,
         trig:   bool,
     },
+    N3(Box<N3Writer<W>>),
     RdfXml(Box<rdf_xml_codec::Writer<W>>),
     JsonLd(Box<rdf_jsonld_codec::JsonLdWriter<W>>),
 }
@@ -126,8 +127,7 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                     quads:  syntax == RdfSyntax::NQuads,
                 }
             },
-            // Every Turtle document is an N3 document.
-            RdfSyntax::Turtle | RdfSyntax::TriG | RdfSyntax::N3 => {
+            RdfSyntax::Turtle | RdfSyntax::TriG => {
                 let mut writer =
                     Box::new(rdf_turtle_codec::TurtleWriter::with_limits(
                         sink,
@@ -145,6 +145,18 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                         .map_err(|e| RdfCodecError::invalid(syntax, e))?;
                 }
                 Codec::Turtle { writer, trig: syntax == RdfSyntax::TriG }
+            },
+            RdfSyntax::N3 => {
+                Codec::N3(Box::new(
+                    N3Writer::new(
+                        sink,
+                        scope.clone(),
+                        SOURCE_ITEM_BYTES,
+                        prefixes,
+                        PREFIXES,
+                    )
+                    .await?,
+                ))
             },
             RdfSyntax::RdfXml => {
                 Codec::RdfXml(Box::new(
@@ -206,6 +218,7 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                         .map_err(|e| RdfCodecError::invalid(syntax, e))
                 }
             },
+            Codec::N3(writer) => writer.write(quad.triple()).await,
             Codec::RdfXml(writer) => {
                 writer
                     .write(quad.triple())
@@ -240,6 +253,7 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                     .await
                     .map_err(|e| RdfCodecError::invalid(syntax, e))?
             },
+            Codec::N3(writer) => writer.finish().await?,
             Codec::RdfXml(writer) => {
                 writer
                     .finish()

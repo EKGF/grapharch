@@ -11,6 +11,7 @@ mod failed_line;
 mod json_header;
 mod lines;
 mod n3;
+mod n3_writer;
 mod prefixes;
 mod reader;
 mod sniff;
