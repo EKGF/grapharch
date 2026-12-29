@@ -133,7 +133,7 @@ async fn specification_theme_is_a_website_theme_with_a_status_band()
     .await?;
     let css = site.css().await?;
     assert!(
-        css.contains(":root{--accent:#7a1f5c;--heading:var(--accent)}"),
+        css.contains("\n:root{--accent:#7a1f5c;--heading:var(--accent)}"),
         "the publisher's accent and accent headings apply"
     );
     assert!(css.contains(":root article :is(th,td){border:1px solid"));

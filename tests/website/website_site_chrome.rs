@@ -37,7 +37,23 @@ async fn publish_as(
     base: &str,
     profile: &str,
 ) -> Result<(tempfile::TempDir, PathBuf)> {
+    publish_with(base, profile, None).await
+}
+
+/// The website of a project that also has the ontology `data`.
+async fn publish_with(
+    base: &str,
+    profile: &str,
+    data: Option<&str>,
+) -> Result<(tempfile::TempDir, PathBuf)> {
     let source = tempfile::tempdir()?;
+    if let Some(data) = data {
+        async_fs_io::write_bytes(
+            source.path().join("harbour.ttl"),
+            data.as_ref(),
+        )
+        .await?;
+    }
     let definitions = source.path().join("project.ttl");
     async_fs_io::write_bytes(
         &definitions,
@@ -250,6 +266,36 @@ async fn website_chrome_defaults_are_unchanged() -> Result<()> {
     );
     assert_eq!(select(&document, ".site-search-open").len(), 1);
     assert!(directory.join("search-index.json").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn header_tabs_take_the_place_of_the_page_bar() -> Result<()> {
+    let data = "@prefix owl: <http://www.w3.org/2002/07/owl#> . \
+                <https://example.org/harbour> a owl:Ontology . \
+                <https://example.org/harbour#Quay> a owl:Class .";
+    for (profile, bars) in [
+        ("ga:order 1", 0),
+        ("ga:projectNavigation true", 1),
+        ("ga:projectNavigation false", 0),
+        ("ga:primaryNavigation false", 1),
+    ] {
+        let (_output, directory) =
+            publish_with("EkgfProjectTheme", profile, Some(data)).await?;
+        let html =
+            tokio::fs::read_to_string(directory.join("index.html")).await?;
+        let document = scraper::Html::parse_document(&html);
+        assert_eq!(
+            select(&document, "header .primary-navigation a").is_empty(),
+            profile == "ga:primaryNavigation false",
+            "{profile}: tabs"
+        );
+        assert_eq!(
+            select(&document, "nav.project-navigation").len(),
+            bars,
+            "{profile}"
+        );
+    }
     Ok(())
 }
 

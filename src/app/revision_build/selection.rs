@@ -4,7 +4,6 @@ use {
     anyhow::{Result, bail, ensure},
     grapharch_core::view::RevisionView,
     oxrdf::{NamedNode, Term},
-    serde::{Serialize, Serializer},
 };
 
 const TARGETS: usize = 64;
@@ -74,20 +73,6 @@ impl TargetSelection {
                     );
                 }
                 Ok(targets.clone())
-            },
-        }
-    }
-}
-
-impl Serialize for TargetSelection {
-    fn serialize<S: Serializer>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::All => serializer.serialize_str("all"),
-            Self::Targets(targets) => {
-                serializer.collect_seq(targets.iter().map(NamedNode::as_str))
             },
         }
     }

@@ -77,36 +77,14 @@ pub struct CollectedWebsite {
 /// Build a website plan from a bounded documentation tree and RDF definitions.
 /// Hidden and underscore-prefixed directories are excluded from discovery.
 /// Supported sources are Markdown pages, SVG/PNG/JPEG images, and `.ttl`/`.txt`
-/// downloads plus CNAME. The Code and Repository chapters are read from Git
-/// and package manifests only, without asking the forge API.
+/// downloads plus CNAME. The Code and Repository chapters are read from Git,
+/// package manifests and the forge API.
 pub async fn collect(
     source: &Path,
     definitions: &Path,
     project: &str,
     target: &str,
     concurrency: usize,
-) -> Result<CollectedWebsite> {
-    collect_from_forge(
-        source,
-        definitions,
-        project,
-        target,
-        concurrency,
-        false,
-    )
-    .await
-}
-
-/// [`collect`], asking the forge API for repository facts. An `offline`
-/// build makes no network request at all: it uses what earlier builds kept
-/// and reports what is missing.
-pub async fn collect_from_forge(
-    source: &Path,
-    definitions: &Path,
-    project: &str,
-    target: &str,
-    concurrency: usize,
-    offline: bool,
 ) -> Result<CollectedWebsite> {
     collect_with_access(
         source,
@@ -116,19 +94,16 @@ pub async fn collect_from_forge(
         concurrency,
         &grapharch_collectors_image::default_http_image_factory,
         WebsiteBuildOptions {
-            network:      if offline {
-                Network::offline()
-            } else {
-                Network::online()
-            },
-            forge:        ForgeAccess::Allowed,
-            address:      SiteAddress::Unneeded,
-            max_prefixes: None,
-            pdfs:         Pdfs::Compiled,
-            edition:      &Edition::Default,
-            omitted:      &[],
-            definitions:  Vec::new(),
-            gallery:      GalleryMemory::default(),
+            network:           Network::online(),
+            forge:             ForgeAccess::Allowed,
+            families_checkout: None,
+            address:           SiteAddress::Unneeded,
+            max_prefixes:      None,
+            pdfs:              Pdfs::Compiled,
+            edition:           &Edition::Default,
+            omitted:           &[],
+            definitions:       Vec::new(),
+            gallery:           GalleryMemory::default(),
         },
     )
     .await
@@ -153,15 +128,16 @@ pub async fn collect_with_asset_factory(
         concurrency,
         asset_factory,
         WebsiteBuildOptions {
-            network:      Network::online(),
-            forge:        ForgeAccess::Never,
-            address:      SiteAddress::Unneeded,
-            max_prefixes: None,
-            pdfs:         Pdfs::Compiled,
-            edition:      &Edition::Default,
-            omitted:      &[],
-            definitions:  Vec::new(),
-            gallery:      GalleryMemory::default(),
+            network:           Network::online(),
+            forge:             ForgeAccess::Never,
+            families_checkout: None,
+            address:           SiteAddress::Unneeded,
+            max_prefixes:      None,
+            pdfs:              Pdfs::Compiled,
+            edition:           &Edition::Default,
+            omitted:           &[],
+            definitions:       Vec::new(),
+            gallery:           GalleryMemory::default(),
         },
     )
     .await
@@ -169,23 +145,25 @@ pub async fn collect_with_asset_factory(
 
 pub(crate) struct WebsiteBuildOptions<'a> {
     /// The network access of the build.
-    pub network:      Network,
-    pub forge:        ForgeAccess,
+    pub network:           Network,
+    pub forge:             ForgeAccess,
+    /// A checkout of the root of the repository families.
+    pub families_checkout: Option<&'a Path>,
     /// Its public address, unless the sources declare it.
-    pub address:      SiteAddress<'a>,
+    pub address:           SiteAddress<'a>,
     /// The command line's limit on distinct source prefix bindings.
     pub max_prefixes:
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Whether the PDFs of its ontology specifications are compiled now.
-    pub pdfs:         Pdfs,
+    pub pdfs:              Pdfs,
     /// The edition that names those PDFs.
-    pub edition:      &'a Edition,
+    pub edition:           &'a Edition,
     /// Ontology specification targets left out of the website.
-    pub omitted:      &'a [NamedNode],
+    pub omitted:           &'a [NamedNode],
     /// The project's definitions beside the file that declares it.
-    pub definitions:  Vec<Arc<dyn Collector>>, // bounded: as its files.
+    pub definitions:       Vec<Arc<dyn Collector>>, // bounded: as its files.
     /// The showcases that a preview kept from its last build.
-    pub gallery:      GalleryMemory,
+    pub gallery:           GalleryMemory,
 }
 
 pub(crate) async fn collect_with_access(
@@ -208,24 +186,25 @@ pub(crate) async fn collect_with_access(
         concurrency,
         asset_factory,
         SourceConfiguration {
-            collector:        Arc::new(RdfFile::new(
+            collector:         Arc::new(RdfFile::new(
                 project,
                 "urn:grapharch:website-definitions",
                 file,
             )?),
-            data_root:        DataRoot::SourceTree,
-            mkdocs_metadata:  false,
-            repository:       None,
-            extra_collectors: options.definitions,
-            network:          options.network,
-            forge:            options.forge,
-            address:          options.address,
-            max_prefixes:     options.max_prefixes,
-            pdfs:             options.pdfs,
-            edition:          options.edition,
-            omitted:          options.omitted,
-            gallery:          options.gallery,
-            hints:            None,
+            data_root:         DataRoot::SourceTree,
+            mkdocs_metadata:   false,
+            repository:        None,
+            extra_collectors:  options.definitions,
+            network:           options.network,
+            forge:             options.forge,
+            families_checkout: options.families_checkout,
+            address:           options.address,
+            max_prefixes:      options.max_prefixes,
+            pdfs:              options.pdfs,
+            edition:           options.edition,
+            omitted:           options.omitted,
+            gallery:           options.gallery,
+            hints:             None,
         },
     )
     .await
@@ -244,29 +223,31 @@ pub(crate) enum DataRoot {
 
 pub(crate) struct SourceConfiguration<'a> {
     /// Its public address, unless the sources declare it.
-    pub address:          SiteAddress<'a>,
+    pub address:           SiteAddress<'a>,
     /// The command line's limit on distinct source prefix bindings.
     pub max_prefixes:
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Whether the PDFs of its ontology specifications are compiled now.
-    pub pdfs:             Pdfs,
+    pub pdfs:              Pdfs,
     /// The edition that names those PDFs.
-    pub edition:          &'a Edition,
+    pub edition:           &'a Edition,
     /// Ontology specification targets left out of the website.
-    pub omitted:          &'a [NamedNode],
+    pub omitted:           &'a [NamedNode],
     /// The showcases that a preview kept from its last build.
-    pub gallery:          GalleryMemory,
+    pub gallery:           GalleryMemory,
     /// The hints that refine the website of another tool.
-    pub hints:            Option<ImportedHints<'a>>,
-    pub collector:        Arc<dyn Collector>,
-    pub data_root:        DataRoot,
-    pub mkdocs_metadata:  bool,
+    pub hints:             Option<ImportedHints<'a>>,
+    pub collector:         Arc<dyn Collector>,
+    pub data_root:         DataRoot,
+    pub mkdocs_metadata:   bool,
     pub repository: Option<Arc<grapharch_collectors_git::git::RepositoryScan>>,
-    pub extra_collectors: Vec<Arc<dyn Collector>>,
+    pub extra_collectors:  Vec<Arc<dyn Collector>>,
     /// The network access of the build.
-    pub network:          Network,
+    pub network:           Network,
     /// Whether the Code and Repository chapters may ask the forge API.
-    pub forge:            ForgeAccess,
+    pub forge:             ForgeAccess,
+    /// A checkout of the root of the repository families.
+    pub families_checkout: Option<&'a Path>,
 }
 
 pub(crate) async fn collect_with_configuration(
@@ -522,6 +503,7 @@ pub(crate) async fn collect_with_configuration(
             &writer,
             &project_id,
             configuration.forge,
+            configuration.families_checkout,
         )
         .await?;
 

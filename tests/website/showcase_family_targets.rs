@@ -253,37 +253,6 @@ async fn family_showcase_selects_targets_explicitly_and_rejects_unbuildable_ones
 }
 
 #[tokio::test]
-async fn single_target_discovery_names_every_registered_target() -> Result<()> {
-    use {
-        grapharch::app::ontology_family::{
-            FamilySource,
-            {self},
-        },
-        grapharch_collectors_git::git::TargetSelection,
-        grapharch_core::dataset::Dataset,
-    };
-    let root = tempfile::tempdir()?;
-    repository(root.path(), Site::Absent)?;
-    // build-family publishes one target; it must not choose among several.
-    let failure = ontology_family::collect_discovered_from(
-        Dataset::memory()?,
-        FamilySource::Directory(&root.path().join("source")),
-        None,
-        &TargetSelection::Single,
-        2,
-    )
-    .await
-    .err()
-    .expect("several registered targets need an explicit selection");
-    let message = format!("{failure:#}");
-    for target in ["urn:example:spec", "urn:example:pdf", "urn:example:review"]
-    {
-        assert!(message.contains(target), "{message}");
-    }
-    Ok(())
-}
-
-#[tokio::test]
 async fn family_showcase_builds_a_website_from_the_declared_page_source()
 -> Result<()> {
     let root = tempfile::tempdir()?;

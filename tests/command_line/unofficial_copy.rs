@@ -188,3 +188,30 @@ fn the_source_that_the_project_states_comes_first() -> Result<()> {
     }
     Ok(())
 }
+
+/// The specification of an ontology is built apart from the website, and says
+/// the same on its pages and in its PDF.
+#[test]
+fn a_specification_says_that_it_is_a_copy() -> Result<()> {
+    let root = build(" ; dct:issued \"2026-01-02\"")?;
+    let specification = site(&root).join("spec/berths");
+    let pages = pages(&specification)?;
+    ensure!(
+        !pages.is_empty(),
+        "no specification of the ontology"
+    );
+    for (path, html) in &pages {
+        assert_eq!(
+            html.matches(SENTENCE).count(),
+            1,
+            "{}",
+            path.display()
+        );
+        assert!(
+            html.contains("href=\"https://www.example.org/spec/Tides/\""),
+            "{}",
+            path.display()
+        );
+    }
+    Ok(())
+}

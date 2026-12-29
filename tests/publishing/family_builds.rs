@@ -151,9 +151,11 @@ async fn failed_discovery_blocks_new_assembly_without_destroying_the_last_revisi
     );
     Ok(())
 }
-use crate::support;
-async fn publish_restore(dataset: Dataset) -> Result<()> {
+#[tokio::test]
+async fn an_earlier_family_plan_publishes_from_a_restored_graph() -> Result<()>
+{
     let f = Fixture::new()?;
+    let dataset = Dataset::memory()?;
     let built = f.build(dataset.clone()).await?;
     let old_sources = dataset.snapshot_for("urn:project").await?;
     let repeated = f.build(dataset.clone()).await?;
@@ -197,176 +199,6 @@ async fn publish_restore(dataset: Dataset) -> Result<()> {
     assert!(html.contains("A supplied definition."));
     Ok(())
 }
-#[tokio::test]
-async fn external_family_publishes_from_restored_pinned_kg() -> Result<()> {
-    let server = support::Server::new(true)?;
-    publish_restore(Dataset::sparql(server.config()).await?).await?;
-    assert_eq!(server.transaction_count(), 0);
-    // Regression: one connection per request exhausted the Windows dynamic
-    // port range (os error 10048) part-way through this publication.
-    let (connections, requests) = server.traffic();
-    assert!(
-        connections * 10 < requests,
-        "{connections} connections for {requests} requests; the store client \
-         must reuse its connections"
-    );
-    Ok(())
-}
-#[tokio::test]
-#[ignore = "requires an explicitly configured local RDF4J NativeStore \
-            repository"]
-async fn native_rdf4j_family_publishes_from_restored_pinned_kg() -> Result<()> {
-    let endpoint = std::env::var("GRAPHARCH_TEST_RDF4J_URL")?;
-    let url = url::Url::parse(&endpoint)?;
-    anyhow::ensure!(
-        matches!(
-            url.host_str(),
-            Some("localhost" | "127.0.0.1" | "[::1]")
-        ),
-        "integration test refuses non-loopback services"
-    );
-    let config = grapharch_yaml::from_str(&format!(
-        "query_endpoint: {endpoint}\ntransactions_endpoint: \
-         {endpoint}/transactions\n"
-    ))?;
-    publish_restore(Dataset::sparql(config).await?).await
-}
-#[tokio::test]
-async fn family_cli_json_is_machine_readable_when_logging_is_enabled()
--> Result<()> {
-    let f = Fixture::new()?;
-    let output = tempfile::tempdir()?;
-    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args([
-            "-vv",
-            "publication",
-            "build-family",
-            "--edition",
-            "default",
-            "--source",
-        ])
-        .arg(f.root.path())
-        .arg("--definitions")
-        .arg(f.definitions.path().join("project.ttl"))
-        .args([
-            "--project",
-            "urn:project",
-            "--target",
-            "urn:target",
-            "--output-root",
-        ])
-        .arg(output.path().join("published family"))
-        .arg("--json")
-        .env("RUST_LOG", "info")
-        .output()
-        .await?;
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let value: serde_json::Value = serde_json::from_slice(&result.stdout)?;
-    assert_eq!(value["schema_version"], 1);
-    assert!(
-        value["plan"]
-            .as_str()
-            .unwrap()
-            .starts_with("urn:grapharch:publication-plan:")
-    );
-    for key in ["publication_path", "pdf_path", "kg_path"] {
-        let path = std::path::Path::new(value[key].as_str().unwrap());
-        assert!(path.is_absolute());
-        assert!(path.exists(), "missing {key}");
-    }
-    assert!(
-        std::path::Path::new(value["publication_path"].as_str().unwrap())
-            .join("index.html")
-            .is_file()
-    );
-    assert!(
-        String::from_utf8_lossy(&result.stderr)
-            .contains("family sources collected")
-    );
-    Ok(())
-}
-#[tokio::test]
-async fn site_cli_json_reports_the_actual_published_directory() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("sources");
-    std::fs::create_dir(&source)?;
-    std::fs::write(
-        source.join("README.md"),
-        "---\ntitle: Welcome\npermalink: /\n---\n# Welcome\nA minimal \
-         companion website.\n",
-    )?;
-    let definitions = source.join("project.ttl");
-    std::fs::write(
-        &definitions,
-        r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix dct:<http://purl.org/dc/terms/> .
-<urn:site> a ga:Project;dct:title "Minimal docs";ga:scope <urn:scope>;ga:target <urn:website> .
-<urn:scope> a ga:Scope . <urn:profile> a ga:Profile .
-<urn:website> a ga:Target;dct:title "Minimal docs";ga:scope <urn:scope>;ga:profile <urn:profile>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "unusual/destination" ."#,
-    )?;
-    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["-vv", "publication", "build-site", "--source"])
-        .arg(source)
-        .arg("--definitions")
-        .arg(definitions)
-        .args([
-            "--project",
-            "urn:site",
-            "--target",
-            "urn:website",
-            "--output-root",
-        ])
-        .arg(root.path().join("output"))
-        .arg("--json")
-        .env("RUST_LOG", "info")
-        .output()
-        .await?;
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let value: serde_json::Value = serde_json::from_slice(&result.stdout)?;
-    assert_eq!(value["schema_version"], 1);
-    let publication =
-        std::path::Path::new(value["publication_path"].as_str().unwrap());
-    assert!(publication.ends_with("unusual/destination"));
-    assert!(publication.join("index.html").exists());
-    let pdf = std::path::Path::new(value["pdf_path"].as_str().unwrap());
-    assert_eq!(pdf, publication.join("minimal-docs.pdf"));
-    assert!(tokio::fs::read(pdf).await?.starts_with(b"%PDF-"));
-    assert!(std::path::Path::new(value["kg_path"].as_str().unwrap()).is_file());
-    Ok(())
-}
-#[tokio::test]
-async fn failed_json_builds_emit_no_success_object() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "build-site", "--source"])
-        .arg(root.path().join("missing"))
-        .arg("--definitions")
-        .arg(root.path().join("missing.ttl"))
-        .args([
-            "--project",
-            "urn:site",
-            "--target",
-            "urn:website",
-            "--output-root",
-        ])
-        .arg(root.path().join("output"))
-        .arg("--json")
-        .env("RUST_LOG", "info")
-        .output()
-        .await?;
-    assert!(!result.status.success());
-    assert!(result.stdout.is_empty());
-    assert!(!result.stderr.is_empty());
-    Ok(())
-}
-
 #[tokio::test]
 async fn a_failed_build_from_another_checkout_does_not_leave_unmanaged_inputs()
 -> Result<()> {
@@ -455,8 +287,8 @@ async fn unchanged_builds_do_not_rewrite_acknowledged_ownership_inventory()
 }
 
 #[tokio::test]
-async fn cli_discovers_publication_hints_embedded_in_an_ontology() -> Result<()>
-{
+async fn publication_hints_embedded_in_an_ontology_are_found() -> Result<()> {
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let fixture = Fixture::new()?;
     let ontology = fixture.root.path().join("core.ttl");
     let mut content = std::fs::read_to_string(&ontology)?;
@@ -465,39 +297,27 @@ async fn cli_discovers_publication_hints_embedded_in_an_ontology() -> Result<()>
     )?);
     std::fs::write(ontology, content)?;
     let output = tempfile::tempdir()?;
-    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args([
-            "publication",
-            "build-family",
-            "--edition",
-            "default",
-            "--source",
-        ])
-        .arg(fixture.root.path())
-        .arg("--output-root")
-        .arg(output.path())
-        .arg("--json")
-        .output()
-        .await?;
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let report: serde_json::Value = serde_json::from_slice(&result.stdout)?;
-    let path =
-        std::path::Path::new(report["publication_path"].as_str().unwrap());
-    let html = std::fs::read_to_string(path.join("index.html"))?;
+    let built = ontology_family::collect_discovered_from(
+        Dataset::memory()?,
+        FamilySource::Directory(fixture.root.path()),
+        None,
+        &grapharch_collectors_git::git::TargetSelection::All,
+        2,
+    )
+    .await?;
+    let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        panic!("expected publication")
+    };
+    let html =
+        std::fs::read_to_string(publication.directory.join("index.html"))?;
     assert!(html.contains("Example reference"));
     assert!(html.contains("core ontology") && html.contains("extra ontology"));
-    assert!(
-        std::fs::read(report["pdf_path"].as_str().unwrap())?
-            .starts_with(b"%PDF-")
-    );
-    assert!(
-        std::fs::read_to_string(report["kg_path"].as_str().unwrap())?
-            .contains("urn:project")
-    );
+    let pdf = publication.pdf().expect("published PDF edition");
+    assert!(std::fs::read(pdf)?.starts_with(b"%PDF-"));
     Ok(())
 }
 
@@ -1000,7 +820,8 @@ async fn paginated_family_rejects_a_prefix_that_is_not_a_page_slug()
 }
 
 #[tokio::test]
-async fn paginated_family_cli_reports_no_pdf_in_json() -> Result<()> {
+async fn a_paginated_family_has_a_search_index_and_no_pdf() -> Result<()> {
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     let settings = f.definitions.path().join("project.ttl");
     std::fs::write(
@@ -1011,40 +832,16 @@ async fn paginated_family_cli_reports_no_pdf_in_json() -> Result<()> {
         ),
     )?;
     let output = tempfile::tempdir()?;
-    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args([
-            "publication",
-            "build-family",
-            "--edition",
-            "default",
-            "--source",
-        ])
-        .arg(f.root.path())
-        .arg("--definitions")
-        .arg(settings)
-        .args([
-            "--project",
-            "urn:project",
-            "--target",
-            "urn:target",
-            "--output-root",
-        ])
-        .arg(output.path())
-        .arg("--json")
-        .output()
-        .await?;
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let value: serde_json::Value = serde_json::from_slice(&result.stdout)?;
-    assert!(value["pdf_path"].is_null());
-    assert!(
-        std::path::Path::new(value["publication_path"].as_str().unwrap())
-            .join("search-index.json")
-            .is_file()
-    );
+    let built = f.build(Dataset::memory()?).await?;
+    let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        panic!("expected publication")
+    };
+    assert!(publication.manifest.pdf.is_none());
+    assert!(publication.directory.join("search-index.json").is_file());
     Ok(())
 }
 

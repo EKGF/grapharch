@@ -132,7 +132,10 @@ link, omits the companion PDF control, titles pages
 ## Repository families
 
 An owner with many repositories, such as a GitHub organization, can group them
-in families. Every website then has a menu beside its title: a list of
+in families. Every website then has a menu beside the name in the row above its
+header, that of its [umbrella](#umbrellas) or
+[organization](#the-row-of-an-organization). A website without such a row has
+the menu beside its title. The menu is a list of
 families, and the repositories of each with their descriptions. The
 repository of the website is marked, and its family is open. On a phone the
 families start closed, with the family of the website marked. There is nothing to configure
@@ -189,7 +192,7 @@ The rest has defaults:
 
 | In the menu | Default | Stated in `grapharch.ttl` |
 | --- | --- | --- |
-| Name | name on GitHub | `dct:title` |
+| Name | title at the top of `README.md`, else the name on GitHub | `dct:title` |
 | Description | description on GitHub | `dct:description` |
 | Link | website on GitHub, else the repository | `ga:publicationUrl` |
 
@@ -197,6 +200,70 @@ The statements are about the address of the repository or about the only
 `ga:Project` of the file. Forks and archived repositories are left out, and so
 are families without repositories to show. A repository without a family is
 not in the menu; the quality report lists it as `repositories-without-family`.
+
+### Families of a part of an organization
+
+A team in a large organization often cannot add a file to the organization's
+`.github` repository. It can use a repository of its own as the root of its
+families. Each repository names that root in its `.grapharch/grapharch.ttl`,
+beside its family:
+
+```turtle
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<https://github.com/example/tool> a artgov:Repository ;
+    artgov:inFamily <urn:example:tools> ;
+    ga:familiesRepository <https://github.com/example/root> .
+```
+
+`.grapharch/families.ttl` of the root describes the families as above, and lists
+the member repositories on the address of the root:
+
+```turtle
+<https://github.com/example/root> a artgov:Repository ;
+    artgov:inFamily <urn:example:tools> ;
+    ga:memberRepository <https://github.com/example/tool> ,
+        <https://github.com/example/crane> .
+```
+
+- Without `ga:familiesRepository`, the root is the `.github` repository of the
+  owner. A repository whose own `families.ttl` lists members is its own root.
+- A root lists at most 1000 repositories, all of its own owner. A build asks
+  GitHub for these only, so it does not matter how many others the owner has.
+- The menu has a listed repository only when that repository names the same root.
+  A fork or an archived repository is in it too, because the root lists it. The
+  root is in the menu when it has a family.
+- The quality report says as `family-members-mismatch` which repositories do
+  not name the root, whether the root leaves out the website's own repository,
+  and how many repositories the token cannot read.
+- [What a website may name](#what-a-website-may-name) applies to the root and
+  its members too.
+
+### Build the menu from a checkout
+
+The `GITHUB_TOKEN` of GitHub Actions cannot read other private or internal
+repositories. Check out the root beside the source and name its directory:
+
+```sh
+grapharch build --offline --strict --families-checkout ../root
+```
+
+The build then makes no request for the menu. The menu has the repositories that
+`families.ttl` in the checkout lists. The build does not find out who may know
+them: **the file decides which names the website shows**, also on a public
+website. The other repositories cannot speak for themselves, so the file also
+states their families and what their entries show:
+
+```turtle
+<https://github.com/example/crane> artgov:inFamily <urn:example:tools> ;
+    dct:title "Crane" ; dct:description "Lifts and lowers." ;
+    ga:publicationUrl <https://docs.example.org/crane/> .
+```
+
+Everything but the family is optional. What a repository states in its own
+`grapharch.ttl` comes first where the build can read it. An offline build of
+the root itself needs `--families-checkout .` too.
 
 ### What a website may name
 
@@ -220,7 +287,11 @@ A repository counts as public when GitHub does not say what it is. When the
 project's `ga:repository` and the clone's `origin` are different repositories,
 the more visible one decides. The names of other repositories are in no page,
 knowledge graph, report or cache. This also holds for the families: they are
-only shown when the `.github` repository may be named.
+only shown when the repository that describes them may be named. Of a root repository
+that is not public, a build keeps nothing in its cache.
+
+With `--families-checkout` this table does not apply: whoever builds the website
+decides that it may name every repository that the file in the checkout lists.
 
 A website can be public although its repository is private, for example on
 GitHub Pages. Its menu then names internal repositories. Turn that website off or
@@ -232,7 +303,7 @@ A build keeps the list of repositories for ten minutes, and uses it longer when
 it is offline, has no token or gets no answer. It then shows public
 repositories only. Without such a list the website has no menu. The build goes
 on, and reports `repository-families-unavailable` only when the project states
-a family.
+a family or a root repository, or when a `--families-checkout` is not usable.
 
 GitLab and GitHub Enterprise Server have no menu yet.
 
@@ -256,8 +327,8 @@ A website's own `ga:identityMark` replaces the parent's badges, and
 umbrella is declared nearer to the website than that theme.
 
 A website under an umbrella has a two-level header. A slim, muted strip shows the
-parent's brand, links and badges. Below it are the project's `dct:title` with
-the menu of repository families, the project
+parent's brand with the menu of repository families, its links and its badges.
+Below it are the project's `dct:title`, the project
 sections and the profile's `ga:headerLink` entries, then search, the colour
 scheme toggle and the repository link. Both rows align with the page content.
 The parent's brand, the site title, the sidebar text and the footer's first
@@ -282,7 +353,9 @@ skin has no strip: selecting an umbrella with it is an error, and so is an umbre
 A website whose repository is in a [family](#repository-families) has a
 row above its header. When neither the project nor its theme selects an
 umbrella, the row is that of the organization. An organization can state its
-umbrella once, in the same `.grapharch/families.ttl`, on its address on GitHub:
+umbrella once, in the same `.grapharch/families.ttl`, on its address on GitHub.
+A [root repository](#families-of-a-part-of-an-organization) can state it on its
+own address, which comes first. The umbrella can have any brand:
 
 ```turtle
 <https://github.com/example> ga:umbrella <urn:example:parent> .
@@ -299,7 +372,8 @@ usable, the build goes on and the quality report says why, as
 Without such an umbrella the row has the name of the organization, linked to
 the website in its GitHub profile or else to its GitHub page. The names of its
 families are beside it; each opens the menu at that family. On a phone only the
-name is there. An offline build has no such row.
+name and the menu are there. An offline build has such a row only with a
+[checkout of the root](#build-the-menu-from-a-checkout).
 
 `ga:umbrella ()` on the project or profile leaves the row out, also that of a
 theme. A website has no default row when it is the website of the organization

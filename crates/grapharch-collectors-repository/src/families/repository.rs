@@ -1,12 +1,12 @@
 //! The repositories of an owner, reduced to those that a website may name.
 use {
-    super::{super::forge_api::Visibility, Audience, Profile},
+    super::{super::forge_api::Visibility, Audience, FamiliesRoot, Profile},
     grapharch_core::repository::forge::ForgeRepository,
     serde::{Deserialize, Serialize},
 };
 
 /// The repository that holds the settings of its owner.
-const OWNER_SETTINGS: &str = ".github";
+pub(super) const OWNER_SETTINGS: &str = ".github";
 
 /// One repository as its owner's listing describes it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,11 +22,24 @@ pub(super) struct Repository {
     pub(super) definitions: Option<String>,
     /// The text of `.grapharch/families.ttl`.
     pub(super) families:    Option<String>,
+    /// The title at the top of `README.md`.
+    pub(super) heading:     Option<String>,
 }
 
 impl Repository {
-    pub(super) fn is_owner_settings(&self) -> bool {
-        self.name.eq_ignore_ascii_case(OWNER_SETTINGS)
+    /// `repository` as a root lists it, without an answer of the forge.
+    pub(super) fn listed(repository: &ForgeRepository) -> Self {
+        Self {
+            name:        repository.name().to_owned(),
+            description: None,
+            homepage:    None,
+            visibility:  None,
+            fork:        false,
+            archived:    false,
+            definitions: None,
+            families:    None,
+            heading:     None,
+        }
     }
 
     /// Whether the menu can offer it: it is the owner's own work, and in use.
@@ -49,6 +62,8 @@ pub(super) struct OwnRepositories {
     /// Those that the project names with `ga:listedRepository`.
     // bounded: `RepositoryFamilies::MAX_LISTED`.
     pub(super) listed: Vec<ForgeRepository>,
+    /// The one that describes the families.
+    pub(super) root:       FamiliesRoot,
 }
 
 impl OwnRepositories {
@@ -73,8 +88,32 @@ impl OwnRepositories {
     }
 
     fn names(&self, repository: &Repository) -> bool {
-        self.publishes(repository) || self.holds(&self.listed, repository)
+        self.publishes(repository) ||
+            self.holds(&self.listed, repository) ||
+            (self.root.named && self.is_root(repository))
     }
+
+    /// Whether `repository` describes the families.
+    pub(super) fn is_root(&self, repository: &Repository) -> bool {
+        self.holds(
+            std::slice::from_ref(&self.root.repository),
+            repository,
+        )
+    }
+
+    /// Whether the website's own repository describes the families.
+    pub(super) fn are_root(&self) -> bool { self.root.is(&self.owner) }
+}
+
+/// Where the repositories of a listing come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum Basis {
+    /// The forge listed those of the owner.
+    Owner,
+    /// The root lists them, and the forge answered for each.
+    Members,
+    /// The root lists them, and no forge was asked.
+    Stated,
 }
 
 /// The repositories that one website may name. Nothing else about the others
@@ -86,6 +125,9 @@ pub(super) struct Listing {
     profile:      Profile,
     // bounded: `GitHubOwner::MAX_REPOSITORIES`.
     repositories: Vec<Repository>,
+    basis:        Basis,
+    /// How many members the forge does not show. They have no names here.
+    unseen:       usize,
 }
 
 impl Listing {
@@ -98,9 +140,34 @@ impl Listing {
             audience,
             profile: Profile::default(),
             repositories,
+            basis: Basis::Owner,
+            unseen: 0,
         }
         .within(audience, own)
     }
+
+    /// The repositories that the root lists, which say nothing themselves:
+    /// the root decides which of them a website names.
+    pub(super) fn stated(repositories: Vec<Repository>) -> Self {
+        Self {
+            audience: Audience::Private,
+            profile: Profile::default(),
+            repositories,
+            basis: Basis::Stated,
+            unseen: 0,
+        }
+    }
+
+    /// This listing as the forge's answer about the members of a root.
+    pub(super) fn of_members(mut self, unseen: usize) -> Self {
+        self.basis = Basis::Members;
+        self.unseen = unseen;
+        self
+    }
+
+    pub(super) fn basis(&self) -> Basis { self.basis }
+
+    pub(super) fn unseen(&self) -> usize { self.unseen }
 
     pub(super) fn with_profile(mut self, profile: Profile) -> Self {
         self.profile = profile;
@@ -127,6 +194,14 @@ impl Listing {
         self.audience >= audience
     }
 
+    /// Whether everybody can read the root that describes the families.
+    pub(super) fn has_public_root(&self, own: &OwnRepositories) -> bool {
+        self.repositories.iter().any(|repository| {
+            own.is_root(repository) &&
+                repository.visibility == Some(Visibility::Public)
+        })
+    }
+
     pub(super) fn repositories(&self) -> &[Repository] { &self.repositories }
 
     /// Use `definitions` for the repository that the website is built from.
@@ -138,11 +213,11 @@ impl Listing {
         }
     }
 
-    /// The text that describes the owner's families, if it has one.
-    pub(super) fn families(&self) -> Option<&str> {
+    /// The text of the root that describes the families, if it has one.
+    pub(super) fn families(&self, own: &OwnRepositories) -> Option<&str> {
         self.repositories
             .iter()
-            .find(|repository| repository.is_owner_settings())?
+            .find(|repository| own.is_root(repository))?
             .families
             .as_deref()
     }

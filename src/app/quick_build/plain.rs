@@ -47,18 +47,20 @@ use {
 /// What the zero-configuration defaults take from the repository facts.
 pub(super) struct Repository<'a> {
     /// The public address of the website, unless the project states it.
-    pub(super) address: SettledAddress,
+    pub(super) address:           SettledAddress,
     /// The address of the website that the project states.
-    pub(super) stated:  Option<&'a PublicationUrl>,
-    pub(super) name:    Option<String>,
-    pub(super) package: bool,
-    pub(super) web:     Option<url::Url>,
+    pub(super) stated:            Option<&'a PublicationUrl>,
+    pub(super) name:              Option<String>,
+    pub(super) package:           bool,
+    pub(super) web:               Option<url::Url>,
     /// The network access of the build.
-    pub(super) network: grapharch_core::network::Network,
+    pub(super) network:           grapharch_core::network::Network,
     /// Whether the build may ask the forge.
-    pub(super) forge:   ForgeAccess,
+    pub(super) forge:             ForgeAccess,
+    /// A checkout of the root of the repository families.
+    pub(super) families_checkout: Option<&'a Path>,
     /// Whether PDFs are compiled now.
-    pub(super) pdfs:    grapharch_preview::Pdfs,
+    pub(super) pdfs:              grapharch_preview::Pdfs,
 }
 
 /// What the selected publication definitions contribute to the site: the
@@ -413,6 +415,7 @@ pub(super) async fn plain(
             &writer,
             &project,
             repository.forge,
+            repository.families_checkout,
         )
         .await?;
         clock.lap("repository-families");

@@ -1,7 +1,6 @@
 //! Collect the targets that share one collection, with the pipeline their
-//! renderer needs: the website pipeline of `publication build-site`, the
-//! ontology-family pipeline of `publication build-family`, or the project's
-//! configured collectors alone for RDF targets.
+//! renderer needs: the website pipeline, the ontology-family pipeline, or the
+//! project's configured collectors alone for RDF targets.
 use {
     super::declared::DeclaredTarget,
     crate::{
@@ -348,18 +347,22 @@ impl TargetBuild {
                 4,
                 &grapharch_collectors_image::default_http_image_factory,
                 website::WebsiteBuildOptions {
-                    network:      build.network.clone(),
+                    network:           build.network.clone(),
                     forge:
                         grapharch_collectors_repository::ForgeAccess::Allowed,
-                    address:      build.address,
-                    max_prefixes: build.options.max_prefixes,
-                    pdfs:         build.options.pdfs,
-                    edition:      build.edition,
-                    omitted:      &omitted,
-                    definitions:  build
+                    families_checkout: build
+                        .options
+                        .families_checkout
+                        .as_deref(),
+                    address:           build.address,
+                    max_prefixes:      build.options.max_prefixes,
+                    pdfs:              build.options.pdfs,
+                    edition:           build.edition,
+                    omitted:           &omitted,
+                    definitions:       build
                         .more_definitions(site.project.as_str())
                         .await?,
-                    gallery:      build.options.gallery.clone(),
+                    gallery:           build.options.gallery.clone(),
                 },
             ))
             .await;

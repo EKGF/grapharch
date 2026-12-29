@@ -1,7 +1,6 @@
 import contextlib
 import importlib.util
 import io
-import json
 import os
 import subprocess
 import tempfile
@@ -17,73 +16,11 @@ spec.loader.exec_module(build_action)
 
 
 class BuildActionTest(unittest.TestCase):
-    def environment(self, root):
-        return {
-            "GRAPHARCH_MODE": "build-family",
-            "GRAPHARCH_BINARY": "/tools with spaces/grapharch",
-            "GRAPHARCH_SOURCE": "sources with spaces",
-            "GRAPHARCH_SOURCE_KIND": "directory",
-            "GRAPHARCH_DEFINITIONS": "project definitions.ttl",
-            "GRAPHARCH_PROJECT": "urn:example:project",
-            "GRAPHARCH_TARGET": "urn:example:spec",
-            "GRAPHARCH_OUTPUT": str(root / "build/my docs"),
-            "GITHUB_OUTPUT": str(root / "outputs"),
-        }
-
-    def test_build_uses_argument_array_and_structured_report(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            output = root / "build/my docs"
-            publication = output / "site"
-            publication.mkdir(parents=True)
-            (publication / "index.html").write_text("<html></html>")
-            (output / "spec.pdf").write_bytes(b"%PDF")
-            (output / "documentation.nq").write_text("")
-            report = {
-                "schema_version": 1,
-                "publication_path": str(publication),
-                "pdf_path": str(output / "spec.pdf"),
-                "kg_path": str(output / "documentation.nq"),
-            }
-            result = subprocess.CompletedProcess([], 0, json.dumps(report))
-            with (
-                patch.dict(os.environ, self.environment(root)),
-                patch.object(
-                    build_action.subprocess, "run", return_value=result
-                ) as run,
-            ):
-                self.assertEqual(build_action.main(), 0)
-            command = run.call_args.args[0]
-            self.assertEqual(
-                command,
-                [
-                    "/tools with spaces/grapharch",
-                    "publication",
-                    "build-family",
-                    "--source",
-                    "sources with spaces",
-                    "--definitions",
-                    "project definitions.ttl",
-                    "--project",
-                    "urn:example:project",
-                    "--target",
-                    "urn:example:spec",
-                    "--output-root",
-                    str(output),
-                    "--json",
-                ],
-            )
-            self.assertEqual(
-                (root / "outputs").read_text(),
-                f"publication-path={publication.resolve()}\npdf-path={(output / 'spec.pdf').resolve()}\nkg-path={(output / 'documentation.nq').resolve()}\n",
-            )
-
     def build_environment(self, root, **inputs):
         environment = {
             "GRAPHARCH_MODE": "build",
-            "GRAPHARCH_BINARY": "/tools/grapharch",
+            "GRAPHARCH_BINARY": "/tools with spaces/grapharch",
             "GRAPHARCH_SOURCE": "my docs",
-            "GRAPHARCH_SOURCE_KIND": "checkout",
             "GRAPHARCH_OUTPUT": str(root / "out"),
             "GITHUB_OUTPUT": str(root / "outputs"),
         }
@@ -109,14 +46,11 @@ class BuildActionTest(unittest.TestCase):
             self.assertEqual(build_action.main(), 0)
         return run.call_args.args[0], (root / "outputs").read_text()
 
-    def token_of_build(self, mode, **variables):
+    def token_of_build(self, **variables):
         """The GITHUB_TOKEN that the build gets, or None, and what is printed."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            environment = {**self.environment(root), "GRAPHARCH_MODE": mode, **variables}
-            if mode == "build":
-                for name in ["DEFINITIONS", "PROJECT", "TARGET"]:
-                    del environment[f"GRAPHARCH_{name}"]
+            environment = {**self.build_environment(root), **variables}
             failed = subprocess.CompletedProcess([], 3)
             printed = io.StringIO()
             with (
@@ -132,7 +66,7 @@ class BuildActionTest(unittest.TestCase):
             passed = run.call_args.kwargs["env"]
             self.assertNotIn("GRAPHARCH_GITHUB_TOKEN", passed)
             self.assertNotIn("GRAPHARCH_REPOSITORY_VISIBILITY", passed)
-            self.assertEqual(passed["GRAPHARCH_SOURCE"], "sources with spaces")
+            self.assertEqual(passed["GRAPHARCH_SOURCE"], "my docs")
             return passed.get("GITHUB_TOKEN"), printed.getvalue()
 
     def test_the_build_gets_the_token_of_the_workflow_else_that_of_the_action(self):
@@ -140,16 +74,15 @@ class BuildActionTest(unittest.TestCase):
             "GRAPHARCH_GITHUB_TOKEN": "fixture-action",
             "GRAPHARCH_REPOSITORY_VISIBILITY": "public",
         }
-        for mode in ["build", "build-family"]:
-            for variables, expected in [
-                (action, "fixture-action"),
-                ({**action, "GITHUB_TOKEN": "fixture-workflow"}, "fixture-workflow"),
-                ({**action, "GITHUB_TOKEN": ""}, ""),
-                ({**action, "GRAPHARCH_GITHUB_TOKEN": ""}, None),
-                ({}, None),
-            ]:
-                with self.subTest(mode=mode, variables=variables):
-                    self.assertEqual(self.token_of_build(mode, **variables), (expected, ""))
+        for variables, expected in [
+            (action, "fixture-action"),
+            ({**action, "GITHUB_TOKEN": "fixture-workflow"}, "fixture-workflow"),
+            ({**action, "GITHUB_TOKEN": ""}, ""),
+            ({**action, "GRAPHARCH_GITHUB_TOKEN": ""}, None),
+            ({}, None),
+        ]:
+            with self.subTest(variables=variables):
+                self.assertEqual(self.token_of_build(**variables), (expected, ""))
 
     def test_only_a_public_repository_gets_the_token_of_the_action(self):
         for visibility, named in [
@@ -158,22 +91,19 @@ class BuildActionTest(unittest.TestCase):
             ("", "whose visibility is not known."),
             ("Public\n::error::", "whose visibility is not known."),
         ]:
-            for mode in ["build", "build-family"]:
-                variables = {
-                    "GRAPHARCH_GITHUB_TOKEN": "fixture-action",
-                    "GRAPHARCH_REPOSITORY_VISIBILITY": visibility,
-                }
-                with self.subTest(mode=mode, visibility=visibility):
-                    token, printed = self.token_of_build(mode, **variables)
-                    self.assertIsNone(token)
-                    self.assertEqual(printed.count("\n"), 1)
-                    self.assertIn("no menu of repository families", printed)
-                    self.assertIn(named, printed)
-                    self.assertIn("set GITHUB_TOKEN in the env of this step", printed)
-                    variables["GITHUB_TOKEN"] = "fixture-workflow"
-                    self.assertEqual(
-                        self.token_of_build(mode, **variables), ("fixture-workflow", "")
-                    )
+            variables = {
+                "GRAPHARCH_GITHUB_TOKEN": "fixture-action",
+                "GRAPHARCH_REPOSITORY_VISIBILITY": visibility,
+            }
+            with self.subTest(visibility=visibility):
+                token, printed = self.token_of_build(**variables)
+                self.assertIsNone(token)
+                self.assertEqual(printed.count("\n"), 1)
+                self.assertIn("no menu of repository families", printed)
+                self.assertIn(named, printed)
+                self.assertIn("set GITHUB_TOKEN in the env of this step", printed)
+                variables["GITHUB_TOKEN"] = "fixture-workflow"
+                self.assertEqual(self.token_of_build(**variables), ("fixture-workflow", ""))
 
     def test_the_action_gives_its_token_to_the_steps_that_use_it_only(self):
         action = Path(__file__).parents[2] / ".github/actions/grapharch/action.yml"
@@ -201,7 +131,7 @@ class BuildActionTest(unittest.TestCase):
             ])
             command, outputs = self.run_build(root, TARGET="urn:example:site")
             self.assertEqual(command, [
-                "/tools/grapharch", "build", "my docs", "--target", "urn:example:site",
+                "/tools with spaces/grapharch", "build", "my docs", "--target", "urn:example:site",
                 "--output", str(output),
             ])
             self.assertEqual(outputs, (
@@ -254,77 +184,24 @@ class BuildActionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "published 2 .*target"):
                 self.run_build(root)
 
-    def test_build_mode_takes_no_input_that_the_build_finds_itself(self):
-        for name in ["DEFINITIONS", "PROJECT", "EDITION"]:
-            with self.subTest(name=name), patch.dict(
-                os.environ, self.build_environment(Path("/w"), **{name: "x"}), clear=True
-            ), self.assertRaisesRegex(ValueError, name.lower()):
-                build_action.configuration()
+    def test_the_action_builds_unless_it_is_told_to_install_only(self):
+        action = Path(__file__).parents[2] / ".github/actions/grapharch/action.yml"
+        inputs = action.read_text().split("\noutputs:\n", 1)[0]
+        self.assertIn("    default: build\n", inputs.split("\n  mode:\n", 1)[1])
+        for removed in ["source-kind", "definitions", "project", "edition"]:
+            self.assertNotIn(f"\n  {removed}:\n", inputs)
 
-    def test_html_and_bookshelf_reports_do_not_require_a_single_pdf(self):
-        for include_pdf_key in [True, False]:
-            with self.subTest(include_pdf_key=include_pdf_key), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                output = root / "build/my docs"
-                publication = output / "specification"
-                publication.mkdir(parents=True)
-                (publication / "index.html").write_text("spec")
-                (output / "documentation.nq").write_text("kg")
-                report = {"schema_version": 1, "publication_path": str(publication), "kg_path": str(output / "documentation.nq")}
-                if include_pdf_key:
-                    report["pdf_path"] = None
-                with patch.dict(os.environ, self.environment(root)), patch.object(build_action.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(report))):
-                    if include_pdf_key:
-                        self.assertEqual(build_action.main(), 0)
-                        self.assertIn("pdf-path=\n", (root / "outputs").read_text())
-                    else:
-                        with self.assertRaisesRegex(ValueError, "pdf_path"):
-                            build_action.main()
-
-    def test_exact_failure_status_without_report_or_fallback(self):
+    def test_a_failed_build_keeps_its_status_and_names_no_output(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
+            failed = subprocess.CompletedProcess([], 37)
             with (
-                patch.dict(os.environ, self.environment(root)),
-                patch.object(
-                    build_action.subprocess,
-                    "run",
-                    return_value=subprocess.CompletedProcess([], 37, "not json"),
-                ) as run,
+                patch.dict(os.environ, self.build_environment(root)),
+                patch.object(build_action.subprocess, "run", return_value=failed) as run,
             ):
                 self.assertEqual(build_action.main(), 37)
             self.assertEqual(run.call_count, 1)
             self.assertFalse((root / "outputs").exists())
-
-    def test_rejects_malformed_success_reports(self):
-        for report in ["human output", "{}", '{"publication_path":"line\\nbreak"}']:
-            with (
-                self.subTest(report=report),
-                tempfile.TemporaryDirectory() as temporary,
-            ):
-                root = Path(temporary)
-                with (
-                    patch.dict(os.environ, self.environment(root)),
-                    patch.object(
-                        build_action.subprocess,
-                        "run",
-                        return_value=subprocess.CompletedProcess([], 0, report),
-                    ),
-                    self.assertRaises(ValueError),
-                ):
-                    build_action.main()
-                self.assertFalse((root / "outputs").exists())
-
-    def test_edition_input_is_passed_to_the_build(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            environment = self.environment(Path(temporary))
-            environment["GRAPHARCH_EDITION"] = "pr-23"
-            with patch.dict(os.environ, environment):
-                arguments = build_action.configuration()
-            self.assertEqual(arguments[-2:], ["--edition", "pr-23"])
-            del environment["GRAPHARCH_EDITION"]
-            with patch.dict(os.environ, environment, clear=True):
-                self.assertNotIn("--edition", build_action.configuration())
 
     def test_install_mode_does_not_run_another_command(self):
         with (
@@ -335,74 +212,24 @@ class BuildActionTest(unittest.TestCase):
             run.assert_not_called()
 
     def test_missing_inputs_and_unknown_modes_fail_before_execution(self):
-        for override in [
-            {"GRAPHARCH_MODE": "shell"},
-            {"GRAPHARCH_DEFINITIONS": ""},
-            {"GRAPHARCH_SOURCE_KIND": "auto"},
+        for name, value in [
+            ("MODE", "build-family"), ("MODE", ""), ("SOURCE", ""), ("OUTPUT", "a\nb"),
         ]:
-            with tempfile.TemporaryDirectory() as temporary:
-                environment = self.environment(Path(temporary)) | override
-                with (
-                    patch.dict(os.environ, environment),
-                    patch.object(build_action.subprocess, "run") as run,
-                    self.assertRaises(ValueError),
-                ):
-                    build_action.main()
-                run.assert_not_called()
-
-    def test_report_paths_must_exist_under_requested_output(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            report = {
-                "schema_version": 1,
-                "publication_path": str(root),
-                "pdf_path": str(root / "spec.pdf"),
-                "kg_path": str(root / "documentation.nq"),
-            }
+            environment = self.build_environment(Path("/w"), **{name: value})
             with (
-                patch.dict(os.environ, self.environment(root)),
-                patch.object(
-                    build_action.subprocess,
-                    "run",
-                    return_value=subprocess.CompletedProcess([], 0, json.dumps(report)),
-                ),
-                self.assertRaisesRegex(ValueError, "output root"),
+                self.subTest(name=name, value=value),
+                patch.dict(os.environ, environment),
+                patch.object(build_action.subprocess, "run") as run,
+                self.assertRaises(ValueError),
             ):
                 build_action.main()
-            self.assertFalse((root / "outputs").exists())
+            run.assert_not_called()
 
-    def test_checkout_mode_is_explicit(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            environment = self.environment(Path(temporary)) | {
-                "GRAPHARCH_SOURCE_KIND": "checkout"
-            }
-            with (
-                patch.dict(os.environ, environment),
-                patch.object(
-                    build_action.subprocess,
-                    "run",
-                    return_value=subprocess.CompletedProcess([], 37, ""),
-                ) as run,
-            ):
-                self.assertEqual(build_action.main(), 37)
-            command = run.call_args.args[0]
-            self.assertIn("--local-repository", command)
-            self.assertNotIn("--source", command)
-
-    def test_embedded_hints_need_no_external_definitions_or_identifiers(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            environment = self.environment(root) | {
-                "GRAPHARCH_DEFINITIONS": "",
-                "GRAPHARCH_PROJECT": "",
-                "GRAPHARCH_TARGET": "",
-            }
-            with patch.dict(os.environ, environment):
-                self.assertEqual(
-                    build_action.configuration(),
-                    [
-                        "publication", "build-family", "--source",
-                        "sources with spaces", "--output-root",
-                        str(root / "build/my docs"),
-                    ],
-                )
+    def test_the_outputs_must_exist_under_the_output_root(self):
+        for path, reason in [("../", "output root"), ("site/", "index.html")]:
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                self.graph(root / "out/documentation.nq", [(path, "WebsiteOutput")])
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.run_build(root)
+                self.assertFalse((root / "outputs").exists())

@@ -125,21 +125,24 @@
   if (!header) return;
   const toggle = header.querySelector('.header-drawer-toggle');
   const families = header.querySelector('.family-menu');
+  // The menu in the strip is part of the drawer; one beside the title is not.
+  const inStrip = Boolean(families?.closest('.umbrella-bar'));
   const narrow = matchMedia('(max-width:1024px)');
   const setDrawer = open => {
     if (open) header.dataset.drawer = 'open';
     else delete header.dataset.drawer;
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    if (open && families) families.open = false;
+    if (open || inStrip) families?.removeAttribute('open');
   };
   toggle.addEventListener('click', () => setDrawer(header.dataset.drawer !== 'open'));
   families?.addEventListener('toggle', () => {
-    if (families.open) setDrawer(false);
+    if (families.open && !inStrip) setDrawer(false);
   });
   narrow.addEventListener('change', () => { if (!narrow.matches) setDrawer(false); });
   addEventListener('keydown', event => {
-    if (event.key === 'Escape' && header.dataset.drawer === 'open') { setDrawer(false); toggle.focus(); }
+    // The first Escape closes the menu of families in the drawer.
+    if (event.key === 'Escape' && header.dataset.drawer === 'open' && !families?.open) { setDrawer(false); toggle.focus(); }
   });
 })();
 (() => {
@@ -171,7 +174,9 @@
   });
   // On a narrow screen the repositories are beneath their family, so the menu
   // starts with the list of families, all closed. A wide one shows a family.
-  const stacked = matchMedia('(max-width:760px)');
+  // In the two-level header the menu is in the drawer, which starts at a
+  // greater width.
+  const stacked = matchMedia(menu.closest('.umbrella-header .umbrella-bar') ? '(max-width:1024px)' : '(max-width:760px)');
   const families = [...menu.querySelectorAll('li > details')];
   const start = () => {
     if (stacked.matches) families.forEach(family => { family.open = false; });

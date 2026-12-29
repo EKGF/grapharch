@@ -1,5 +1,5 @@
-//! N-Quads over blocking streams, for the store transactions and the RDF4J
-//! client, which are themselves blocking. Blank nodes keep their labels: the
+//! N-Quads over blocking streams, for the export and import of a dataset,
+//! which are themselves blocking. Blank nodes keep their labels: the
 //! dataset's own statements travel, not a document's.
 use {
     super::{RdfCodecError, RdfSyntax, TermBridge},

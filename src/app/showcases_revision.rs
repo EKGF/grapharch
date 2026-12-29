@@ -1,6 +1,6 @@
-//! A gallery showcase built exactly like `publication build-revision`: the
-//! definitions come from an exact controlling commit and only content from an
-//! exact designated commit, both fetched through one bare transport cache.
+//! A gallery showcase built from exact revisions: the definitions come from an
+//! exact controlling commit and only content from an exact designated commit,
+//! both fetched through one bare transport cache.
 use {
     super::{
         revision_build::{

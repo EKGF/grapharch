@@ -33,21 +33,14 @@ grapharch build ../my-ontologies
 This reads the working tree, including uncommitted edits. The documentation KG
 records that state; it does not claim those edits equal a committed revision.
 
-For a remote GitHub repository:
+For a remote repository, clone it first:
 
 ```sh
-grapharch publication build-family --github example/my-ontologies \
-  --git-ref develop --output-root output/remote-family
+git clone --branch develop https://github.com/example/my-ontologies.git
+grapharch build my-ontologies
 ```
 
-Replace the repository with your own. A branch tracks its latest fetched commit
-on each build; a full commit ID pins an immutable input. `--git-repository URL`
-also accepts other Git hosts. Without `--git-ref`, the remote default branch is
-used. A cached bare repository avoids repeated full clones; jobs read the one
-resolved commit, not a changing checkout.
-
-The source must supply unambiguous project/target hints, or the command needs
-explicit definitions, project, and target overrides. See the [family workflow](../usage/ontology-families.md).
+See the [family workflow](../usage/ontology-families.md).
 Family discovery does not automatically import every Markdown, image, code file,
 or HTML template: those require the appropriate workflow and specialised jobs.
 Configured Git Markdown, code, image, and legal collectors read pinned blobs with
@@ -60,6 +53,9 @@ For a repository on GitHub, a build with a `GITHUB_TOKEN` also lists the other
 repositories of its owner. It reads `.grapharch/families.ttl` of the owner's
 `.github` repository and `.grapharch/grapharch.ttl` of each repository, and
 records the menu of [repository families](../usage/project-websites.md#repository-families).
+When the repository names another root with `ga:familiesRepository`, the build
+asks only for that root and the repositories that it lists, and with
+`--families-checkout` for none.
 It also takes the owner's name and website from its GitHub profile, for the
 [row of the organization](../usage/project-websites.md#the-row-of-an-organization).
 The project then has a `ga:familyMenu`. What a website may name follows the

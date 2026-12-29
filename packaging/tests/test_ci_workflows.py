@@ -31,7 +31,6 @@ class CandidateWorkflows(unittest.TestCase):
         self.assertEqual(workflow.count('packaging/ci_candidate.py build'), 1)
         self.assertNotIn('cargo run', workflow)
         self.assertIn('\'["windows-latest", "macos-latest"]\'', job_block(workflow, 'desktop'))
-        self.assertIn('packaging/ci_native_store.py', workflow)
         self.assertIn('GRAPHARCH_CI_GROUP:', workflow)
         self.assertIn("--group docs", workflow)
         self.assertIn('GRAPHARCH_CI_SPLIT_DOCS', workflow)
@@ -39,7 +38,7 @@ class CandidateWorkflows(unittest.TestCase):
         self.assertIn('test_ci_transport.py', workflow)
         self.assertIn('Verify portable release dependency graphs', workflow)
         self.assertIn('python3 -B packaging/check_release_dependencies.py', workflow)
-        for job in ('compile', 'linux-tests', 'native-store', 'docs'):
+        for job in ('compile', 'linux-tests', 'docs'):
             block = workflow.split('\n  ' + job + ':', 1)[1]
             # Stop at the next job, not at nested YAML fields.
             block = re.split(r'\n  [a-z][a-z-]*:', block, maxsplit=1)[0]

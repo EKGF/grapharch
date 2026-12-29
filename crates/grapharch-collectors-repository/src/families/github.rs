@@ -5,42 +5,43 @@ use {
         super::forge_api::{Visibility, client::Client},
         Audience,
         Listing,
+        Members,
         OwnRepositories,
         Profile,
         Repository,
+        readme_title::ReadmeTitle,
     },
     anyhow::{Context, Result, bail, ensure},
+    grapharch_core::repository::forge::ForgeRepository,
     serde::{Deserialize, Serialize, de::DeserializeOwned},
     std::collections::BTreeMap,
 };
 
 const PER_PAGE: usize = 50;
 const MAX_PAGES: usize = 20;
-/// Largest accepted page: every repository can hold two files.
-const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
+/// Largest accepted page: every repository can hold three files.
+const MAX_PAGE_BYTES: usize = 16 * 1024 * 1024;
 
 const VISIBILITY: &str = "query($owner:String!,$name:String!\
                           ){repository(owner:$owner,name:$name){visibility}}";
 
-/// `$visibility` keeps repositories that a public website may not name out of
-/// the answer; [`Listing`] leaves the others out.
-const REPOSITORIES: &str =
-    "query($owner:String!,$after:String,$first:Int!,$visibility:\
-     RepositoryVisibility){repositoryOwner(login:$owner){login ... on \
-     Organization{name websiteUrl} ... on User{name websiteUrl} \
-     repositories(first:$first,after:$after,visibility:$visibility,\
-     ownerAffiliations:[OWNER],orderBy:{field:NAME,direction:\
-     ASC}){pageInfo{hasNextPage endCursor} nodes{name description homepageUrl \
-     visibility isFork isArchived \
+/// What a listing holds of one repository.
+const FIELDS: &str =
+    "name description homepageUrl visibility isFork isArchived \
      definitions:object(expression:\"HEAD:.grapharch/grapharch.ttl\"){... on \
      Blob{text isTruncated}} \
      families:object(expression:\"HEAD:.grapharch/families.ttl\"){... on \
-     Blob{text isTruncated}}}}}}";
+     Blob{text isTruncated}} readme:object(expression:\"HEAD:README.md\"){... \
+     on Blob{text isTruncated}}";
+
+/// The public profile of an owner.
+const PROFILE: &str =
+    "login ... on Organization{name websiteUrl} ... on User{name websiteUrl}";
 
 #[derive(Serialize)]
 struct Request<'a> {
     query:     &'a str,
-    // bounded: four variables.
+    // bounded: four variables, or an owner and `PER_PAGE` names.
     variables: BTreeMap<&'a str, Variable<'a>>,
 }
 
@@ -59,11 +60,40 @@ struct Answer<T> {
     errors: Vec<Problem>,
 }
 
+impl<T> Answer<T> {
+    /// The answer, when it has no errors other than of the types `expected`.
+    fn data(self, expected: &[&str]) -> Result<Option<T>> {
+        let others: Vec<&str> = self
+            .errors
+            .iter()
+            .map(|error| error.kind.as_deref().unwrap_or("an error"))
+            .filter(|kind| !expected.contains(kind))
+            .collect(); // bounded: the errors of one answer.
+        ensure!(
+            others.is_empty(),
+            "GitHub reports {}",
+            others.join(", ")
+        );
+        Ok(self.data)
+    }
+}
+
+/// The types of error for a repository that a token cannot read.
+const UNSEEN: [&str; 2] = ["NOT_FOUND", "FORBIDDEN"];
+
 /// GitHub's message can name a repository, so only the type is kept.
 #[derive(Deserialize)]
 struct Problem {
     #[serde(rename = "type")]
     kind: Option<String>,
+}
+
+/// An owner without its repositories, and one of them.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OwnerAndRoot {
+    repository_owner: Option<Owner<Option<Page>>>,
+    repository:       Option<Node>,
 }
 
 #[derive(Deserialize)]
@@ -79,20 +109,20 @@ struct VisibleTo {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Owned {
-    repository_owner: Option<Owner>,
+    repository_owner: Option<Owner<Page>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Owner {
+struct Owner<P> {
     login:        Option<String>,
     name:         Option<String>,
     website_url:  Option<String>,
-    repositories: Page,
+    repositories: P,
 }
 
-impl Owner {
-    fn into_parts(self) -> (Profile, Page) {
+impl<P> Owner<P> {
+    fn into_parts(self) -> (Profile, P) {
         let profile = Profile {
             login:   Blob::stated(self.login),
             name:    Blob::stated(self.name),
@@ -127,6 +157,7 @@ struct Node {
     is_archived:  bool,
     definitions:  Option<Blob>,
     families:     Option<Blob>,
+    readme:       Option<Blob>,
 }
 
 /// Empty when the path is not a file.
@@ -163,6 +194,10 @@ impl From<Node> for Repository {
             archived:    node.is_archived,
             definitions: node.definitions.and_then(Blob::whole),
             families:    node.families.and_then(Blob::whole),
+            // Its start is enough.
+            heading:     node
+                .readme
+                .and_then(|readme| ReadmeTitle::of(&readme.text?)),
         }
     }
 }
@@ -240,12 +275,21 @@ impl<'a> GitHubOwner<'a> {
 
     /// The owner's repositories that a website for `audience` may name.
     pub(super) async fn listing(&self, audience: Audience) -> Result<Listing> {
+        // `$visibility` keeps repositories that a public website may not name
+        // out of the answer; `Listing` leaves the others out.
+        let query = format!(
+            "query($owner:String!,$after:String,$first:Int!,$visibility:\
+             RepositoryVisibility){{repositoryOwner(login:$owner){{{PROFILE} \
+             repositories(first:$first,after:$after,visibility:$visibility,\
+             ownerAffiliations:[OWNER],orderBy:{{field:NAME,direction:\
+             ASC}}){{pageInfo{{hasNextPage endCursor}} nodes{{{FIELDS}}}}}}}}}"
+        );
         let mut repositories = Vec::new(); // bounded: MAX_PAGES pages.
         let mut after: Option<String> = None;
         for _ in 0..MAX_PAGES {
             let answer: Answer<Owned> = self
                 .ask(
-                    REPOSITORIES,
+                    &query,
                     BTreeMap::from([
                         (
                             "owner",
@@ -269,18 +313,8 @@ impl<'a> GitHubOwner<'a> {
                     ]),
                 )
                 .await?;
-            ensure!(
-                answer.errors.is_empty(),
-                "GitHub reports {}",
-                answer
-                    .errors
-                    .iter()
-                    .map(|error| error.kind.as_deref().unwrap_or("an error"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
             let (profile, page) = answer
-                .data
+                .data(&[])?
                 .and_then(|data| data.repository_owner)
                 .context("GitHub does not know the owner")?
                 .into_parts();
@@ -305,5 +339,113 @@ impl<'a> GitHubOwner<'a> {
             "the owner has more than {} repositories",
             Self::MAX_REPOSITORIES
         )
+    }
+
+    /// The root repository and those that it lists, as far as a website for
+    /// `audience` may name them. Nothing else of the owner is asked for.
+    /// `families` is a newer text of the families file than GitHub has.
+    pub(super) async fn members(
+        &self,
+        audience: Audience,
+        families: Option<String>,
+    ) -> Result<Listing> {
+        let root = &self.own.root;
+        let answer: Answer<OwnerAndRoot> = self
+            .ask(
+                &format!(
+                    "query($owner:String!,$root:String!\
+                     ){{repositoryOwner(login:$owner){{{PROFILE}}} \
+                     repository(owner:$owner,name:$root){{{FIELDS}}}}}"
+                ),
+                BTreeMap::from([
+                    (
+                        "owner",
+                        Variable::Text(root.repository.namespace()),
+                    ),
+                    ("root", Variable::Text(root.repository.name())),
+                ]),
+            )
+            .await?;
+        let answer = answer.data(&UNSEEN)?.context("GitHub gives no data")?;
+        let (profile, _) = answer
+            .repository_owner
+            .context("GitHub does not know the owner")?
+            .into_parts();
+        // Its name can be one that the website may not show.
+        let mut described = Repository::from(answer.repository.context(
+            "GitHub does not show the root repository to the token of this \
+             build",
+        )?);
+        if families.is_some() {
+            described.families = families;
+        }
+        let listing =
+            Listing::new(vec![described], audience, self.own).of_members(0);
+        // One that the website may not name is not in it.
+        let Some(text) = listing.families(self.own) else {
+            return Ok(listing.with_profile(profile));
+        };
+        let file = root.parse(text).await?;
+        let members: Vec<_> = Members::read(&file, root)?
+            .repositories
+            .into_iter()
+            .filter(|member| !root.is(member))
+            .collect(); // bounded: `Members::MAX`.
+        let mut repositories = listing.repositories().to_vec();
+        let mut unseen = 0;
+        for names in members.chunks(PER_PAGE) {
+            for repository in self.named(names).await? {
+                match repository {
+                    Some(repository) => repositories.push(repository),
+                    None => unseen += 1,
+                }
+            }
+        }
+        Ok(Listing::new(repositories, audience, self.own)
+            .of_members(unseen)
+            .with_profile(profile))
+    }
+
+    /// The repositories with these names, each `None` when the token cannot
+    /// read it. One request asks for all of them.
+    async fn named(
+        &self,
+        repositories: &[ForgeRepository],
+    ) -> Result<Vec<Option<Repository>>> {
+        let aliases: Vec<String> = (0..repositories.len())
+            .map(|index| format!("r{index}"))
+            .collect(); // bounded: PER_PAGE.
+        let declared: String = aliases
+            .iter()
+            .map(|alias| format!(",${alias}:String!"))
+            .collect();
+        let selected: String = aliases
+            .iter()
+            .map(|alias| {
+                format!(
+                    "{alias}:repository(owner:$owner,name:\
+                     ${alias}){{{FIELDS}}}"
+                )
+            })
+            .collect();
+        let mut variables = BTreeMap::from([(
+            "owner",
+            Variable::Text(self.own.owner.namespace()),
+        )]);
+        for (alias, repository) in aliases.iter().zip(repositories) {
+            variables.insert(alias, Variable::Text(repository.name()));
+        }
+        let answer: Answer<BTreeMap<String, Option<Node>>> = self
+            .ask(
+                &format!("query($owner:String!{declared}){{{selected}}}"),
+                variables,
+            )
+            .await?;
+        let mut found =
+            answer.data(&UNSEEN)?.context("GitHub gives no data")?;
+        Ok(aliases
+            .iter()
+            .map(|alias| found.remove(alias).flatten().map(Repository::from))
+            .collect()) // bounded: PER_PAGE.
     }
 }

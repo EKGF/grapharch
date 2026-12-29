@@ -104,7 +104,12 @@ impl Umbrella {
     pub fn has_marks(&self) -> bool { matches!(self.brand, Brand::Marks(_)) }
 
     /// The parent strip carries the shared brand, links and partner marks.
-    pub fn strip_html(&self, prefix: &str) -> String {
+    /// `with_menu` adds to the brand what belongs beside it.
+    pub fn strip_html(
+        &self,
+        prefix: &str,
+        with_menu: impl Fn(&str) -> String,
+    ) -> String {
         let title = esc(&self.title);
         let links = self.links.html(prefix);
         let links = if links.is_empty() {
@@ -130,6 +135,7 @@ impl Umbrella {
                 (name, String::new())
             },
         };
+        let brand = with_menu(&brand);
         format!(
             "<div class=\"umbrella-bar\"><div \
              class=\"header-grid\">{brand}{links}<div \

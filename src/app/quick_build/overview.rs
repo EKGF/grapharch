@@ -89,8 +89,8 @@ impl Overview {
                  dark}}body{{font:1rem/1.6 \
                  system-ui,sans-serif;max-width:44rem;margin:3rem \
                  auto;padding:0 \
-                 1rem}}</style></head><body><main><h1>Publications</h1><ul>\\
-                 n{items}</ul></main></body></html>\n"
+                 1rem}}</style></head><body><main><h1>Publications</\
+                 h1><ul>{items}</ul></main></body></html>\n"
             ),
         })
     }

@@ -210,28 +210,87 @@ async fn data_without_an_ontology_says_so() {
     assert_eq!(omissions.matches("the RDF is not").count(), 1);
 }
 
-#[tokio::test]
-async fn unlabelled_nodes_stay_apart_from_the_documents_own_labels() {
-    let text = format!(
-        "{PREFIXES}kite:Kite rdfs:seeAlso [ rdfs:label \"one\" ] , _:anon0 , \
-         _:anonxanon0 .\n_:anon0 rdfs:label \"two\" . _:anonxanon0 rdfs:label \
-         \"three\" .\n"
-    );
+/// The downloads of `source` have its five blank nodes: one without a label,
+/// two whose labels are like the ones that a reader makes, one whose label is
+/// no name in XML, and one whose label is like what a writer makes of that.
+async fn keeps_five_nodes_apart(source: OntologySource<'_>) {
     let directory = tempfile::tempdir().unwrap();
-    let downloads = source(&text)
+    let downloads = source
         .publish(directory.path(), &OntologyDeclarations::new())
         .await
         .unwrap();
     assert_eq!(downloads.omissions(), None);
-    let written =
-        async_fs_io::read_bounded(&directory.path().join("kite.ofn"), 1 << 20)
-            .await
-            .unwrap();
-    let written = String::from_utf8(written).unwrap();
-    // bounded: the nodes of one small document.
-    let nodes = written
-        .split(|c: char| c.is_whitespace() || c == ')' || c == '(')
-        .filter(|word| word.starts_with("_:"))
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(nodes.len(), 3, "{written}");
+    let read = async |extension: &str| {
+        let file = directory.path().join(format!("kite.{extension}"));
+        let written = async_fs_io::read_bounded(&file, 1 << 20).await.unwrap();
+        String::from_utf8(written).unwrap()
+    };
+    for extension in ["ofn", "nt"] {
+        let written = read(extension).await;
+        // bounded: the nodes of one small document.
+        let nodes = written
+            .split(|c: char| c.is_whitespace() || "()".contains(c))
+            .filter(|word| word.starts_with("_:"))
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(nodes.len(), 5, "{written}");
+    }
+    for extension in ["owx", "rdf"] {
+        let written = read(extension).await;
+        // bounded: as above.
+        let nodes = written
+            .split("nodeID=\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(nodes.len(), 5, "{written}");
+        assert!(
+            nodes.iter().all(|label| {
+                !label.starts_with(|c: char| c.is_ascii_digit())
+            }),
+            "{written}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn unlabelled_nodes_of_turtle_stay_apart_from_labelled_ones() {
+    let text = format!(
+        "{PREFIXES}kite:Kite rdfs:seeAlso [ rdfs:label \"one\" ] , _:_-0 , \
+         _:_-d_-0 , _:0 , _:b30 .\n_:_-0 rdfs:label \"two\" . _:_-d_-0 \
+         rdfs:label \"three\" . _:0 rdfs:label \"four\" . _:b30 rdfs:label \
+         \"five\" .\n"
+    );
+    keeps_five_nodes_apart(source(&text)).await;
+}
+
+#[tokio::test]
+async fn unlabelled_nodes_of_json_ld_stay_apart_from_labelled_ones() {
+    let text = r#"{
+        "@context": {
+            "owl": "http://www.w3.org/2002/07/owl#",
+            "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+        },
+        "@graph": [
+            { "@id": "https://example.org/kite", "@type": "owl:Ontology" },
+            {
+                "@id": "https://example.org/kite#Kite",
+                "@type": "owl:Class",
+                "rdfs:seeAlso": [
+                    { "rdfs:label": "one" },
+                    { "@id": "_:_-0", "rdfs:label": "two" },
+                    { "@id": "_:_-d_-0", "rdfs:label": "three" },
+                    { "@id": "_:0", "rdfs:label": "four" },
+                    { "@id": "_:b30", "rdfs:label": "five" }
+                ]
+            }
+        ]
+    }"#;
+    let source = OntologySource::try_new(
+        text.as_bytes(),
+        SourceSyntax::Rdf(RdfSyntax::JsonLd),
+        "https://example.org/kite",
+        "kite.jsonld",
+    )
+    .unwrap();
+    keeps_five_nodes_apart(source).await;
 }

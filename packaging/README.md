@@ -38,23 +38,22 @@ trusted-publisher registration.
 
 ## Consumer GitHub Action
 
-Use the shared action to install the latest stable release and build an ontology family. Check out the consuming repository first:
+Use the shared action to install the latest stable release and build your documentation. Check out the consuming repository first:
 
 ```yaml
 - uses: actions/checkout@v7
 - uses: EKGF/grapharch/.github/actions/grapharch@latest
   id: docs
   with:
-    source-kind: checkout
     source: .
     output: build/docs
 ```
 
 `packaging/action_selection.py` resolves the latest stable release and its tag commit. The installer checks the release manifest against that commit. Use `source-revision` to test an unreleased local action checkout.
 
-The default `mode` is `build-family`. `source-kind` defaults to `directory`; choose `checkout` explicitly to collect a local Git repository with provenance. GraphArch discovers the project and target from publication hints in the source RDF. To use external publication definitions instead, supply `definitions`, `project` and `target` together. The output root defaults to `build/docs`. Paths with spaces are supported; all CLI arguments are passed directly without shell interpretation. The build requires a release supporting `build-family --json` report schema version 1.
+The default `mode` is `build`. It runs `grapharch build` in the directory `source`, which defaults to `.`, and finds everything else in the repository. Set `target` to the IRI of one target to publish only that one. The output root defaults to `build/docs`. Paths with spaces are supported; all CLI arguments are passed directly without shell interpretation.
 
-Outputs `publication-path`, `pdf-path` and `kg-path` are canonical absolute paths validated to exist beneath the chosen output root. The publication directory contains `index.html`; the KG is checked separately. `pdf-path` is empty when the renderer does not produce a single collection PDF. Upload `publication-path` as the website, and optionally include the separate `kg-path` archive in deployment packaging. The action does not deploy or reread sources to assemble outputs.
+Outputs `publication-path`, `pdf-path` and `kg-path` are canonical absolute paths validated to exist beneath the chosen output root. The publication directory contains `index.html`; the KG is checked separately. `pdf-path` is empty when the publication has no PDF of its own, or several. Upload `publication-path` as the website, and optionally include the separate `kg-path` archive in deployment packaging. The action does not deploy or reread sources to assemble outputs.
 
 Use `mode: install` for setup alone, then invoke any CLI command yourself. `cache` defaults to `true`. Outputs `version`, `revision` and the absolute `binary-path` are available in both modes. The verified installation directory is added to PATH. A checksum is fetched and checked even on cache hits. Unsupported platforms, missing artifacts, corrupt archives and version mismatches fail without compilation or alternate downloads. Invalid inputs fail before downloading; CLI failures preserve their exit status. No registry credentials are needed.
 
@@ -88,9 +87,8 @@ and the nightly Docs schedule, call explicit scopes of this same workflow.
 
 The Linux producer builds the candidate CLI and required test harnesses once,
 then uses pinned nextest 0.9.151 to transport that compiled graph. Linux source
-tests, documentation tests/site generation, and the real RDF4J test run in
-parallel from that archive. The documentation suites are partitioned out of the
-other Linux test job, so their runtime is not duplicated. Rustdoc tests remain
+tests and documentation tests/site generation run in parallel from that archive.
+The documentation suites are partitioned out of the other Linux test job, so their runtime is not duplicated. Rustdoc tests remain
 a separate producer check. Consumers verify the producing run, source commit,
 workspace, operating system/architecture, compiler, profile, features, input
 hashes and executable/archive checksums before running anything. Missing or

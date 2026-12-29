@@ -5,7 +5,6 @@ pub mod build_graph;
 pub(crate) mod build_output;
 pub(crate) mod gallery;
 pub(crate) mod graph_placement;
-pub mod hosting;
 pub mod mcp;
 pub mod ontology_family;
 pub(crate) mod ontology_specification;

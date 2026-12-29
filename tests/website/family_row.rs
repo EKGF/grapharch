@@ -168,8 +168,12 @@ async fn an_empty_list_turns_the_row_off() -> Result<()> {
         .await?;
         let page = built.page("index.html").await?;
         assert_eq!(count(&page, ROW), 0, "{families} {profile}");
+        // Then the menu is beside the title of the website.
         assert_eq!(
-            count(&page, ".family-menu"),
+            count(
+                &page,
+                ":is(.site-title, .repository-wordmark) + .family-menu"
+            ),
             1,
             "{families} {profile}"
         );

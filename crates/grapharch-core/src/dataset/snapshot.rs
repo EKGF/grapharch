@@ -179,9 +179,7 @@ impl Dataset {
                 )
                 .as_str(),
             )?;
-            if dataset.is_exclusive() {
-                dataset.settled.pinned(filter, revision.clone());
-            }
+            dataset.settled.pinned(filter, revision.clone());
             Ok(revision)
         })
         .await

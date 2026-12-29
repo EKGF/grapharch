@@ -5,23 +5,13 @@ inputs:
     description: Exact Git SHA of a local action checkout for testing an unreleased source build (Linux)
     required: false
   mode:
-    description: build for grapharch build, build-family (default) for one target of an ontology family, or install for setup only
-    default: build-family
+    description: build (default) for grapharch build, or install for setup only
+    default: build
   source:
-    description: Directory to build; for build-family, the one containing the ontology family
+    description: Directory to build
     default: .
-  source-kind:
-    description: directory or checkout (for local Git repository provenance)
-    default: directory
-  definitions:
-    description: Optional external publication definitions for build-family (supply with project and target)
-  project:
-    description: Optional project IRI for external definitions, for build-family
   target:
-    description: Optional target IRI; build publishes every target without it
-  edition:
-    description: Edition of a build-family build, required when a target renders a PDF; default for the declared default branch, otherwise the branch slug, pr-<number> or release version
-    required: false
+    description: Optional IRI of the one target to publish; without it, every target
   output:
     description: Output root directory
     default: build/docs
@@ -65,12 +55,8 @@ runs:
       env:
         GRAPHARCH_MODE: ${{ inputs.mode }}
         GRAPHARCH_SOURCE: ${{ inputs.source }}
-        GRAPHARCH_SOURCE_KIND: ${{ inputs.source-kind }}
-        GRAPHARCH_DEFINITIONS: ${{ inputs.definitions }}
-        GRAPHARCH_PROJECT: ${{ inputs.project }}
         GRAPHARCH_TARGET: ${{ inputs.target }}
         GRAPHARCH_OUTPUT: ${{ inputs.output }}
-        GRAPHARCH_EDITION: ${{ inputs.edition }}
       run: python -B "$GITHUB_ACTION_PATH/../../../packaging/build_action.py" validate
     - id: uml
       name: Select the local UML renderer
@@ -115,7 +101,6 @@ runs:
         GRAPHARCH_SOURCE_REVISION: ${{ steps.select.outputs.revision }}
       run: python -B "$GITHUB_ACTION_PATH/../../../packaging/source_action.py" install
     - name: Find the public address of the website
-      if: inputs.mode == 'install' || inputs.mode == 'build'
       shell: bash
       env:
         GRAPHARCH_BINARY: ${{ steps.install.outputs.binary-path || steps.source-install.outputs.binary-path }}
@@ -129,10 +114,6 @@ runs:
         GRAPHARCH_MODE: ${{ inputs.mode }}
         GRAPHARCH_BINARY: ${{ steps.install.outputs.binary-path || steps.source-install.outputs.binary-path }}
         GRAPHARCH_SOURCE: ${{ inputs.source }}
-        GRAPHARCH_SOURCE_KIND: ${{ inputs.source-kind }}
-        GRAPHARCH_DEFINITIONS: ${{ inputs.definitions }}
-        GRAPHARCH_PROJECT: ${{ inputs.project }}
         GRAPHARCH_TARGET: ${{ inputs.target }}
         GRAPHARCH_OUTPUT: ${{ inputs.output }}
-        GRAPHARCH_EDITION: ${{ inputs.edition }}
       run: python -B "$GITHUB_ACTION_PATH/../../../packaging/build_action.py"

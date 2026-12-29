@@ -87,12 +87,12 @@ jobs:
         id: candidate
         env:
           GRAPHARCH_CI_SUITE: ${{ needs.scope.outputs.suite }}
-          GRAPHARCH_CI_NATIVE: ${{ needs.scope.outputs.sparql }}
+          GRAPHARCH_CI_SPARQL: ${{ needs.scope.outputs.sparql }}
           GRAPHARCH_CI_SPLIT_DOCS: ${{ needs.scope.outputs.docs }}
         run: >-
           python3 -B packaging/ci_candidate.py build
           --revision "$GRAPHARCH_CI_REVISION"
-          --suite "$GRAPHARCH_CI_SUITE" --native "$GRAPHARCH_CI_NATIVE" --split-docs "$GRAPHARCH_CI_SPLIT_DOCS"
+          --suite "$GRAPHARCH_CI_SUITE" --sparql "$GRAPHARCH_CI_SPARQL" --split-docs "$GRAPHARCH_CI_SPLIT_DOCS"
       - name: Share only this run's verified candidate build
         uses: actions/upload-artifact@v7
         with:
@@ -131,36 +131,13 @@ jobs:
       - name: Run the precompiled source test partition
         env:
           GRAPHARCH_CI_FINGERPRINT: ${{ needs.compile.outputs.fingerprint }}
-          GRAPHARCH_CI_GROUP: ${{ needs.scope.outputs.suite == 'full' && 'remaining' || 'protocol' }}
+          GRAPHARCH_CI_GROUP: ${{ needs.scope.outputs.suite == 'full' && 'remaining' || 'sparql' }}
           GRAPHARCH_CI_SPLIT_DOCS: ${{ needs.scope.outputs.docs }}
         run: >-
           python3 -B packaging/ci_candidate.py test
           --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
           --group "$GRAPHARCH_CI_GROUP" --split-docs "$GRAPHARCH_CI_SPLIT_DOCS"
           --partition "hash:${{ matrix.shard }}"
-  native-store:
-    name: Real SPARQL NativeStore
-    needs: [scope, compile]
-    if: needs.scope.outputs.sparql == 'true'
-    runs-on: ubuntu-24.04
-    # The NativeStore suite takes about ten minutes.
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - uses: ./.github/actions/setup-ci-consumer
-        with:
-          revision: ${{ github.sha }}
-          fingerprint: ${{ needs.compile.outputs.fingerprint }}
-      - name: Verify isolation and restored publication without recompilation
-        env:
-          GRAPHARCH_CI_FINGERPRINT: ${{ needs.compile.outputs.fingerprint }}
-        run: >-
-          python3 -B packaging/ci_native_store.py
-          --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
   docs:
     name: Verify showcases and publish documentation
     needs: [scope, compile]

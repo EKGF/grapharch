@@ -1,6 +1,6 @@
 use {
     clap::Parser,
-    grapharch::cli::{Cli, Commands, publication},
+    grapharch::cli::{Cli, Commands},
 };
 
 async fn run() -> anyhow::Result<()> {
@@ -25,9 +25,7 @@ async fn run() -> anyhow::Result<()> {
         Commands::Query { request } => Box::pin(request.run()).await,
         Commands::Mcp { request } => request.serve().await,
         Commands::BookWorker { command } => Box::pin(command.run()).await,
-        Commands::Publication { command } => {
-            Box::pin(publication::run(command, policy, listing)).await
-        },
+        Commands::Publication { command } => Box::pin(command.run()).await,
     }
 }
 

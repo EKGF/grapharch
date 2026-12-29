@@ -1,5 +1,4 @@
-//! Embedded or remote dataset with isolated contribution attempts and immutable
-//! snapshots.
+//! Dataset with isolated contribution attempts and immutable snapshots.
 
 use {
     crate::namespace::term,
@@ -28,7 +27,6 @@ mod lookup;
 #[cfg(any(test, feature = "query-work"))]
 mod query_work;
 use backend::BackendStore;
-pub use backend::SparqlStoreConfig;
 mod reader;
 mod reason_guard;
 pub mod reasoning;
@@ -146,30 +144,6 @@ impl Dataset {
         })
     }
 
-    /// Connect an external KG using the verified RDF4J transaction protocol.
-    /// Generic query/update-only endpoints are intentionally not accepted as
-    /// stores.
-    pub async fn sparql(config: SparqlStoreConfig) -> Result<Self> {
-        let remote = tokio::task::spawn_blocking(move || {
-            backend::remote::RemoteStore::connect(config)
-        })
-        .await??;
-        Ok(Self {
-            store: Arc::new(BackendStore::Remote(remote)),
-            coordination: Arc::new(Mutex::new(())),
-            reasoning: reasoning::ReasonStage::default(),
-            point_reads: lookup::PointReads::Query,
-            visibility: lookup::Visibility::default(),
-            settled: settled::Settled::default(),
-            network: crate::network::Network::offline(),
-            sources: crate::source_lines::SourceRoots::default(),
-            #[cfg(any(test, feature = "query-work"))]
-            query_log: query_work::QueryLog::default(),
-            #[cfg(any(test, feature = "select-counter"))]
-            select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-        })
-    }
-
     pub async fn run<T: Send + 'static>(
         &self,
         operation: impl FnOnce(&BackendStore) -> Result<T> + Send + 'static,
@@ -205,7 +179,7 @@ impl Dataset {
         &self,
         operation: impl FnOnce(&BackendStore) -> Result<T>,
     ) -> Result<T> {
-        // Serialize embedded mutations and guarded promotion together;
+        // Serialize mutations and guarded promotion together;
         // repeatable reads alone do not provide a serializable predicate guard.
         let _guard = self
             .coordination

@@ -29,7 +29,7 @@ other serialization is written beside it, in the page's own directory:
 A format whose file name is the original's is the original itself. The page
 ends with a Downloads table that links each file with its media type, and
 the page's head lists every file as a `<link rel="alternate">`. A
-[host that negotiates content](../usage/static-hosting.md#rdf-files-and-content-negotiation)
+[host that negotiates content](rdf.md#content-negotiation)
 can then serve the file that a request's `Accept` header names.
 
 The Ontology Formats Renderer Suite (`grapharch-renderers-ontology-formats`)

@@ -90,8 +90,7 @@ pub async fn write(
     async_fs_io::write_bytes(
         stage.join("style.css"),
         (format!(
-            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\\
-             n{theme_tokens}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}{}",
             concat!(
                 include_str!("style.css"),
                 "\n",
@@ -120,7 +119,8 @@ pub async fn write(
                 include_str!("outline.css"),
                 include_str!("sections.css"),
                 super::unofficial_copy::CopyBanner::CSS
-            )
+            ),
+            format_args!("\n{theme_tokens}")
         ))
         .as_ref(),
     )

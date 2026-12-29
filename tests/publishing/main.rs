@@ -27,6 +27,7 @@ mod dataset_scale;
 mod documentable_things_navigation;
 mod documentors;
 mod dprod_editions;
+mod family_builds;
 mod family_data_mistakes;
 mod family_pdf_edition;
 mod family_showcase;

@@ -33,6 +33,7 @@ pub use {
     discoverer::RepositoryDiscoverer,
     families::{
         AUTHORITY_WITHOUT_NAME,
+        FAMILY_MEMBERS_MISMATCH,
         REPOSITORIES_WITHOUT_FAMILY,
         REPOSITORY_FAMILIES_UNAVAILABLE,
         RepositoryFamilies,

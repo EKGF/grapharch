@@ -146,6 +146,7 @@ pub async fn configured(
             extra_collectors,
             network: network.clone(),
             forge: grapharch_collectors_repository::ForgeAccess::Never,
+            families_checkout: None,
         },
     )
     .await?;

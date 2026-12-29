@@ -177,15 +177,6 @@ impl Publisher {
         SiteBarSkin::read(&plan).await
     }
 
-    /// Apply an optional command-line edition input; PDFs still require one.
-    pub fn with_edition_input(
-        mut self,
-        edition: Option<grapharch_core::pdf_name::Edition>,
-    ) -> Self {
-        self.edition = edition;
-        self
-    }
-
     /// Choose the native CLI executable and bounded PDF worker count.
     pub fn with_book_workers(
         mut self,

@@ -1,6 +1,7 @@
 //! The menu as RDF: everything a header shows, in its order.
 use {
     super::{
+        FamiliesRoot,
         Owner,
         Statements,
         menu::{Entry, Menu, Section},
@@ -25,10 +26,11 @@ pub(super) struct MenuRecord {
 }
 
 impl MenuRecord {
-    /// `file` is the families file of `owner`.
+    /// `file` is the families file of `root`.
     pub(super) fn new(
         project: &NamedNode,
         owner: &Owner,
+        root: &FamiliesRoot,
         file: &Statements,
         menu: &Menu,
     ) -> Self {
@@ -57,7 +59,14 @@ impl MenuRecord {
             term("url"),
             Literal::new_simple_literal(owner.url.as_str()),
         );
-        record.quads.extend(owner.umbrella(file, &node));
+        if root.named {
+            record.state(
+                &node,
+                term("familiesRepository"),
+                NamedNode::new_unchecked(root.repository.web_url().as_str()),
+            );
+        }
+        record.quads.extend(owner.umbrella(file, root, &node));
         for (order, family) in menu.families.iter().enumerate() {
             record.section(&node, order, family);
         }

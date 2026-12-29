@@ -500,29 +500,6 @@ fn a_broken_file_of_the_project_ends_the_build() -> Result<()> {
     Ok(())
 }
 
-/// A file named on the command line is as much the project's own.
-#[test]
-fn a_broken_file_named_on_the_command_line_ends_the_build() -> Result<()> {
-    let root = harbour(&[(
-        "docs/spec.ttl",
-        "<urn:p> a ga:Project ;\n    ga:theme .\n",
-    )]);
-    let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "build-site", "--offline"])
-        .args(["--source", "source", "--output-root", "output"])
-        .args(["--definitions", "source/docs/spec.ttl"])
-        .args(["--project", "urn:p", "--target", "urn:t"])
-        .current_dir(root.path())
-        .output()?;
-    let log = String::from_utf8_lossy(&output.stderr);
-    assert!(!output.status.success(), "{log}");
-    for part in ["docs/spec.ttl", "line 6", "expected"] {
-        assert!(log.contains(part), "{part} is not in {log}");
-    }
-    assert!(!root.path().join("output/site").exists());
-    Ok(())
-}
-
 #[test]
 fn several_projects_in_conventional_places_end_the_build() -> Result<()> {
     let root = harbour(&[

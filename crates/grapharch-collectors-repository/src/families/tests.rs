@@ -3,6 +3,7 @@ use {
     super::{
         super::forge_api::Visibility,
         Audience,
+        FamiliesRoot,
         Groups,
         Listing,
         Menu,
@@ -54,6 +55,7 @@ pub(super) fn own(publishing: &[&str], listed: &[&str]) -> OwnRepositories {
         owner:      forge(publishing[0]),
         publishing: publishing.iter().map(|name| forge(name)).collect(),
         listed:     listed.iter().map(|name| forge(name)).collect(),
+        root:       FamiliesRoot::of_owner(&forge(publishing[0])).unwrap(),
     }
 }
 
@@ -78,6 +80,7 @@ pub(super) fn repository(
             )
         }),
         families:    None,
+        heading:     None,
     }
 }
 
@@ -127,7 +130,7 @@ pub(super) async fn menu_of(
         .await
         .unwrap();
     let listing = Listing::new(repositories, Audience::Private, own);
-    Menu::new(&listing, &Groups::read(&file), own).await
+    Menu::new(&listing, &file, &Groups::read(&file), own).await
 }
 
 #[test]
@@ -296,6 +299,61 @@ async fn families_and_modules_are_in_order_without_empty_ones() {
 }
 
 #[tokio::test]
+async fn the_name_is_what_the_repository_states_else_the_title_of_its_readme() {
+    let repository = |name: &str, project: &str, heading: Option<&str>| {
+        Repository {
+            definitions: Some(format!(
+                "@prefix artgov: \
+                 <https://ekgf.org/ontology/artifact-governance#> . @prefix \
+                 ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: \
+                 <http://purl.org/dc/terms/> . <https://github.com/org/{name}> \
+                 artgov:inFamily <urn:f:b> . {project}"
+            )),
+            heading: heading.map(str::to_owned),
+            ..repository(name, Visibility::Public, "")
+        }
+    };
+    let menu = menu(
+        vec![
+            repository(
+                "a",
+                "[] a ga:Project ; dct:title \"Own title\" ; \
+                 ga:publicationUrl <https://a.example/> .",
+                Some("Of the readme"),
+            ),
+            repository("b", "", Some("The readme")),
+            repository("c", "[] a ga:Project .", None),
+            repository(
+                "d",
+                "[] a ga:Project ; ga:target [ ga:renderer \
+                 ga:WebsiteRenderer ; dct:title \"The website\" ] .",
+                None,
+            ),
+            // Two projects: neither stands for the repository.
+            repository(
+                "e",
+                "[] a ga:Project ; dct:title \"One\" . [] a ga:Project ; \
+                 dct:title \"Two\" .",
+                None,
+            ),
+        ],
+        &own(&["org/x"], &[]),
+    )
+    .await;
+    let entries = &menu.families[0].entries;
+    let titles: Vec<&str> =
+        entries.iter().map(|entry| entry.title.as_str()).collect();
+    assert_eq!(titles, [
+        "c",
+        "e",
+        "Own title",
+        "The readme",
+        "The website"
+    ]);
+    assert_eq!(entries[2].url.as_str(), "https://a.example/");
+}
+
+#[tokio::test]
 async fn a_repository_describes_itself_over_what_github_says() {
     let stated = Repository {
         homepage: Some("https://old.example/".into()),
@@ -362,14 +420,14 @@ async fn a_repository_describes_itself_over_what_github_says() {
 
 /// GitHub's GraphQL API for the owner `org`. It answers everything that the
 /// token can read, also what was not asked for.
-struct GitHub {
-    base:     String,
-    requests: Arc<Mutex<Vec<String>>>,
-    down:     Arc<AtomicBool>,
+pub(super) struct GitHub {
+    base:                String,
+    pub(super) requests: Arc<Mutex<Vec<String>>>,
+    down:                Arc<AtomicBool>,
 }
 
 impl GitHub {
-    async fn serve(repositories: Vec<Repository>) -> Self {
+    pub(super) async fn serve(repositories: Vec<Repository>) -> Self {
         let listener =
             tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!(
@@ -433,6 +491,32 @@ impl GitHub {
         }
     }
 
+    /// A repository as a query for its fields answers.
+    fn node(repository: &Repository) -> serde_json::Value {
+        let blob = |text: &Option<String>| {
+            text.as_ref().map(|text| {
+                serde_json::json!({ "text": text, "isTruncated": false })
+            })
+        };
+        serde_json::json!({
+            "name": repository.name,
+            "description": repository.description,
+            "homepageUrl": repository.homepage,
+            "visibility": Self::visibility(repository),
+            "isFork": repository.fork,
+            "isArchived": repository.archived,
+            "definitions": blob(&repository.definitions),
+            "families": blob(&repository.families),
+            // A long file: only its start is needed.
+            "readme": repository.heading.as_ref().map(|title| {
+                serde_json::json!({
+                    "text": format!("[![CI](a)](b)\n\n# {title}\n"),
+                    "isTruncated": true,
+                })
+            }),
+        })
+    }
+
     fn answer(request: &str, repositories: &[Repository]) -> String {
         let (_, body) = request.split_once("\r\n\r\n").unwrap();
         let body: serde_json::Value = serde_json::from_str(body).unwrap();
@@ -456,31 +540,44 @@ impl GitHub {
                     },
                 );
         }
+        let node = |name: &serde_json::Value| {
+            repositories
+                .iter()
+                .find(|repository| *name == repository.name)
+                .map(Self::node)
+        };
+        if !variables["root"].is_null() {
+            return serde_json::json!({"data": {
+                "repositoryOwner": { "login": "org" },
+                "repository": node(&variables["root"]),
+            }})
+            .to_string();
+        }
+        if !variables["r0"].is_null() {
+            let found: serde_json::Map<String, serde_json::Value> = variables
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(alias, _)| *alias != "owner")
+                .map(|(alias, name)| (alias.clone(), node(name).into()))
+                .collect();
+            let errors: Vec<_> = found
+                .values()
+                .filter(|node| node.is_null())
+                .map(|_| serde_json::json!({"type": "NOT_FOUND"}))
+                .collect();
+            return serde_json::json!({"data": found, "errors": errors})
+                .to_string();
+        }
         // Two repositories a page.
         let start: usize = variables["after"]
             .as_str()
             .map_or(0, |after| after.parse().unwrap());
-        let blob = |text: &Option<String>| {
-            text.as_ref().map(|text| {
-                serde_json::json!({ "text": text, "isTruncated": false })
-            })
-        };
         let nodes: Vec<serde_json::Value> = repositories
             .iter()
             .skip(start)
             .take(2)
-            .map(|repository| {
-                serde_json::json!({
-                    "name": repository.name,
-                    "description": repository.description,
-                    "homepageUrl": repository.homepage,
-                    "visibility": Self::visibility(repository),
-                    "isFork": repository.fork,
-                    "isArchived": repository.archived,
-                    "definitions": blob(&repository.definitions),
-                    "families": blob(&repository.families),
-                })
-            })
+            .map(Self::node)
             .collect();
         serde_json::json!({"data": {"repositoryOwner": {"repositories": {
             "pageInfo": {
@@ -496,27 +593,29 @@ impl GitHub {
 }
 
 /// One project whose website is built several times.
-struct Website {
-    source: tempfile::TempDir,
-    home:   tempfile::TempDir,
-    base:   String,
-    token:  bool,
-    stated: String,
+pub(super) struct Website {
+    pub(super) source:   tempfile::TempDir,
+    pub(super) checkout: Option<std::path::PathBuf>,
+    home:                tempfile::TempDir,
+    base:                String,
+    token:               bool,
+    stated:              String,
 }
 
 impl Website {
-    fn new(github: &GitHub, statements: &str) -> Self {
+    pub(super) fn new(github: &GitHub, statements: &str) -> Self {
         Self {
-            source: tempfile::tempdir().unwrap(),
-            home:   tempfile::tempdir().unwrap(),
-            base:   github.base.clone(),
-            token:  true,
-            stated: statements.into(),
+            source:   tempfile::tempdir().unwrap(),
+            checkout: None,
+            home:     tempfile::tempdir().unwrap(),
+            base:     github.base.clone(),
+            token:    true,
+            stated:   statements.into(),
         }
     }
 
     /// Everything that a build records, as N-Quads.
-    async fn built(&self, network: Network) -> String {
+    pub(super) async fn built(&self, network: Network) -> String {
         let dataset = Dataset::memory().unwrap().with_network(network);
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 16, 4 << 20).unwrap();
@@ -562,6 +661,7 @@ impl Website {
             self.source.path(),
             &view,
             &project,
+            self.checkout.as_deref(),
             environment,
         )
         .await
@@ -585,7 +685,7 @@ impl Website {
     }
 
     /// Everything that the builds kept.
-    async fn kept(&self) -> String {
+    pub(super) async fn kept(&self) -> String {
         let mut text = String::new();
         let directory = self.home.path().join("grapharch/families");
         let Ok(mut files) = tokio::fs::read_dir(directory).await else {
@@ -598,7 +698,7 @@ impl Website {
     }
 }
 
-fn repository_statement(name: &str) -> String {
+pub(super) fn repository_statement(name: &str) -> String {
     format!("<urn:project> <ga:repository> <https://github.com/org/{name}> .")
 }
 
@@ -620,6 +720,26 @@ async fn a_public_website_never_holds_the_name_of_another_repository() {
     let requests = github.requests.lock().unwrap().join("\n");
     assert!(requests.contains(r#""visibility":"PUBLIC""#));
     assert!(requests.contains("POST /api/graphql "));
+}
+
+#[tokio::test]
+async fn the_title_of_a_readme_is_in_the_menu_and_the_rest_is_not_kept() {
+    let mut repositories = organization();
+    for repository in &mut repositories {
+        repository.heading = Some(format!("Title of {}", repository.name));
+    }
+    let github = GitHub::serve(repositories).await;
+    let website = Website::new(&github, &repository_statement("open"));
+    for network in [Network::online(), Network::offline()] {
+        let built = website.built(network).await;
+        assert!(built.contains("\"Title of open\""), "{built}");
+        assert!(!built.contains("Title of secret"));
+    }
+    let kept = website.kept().await;
+    assert!(
+        !kept.contains("[![CI]") && !kept.contains("secret"),
+        "{kept}"
+    );
 }
 
 #[tokio::test]

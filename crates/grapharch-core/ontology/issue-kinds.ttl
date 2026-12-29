@@ -596,6 +596,12 @@ ga:AuthorityWithoutName a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "authority-without-name" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:FamilyMembersMismatch a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Root repository and members disagree"@en ;
+    rdfs:comment "The root repository of the families lists a repository that does not name it, that cannot be read or that has no usable address, or it does not list the repository of the website. The menu of repository families leaves that repository out."@en ;
+    skos:notation "family-members-mismatch" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RepositoriesWithoutFamily a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Repositories without a family"@en ;
     rdfs:comment "Repositories of the same owner state no family that the owner describes, so the menu of repository families leaves them out."@en ;
@@ -610,7 +616,7 @@ ga:RepositoryDeliverableSourceInvalid a owl:NamedIndividual , ekg-data-quality:I
 
 ga:RepositoryFamiliesUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Repository families unavailable"@en ;
-    rdfs:comment "The repository states a family, but the repositories of its owner could not be read. The website has no menu of repository families, and no default row for its organization above its header."@en ;
+    rdfs:comment "The repository states a family or a root repository, but the repositories of its owner or that root could not be read. The website has no menu of repository families, and no default row for its organization above its header."@en ;
     skos:notation "repository-families-unavailable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
@@ -1126,6 +1132,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:LooseCodeLeftOut ,
         ga:AuthorityWithoutName ,
         ga:OrganizationUmbrellaUnusable ,
+        ga:FamilyMembersMismatch ,
         ga:RepositoriesWithoutFamily ,
         ga:RepositoryDeliverableSourceInvalid ,
         ga:RepositoryFamiliesUnavailable ,

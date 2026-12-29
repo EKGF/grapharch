@@ -2,6 +2,7 @@
 //! that the website may name.
 use {
     super::{
+        Basis,
         Group,
         Groups,
         Listing,
@@ -14,7 +15,7 @@ use {
         namespace::NAMESPACE,
         repository::forge::ForgeRepository,
     },
-    oxrdf::NamedNode,
+    oxrdf::{NamedNode, NamedOrBlankNode},
     url::Url,
 };
 
@@ -68,14 +69,19 @@ pub(super) struct Menu {
     /// The authorities of the families that have no name to show.
     // bounded: the authorities of one families file.
     pub(super) unnamed: Vec<NamedNode>,
+    /// The repositories that the root lists and that do not name it.
+    // bounded: the repositories of a listing.
+    pub(super) strangers: Vec<String>,
 }
 
 /// A repository with the groups that it states.
 struct Member {
-    entry:    Entry,
+    entry:      Entry,
     // bounded: the statements of one file.
-    families: Vec<NamedNode>,
-    module:   Option<NamedNode>,
+    families:   Vec<NamedNode>,
+    module:     Option<NamedNode>,
+    /// Whether its own statements name the root of the families.
+    names_root: bool,
 }
 
 impl Member {
@@ -87,6 +93,7 @@ impl Member {
         repository: &Repository,
         own: &OwnRepositories,
         groups: &Groups,
+        root: Option<&Statements>,
     ) -> Option<Self> {
         let address = ForgeRepository::from_remote(&format!(
             "https://{}/{}/{}",
@@ -107,18 +114,18 @@ impl Member {
             None => Statements::default(),
         };
         let spellings = file.spellings(&address);
-        let stated = |property: &str| {
-            let property = format!("{ARTGOV}{property}");
-            let mut nodes: Vec<NamedNode> = spellings
-                .iter()
-                .flat_map(|subject| {
-                    file.nodes(subject, &property).cloned().collect::<Vec<_>>()
-                })
-                .collect(); // bounded: the statements of one file.
-            nodes.sort();
-            nodes.dedup();
-            nodes
+        let names_root = own.root.is_named_by(&file, &address);
+        let of_root = root
+            .map(|root| root.spellings(&address))
+            .unwrap_or_default();
+        // The root places a repository that does not place itself.
+        let (placing, places) = match root {
+            Some(root) if !Self::is_placed(&file, &spellings) => {
+                (root, &of_root)
+            },
+            _ => (&file, &spellings),
         };
+        let stated = |property| Self::stated(placing, places, property);
         let module = stated("inModule").into_iter().find_map(|iri| {
             groups.modules.iter().find(|(_, module)| module.iri == iri)
         });
@@ -127,18 +134,36 @@ impl Member {
         families.retain(|iri| {
             groups.families.iter().any(|family| family.iri == *iri)
         });
-        let subjects = Self::subjects(&file, spellings);
-        let title = subjects.iter().find_map(|node| file.text(node, TITLE));
-        let description = subjects
+        let subjects = Self::subjects(
+            &file,
+            spellings.into_iter().map(Into::into).collect(), /* bounded: as
+                                                              * above. */
+        );
+        // What the repository says of itself comes before what the root says.
+        let text = |property: &str| {
+            subjects
+                .iter()
+                .find_map(|node| file.text(node, property))
+                .or_else(|| {
+                    of_root.iter().find_map(|node| root?.text(node, property))
+                })
+        };
+        let title = text(TITLE);
+        let description = text(DESCRIPTION);
+        let website = format!("{NAMESPACE}publicationUrl");
+        let stated_url = subjects
             .iter()
-            .find_map(|node| file.text(node, DESCRIPTION));
-        let stated_url = subjects.iter().find_map(|node| {
-            file.address(node, &format!("{NAMESPACE}publicationUrl"))
-                .and_then(|text| Entry::web_address(&text))
-        });
+            .find_map(|node| Entry::web_address(&file.address(node, &website)?))
+            .or_else(|| {
+                of_root.iter().find_map(|node| {
+                    Entry::web_address(&root?.address(node, &website)?)
+                })
+            });
         Some(Self {
             entry: Entry {
-                title:       title.unwrap_or_else(|| repository.name.clone()),
+                title:       title
+                    .or_else(|| repository.heading.clone())
+                    .unwrap_or_else(|| repository.name.clone()),
                 description: description
                     .or_else(|| repository.description.clone()),
                 url:         stated_url
@@ -151,26 +176,50 @@ impl Member {
             },
             families,
             module: module.map(|(_, module)| module.iri.clone()),
+            names_root,
         })
+    }
+
+    /// The groups that `file` gives `subjects` with `property`.
+    fn stated(
+        file: &Statements,
+        subjects: &[NamedNode],
+        property: &str,
+    ) -> Vec<NamedNode> {
+        let property = format!("{ARTGOV}{property}");
+        let mut nodes: Vec<NamedNode> = subjects
+            .iter()
+            .flat_map(|subject| {
+                file.nodes(subject, &property).cloned().collect::<Vec<_>>()
+            })
+            .collect(); // bounded: the statements of one file.
+        nodes.sort();
+        nodes.dedup();
+        nodes
+    }
+
+    fn is_placed(file: &Statements, subjects: &[NamedNode]) -> bool {
+        ["inFamily", "inModule"]
+            .iter()
+            .any(|property| !Self::stated(file, subjects, property).is_empty())
     }
 
     /// What can describe the repository: its address, else the only project of
     /// the file and the website of that project.
     fn subjects(
         file: &Statements,
-        mut subjects: Vec<NamedNode>,
-    ) -> Vec<NamedNode> {
-        let projects = file.instances(&format!("{NAMESPACE}Project"));
+        mut subjects: Vec<NamedOrBlankNode>,
+    ) -> Vec<NamedOrBlankNode> {
+        let projects = file.of_type(&format!("{NAMESPACE}Project"));
         if let [project] = projects.as_slice() {
             subjects.push(project.clone());
             let website = format!("{NAMESPACE}WebsiteRenderer");
             let mut websites = file
-                .nodes(project, &format!("{NAMESPACE}target"))
+                .resources(project, &format!("{NAMESPACE}target"))
                 .filter(|target| {
                     file.nodes(target, &format!("{NAMESPACE}renderer"))
                         .any(|renderer| renderer.as_str() == website)
                 })
-                .cloned()
                 .collect::<Vec<_>>(); // bounded: the statements of one file.
             websites.dedup();
             if let [website] = websites.as_slice() {
@@ -182,21 +231,39 @@ impl Member {
 }
 
 impl Menu {
+    /// `file` is the families file that `groups` come from.
     pub(super) async fn new(
         listing: &Listing,
+        file: &Statements,
         groups: &Groups,
         own: &OwnRepositories,
     ) -> Self {
+        let basis = listing.basis();
+        // An owner's listing has only what each repository says of itself.
+        let root = (basis != Basis::Owner).then_some(file);
+        let mut strangers = Vec::new(); // bounded: the repositories of a listing.
         let mut members = Vec::new(); // bounded: the repositories of a listing.
         let mut unclassified = Vec::new(); // bounded: as above.
         for repository in listing.repositories() {
-            if !repository.is_offered() {
+            // What a root lists is offered because it lists it.
+            if basis == Basis::Owner && !repository.is_offered() {
                 continue;
             }
-            match Member::read(repository, own, groups).await {
+            let member = Member::read(repository, own, groups, root).await;
+            let is_root = own.is_root(repository);
+            if basis == Basis::Members &&
+                !is_root &&
+                !member.as_ref().is_some_and(|member| member.names_root)
+            {
+                strangers.push(repository.name.clone());
+                continue;
+            }
+            match member {
                 Some(member) if !member.families.is_empty() => {
                     members.push(member);
                 },
+                // A root can do nothing but describe the families.
+                _ if basis != Basis::Owner && is_root => {},
                 _ => unclassified.push(repository.name.clone()),
             }
         }
@@ -207,6 +274,7 @@ impl Menu {
             )
         });
         unclassified.sort_by_key(|name| name.to_lowercase());
+        strangers.sort_by_key(|name| name.to_lowercase());
         let mut families: Vec<Section> = groups
             .families
             .iter()
@@ -214,7 +282,7 @@ impl Menu {
             .filter(|section| !section.is_empty())
             .collect(); // bounded: the families of one file.
         let unnamed = groups.authorities.arrange(&mut families);
-        Self { families, unclassified, unnamed }
+        Self { families, unclassified, unnamed, strangers }
     }
 }
 

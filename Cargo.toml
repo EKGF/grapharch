@@ -4,7 +4,7 @@ default-members = [".", "crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.3.80"
+version = "0.3.81"
 edition = "2024"
 rust-version = "1.99.1"
 authors = ["Jacobus Geluk <jacobus.geluk@ekgf.org>"]
@@ -15,44 +15,44 @@ homepage = "https://ekgf.org/grapharch/"
 [workspace.dependencies]
 # Workspace crates, pinned to the shared workspace version so that each
 # published crate depends on exactly its released siblings.
-grapharch-collector-support = { path = "crates/grapharch-collector-support", version = "=0.3.80" }
-grapharch-collectors-asset = { path = "crates/grapharch-collectors-asset", version = "=0.3.80" }
-grapharch-collectors-data = { path = "crates/grapharch-collectors-data", version = "=0.3.80" }
-grapharch-collectors-diagram = { path = "crates/grapharch-collectors-diagram", version = "=0.3.80" }
-grapharch-collectors-git = { path = "crates/grapharch-collectors-git", version = "=0.3.80" }
-grapharch-collectors-image = { path = "crates/grapharch-collectors-image", version = "=0.3.80" }
-grapharch-collectors-markdown = { path = "crates/grapharch-collectors-markdown", version = "=0.3.80" }
-grapharch-collectors-owl = { path = "crates/grapharch-collectors-owl", version = "=0.3.80" }
-grapharch-collectors-people = { path = "crates/grapharch-collectors-people", version = "=0.3.80" }
-grapharch-collectors-rdf = { path = "crates/grapharch-collectors-rdf", version = "=0.3.80" }
-grapharch-collectors-repository = { path = "crates/grapharch-collectors-repository", version = "=0.3.80" }
-grapharch-collectors-use-cases = { path = "crates/grapharch-collectors-use-cases", version = "=0.3.80" }
-grapharch-collectors-w3c = { path = "crates/grapharch-collectors-w3c", version = "=0.3.80" }
-grapharch-core = { path = "crates/grapharch-core", version = "=0.3.80" }
-grapharch-documentor-support = { path = "crates/grapharch-documentor-support", version = "=0.3.80" }
-grapharch-documentors-diagram = { path = "crates/grapharch-documentors-diagram", version = "=0.3.80" }
-grapharch-documentors-inventory = { path = "crates/grapharch-documentors-inventory", version = "=0.3.80" }
-grapharch-documentors-maturity = { path = "crates/grapharch-documentors-maturity", version = "=0.3.80" }
-grapharch-documentors-metadata = { path = "crates/grapharch-documentors-metadata", version = "=0.3.80" }
-grapharch-documentors-pages = { path = "crates/grapharch-documentors-pages", version = "=0.3.80" }
-grapharch-documentors-use-cases = { path = "crates/grapharch-documentors-use-cases", version = "=0.3.80" }
-grapharch-documentors-vocabulary = { path = "crates/grapharch-documentors-vocabulary", version = "=0.3.80" }
-grapharch-planner = { path = "crates/grapharch-planner", version = "=0.3.80" }
-grapharch-preview = { path = "crates/grapharch-preview", version = "=0.3.80" }
-grapharch-render-engine = { path = "crates/grapharch-render-engine", version = "=0.3.80" }
-grapharch-renderers-bookshelf = { path = "crates/grapharch-renderers-bookshelf", version = "=0.3.80" }
-grapharch-renderers-class-diagram = { path = "crates/grapharch-renderers-class-diagram", version = "=0.3.80" }
-grapharch-renderers-html = { path = "crates/grapharch-renderers-html", version = "=0.3.80" }
-grapharch-renderers-ontology-formats = { path = "crates/grapharch-renderers-ontology-formats", version = "=0.3.80" }
-grapharch-renderers-pdf = { path = "crates/grapharch-renderers-pdf", version = "=0.3.80" }
-grapharch-renderers-rdf = { path = "crates/grapharch-renderers-rdf", version = "=0.3.80" }
-grapharch-renderers-specification = { path = "crates/grapharch-renderers-specification", version = "=0.3.80" }
-grapharch-renderers-website = { path = "crates/grapharch-renderers-website", version = "=0.3.80" }
-grapharch-yaml = { path = "crates/grapharch-yaml", version = "=0.3.80" }
-grapharch-rdf-io = { path = "crates/grapharch-rdf-io", version = "=0.3.80" }
-grapharch-class-diagram = { path = "crates/grapharch-class-diagram", version = "=0.3.80" }
-grapharch-known-vocabularies = { path = "crates/grapharch-known-vocabularies", version = "=0.3.80" }
-grapharch-documentors-things = { path = "crates/grapharch-documentors-things", version = "=0.3.80" }
+grapharch-collector-support = { path = "crates/grapharch-collector-support", version = "=0.3.81" }
+grapharch-collectors-asset = { path = "crates/grapharch-collectors-asset", version = "=0.3.81" }
+grapharch-collectors-data = { path = "crates/grapharch-collectors-data", version = "=0.3.81" }
+grapharch-collectors-diagram = { path = "crates/grapharch-collectors-diagram", version = "=0.3.81" }
+grapharch-collectors-git = { path = "crates/grapharch-collectors-git", version = "=0.3.81" }
+grapharch-collectors-image = { path = "crates/grapharch-collectors-image", version = "=0.3.81" }
+grapharch-collectors-markdown = { path = "crates/grapharch-collectors-markdown", version = "=0.3.81" }
+grapharch-collectors-owl = { path = "crates/grapharch-collectors-owl", version = "=0.3.81" }
+grapharch-collectors-people = { path = "crates/grapharch-collectors-people", version = "=0.3.81" }
+grapharch-collectors-rdf = { path = "crates/grapharch-collectors-rdf", version = "=0.3.81" }
+grapharch-collectors-repository = { path = "crates/grapharch-collectors-repository", version = "=0.3.81" }
+grapharch-collectors-use-cases = { path = "crates/grapharch-collectors-use-cases", version = "=0.3.81" }
+grapharch-collectors-w3c = { path = "crates/grapharch-collectors-w3c", version = "=0.3.81" }
+grapharch-core = { path = "crates/grapharch-core", version = "=0.3.81" }
+grapharch-documentor-support = { path = "crates/grapharch-documentor-support", version = "=0.3.81" }
+grapharch-documentors-diagram = { path = "crates/grapharch-documentors-diagram", version = "=0.3.81" }
+grapharch-documentors-inventory = { path = "crates/grapharch-documentors-inventory", version = "=0.3.81" }
+grapharch-documentors-maturity = { path = "crates/grapharch-documentors-maturity", version = "=0.3.81" }
+grapharch-documentors-metadata = { path = "crates/grapharch-documentors-metadata", version = "=0.3.81" }
+grapharch-documentors-pages = { path = "crates/grapharch-documentors-pages", version = "=0.3.81" }
+grapharch-documentors-use-cases = { path = "crates/grapharch-documentors-use-cases", version = "=0.3.81" }
+grapharch-documentors-vocabulary = { path = "crates/grapharch-documentors-vocabulary", version = "=0.3.81" }
+grapharch-planner = { path = "crates/grapharch-planner", version = "=0.3.81" }
+grapharch-preview = { path = "crates/grapharch-preview", version = "=0.3.81" }
+grapharch-render-engine = { path = "crates/grapharch-render-engine", version = "=0.3.81" }
+grapharch-renderers-bookshelf = { path = "crates/grapharch-renderers-bookshelf", version = "=0.3.81" }
+grapharch-renderers-class-diagram = { path = "crates/grapharch-renderers-class-diagram", version = "=0.3.81" }
+grapharch-renderers-html = { path = "crates/grapharch-renderers-html", version = "=0.3.81" }
+grapharch-renderers-ontology-formats = { path = "crates/grapharch-renderers-ontology-formats", version = "=0.3.81" }
+grapharch-renderers-pdf = { path = "crates/grapharch-renderers-pdf", version = "=0.3.81" }
+grapharch-renderers-rdf = { path = "crates/grapharch-renderers-rdf", version = "=0.3.81" }
+grapharch-renderers-specification = { path = "crates/grapharch-renderers-specification", version = "=0.3.81" }
+grapharch-renderers-website = { path = "crates/grapharch-renderers-website", version = "=0.3.81" }
+grapharch-yaml = { path = "crates/grapharch-yaml", version = "=0.3.81" }
+grapharch-rdf-io = { path = "crates/grapharch-rdf-io", version = "=0.3.81" }
+grapharch-class-diagram = { path = "crates/grapharch-class-diagram", version = "=0.3.81" }
+grapharch-known-vocabularies = { path = "crates/grapharch-known-vocabularies", version = "=0.3.81" }
+grapharch-documentors-things = { path = "crates/grapharch-documentors-things", version = "=0.3.81" }
 
 async-fs-io = "0.2.22"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
@@ -71,13 +71,13 @@ sysinfo = { version = "0.40.5", default-features = false, features = ["system"] 
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
 iri-rfc3987 = "0.3.23"
-rdf-structural-model = "0.7.33"
+rdf-structural-model = "0.7.50"
 rdf-line-codec = "0.0.38"
-rdf-turtle-codec = "0.0.57"
-rdf-n3-codec = "0.0.15"
-rdf-xml-codec = "0.0.54"
-rdf-jsonld-codec = "0.0.51"
-rdf-rdfa-codec = "0.0.30"
+rdf-turtle-codec = "0.0.66"
+rdf-n3-codec = "0.0.19"
+rdf-xml-codec = "0.0.57"
+rdf-jsonld-codec = "0.0.56"
+rdf-rdfa-codec = "0.0.32"
 owl-structural-model = "2.3.37"
 iri-namespace = "0.2.30"
 owl-functional-codec = "0.0.25"
@@ -90,7 +90,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { version = "1", features = ["full"] }
 dotenvage = "0.8.75"
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "blocking", "rustls-tls-native-roots"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls-native-roots"] }
 url = { version = "2.5.4", features = ["serde"] }
 percent-encoding = "2.3.1"
 roxmltree = "0.21.2"
@@ -206,9 +206,7 @@ anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tokio.workspace = true
-reqwest.workspace = true
 url.workspace = true
-tokio-util.workspace = true
 futures.workspace = true
 async-trait.workspace = true
 gix.workspace = true
@@ -222,7 +220,6 @@ const_format.workspace = true
 clap.workspace = true
 clap-verbosity-flag.workspace = true
 jiff.workspace = true
-regex.workspace = true
 pulldown-cmark.workspace = true
 html5ever.workspace = true
 rmcp.workspace = true
@@ -237,8 +234,11 @@ disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
 dotenvage.workspace = true
+reqwest.workspace = true
+tokio-util.workspace = true
 grapharch-core = { workspace = true, features = ["select-counter", "query-work"] }
 roxmltree.workspace = true
+regex.workspace = true
 base64.workspace = true
 image.workspace = true
 scraper.workspace = true

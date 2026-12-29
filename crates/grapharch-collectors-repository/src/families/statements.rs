@@ -3,7 +3,7 @@ use {
     anyhow::{Result, ensure},
     grapharch_core::{namespace::RDF_TYPE, repository::forge::ForgeRepository},
     grapharch_rdf_io::rdf::RdfDocument,
-    oxrdf::{NamedNode, NamedOrBlankNode, Quad, Term},
+    oxrdf::{NamedNode, NamedOrBlankNode, NamedOrBlankNodeRef, Quad, Term},
 };
 
 /// The most statements read from one file.
@@ -35,17 +35,25 @@ impl Statements {
 
     /// The named resources of the type `class`, in IRI order.
     pub(super) fn instances(&self, class: &str) -> Vec<NamedNode> {
-        let mut found: Vec<NamedNode> = self
+        self.of_type(class)
+            .iter()
+            .filter_map(Self::named)
+            .cloned()
+            .collect() // bounded: MAX_STATEMENTS.
+    }
+
+    /// The resources of the type `class`, also those without a name.
+    pub(super) fn of_type(&self, class: &str) -> Vec<NamedOrBlankNode> {
+        let mut found: Vec<NamedOrBlankNode> = self
             .0
             .iter()
             .filter(|quad| {
                 quad.predicate.as_str() == RDF_TYPE &&
                     matches!(&quad.object, Term::NamedNode(node) if node.as_str() == class)
             })
-            .filter_map(|quad| Self::named(&quad.subject))
-            .cloned()
+            .map(|quad| quad.subject.clone())
             .collect(); // bounded: MAX_STATEMENTS.
-        found.sort();
+        found.sort_by_key(ToString::to_string);
         found.dedup();
         found
     }
@@ -91,19 +99,20 @@ impl Statements {
 
     fn objects<'a>(
         &'a self,
-        subject: &'a NamedNode,
+        subject: impl Into<NamedOrBlankNodeRef<'a>>,
         predicate: &'a str,
     ) -> impl Iterator<Item = &'a Term> {
+        let subject = subject.into();
         self.0.iter().filter_map(move |quad| {
             (quad.predicate.as_str() == predicate &&
-                Self::named(&quad.subject) == Some(subject))
-            .then_some(&quad.object)
+                quad.subject.as_ref() == subject)
+                .then_some(&quad.object)
         })
     }
 
     pub(super) fn nodes<'a>(
         &'a self,
-        subject: &'a NamedNode,
+        subject: impl Into<NamedOrBlankNodeRef<'a>>,
         predicate: &'a str,
     ) -> impl Iterator<Item = &'a NamedNode> {
         self.objects(subject, predicate).filter_map(|object| {
@@ -114,12 +123,27 @@ impl Statements {
         })
     }
 
+    /// The resources that `predicate` leads to, also those without a name.
+    pub(super) fn resources<'a>(
+        &'a self,
+        subject: impl Into<NamedOrBlankNodeRef<'a>>,
+        predicate: &'a str,
+    ) -> impl Iterator<Item = NamedOrBlankNode> {
+        self.objects(subject, predicate).filter_map(|object| {
+            match object {
+                Term::NamedNode(node) => Some(node.clone().into()),
+                Term::BlankNode(node) => Some(node.clone().into()),
+                _ => None,
+            }
+        })
+    }
+
     /// The text of `predicate`: English or without a language, else the first
     /// of the others.
-    pub(super) fn text(
-        &self,
-        subject: &NamedNode,
-        predicate: &str,
+    pub(super) fn text<'a>(
+        &'a self,
+        subject: impl Into<NamedOrBlankNodeRef<'a>>,
+        predicate: &'a str,
     ) -> Option<String> {
         self.objects(subject, predicate)
             .filter_map(|object| {
@@ -141,11 +165,12 @@ impl Statements {
     }
 
     /// The value of `predicate` as text, whether a literal or an IRI.
-    pub(super) fn address(
-        &self,
-        subject: &NamedNode,
-        predicate: &str,
+    pub(super) fn address<'a>(
+        &'a self,
+        subject: impl Into<NamedOrBlankNodeRef<'a>>,
+        predicate: &'a str,
     ) -> Option<String> {
+        let subject = subject.into();
         self.text(subject, predicate).or_else(|| {
             self.nodes(subject, predicate)
                 .map(|node| node.as_str().to_owned())

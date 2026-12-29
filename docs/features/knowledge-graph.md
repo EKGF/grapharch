@@ -16,11 +16,11 @@ a separate copy of the documentation's meaning.
 
 ## Query content and provenance
 
-Use the publication CLI's SPARQL query operation to inspect the KG. You can ask
+Use [`grapharch query`](../usage/inspect-the-graph.md) to inspect the KG. You can ask
 which fragments explain a resource, which source supplied an annotation, which
 components a target selected, or which quality findings remain in a revision.
-The [publication pipeline guide](../usage/publication-pipeline.md) shows the
-query, planning, archive, and rendering commands.
+The [publication pipeline guide](../usage/publication-pipeline.md) describes how
+the graph is made.
 
 Source contributions remain separate. Git inputs retain the selected commit
 and file location; local working-tree inputs identify the content actually
@@ -38,14 +38,8 @@ A later build can accept new sources while earlier plans remain readable.
 Specifications, companion sites, and PDFs can share an input revision while
 retaining their own content selection and arrangement.
 
-## Retain and restore the graph
+## Retain the graph
 
-Export the KG and restore it into an empty store to render without reopening the
-original files or contacting the original image hosts. The archive includes
+Each build writes the KG to `documentation.nq`. The archive includes
 ownership and revision metadata as well as publication content; it is an
 administrative archive, not automatically a filtered public data download.
-
-A local persistent store supports repeated builds. A compatible transactional
-RDF4J service can also hold the documentation KG. This requires stronger
-isolation guarantees than an ordinary SPARQL query/update service; see
-[SPARQL endpoints](../usage/sparql-endpoints.md) before choosing that backend.

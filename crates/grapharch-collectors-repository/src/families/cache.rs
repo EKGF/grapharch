@@ -12,7 +12,7 @@ use {
 };
 
 /// Changes when the kept form does.
-const FORM: &str = "repository-families-v2";
+const FORM: &str = "repository-families-v4";
 
 /// The largest listing kept.
 const MAX_BYTES: usize = 32 * 1024 * 1024;
@@ -67,6 +67,8 @@ impl ListingCache {
         part(FORM);
         part(base.as_str());
         part(own.owner.namespace());
+        part(&own.root.repository.path());
+        part(if own.root.named { "members" } else { "owner" });
         for repositories in [&own.publishing, &own.listed] {
             let mut paths: Vec<String> =
                 repositories.iter().map(ForgeRepository::path).collect(); // bounded: `OwnRepositories`.

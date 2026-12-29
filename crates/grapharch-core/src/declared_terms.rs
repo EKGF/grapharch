@@ -178,13 +178,12 @@ impl RevisionView {
         let vocabulary = Vocabulary::shipped().await?;
         // The queries say where an undeclared term is used. One pass over the
         // statements tells whether there is one to look for.
-        if self
+        if !self
             .dataset()
             .shows_any(self.revision(), |quad| {
                 vocabulary.unknown_in(quad).is_some()
             })
-            .await? ==
-            Some(false)
+            .await?
         {
             return Ok(());
         }

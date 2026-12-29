@@ -15,8 +15,8 @@ permalink: /other/architecture/deliverables/
 
 Build on the existing Rust implementation to turn heterogeneous sources into a
 shared, queryable documentation dataset, then publish independently from that
-dataset. Support embedded Oxigraph, either in memory or on disk, and an external
-SPARQL endpoint through the same stage interfaces.
+dataset. Support embedded Oxigraph, either in memory or on disk, through the same
+stage interfaces.
 
 The first usable release produces DPROD specification HTML, a reader-oriented
 static website, and a Typst PDF from the same graph revision. Each is a separate
@@ -144,25 +144,14 @@ unless verified for the chosen toolchain.
 |---|---|---|
 | Embedded Oxigraph, in memory | Small projects, local previews, GitHub Actions jobs | Stages share one store in one process. Explicit dataset export/import carries state across processes or CI jobs. |
 | Embedded Oxigraph, on disk | Local projects needing persistent incremental work | Independent invocations reopen the same dataset. |
-| External SPARQL endpoint | Existing managed stores and shared documentation infrastructure | Query and update services address the same logical dataset; stages use the backend abstraction. |
 
-Persistent and external modes must support publication after restarting
+Persistent mode must support publication after restarting
 Grapharch, without rereading the original sources. In-memory mode has the same
 semantics during its lifetime; restoring an exported dataset is required after
 the process exits.
 
-External support requires SPARQL Query and Update, named graphs, permissions for
-Grapharch-owned graphs, and the consistency guarantees needed to commit and read
-complete revisions. Query and update URLs may differ. A read-only endpoint can
-serve as a collector source, but cannot host the complete writable pipeline.
-
-The [SPARQL protocol](https://www.w3.org/TR/sparql11-protocol/) defines query and
-update operations over HTTP; [SPARQL Update](https://www.w3.org/TR/sparql11-update/)
-defines graph mutations. Support for these interfaces alone is insufficient to
-assume transactions across multiple requests. D2 must define and test revision
-visibility, interrupted writes, and writer coordination for supported backends.
-An endpoint that cannot meet the contract fails explicitly; Grapharch must not
-silently switch to a local store. Independent pipeline coordinators writing the
+A SPARQL endpoint can serve as a collector source; it does not store the dataset.
+Independent pipeline coordinators writing the
 same project's managed graphs must be serialized or rejected. Within one
 coordinator, backend-controlled write concurrency follows the contract below.
 
@@ -358,8 +347,7 @@ before dependent implementation.
 
 ### D2 — Shared store, backend support, and idempotent stages
 
-**Artifacts:** a backend abstraction with in-memory Oxigraph, on-disk Oxigraph,
-and external SPARQL implementations; contribution tracking, revision handling,
+**Artifacts:** in-memory and on-disk Oxigraph stores; contribution tracking, revision handling,
 query/export/import operations, independent stage commands, and orchestration.
 
 **Acceptance:**
@@ -367,8 +355,7 @@ query/export/import operations, independent stage commands, and orchestration.
 - All stages use one configured dataset, including a pre-existing populated store.
 - Persistent stores can be closed, reopened, queried, and published; in-memory
   pipelines can export/import a dataset to resume in another process.
-- The same backend contract tests pass for embedded modes and a real external
-  SPARQL endpoint, including query/update URL configuration and permissions.
+- The same contract tests pass in memory and on disk.
 - Repeating each unchanged stage does not duplicate fragments, plans, or content
   revisions, or change their identities.
 - Changed and deleted source content updates the relevant contributions.
@@ -377,8 +364,8 @@ query/export/import operations, independent stage commands, and orchestration.
 - Failed construction leaves the last valid revision available and returns an
   error.
 - A publication uses one consistent revision throughout.
-- Unsupported endpoint capabilities and competing writers fail explicitly;
-  interrupted remote writes do not expose incomplete revisions as publishable.
+- Competing writers fail explicitly; interrupted writes do not expose incomplete
+  revisions as publishable.
 - Processing does not require loading the whole corpus into memory.
 - Slow-writer tests demonstrate bounded queued bytes, bounded tasks, and producer
   backpressure; writer failure and receiver closure unblock affected producers
@@ -519,8 +506,7 @@ Subsequent deliverables remain explicit roadmap items:
   edits and invalid intermediate input without implementing a second pipeline
   inside the extension.
 
-Defaults: retain Rust, use Oxigraph for embedded storage, and support external
-SPARQL through a shared backend contract. Deliver architecture and milestone
+Defaults: retain Rust and use Oxigraph for storage. Deliver architecture and milestone
 detail now; defer exact schema and command syntax to D1. The first release targets
 DPROD specification HTML, reader website HTML, and PDF, while generic scope
 fixtures prevent DPROD-specific assumptions. Formal OMG template compliance

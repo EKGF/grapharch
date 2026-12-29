@@ -68,7 +68,7 @@ impl OntologySource<'_> {
         while let Some(quad) = reader.next_model_quad().await? {
             named |= !matches!(quad.graph(), GraphName::Default);
             used.observe(quad.triple());
-            index.push(self.writable(quad)?)?;
+            index.push(quad)?;
         }
         // N-Quads only adds to the other formats for a dataset.
         let (rdf, owl): (Vec<_>, Vec<_>) = formats

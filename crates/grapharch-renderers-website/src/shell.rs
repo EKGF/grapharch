@@ -205,6 +205,7 @@ pub(super) fn render(
     let product_controls = if community_row { "" } else { &header_links };
     let primary_navigation =
         header.primary_navigation(page.id, active, prefix, active_chapter);
+    let has_tabs = !primary_navigation.is_empty();
     let header_content = if header.theme.umbrella_header() {
         super::umbrella_header::UmbrellaHeader {
             header,
@@ -302,7 +303,7 @@ pub(super) fn render(
             rail_handle,
             &mut parts,
         )
-    } else if project_page && !header.chrome.project_navigation() {
+    } else if project_page && !header.chrome.project_navigation(has_tabs) {
         String::new()
     } else if project_page {
         format!(

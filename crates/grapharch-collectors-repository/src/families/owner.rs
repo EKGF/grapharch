@@ -1,7 +1,7 @@
 //! What an owner says about itself: its profile on the forge, and the umbrella
 //! that it states in its families file.
 use {
-    super::{Statements, menu::Entry},
+    super::{FamiliesRoot, Statements, menu::Entry},
     grapharch_core::{
         dataset::identity,
         namespace::NAMESPACE,
@@ -61,20 +61,41 @@ impl Owner {
         Entry::web_address(&whole)
     }
 
-    /// The umbrella that `file` states for this owner, as statements about
-    /// `menu`. Its resources have IRIs of their own there, so that they do
-    /// not mix with what the project itself says about the same resources.
+    /// The umbrella that `file`, the families file of `root`, states for the
+    /// root or else for this owner, as statements about `menu`. Its resources
+    /// have IRIs of their own there, so that they do not mix with what the
+    /// project itself says about the same resources.
     pub(super) fn umbrella(
         &self,
         file: &Statements,
+        root: &FamiliesRoot,
         menu: &NamedNode,
     ) -> Vec<Quad> {
         let umbrella = Self::term("umbrella");
+        // bounded: the statements of one file.
+        let of_root = if root.named {
+            file.spellings(&root.repository)
+        } else {
+            Vec::new()
+        };
+        let of_root = of_root
+            .into_iter()
+            .filter(|subject| {
+                file.about(|about| about == subject)
+                    .any(|quad| quad.predicate == umbrella)
+            })
+            .collect::<Vec<_>>(); // bounded: as above.
         let mut quads = Vec::new(); // bounded: the statements of one file.
         // bounded: as above.
         let mut described: Vec<NamedNode> = Vec::new();
         for value in file
-            .about(|subject| self.is_account(subject))
+            .about(|subject| {
+                if of_root.is_empty() {
+                    self.is_account(subject)
+                } else {
+                    of_root.contains(subject)
+                }
+            })
             .filter(|quad| quad.predicate == umbrella)
             .map(|quad| &quad.object)
         {
@@ -149,7 +170,7 @@ impl Owner {
 
 #[cfg(test)]
 mod tests {
-    use super::{Owner, Profile, Statements};
+    use super::{FamiliesRoot, Owner, Profile, Statements};
 
     fn owner(profile: &Profile) -> Owner {
         Owner::new(&super::super::tests::forge("Org/tool"), profile).unwrap()
@@ -204,7 +225,9 @@ mod tests {
         .await
         .unwrap();
         let menu = oxrdf::NamedNode::new_unchecked("urn:menu");
-        let quads = owner(&Profile::default()).umbrella(&file, &menu);
+        let root = FamiliesRoot::of_owner(&super::super::tests::forge("Org/x"))
+            .unwrap();
+        let quads = owner(&Profile::default()).umbrella(&file, &root, &menu);
         let text: String =
             quads.iter().map(|quad| format!("{quad}\n")).collect();
         assert_eq!(quads.len(), 5, "{text}");

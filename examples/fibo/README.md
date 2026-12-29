@@ -1,8 +1,8 @@
 # FIBO scale and module benchmark
 
 This experiment reads an existing clone of `edmcouncil/fibo` without copying its
-ontologies into GraphArch or editing the clone. It prepares an external
-publication project, then uses the normal collectors and specification renderer.
+ontologies into GraphArch. It adds publication definitions in a working tree of
+their own, then uses the normal collectors and specification renderer.
 The output is an unofficial documentation preview, with EDM Association as the
 configured publishing authority.
 
@@ -12,26 +12,22 @@ limit. For development measurements, build an optimized binary:
 
 ```sh
 git clone https://github.com/edmcouncil/fibo.git ../fibo
+git -C ../fibo worktree add --detach ../fibo-docs
 cargo build --release --locked
-python3 examples/fibo/prepare.py --source ../fibo --output output/fibo/config
+python3 examples/fibo/prepare.py --source ../fibo-docs --output ../fibo-docs/.grapharch
 ```
 
 The preparation script uses FIBO's native ontology IRIs and namespace bindings.
 It records the checked-out commit, whether the working tree is clean, and a hash
-of each RDF/XML file. The resulting `publication.ttl` supplies the publication
+of each RDF/XML file. The resulting `.grapharch/publication.ttl` supplies the publication
 settings and an explicit benchmark family. FIBO's own modules and
 `dct:hasPart` relationships are recognized by the Rust RDF collectors.
 
-Run the full family, with Git provenance from the existing checkout:
+Build the full family, with Git provenance from that working tree:
 
 ```sh
-grapharch publication build-family \
-  --local-repository ../fibo \
-  --definitions output/fibo/config/publication.ttl \
-  --project urn:fibo-benchmark:project \
-  --target urn:fibo-benchmark:target \
-  --output-root output/fibo/full \
-  --concurrency 4 --json
+grapharch build --offline --target urn:fibo-benchmark:target \
+  --output output/fibo/full ../fibo-docs
 ```
 
 For the development binary, replace `grapharch` with `target/release/grapharch`.
@@ -39,8 +35,8 @@ Set `RUST_LOG=grapharch=info` to record collection, documentation, assembly, and
 planning times. Use `/usr/bin/time -lp` on macOS or `/usr/bin/time -v` on Linux to
 measure total wall time and maximum resident memory. Those totals include PDF
 compilation and KG export, not just collection. Run workloads independently for
-comparable timings, and distinguish clean output builds from persistent-store
-updates and subsequent runs with warm filesystem caches.
+comparable timings, and distinguish clean output builds from subsequent runs with
+warm filesystem caches.
 
 The specification, PDF, Typst source, and restorable KG are written beneath the
 output root. To preview using the default publication URL:
@@ -56,19 +52,14 @@ hierarchy in the HTML contents and PDF outline without listing every term.
 A smaller run is useful for iteration:
 
 ```sh
-python3 examples/fibo/prepare.py --source ../fibo/FND \
-  --title "FIBO Foundations" --output output/fibo/fnd-config
+python3 examples/fibo/prepare.py --source ../fibo-docs/FND \
+  --title "FIBO Foundations" --output ../fibo-docs/FND/.grapharch
 
-grapharch publication build-family \
-  --source ../fibo/FND \
-  --definitions output/fibo/fnd-config/publication.ttl \
-  --project urn:fibo-benchmark:project \
-  --target urn:fibo-benchmark:target \
-  --output-root output/fibo/foundations --json
+grapharch build --offline --target urn:fibo-benchmark:target \
+  --output output/fibo/foundations ../fibo-docs/FND
 ```
 
-Directory collection supports a subtree; local repository mode names the clone
-root. External imports are recorded as source assertions and are not fetched.
+`grapharch build` accepts a subtree. External imports are recorded as source assertions and are not fetched.
 Ontologies without explicit module membership remain separate reference
 chapters. Missing members, cycles, or ambiguous parentage are hard errors.
 
@@ -126,17 +117,12 @@ pages instead of the monolithic HTML/PDF book:
 
 ```sh
 python3 examples/fibo/prepare.py \
-  --source ../fibo \
-  --output output/fibo-pages/config \
+  --source ../fibo-docs \
+  --output ../fibo-docs/.grapharch \
   --renderer specification-pages \
   --base-url http://localhost:8873/specification/
-cargo run --release -- publication build-family \
-  --local-repository ../fibo \
-  --definitions output/fibo-pages/config/publication.ttl \
-  --project urn:fibo-benchmark:project \
-  --target urn:fibo-benchmark:target \
-  --output-root output/fibo-pages \
-  --concurrency 4
+cargo run --release -- build --offline --target urn:fibo-benchmark:target \
+  --output output/fibo-pages ../fibo-docs
 ```
 
 Serve `output/fibo-pages` with any static HTTP server. The paginated target does
@@ -148,17 +134,12 @@ whole family through one shared title/identifier index.
 
 ```sh
 python3 examples/fibo/prepare.py \
-  --source ../fibo \
-  --output output/fibo-books/config \
+  --source ../fibo-docs \
+  --output ../fibo-docs/.grapharch \
   --renderer bookshelf \
   --base-url http://localhost:8875/specification/
-cargo run --release -- publication build-family \
-  --local-repository ../fibo \
-  --definitions output/fibo-books/config/publication.ttl \
-  --project urn:fibo-benchmark:project \
-  --target urn:fibo-benchmark:target \
-  --output-root output/fibo-books \
-  --concurrency 4 --json
+cargo run --release -- build --offline --target urn:fibo-benchmark:target \
+  --output output/fibo-books ../fibo-docs
 ```
 
 The bookshelf groups module books under their declared parent series. Each book

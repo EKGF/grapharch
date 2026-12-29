@@ -135,7 +135,7 @@ doc:overview-guide a ga:NavigationEntry ; ga:order 0 ; ga:parentEntry doc:docume
 # The Usage sidebar groups existing guides by task. The guides keep their routes.
 doc:sections ga:navigationEntry
     doc:usage-publish, doc:usage-publish-local-preview, doc:usage-publish-publication-pipeline, doc:usage-publish-build-policy,
-    doc:usage-publish-publication-versions, doc:usage-publish-github-actions, doc:usage-publish-static-hosting,
+    doc:usage-publish-publication-versions, doc:usage-publish-github-actions,
     doc:usage-publish-self-hosting, doc:usage-publish-showcase-publishing, doc:usage-publish-quality-review,
     doc:usage-publish-provenance, doc:usage-site, doc:usage-site-site-overlays,
     doc:usage-site-standard-theme, doc:usage-site-chapters, doc:usage-site-theme-style-guide,
@@ -159,8 +159,6 @@ doc:usage-publish-publication-versions a ga:NavigationEntry ; ga:parentEntry doc
     ga:order 3 ; ga:page <urn:grapharch:docs:usage:publication-versions> .
 doc:usage-publish-github-actions a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
     ga:order 4 ; ga:page <urn:grapharch:docs:topic:usage:github-actions> .
-doc:usage-publish-static-hosting a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
-    ga:order 5 ; ga:page <urn:grapharch:docs:usage:static-hosting> .
 doc:usage-publish-self-hosting a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
     ga:order 6 ; ga:page <urn:grapharch:docs:topic:self-hosting> .
 doc:usage-publish-showcase-publishing a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;

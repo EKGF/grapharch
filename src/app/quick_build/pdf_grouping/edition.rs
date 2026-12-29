@@ -37,6 +37,7 @@ use {
             SourceSyntax,
         },
     },
+    grapharch_render_engine::unofficial_copy::UnofficialCopy,
     oxrdf::{
         BlankNode,
         GraphName,
@@ -46,7 +47,11 @@ use {
         Term,
         Triple,
     },
-    std::{fmt, path::Path, sync::Arc},
+    std::{
+        fmt::{self, Write as _},
+        path::Path,
+        sync::Arc,
+    },
 };
 
 const SH: &str = "http://www.w3.org/ns/shacl#";
@@ -87,6 +92,8 @@ pub(in crate::app::quick_build) struct GroupEdition<'a> {
     pub(in crate::app::quick_build) homes:
         Vec<(&'a OntologyHome, &'a SpecificationMetadata)>,
     pub(in crate::app::quick_build) site:  HostSite<'a>,
+    /// The work that the website is an unofficial copy of.
+    pub(in crate::app::quick_build) copy:  Option<&'a UnofficialCopy>,
 }
 
 impl GroupEdition<'_> {
@@ -260,7 +267,7 @@ impl GroupEdition<'_> {
                 .to_string()
         };
         let group = &self.group.node;
-        Ok(format!(
+        let mut definitions = format!(
             "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n\
              @prefix pub: <https://ekgf.org/ontology/artifact-publication#> .\n\
              @prefix gov: <{GOVERNANCE}> .\n\
@@ -306,6 +313,12 @@ impl GroupEdition<'_> {
                 grapharch_core::pdf_name::Slug::from_text(self.site.title)?
                     .as_str()
             ),
-        ))
+        );
+        if let Some(copy) = self.copy {
+            for statement in copy.statements(&NamedNode::new(PROJECT)?) {
+                writeln!(definitions, "{statement} .")?;
+            }
+        }
+        Ok(definitions)
     }
 }
