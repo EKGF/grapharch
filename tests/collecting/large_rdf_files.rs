@@ -90,9 +90,12 @@ impl Built {
 
     /// The issues of `code` in the quality report.
     fn issues(&self, code: &str) -> Vec<String> {
-        let report =
-            std::fs::read_to_string(self.site().join("quality-issues.html"))
-                .unwrap();
+        let report = self.site().join("quality-issues.html");
+        if !report.exists() {
+            // Without issues there is no report.
+            return Vec::new();
+        }
+        let report = std::fs::read_to_string(report).unwrap();
         texts(
             &Html::parse_document(&report),
             &format!("#quality-{code} li.quality-issue"),
@@ -664,7 +667,7 @@ async fn a_large_file_among_use_cases_is_reported_not_cut() -> Result<()> {
 }
 
 #[tokio::test]
-async fn an_ontology_larger_than_a_page_is_published_in_part() -> Result<()> {
+async fn the_terms_of_a_large_ontology_follow_on_more_pages() -> Result<()> {
     let mut ontology = format!(
         "{PREFIXES}@prefix owl: <http://www.w3.org/2002/07/owl#> \
          .\n<https://example.org/v> a owl:Ontology ; rdfs:label \"Harbour\" ; \
@@ -689,16 +692,90 @@ async fn an_ontology_larger_than_a_page_is_published_in_part() -> Result<()> {
     )
     .await?;
     assert!(built.success, "{}", built.stderr);
-    let report =
-        std::fs::read_to_string(built.site().join("quality-issues.html"))?;
+    for code in ["rdf-page-too-many-subjects", "rdf-page-too-large"] {
+        assert!(
+            built.issues(code).is_empty(),
+            "{code}: {}",
+            built.stderr
+        );
+    }
+    assert!(!built.mentions("subjects are not shown"));
+    let home = "ontologies/harbour/";
+    let home = [home, "data/ontologies/harbour/", "data/ontologies/v/"]
+        .into_iter()
+        .find(|route| built.site().join(route).join("index.html").exists())
+        .expect("the page of the ontology");
+    let list = page(&built.site(), home);
+    let items = scraper::Selector::parse("main li").unwrap();
+    let anchor = scraper::Selector::parse("[id^='term:']").unwrap();
+    let link = scraper::Selector::parse("a[href]").unwrap();
+    let mut listed = HashSet::new();
+    for item in list.select(&items) {
+        let Some(anchor) = item.select(&anchor).next() else {
+            continue
+        };
+        let id = anchor.value().id().unwrap().to_owned();
+        let href = item
+            .select(&link)
+            .next()
+            .unwrap_or_else(|| panic!("{id} leads to its term"))
+            .value()
+            .attr("href")
+            .unwrap();
+        // The address of the term on the file's page leads to its own page.
+        let (part, heading) = href.split_once('#').expect("an anchor");
+        assert!(part.contains("terms-"), "{href}");
+        listed.insert((id, heading.to_owned(), part.to_owned()));
+    }
+    // The 1,200 classes and their parent; the ontology itself is a term too.
     assert!(
-        report.contains("rdf-page-too-"),
-        "{}",
-        built.stderr
+        listed.len() > 1200,
+        "{} terms are listed",
+        listed.len()
     );
+    let any_id = scraper::Selector::parse("[id]").unwrap();
+    for part in listed
+        .iter()
+        .map(|(_, _, part)| part)
+        .collect::<HashSet<_>>()
+    {
+        let file = built.site().join(home).join(part).join("index.html");
+        let shown = Html::parse_document(&std::fs::read_to_string(&file)?);
+        let ids: HashSet<_> = shown
+            .select(&any_id)
+            .filter_map(|element| element.value().id())
+            .collect();
+        for (id, heading, _) in listed.iter().filter(|(_, _, on)| on == part) {
+            assert!(ids.contains(id.as_str()), "{id} is on {part}");
+            assert!(
+                ids.contains(heading.as_str()),
+                "{heading} is on {part}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn more_terms_than_a_list_holds_are_documented_and_reported() -> Result<()>
+{
+    let count = 8300;
+    let mut ontology =
+        format!("{PREFIXES}@prefix owl: <http://www.w3.org/2002/07/owl#> .\n");
+    for class in 0..count {
+        writeln!(
+            ontology,
+            "ex:C{class:04} a owl:Class ; rdfs:label \"Class {class:04}\" ; \
+             rdfs:comment \"A class.\" ."
+        )?;
+    }
+    let built = Built::new(&[("harbour.ttl", ontology)], &[]).await?;
+    assert!(built.success, "{}", built.stderr);
+    assert_eq!(built.issues("rdf-terms-not-listed").len(), 1);
+    assert!(built.issues("rdf-page-too-many-subjects").is_empty());
     assert!(
-        built.mentions("subjects are not shown") &&
-            built.mentions("Class 0001")
+        built.mentions(&format!("id=\"term:C{}\"", count - 1)),
+        "the last class is documented"
     );
     Ok(())
 }

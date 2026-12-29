@@ -290,6 +290,8 @@ impl AnnotatedTermDocumentor {
 /// can decide whether it still has room for it.
 pub struct TermTopic<'a> {
     documentor:         &'a AnnotatedTermDocumentor,
+    /// The heading, as plain text.
+    heading:            String,
     body:               String,
     revision:           String,
     // bounded: the facts shown and their anonymous values.
@@ -829,6 +831,7 @@ impl AnnotatedTermDocumentor {
         );
         Ok(TermTopic {
             documentor: self,
+            heading,
             body,
             revision,
             references,
@@ -844,10 +847,14 @@ impl TermTopic<'_> {
     /// The size of the topic's Markdown.
     pub fn size(&self) -> TextSize { TextSize::of(&self.body) }
 
+    /// The heading of the topic, as plain text.
+    pub fn heading(&self) -> &str { &self.heading }
+
     /// Write the topic as its own contribution.
     pub async fn write(self, writer: &GraphWriter) -> Result<()> {
         let Self {
             documentor: term_documentor,
+            heading: _,
             body,
             revision,
             references,

@@ -5,8 +5,11 @@ pub const PAGE_CONTENT_BYTES: usize = 1024 * 1024;
 /// Maximum Markdown stored for one website page: what it shows, and the models
 /// its class diagrams were drawn from.
 pub const PAGE_STORED_BYTES: usize = 4 * PAGE_CONTENT_BYTES;
-/// Maximum explicit anchors of one website page.
-pub const PAGE_ANCHORS: usize = 1024;
+/// Maximum subjects of an RDF file that one website page documents.
+pub const PAGE_SUBJECTS: usize = 1024;
+/// Maximum explicit anchors of one website page. The page of a file can list
+/// more terms than one page documents.
+pub const PAGE_ANCHORS: usize = 8 * PAGE_SUBJECTS;
 /// Maximum Markdown of one term's topic.
 pub const FRAGMENT_BYTES: usize = 256 * 1024;
 /// Maximum entries of one navigation tree, such as that of the header.

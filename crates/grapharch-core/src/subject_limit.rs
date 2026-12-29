@@ -1,6 +1,6 @@
 //! Why a page documents only some of its file's subjects.
 use {
-    crate::limits::{PAGE_ANCHORS, PAGE_CONTENT_BYTES},
+    crate::limits::{PAGE_CONTENT_BYTES, PAGE_SUBJECTS},
     std::fmt,
 };
 
@@ -32,7 +32,7 @@ impl fmt::Display for SubjectLimit {
             Self::PageSubjects => {
                 write!(
                     formatter,
-                    "one page documents at most {PAGE_ANCHORS}"
+                    "one page documents at most {PAGE_SUBJECTS}"
                 )
             },
             Self::PageBytes => {

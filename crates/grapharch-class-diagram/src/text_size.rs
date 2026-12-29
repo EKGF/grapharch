@@ -4,7 +4,7 @@ use {
     grapharch_core::limits::{PAGE_CONTENT_BYTES, PAGE_STORED_BYTES},
     std::{
         iter::Sum,
-        ops::{Add, AddAssign},
+        ops::{Add, AddAssign, SubAssign},
     },
 };
 
@@ -66,6 +66,13 @@ impl Add for TextSize {
     fn add(mut self, other: Self) -> Self {
         self += other;
         self
+    }
+}
+
+impl SubAssign for TextSize {
+    fn sub_assign(&mut self, other: Self) {
+        self.stored -= other.stored;
+        self.shown -= other.shown;
     }
 }
 

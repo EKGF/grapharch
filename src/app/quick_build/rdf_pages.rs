@@ -14,6 +14,7 @@ use {
         permalinks::Permalinks,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
+        rdf_page::PageHome,
         rdf_page_limits::RdfPageLimits,
         rdf_sources::{RdfSource, RdfSources},
         reference_limits::ReferenceLimits,
@@ -631,7 +632,15 @@ impl Context<'_> {
                     foreign:        &self.foreign,
                     prefixes:       &self.prefixes,
                     class_diagrams: &self.class_diagrams,
-                    page:           &page,
+                    home:           &PageHome {
+                        page:    page.clone(),
+                        title:   title.clone(),
+                        route:   route.clone(),
+                        section: facts
+                            .iter()
+                            .find(|fact| fact.predicate == term("section"))
+                            .map(|fact| fact.object.clone()),
+                    },
                 }
                 .write(source, limits)
                 .await?;

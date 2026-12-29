@@ -1,31 +1,33 @@
-//! What the page of one RDF file shows: its subjects in order, one heading
-//! above its instances, and a note that counts the subjects it leaves out.
+//! What the page of one RDF file shows, and the pages beneath it: its
+//! subjects in order, one heading above its instances, and a note that counts
+//! the subjects it leaves out.
 use {
-    super::{page_opening::PageOpening, quads::quad},
-    anyhow::Result,
+    super::{
+        page_measure::Measure,
+        rdf_page_parts::{Parts, TermList},
+    },
     grapharch_class_diagram::TextSize,
     grapharch_core::{
-        dataset::{Dataset, Stage, identity},
-        namespace::term,
+        dataset::identity,
+        limits::PAGE_SUBJECTS,
         plain_text::PlainText,
         site_issue::SiteIssue,
         subject_limit::SubjectLimit,
-        writer::{ContributionStream, GraphWriter},
     },
     grapharch_documentor_support::generated_topic::GeneratedTopics,
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
-    oxrdf::{Literal, NamedNode},
+    oxrdf::{NamedNode, Term},
     std::collections::HashSet,
 };
 
-/// Who places the subjects on their pages.
-const PROCESSOR: &str = "urn:grapharch:quick-rdf-placements";
 /// Who writes the heading of the instances and the note.
-const TOPICS: &str = "urn:grapharch:quick-rdf-instances";
+pub(super) const TOPICS: &str = "urn:grapharch:quick-rdf-instances";
 /// The topic that heads the instances.
-const INSTANCES: &str = "instances";
+pub(super) const INSTANCES: &str = "instances";
+/// The topic that lists the terms of the pages beneath the file's page.
+pub(super) const TERMS: &str = "terms";
 /// The topic that counts the subjects the page has no room for.
-const OMITTED: &str = "omitted-subjects";
+pub(super) const OMITTED: &str = "omitted-subjects";
 /// The language of the subjects' topics.
 pub(super) const LANGUAGE: &str = "en";
 
@@ -33,35 +35,57 @@ pub(super) const LANGUAGE: &str = "en";
 #[derive(Debug)]
 pub(super) struct ShownSubject {
     pub(super) subject:  NamedNode,
+    /// Its heading.
+    pub(super) label:    String,
+    /// Its anchor, on its own page and in the list of the file's page.
+    pub(super) anchor:   String,
     /// The size of its topic.
     pub(super) size:     TextSize,
     pub(super) instance: bool,
 }
 
+/// Where the page of a file is, for the pages beneath it.
+#[derive(Clone, Debug)]
+pub(super) struct PageHome {
+    pub(super) page:    NamedNode,
+    pub(super) title:   String,
+    pub(super) route:   String,
+    pub(super) section: Option<Term>,
+}
+
 /// The page of one RDF file.
 #[derive(Debug)]
 pub(super) struct RdfPage {
-    file:            String,
-    pub(super) page: NamedNode,
+    pub(super) file:    String,
+    pub(super) home:    PageHome,
     /// The instances the file has.
-    instances:       usize,
-    // bounded: PAGE_ANCHORS.
-    shown:           Vec<ShownSubject>,
+    instances:          usize,
+    // bounded: the entries of one website.
+    pub(super) shown:   Vec<ShownSubject>,
+    /// The pages beneath the file's page.
+    parts:              Parts,
+    /// The list of their terms, on the file's page.
+    pub(super) list:    Option<TermList>,
+    /// The size of the instances in `shown`.
+    instances_size:     TextSize,
     /// The size of the topics in `shown`.
-    size:            TextSize,
+    size:               TextSize,
     // bounded: the subjects of one RDF source.
-    omitted:         Vec<NamedNode>,
+    pub(super) omitted: Vec<NamedNode>,
     /// The limit that decides how many subjects are shown.
-    limit:           Option<SubjectLimit>,
+    limit:              Option<SubjectLimit>,
 }
 
 impl RdfPage {
-    pub(super) fn new(file: String, page: NamedNode, instances: usize) -> Self {
+    pub(super) fn new(file: String, home: PageHome, instances: usize) -> Self {
         Self {
             file,
-            page,
+            home,
             instances,
             shown: Vec::new(),
+            parts: Parts::default(),
+            list: None,
+            instances_size: TextSize::default(),
             size: TextSize::default(),
             omitted: Vec::new(),
             limit: None,
@@ -70,7 +94,87 @@ impl RdfPage {
 
     pub(super) fn show(&mut self, subject: ShownSubject) {
         self.size += subject.size;
+        if subject.instance {
+            self.instances_size += subject.size;
+        }
         self.shown.push(subject);
+    }
+
+    /// Divide the subjects over the file's page, which also shows `other`,
+    /// and pages beneath it when the terms do not fit. Returns the instances
+    /// that no page has room for any more.
+    pub(super) fn arrange(
+        &mut self,
+        other: Measure,
+        linked: &HashSet<NamedNode>,
+    ) -> Vec<NamedNode> {
+        let mut removed = Vec::new(); // bounded: `self.shown`.
+        self.parts = Parts::default();
+        self.list = None;
+        if Parts::terms_fit(&self.shown, other) {
+            loop {
+                let limit = if self.subjects() + other.anchors > PAGE_SUBJECTS {
+                    SubjectLimit::PageSubjects
+                } else if !(self.size() + other.size).fits_page() {
+                    SubjectLimit::PageBytes
+                } else {
+                    break;
+                };
+                let Some(subject) = self.leave_out_last(limit) else {
+                    break;
+                };
+                removed.push(subject);
+            }
+            return removed;
+        }
+        let (parts, refused) = Parts::divide(&self.shown);
+        if let Some((limit, count)) = refused {
+            removed
+                .extend((0..count).filter_map(|_| self.leave_out_last(limit)));
+        }
+        if parts.is_divided() {
+            self.list =
+                Some(parts.list(&self.file, &self.shown, linked, other));
+        }
+        self.parts = parts;
+        removed
+    }
+
+    /// The pages beneath the file's page.
+    pub(super) fn parts(&self) -> &Parts { &self.parts }
+
+    /// Whether the page of the instances is full, whatever the next one.
+    pub(super) fn instances_full(&self) -> bool {
+        self.shown
+            .iter()
+            .rev()
+            .take_while(|shown| shown.instance)
+            .count() >=
+            PAGE_SUBJECTS
+    }
+
+    /// Whether one page has room for `size` beside the other instances.
+    pub(super) fn has_instance_room(&self, size: TextSize) -> bool {
+        (self.instances_size + size).fits_page()
+    }
+
+    /// The page beneath the file's page with part `index`.
+    pub(super) fn part_page(&self, index: usize) -> NamedNode {
+        identity("quick-rdf-part", &[
+            self.home.page.as_str(),
+            &self.parts.folder(index),
+        ])
+    }
+
+    /// The page that has the heading of the instances.
+    fn instances_page(&self) -> NamedNode {
+        self.parts
+            .iter()
+            .position(|part| part.instances)
+            .map_or_else(
+                || self.home.page.clone(),
+                |index| self.part_page(index),
+            )
     }
 
     /// Leave out `subjects`, which follow those shown, because of `limit`.
@@ -89,22 +193,27 @@ impl RdfPage {
         limit: SubjectLimit,
     ) -> Option<NamedNode> {
         let last = self.shown.pop()?;
-        self.size = self.shown.iter().map(|shown| shown.size).sum();
+        self.size -= last.size;
+        if last.instance {
+            self.instances_size -= last.size;
+        }
         // The latest limit leaves the least room, so it decides the count.
         self.limit = Some(limit);
         self.omitted.push(last.subject.clone());
         Some(last.subject)
     }
 
-    /// The subjects the page shows.
+    /// The subjects the file's pages show.
     pub(super) fn subjects(&self) -> usize { self.shown.len() }
 
-    /// The size of the page's subjects, their heading and the note.
+    /// The size of the file's subjects, their list, their heading and the
+    /// note, on all its pages.
     pub(super) fn size(&self) -> TextSize {
         [self.heading(), self.note()]
-            .into_iter()
+            .iter()
             .flatten()
-            .map(|text| TextSize::of(&text))
+            .chain(self.list.as_ref().map(|list| &list.text))
+            .map(|text| TextSize::of(text))
             .chain([self.size])
             .sum()
     }
@@ -113,6 +222,7 @@ impl RdfPage {
     pub(super) fn entries(&self) -> usize {
         self.shown.len() +
             usize::from(self.heads_instances()) +
+            usize::from(self.list.is_some()) +
             usize::from(self.limit.is_some())
     }
 
@@ -130,9 +240,16 @@ impl RdfPage {
                     LANGUAGE,
                 )
             })
-            .chain([INSTANCES, OMITTED].map(|key| {
-                GeneratedTopics::fragment_identity(TOPICS, &self.page, key)
-            }))
+            .chain(
+                [
+                    (self.home.page.clone(), TERMS),
+                    (self.home.page.clone(), OMITTED),
+                    (self.instances_page(), INSTANCES),
+                ]
+                .map(|(page, key)| {
+                    GeneratedTopics::fragment_identity(TOPICS, &page, key)
+                }),
+            )
     }
 
     fn heads_instances(&self) -> bool {
@@ -140,7 +257,7 @@ impl RdfPage {
         self.shown.last().is_some_and(|shown| shown.instance)
     }
 
-    fn heading(&self) -> Option<String> {
+    pub(super) fn heading(&self) -> Option<String> {
         self.heads_instances().then(|| {
             format!(
                 "## {} {}\n",
@@ -154,165 +271,47 @@ impl RdfPage {
         })
     }
 
-    fn note(&self) -> Option<String> {
+    pub(super) fn note(&self) -> Option<String> {
         let limit = self.limit?;
         let (count, are) = match self.omitted.len() {
             1 => ("1 subject".to_owned(), "is"),
             count => (format!("{count} subjects"), "are"),
         };
         Some(format!(
-            "## {count} {are} not shown\n\n{} has {} subjects, and this page \
-             documents {} of them: {limit}.\n",
+            "## {count} {are} not shown\n\n{} has {} subjects, and {} {} of \
+             them: {limit}.\n",
             PlainText::new(&self.file).cell(),
             self.shown.len() + self.omitted.len(),
+            if self.parts.is_divided() {
+                "the pages beneath this page document"
+            } else {
+                "this page documents"
+            },
             self.shown.len(),
         ))
     }
 
-    /// The quality issue of the subjects the page leaves out.
-    pub(super) fn issue(&self) -> Option<SiteIssue> {
-        Some(SiteIssue::OmittedSubjects {
-            file:    self.file.clone(),
-            limit:   self.limit?,
-            shown:   self.shown.len(),
-            omitted: self.omitted.len(),
-        })
-    }
-}
-
-/// Writes what the pages of one website show.
-pub(super) struct PageWriter<'a> {
-    pub(super) writer:   &'a GraphWriter,
-    pub(super) project:  &'a NamedNode,
-    pub(super) snapshot: &'a NamedNode,
-    /// The subjects links lead to.
-    pub(super) linked:   &'a HashSet<NamedNode>,
-}
-
-impl PageWriter<'_> {
-    /// Write what `page` shows, in place of what it showed before.
-    pub(super) async fn write(&self, page: &RdfPage) -> Result<()> {
-        let mut stream = self
-            .writer
-            .begin_stage(
-                self.project.as_str(),
-                PROCESSOR,
-                &page.file,
-                &format!("{}:{}", self.snapshot.as_str(), page.shown.len()),
-                Stage::Document,
-            )
-            .await?;
-        if let Err(error) = self.contribute(&mut stream, page).await {
-            stream.abort().await?;
-            return Err(error);
-        }
-        stream.complete().await
-    }
-
-    async fn contribute(
-        &self,
-        stream: &mut ContributionStream,
-        page: &RdfPage,
-    ) -> Result<()> {
-        let generated = GeneratedTopics::begin(
-            stream,
-            self.project.as_str(),
-            TOPICS,
-            &page.file,
-            self.snapshot,
-        )
-        .await?;
-        if let Some(note) = page.note() {
-            generated
-                .add(
-                    stream,
-                    &page.page,
-                    OMITTED,
-                    &note,
-                    PageOpening::OmittedSubjects.order(),
-                )
-                .await?;
-            let fragment = generated.fragment(&page.page, OMITTED);
-            for subject in page
-                .omitted
-                .iter()
-                .filter(|subject| self.linked.contains(*subject))
-            {
-                stream
-                    .write(quad(&fragment, "omittedSubject", subject.clone()))
-                    .await?;
+    /// The quality issues of what the file's pages leave out.
+    pub(super) fn issues(&self) -> Vec<SiteIssue> {
+        let omitted = self.limit.map(|limit| {
+            SiteIssue::OmittedSubjects {
+                file: self.file.clone(),
+                limit,
+                shown: self.shown.len(),
+                omitted: self.omitted.len(),
             }
-        }
-        let mut orders = PageOpening::TERMS..;
-        let mut heading = page.heading();
-        for shown in &page.shown {
-            if shown.instance &&
-                let Some(heading) = heading.take()
-            {
-                let order = orders.next().expect("a page is bounded");
-                generated
-                    .add(stream, &page.page, INSTANCES, &heading, order)
-                    .await?;
-            }
-            let order = orders.next().expect("a page is bounded");
-            self.place(stream, page, &shown.subject, order).await?;
-        }
-        Ok(())
-    }
-
-    /// Place the subject's topic on the page at `order`.
-    async fn place(
-        &self,
-        stream: &mut ContributionStream,
-        page: &RdfPage,
-        subject: &NamedNode,
-        order: u32,
-    ) -> Result<()> {
-        let page = &page.page;
-        let fragment = AnnotatedTermDocumentor::fragment_identity(
-            self.project,
-            subject,
-            LANGUAGE,
-        );
-        let topic = identity("quick-rdf-topic", &[
-            page.as_str(),
-            subject.as_str(),
-        ]);
-        for q in [
-            quad(page, "topic", topic.clone()),
-            quad(&topic, "fragment", fragment.clone()),
-            quad(&fragment, "partOf", page.clone()),
-            quad(&fragment, "order", Literal::from(order)),
-            quad(&topic, "type", term("Topic")),
-            // Scope follows the real documented subject, not a synthetic
-            // class assertion.
-            quad(
-                &identity("quick-scope", &[self.project.as_str()]),
-                "include",
-                subject.clone(),
-            ),
-        ] {
-            stream.write(q).await?;
-        }
-        Ok(())
-    }
-
-    /// Remove the topic of `subject`, which no page shows any more.
-    pub(super) async fn remove(
-        &self,
-        dataset: &Dataset,
-        subject: &NamedNode,
-    ) -> Result<()> {
-        dataset
-            .remove(
-                self.project.as_str(),
-                AnnotatedTermDocumentor::processor_identity(
-                    self.project.as_str(),
-                    LANGUAGE,
-                )
-                .as_str(),
-                subject.as_str(),
-            )
-            .await
+        });
+        let unlisted =
+            self.list
+                .as_ref()
+                .filter(|list| list.unlisted > 0)
+                .map(|list| {
+                    SiteIssue::UnlistedTerms {
+                        file:     self.file.clone(),
+                        listed:   list.listed,
+                        unlisted: list.unlisted,
+                    }
+                });
+        omitted.into_iter().chain(unlisted).collect() // bounded: two.
     }
 }

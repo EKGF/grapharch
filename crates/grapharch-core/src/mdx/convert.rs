@@ -9,7 +9,7 @@ use {
     crate::{
         anchor,
         content_blocks::Boundary,
-        limits::PAGE_ANCHORS,
+        limits::PAGE_SUBJECTS,
         markdown::heading_ids::{HeadingIds, HeadingRule},
     },
     anyhow::Result,
@@ -27,7 +27,7 @@ const CALLOUTS: usize = 128;
 const CALLOUT_DEPTH: usize = 8;
 /// Anchors one page has when its next block gets none; the others are for the
 /// page's own.
-const ANCHORS: usize = PAGE_ANCHORS / 2;
+const ANCHORS: usize = PAGE_SUBJECTS / 2;
 /// Most components and problems of one page that are told apart.
 const REPORTED: usize = 128;
 

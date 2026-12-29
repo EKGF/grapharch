@@ -430,13 +430,13 @@ ga:RdfFileTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
 
 ga:RdfPageTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "RDF page text over the limit"@en ;
-    rdfs:comment "An RDF file has more text than one page can hold. Some of its subjects are not documented on its page."@en ;
+    rdfs:comment "The instances of an RDF file have more text than one page can hold. Some of them are not documented."@en ;
     skos:notation "rdf-page-too-large" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:RdfPageTooManySubjects a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Too many subjects for one RDF page"@en ;
-    rdfs:comment "An RDF file has more subjects than one page documents. The others are not documented on its page."@en ;
+    rdfs:comment "An RDF file has more instances than one page documents. The others are not documented."@en ;
     skos:notation "rdf-page-too-many-subjects" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
@@ -492,6 +492,12 @@ ga:RdfSubjectsNotLinked a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "RDF subjects without links"@en ;
     rdfs:comment "The RDF files have more subjects than one website links to. Some subjects get no links."@en ;
     skos:notation "rdf-subjects-not-linked" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfTermsNotListed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "RDF terms missing from their list"@en ;
+    rdfs:comment "An RDF file has more terms than the list on its page has room for. All terms are documented on the pages beneath it."@en ;
+    skos:notation "rdf-terms-not-listed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:ReasoningFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -1157,6 +1163,7 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:RdfPagesTooLarge ,
         ga:RdfSubjectTooManyFacts ,
         ga:RdfSubjectsNotLinked ,
+        ga:RdfTermsNotListed ,
         ga:ReferenceSubjectsOmitted ,
         ga:ReferencesNotRecorded ,
         ga:SearchPagesOverBudget ,
