@@ -192,7 +192,7 @@ The rest has defaults:
 
 | In the menu | Default | Stated in `grapharch.ttl` |
 | --- | --- | --- |
-| Name | name on GitHub | `dct:title` |
+| Name | title at the top of `README.md`, else the name on GitHub | `dct:title` |
 | Description | description on GitHub | `dct:description` |
 | Link | website on GitHub, else the repository | `ga:publicationUrl` |
 

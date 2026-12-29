@@ -14,7 +14,7 @@ use {
         namespace::NAMESPACE,
         repository::forge::ForgeRepository,
     },
-    oxrdf::NamedNode,
+    oxrdf::{NamedNode, NamedOrBlankNode},
     url::Url,
 };
 
@@ -127,7 +127,11 @@ impl Member {
         families.retain(|iri| {
             groups.families.iter().any(|family| family.iri == *iri)
         });
-        let subjects = Self::subjects(&file, spellings);
+        let subjects = Self::subjects(
+            &file,
+            spellings.into_iter().map(Into::into).collect(), /* bounded: as
+                                                              * above. */
+        );
         let title = subjects.iter().find_map(|node| file.text(node, TITLE));
         let description = subjects
             .iter()
@@ -138,7 +142,9 @@ impl Member {
         });
         Some(Self {
             entry: Entry {
-                title:       title.unwrap_or_else(|| repository.name.clone()),
+                title:       title
+                    .or_else(|| repository.heading.clone())
+                    .unwrap_or_else(|| repository.name.clone()),
                 description: description
                     .or_else(|| repository.description.clone()),
                 url:         stated_url
@@ -158,19 +164,18 @@ impl Member {
     /// the file and the website of that project.
     fn subjects(
         file: &Statements,
-        mut subjects: Vec<NamedNode>,
-    ) -> Vec<NamedNode> {
-        let projects = file.instances(&format!("{NAMESPACE}Project"));
+        mut subjects: Vec<NamedOrBlankNode>,
+    ) -> Vec<NamedOrBlankNode> {
+        let projects = file.of_type(&format!("{NAMESPACE}Project"));
         if let [project] = projects.as_slice() {
             subjects.push(project.clone());
             let website = format!("{NAMESPACE}WebsiteRenderer");
             let mut websites = file
-                .nodes(project, &format!("{NAMESPACE}target"))
+                .resources(project, &format!("{NAMESPACE}target"))
                 .filter(|target| {
                     file.nodes(target, &format!("{NAMESPACE}renderer"))
                         .any(|renderer| renderer.as_str() == website)
                 })
-                .cloned()
                 .collect::<Vec<_>>(); // bounded: the statements of one file.
             websites.dedup();
             if let [website] = websites.as_slice() {

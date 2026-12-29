@@ -12,7 +12,7 @@ use {
 };
 
 /// Changes when the kept form does.
-const FORM: &str = "repository-families-v2";
+const FORM: &str = "repository-families-v3";
 
 /// The largest listing kept.
 const MAX_BYTES: usize = 32 * 1024 * 1024;
