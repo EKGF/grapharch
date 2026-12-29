@@ -77,6 +77,7 @@ pub mod rfc3339;
 pub mod rustdoc;
 pub mod scope_inclusion;
 mod setting;
+pub mod setting_places;
 pub mod site_issue;
 pub mod source_discovery;
 pub mod source_file;

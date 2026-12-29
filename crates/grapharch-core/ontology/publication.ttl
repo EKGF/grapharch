@@ -1028,7 +1028,7 @@ ga:publicationStatus a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the authority-specific publication maturity label displayed in specification front matter."@en ;
     dct:description "Records the authority-specific publication maturity label displayed in specification front matter."@en ;
-    rdfs:domain ga:Target ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Target ga:ContentRevision ) ] ;
     rdfs:range xsd:string ;
     skos:scopeNote "This is publisher-controlled text, for example Working Draft or Reference Preview. It neither asserts external approval nor determines execution success."@en .
 
@@ -1260,7 +1260,7 @@ ga:navigationOrder a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Specifies the numeric ordering hint used to arrange sibling pages in website navigation."@en ;
     dct:description "Specifies the numeric ordering hint used to arrange sibling pages in website navigation."@en ;
-    rdfs:domain ga:Page ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Page ga:DocumentorUse ) ] ;
     rdfs:range xsd:integer ;
     skos:scopeNote "The Markdown collector accepts integers from 0 through 4294967295 and uses 999 when nav_order is omitted. The hint orders sibling pages rather than documentation fragments."@en .
 
@@ -3865,7 +3865,7 @@ ga:brandLogo a owl:ObjectProperty ;
     skos:definition "Selects the organization identity at the start of a website header."@en ;
     dct:description "Selects the organization identity at the start of a website header."@en ;
     skos:scopeNote "The profile's brand logo, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ga:Umbrella ) ] ;
     rdfs:range ga:BrandMark .
 
 ga:identityMark a owl:ObjectProperty ;
