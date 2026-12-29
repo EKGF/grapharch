@@ -37,8 +37,12 @@ async fn published_family_showcase_follows_the_remote_repository_instead_of_corp
         text("repository"),
         "https://github.com/EKGF/ekg-ontologies.git"
     );
-    // The gallery follows the remote default branch.
-    assert_eq!(text("reference"), "HEAD");
+    // The last commit that names the pages of its website target with
+    // ga:contentSource, which the build of a showcase needs.
+    assert_eq!(
+        text("reference"),
+        "29047c7605197692185faf99ba53c9f2f7305569"
+    );
     assert!(
         include_str!("../../examples/showcases.ttl")
             .contains("ga:source \"ekg-ontologies/showcase.ttl\"")
