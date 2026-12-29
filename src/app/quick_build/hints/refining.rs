@@ -1,7 +1,7 @@
 //! Which resources refine the website.
 use {
     super::{
-        super::definitions::SiteTarget,
+        super::{definitions::SiteTarget, imported::ToolRules},
         files::HintPlace,
         merge::Merged,
         statement::{HintNode, HintStatement, Places},
@@ -113,7 +113,7 @@ impl Refining {
         &self,
         view: &RevisionView,
         places: &Places,
-        content_rule: Option<&str>,
+        tool: Option<&ToolRules>,
     ) -> Result<Merged> {
         let mut statements: Vec<HintStatement> = Vec::new();
         for node in &self.nodes {
@@ -137,10 +137,6 @@ impl Refining {
             statements
                 .retain(|statement| statement.property != term("collector"));
         }
-        Ok(Merged::decide(
-            statements,
-            self.targeted,
-            content_rule,
-        ))
+        Ok(Merged::decide(statements, self.targeted, tool))
     }
 }

@@ -38,7 +38,7 @@ impl SiteHints {
         let places = HintFile::places(&self.files);
         let merged = Refining::of(view, &places)
             .await?
-            .merged(view, &places, self.content_rule().as_deref())
+            .merged(view, &places, self.tool_rules().as_ref())
             .await?;
         let project = publication.project.as_str();
         let uncollected = Uncollected::of(view, &merged).await?;

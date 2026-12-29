@@ -200,6 +200,13 @@ website has where no hint says otherwise:
 - **The tool decides which files are pages**, so `ga:contentSource`,
   `ga:homeSourcePath` and `ga:includeRoot` don't count. Change them in the
   configuration of the tool.
+- **Some settings of the RDF reference don't count**: `ga:maxReferenceSubjects`,
+  `ga:pdfGranularity` and `ga:pdfTermBound`. `ga:filePermalink` works for the RDF
+  files among the pages of an MkDocs or mdBook site. A Docusaurus site has no
+  pages of RDF files, so it doesn't count there.
+- **No specifications are built** from a file that `ga:definitions` names. Its
+  statements about the website do count.
+- **A statement that doesn't count** is an `unusable-grapharch-hint` issue.
 
 GraphArch never runs a Docusaurus configuration, so it can't read the title and
 the address there. State them as hints: `dct:title` and `ga:publicationUrl`.
@@ -241,5 +248,5 @@ A `ga:SiteOverlay` beside such a project is an error.
 
 Definitions in `.grapharch/` that declare neither a project nor an overlay, for
 example only a `ga:Theme`, fail with a message that says what is missing. An
-MkDocs, mdBook or Docusaurus source tree is built from its own configuration
-and takes no hints yet.
+MkDocs, mdBook or Docusaurus source tree is built from its own configuration,
+which hints [refine](#refine-a-site-of-another-tool).

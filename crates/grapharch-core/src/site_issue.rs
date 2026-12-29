@@ -244,6 +244,19 @@ impl SiteIssue {
         }
     }
 
+    /// The `ga:definitions` of `file` for a website of another tool, where
+    /// the file `path` changes nothing.
+    pub fn unused_definitions(file: &str, path: &str) -> Self {
+        Self::UnusableHint {
+            file:     file.to_owned(),
+            property: "ga:definitions".to_owned(),
+            reason:   format!(
+                "{path:?} states nothing about this website, and a website of \
+                 another tool has no specifications to build from it"
+            ),
+        }
+    }
+
     /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {

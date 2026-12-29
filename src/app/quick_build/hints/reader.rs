@@ -4,7 +4,7 @@ use {
     super::{
         super::{
             definitions::DefinitionFiles,
-            imported::{ImportedPages, ImportedSite},
+            imported::{ImportedPages, ImportedSite, ToolRules},
             overlay::SiteOverlay,
         },
         files::{HintFile, HintFiles, HintPlace},
@@ -63,14 +63,14 @@ impl SiteHints {
         output: PathBuf,
         imported: Option<ImportedSite>,
     ) -> Result<Self> {
-        let rule = imported.as_ref().map(ImportedSite::content_rule);
+        let tool = imported.as_ref().map(ImportedSite::rules);
         let refining =
             Refining::of(&inspection.view, &inspection.places).await?;
         let merged = refining
             .merged(
                 &inspection.view,
                 &inspection.places,
-                rule.as_deref(),
+                tool.as_ref(),
             )
             .await?;
         let refined = !refining.nodes.is_empty();
@@ -189,7 +189,7 @@ impl SiteHints {
             .merged(
                 &inspection.view,
                 &inspection.places,
-                self.content_rule().as_deref(),
+                self.tool_rules().as_ref(),
             )
             .await?;
         let refined = !refining.nodes.is_empty();
@@ -235,6 +235,7 @@ impl SiteHints {
         } else {
             settings.exclusions().absent().await?
         };
+        let selected = self.imported.as_ref().map(|_| term("definitions"));
         let property = term("excludeSourcePath");
         Ok(merged
             .file(&term("edition"))
@@ -250,7 +251,33 @@ impl SiteHints {
                     })
                 }),
             )
+            .chain(
+                selected
+                    .iter()
+                    .flat_map(|property| merged.values(property))
+                    .filter_map(|(value, file)| {
+                        let Term::Literal(path) = value else {
+                            return None;
+                        };
+                        (!self.uses_definitions(path.value())).then(|| {
+                            SiteIssue::unused_definitions(file, path.value())
+                        })
+                    }),
+            )
             .collect())
+    }
+
+    /// Whether the definitions file `path`, relative to the source, says
+    /// something about the website.
+    fn uses_definitions(&self, path: &str) -> bool {
+        self.definitions
+            .iter()
+            .filter(|definitions| definitions.relative == path)
+            .any(|definitions| {
+                self.files
+                    .iter()
+                    .any(|used| used.file.name() == definitions.file.name())
+            })
     }
 
     /// A file elsewhere is collected as definitions only when it refines
@@ -262,9 +289,9 @@ impl SiteHints {
         });
     }
 
-    /// What the tool that configures the website decides about its pages.
-    fn content_rule(&self) -> Option<String> {
-        self.imported.as_ref().map(ImportedSite::content_rule)
+    /// What the tool that configures the website decides.
+    fn tool_rules(&self) -> Option<ToolRules> {
+        self.imported.as_ref().map(ImportedSite::rules)
     }
 
     /// What the importer of the website leaves to the hints.
@@ -295,6 +322,15 @@ impl SiteHints {
 
     pub(in crate::app::quick_build) fn definitions(&self) -> &DefinitionFiles {
         &self.definitions
+    }
+
+    /// The files whose specifications the project publishes. A website of
+    /// another tool has none.
+    pub(in crate::app::quick_build) fn published(&self) -> &[String] {
+        match (&self.imported, &self.settings) {
+            (None, Some(settings)) => settings.definitions(),
+            _ => &[],
+        }
     }
 
     pub(in crate::app::quick_build) fn issues(&self) -> &[SiteIssue] {

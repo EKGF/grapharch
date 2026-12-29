@@ -44,6 +44,29 @@ pub(super) struct ImportedSite {
     path:            PathBuf,
 }
 
+/// What a website whose RDF files have pages, but no settings, doesn't use.
+const PLAIN_RDF_PAGES: [&str; 3] =
+    ["maxReferenceSubjects", "pdfGranularity", "pdfTermBound"];
+
+/// What a website without pages of RDF files doesn't use.
+const NO_RDF_PAGES: [&str; 4] = [
+    "filePermalink",
+    "maxReferenceSubjects",
+    "pdfGranularity",
+    "pdfTermBound",
+];
+
+/// What another tool decides about its website.
+#[derive(Clone, Debug)]
+pub(super) struct ToolRules {
+    /// Which files are pages.
+    pub(super) content: String,
+    /// The settings of the RDF reference that its website doesn't use.
+    pub(super) unused:  &'static [&'static str],
+    /// Why it doesn't use them.
+    pub(super) reason:  String,
+}
+
 /// The pages of an imported website.
 pub(super) struct ImportedPages {
     pub(super) directory: PathBuf,
@@ -85,6 +108,32 @@ impl ImportedSite {
             }
         }
         Ok(None)
+    }
+
+    /// What the tool decides, and which settings its website doesn't use.
+    pub(super) fn rules(&self) -> ToolRules {
+        let file = self.path.file_name().unwrap_or_default().to_string_lossy();
+        let (unused, reason) = match self.tool {
+            ImportedTool::Docusaurus => {
+                (
+                    NO_RDF_PAGES.as_slice(),
+                    format!(
+                        "{file} makes this a Docusaurus site, which has no \
+                         pages of RDF files"
+                    ),
+                )
+            },
+            ImportedTool::MkDocs | ImportedTool::MdBook => {
+                (
+                    PLAIN_RDF_PAGES.as_slice(),
+                    format!(
+                        "GraphArch doesn't use it for a website that {file} \
+                         configures"
+                    ),
+                )
+            },
+        };
+        ToolRules { content: self.content_rule(), unused, reason }
     }
 
     /// What decides which files are pages, as a message names it.

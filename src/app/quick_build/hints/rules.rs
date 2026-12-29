@@ -215,7 +215,7 @@ impl<'a> Rule<'a> {
     /// The local name of a property of the GraphArch vocabulary.
     fn local(self) -> Option<&'a str> { self.0.strip_prefix(NAMESPACE) }
 
-    fn is_in(self, names: &[&str]) -> bool {
+    pub(super) fn is_in(self, names: &[&str]) -> bool {
         self.local().is_some_and(|name| names.contains(&name))
     }
 
