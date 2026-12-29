@@ -189,15 +189,26 @@ async fn the_configuration_in_such_a_file_stays_out_of_the_pages() -> Result<()>
 
 #[tokio::test]
 async fn the_definitions_of_the_project_still_end_the_build() -> Result<()> {
-    for statements in [
-        "ex:thing a ga:Placement .",
-        "ex:thing a ga:Showcase ; ga:gitCommit \"abc\" .",
+    for (statements, message) in [
+        (
+            "ex:thing a ga:Placement .",
+            "grapharch.ttl:7: the ga:Placement \
+             <https://example.org/harbour#thing> has no ga:component, which \
+             names what is placed. Add it, for example `ga:component \
+             ex:introduction`",
+        ),
+        (
+            "ex:thing a ga:Showcase ; ga:gitCommit \"abc\" .",
+            "grapharch.ttl:7: the ga:Showcase \
+             <https://example.org/harbour#thing> has the ga:gitCommit \
+             \"abc\", which is not the 40 characters of a Git commit",
+        ),
     ] {
         let definitions = format!("ex:site a ga:SiteOverlay . {statements}");
         let (_root, output) = build(&[("grapharch.ttl", &definitions)]).await?;
         assert!(!output.status.success(), "{statements}");
         let error = String::from_utf8_lossy(&output.stderr);
-        assert!(error.contains("harbour#thing"), "{error}");
+        assert!(error.contains(message), "{error}");
     }
     Ok(())
 }

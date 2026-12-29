@@ -13,6 +13,7 @@ use {
     grapharch_core::{
         Collector,
         CollectorUse,
+        Mistake,
         collect_all,
         dataset::{CONTROL, Dataset, Rows},
         namespace::{RDF_TYPE, term},
@@ -198,25 +199,21 @@ impl<'a> CollectedData<'a> {
                     {
                         continue;
                     }
-                    let Err(refused) =
-                        self.require(&view, checks.get(class), subject).await
+                    let Err(refused) = self
+                        .require(&view, class, checks.get(class), subject)
+                        .await
                     else {
                         continue;
                     };
-                    let defined_in = match (&self.own, &files) {
-                        (_, Some(own)) if own.contains(source) => {
-                            Some(own.relative(source))
+                    let own = match (&self.own, &files) {
+                        (_, Some(own)) => own.contains(source),
+                        (Own::Processor(own), _) => {
+                            own.as_ref() == Some(processor)
                         },
-                        (Own::Processor(Some(own)), _) if own == processor => {
-                            Some(view.location_of(source).await?)
-                        },
-                        _ => None,
+                        _ => false,
                     };
-                    if let Some(file) = defined_in {
-                        bail!(
-                            "{file} describes an unusable ga:{class}: \
-                             {refused:#}"
-                        );
+                    if own {
+                        return Err(view.placed(refused).await);
                     }
                     found
                         .entry((processor.clone(), source.to_owned()))
@@ -239,6 +236,7 @@ impl<'a> CollectedData<'a> {
     async fn require(
         &self,
         view: &RevisionView,
+        class: &str,
         check: Option<&ClassCheck>,
         subject: &NamedNode,
     ) -> Result<()> {
@@ -246,7 +244,16 @@ impl<'a> CollectedData<'a> {
             Some(check) => {
                 check.require(view, subject, Some(self.project)).await
             },
-            None => bail!("only GraphArch itself makes one"),
+            None => {
+                bail!(Mistake::new(
+                    subject,
+                    format!(
+                        "is described as a ga:{class}, which only GraphArch \
+                         itself makes"
+                    ),
+                    "Give it a class of your own",
+                ))
+            },
         }
     }
 

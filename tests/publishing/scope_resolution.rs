@@ -169,7 +169,11 @@ async fn cyclic_scope_composition_fails_without_publishing_a_partial_plan()
     let result = ScopeResolver::new(dataset.clone(), before.clone())
         .resolve("urn:project", &NamedNode::new("urn:a")?, &writer)
         .await;
-    assert!(result.unwrap_err().to_string().contains("cyclic"));
+    let error = result.unwrap_err().to_string();
+    assert!(
+        error.contains("includes itself through ga:compose"),
+        "{error}"
+    );
     assert_eq!(before, dataset.snapshot().await?);
     drop(writer);
     worker.await??;

@@ -3,8 +3,8 @@
 //! otherwise.
 use {
     super::names::NegotiatedPath,
-    crate::view::RevisionView,
-    anyhow::{Result, ensure},
+    crate::{Mistake, view::RevisionView},
+    anyhow::Result,
     oxrdf::NamedNode,
 };
 
@@ -28,12 +28,45 @@ impl Negotiation {
             (
                 Some(oxrdf::Term::Literal(path)),
                 Some(oxrdf::Term::NamedNode(html)),
-            ) => (NegotiatedPath::try_new(path.value())?, html),
-            _ => {
-                anyhow::bail!(
-                    "RDF target {target} must declare a ga:negotiatedPath \
-                     literal together with a ga:negotiatedHtml target"
-                )
+            ) => {
+                match NegotiatedPath::try_new(path.value()) {
+                    Ok(path) => (path, html),
+                    Err(error) => {
+                        let mistake = Mistake::new(
+                            target,
+                            format!("has an {error:#}"),
+                            "Write it like `ga:negotiatedPath \"ontology\"`",
+                        )
+                        .at("negotiatedPath");
+                        return view.refuse(mistake).await;
+                    },
+                }
+            },
+            (Some(oxrdf::Term::Literal(_)), None) => {
+                return view
+                    .refuse(
+                        Mistake::missing(target, "negotiatedHtml")
+                            .at("negotiatedPath"),
+                    )
+                    .await;
+            },
+            (None, Some(oxrdf::Term::NamedNode(_))) => {
+                return view
+                    .refuse(
+                        Mistake::missing(target, "negotiatedPath")
+                            .at("negotiatedHtml"),
+                    )
+                    .await;
+            },
+            (Some(oxrdf::Term::Literal(_)) | None, Some(html)) => {
+                let mistake =
+                    Mistake::needs_identifier(target, "negotiatedHtml", &html);
+                return view.refuse(mistake).await;
+            },
+            (Some(path), _) => {
+                let mistake =
+                    Mistake::needs_text(target, "negotiatedPath", &path);
+                return view.refuse(mistake).await;
             },
         };
         let mut registered = false;
@@ -41,17 +74,32 @@ impl Negotiation {
         while let Some(row) = rows.next().await? {
             registered |= row["value"] == oxrdf::Term::NamedNode(html.clone());
         }
-        ensure!(
-            registered,
-            "negotiated HTML target {html} of {target} is not registered by \
-             {project}"
-        );
+        if !registered {
+            let mistake = Mistake::new(
+                target,
+                format!(
+                    "has the ga:negotiatedHtml {html}, which is not a target \
+                     of the project"
+                ),
+                format!("Add it with `{project} ga:target {html}`"),
+            )
+            .at("negotiatedHtml");
+            return view.refuse(mistake).await;
+        }
         let renderer = view.renderer(&html).await?;
-        ensure!(
-            !renderer.owns_files(),
-            "negotiated HTML target {html} of {target} publishes no entry \
-             document"
-        );
+        if renderer.owns_files() {
+            let mistake = Mistake::new(
+                target,
+                format!(
+                    "has the ga:negotiatedHtml {html}, which publishes no \
+                     entry document"
+                ),
+                "Name a target that makes web pages, for example one with \
+                 `ga:renderer ga:SpecificationRenderer`",
+            )
+            .at("negotiatedHtml");
+            return view.refuse(mistake).await;
+        }
         let destination = view.text(&html, "destination").await?;
         Ok(Some(Self {
             path,

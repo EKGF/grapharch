@@ -6,6 +6,7 @@ use {
         dataset::Dataset,
         file_identity::testing::graph_writer,
         namespace::term,
+        source_file::SourceRoot,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::{Literal, NamedNode},
@@ -151,12 +152,19 @@ async fn a_reference_to_profile_content_excluded_by_scope_is_rejected()
 #[tokio::test]
 async fn ambiguous_placement_and_fragment_order_are_rejected()
 -> anyhow::Result<()> {
-    for suffix in [
-        "ex:spec-profile ga:placement ex:duplicate . ex:duplicate a \
-         ga:Placement ; ga:component ex:introduction ; ga:order 1 .",
-        "ex:introduction ga:fragment ex:second . ex:second a ga:Fragment ; \
-         ga:subject ex:ontology-a ; ga:body \"Second fragment\" ; ga:format \
-         \"text/markdown\" ; ga:contribution ex:authored .",
+    for (suffix, message) in [
+        (
+            "ex:spec-profile ga:placement ex:duplicate . ex:duplicate a \
+             ga:Placement ; ga:component ex:introduction ; ga:order 1 .",
+            "project.ttl:21: the ga:Placement <urn:example:spec-intro> has \
+             the same ga:order as <urn:example:duplicate>",
+        ),
+        (
+            "ex:introduction ga:fragment ex:second . ex:second a ga:Fragment \
+             ; ga:subject ex:ontology-a ; ga:body \"Second fragment\" ; \
+             ga:format \"text/markdown\" ; ga:contribution ex:authored .",
+            "project.ttl:",
+        ),
     ] {
         let project = "urn:example:ontology-project";
         let dir = tempfile::tempdir()?;
@@ -172,21 +180,25 @@ async fn ambiguous_placement_and_fragment_order_are_rejected()
         .await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
-        RdfFile::new(project, "urn:collector:definitions", path)?
-            .collect(&writer)
-            .await?;
+        RdfFile::new(
+            project,
+            "urn:collector:definitions",
+            SourceRoot::at(dir.path()).file(path),
+        )?
+        .collect(&writer)
+        .await?;
         let revision =
             Assembler::new(dataset.clone()).assemble(project).await?;
-        assert!(
-            TargetPlanner::new(dataset, revision)
-                .resolve(
-                    project,
-                    &NamedNode::new("urn:example:spec")?,
-                    &writer
-                )
-                .await
-                .is_err()
-        );
+        let error = TargetPlanner::new(dataset, revision)
+            .resolve(
+                project,
+                &NamedNode::new("urn:example:spec")?,
+                &writer,
+            )
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.starts_with(message), "{error}");
         drop(writer);
         worker.await??;
     }

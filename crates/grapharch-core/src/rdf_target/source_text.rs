@@ -132,7 +132,7 @@ impl SourceText {
             view.has_type(processor, "CollectorUse").await? &&
                 view.node(processor, "collectorType").await? ==
                     term("RdfFileCollector"),
-            "RDF source {processor} must be a ga:RdfFileCollector use"
+            "the ga:rdfSource {processor} must be a ga:RdfFileCollector use"
         );
         let id = Self::id(processor);
         ensure!(

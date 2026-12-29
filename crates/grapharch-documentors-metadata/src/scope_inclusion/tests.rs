@@ -94,14 +94,13 @@ async fn inclusions_need_a_contributed_fragment_and_a_declared_scope()
             "t:project ga:collector t:use .\nt:use a ga:CollectorUse ; \
              ga:collectorType ga:MarkdownFileCollector ; ga:fragment \
              t:abstract ; ga:includedIn t:undeclared .",
-            "references undefined ga:Scope",
+            "which no file describes as a ga:Scope",
         ),
         (
             "t:project ga:collector t:use . t:scope a ga:Scope .\nt:use a \
              ga:CollectorUse ; ga:collectorType ga:MarkdownFileCollector ; \
              ga:fragment t:abstract .",
-            "<urn:test:use> contributes fragment <urn:test:abstract> but \
-             declares no ga:includedIn",
+            "makes the part <urn:test:abstract> and has no ga:includedIn",
         ),
     ] {
         let (_, result) = run(definitions).await?;

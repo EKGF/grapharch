@@ -1,10 +1,14 @@
 //! Typed, streaming access to the logical assertions of one pinned revision.
+mod mistakes;
 mod reading;
 mod validity;
 pub use validity::ClassCheck;
 use {
     super::dataset::{CONTROL, Dataset, Rows},
-    crate::namespace::{AT_LOCATION, RDF_TYPE, is_made_up, term},
+    crate::{
+        Mistake,
+        namespace::{AT_LOCATION, RDF_TYPE, is_made_up, term},
+    },
     anyhow::{Result, bail},
     oxrdf::{NamedNode, NamedNodeRef, Term},
 };
@@ -34,9 +38,11 @@ impl RevisionView {
         &self,
         subject: &NamedNode,
     ) -> Result<crate::definitions::Renderer> {
-        crate::definitions::Renderer::from_node(
-            &self.node(subject, "renderer").await?,
-        )
+        let renderer = self.node(subject, "renderer").await?;
+        match crate::definitions::Renderer::of(subject, &renderer) {
+            Ok(renderer) => Ok(renderer),
+            Err(mistake) => self.refuse(mistake).await,
+        }
     }
 
     /// Stream distinct values for a normalized publication predicate.
@@ -171,7 +177,13 @@ impl RevisionView {
     ) -> Result<NamedNode> {
         match self.optional(subject, property).await? {
             Some(Term::NamedNode(node)) => Ok(node),
-            _ => bail!("{subject} missing or invalid {property} IRI"),
+            Some(value) => {
+                self.refuse(Mistake::needs_identifier(
+                    subject, property, &value,
+                ))
+                .await
+            },
+            None => self.refuse(Mistake::missing(subject, property)).await,
         }
     }
 
@@ -183,7 +195,11 @@ impl RevisionView {
     ) -> Result<String> {
         match self.optional(subject, property).await? {
             Some(Term::Literal(text)) => Ok(text.value().to_owned()),
-            _ => bail!("{subject} missing or invalid {property} literal"),
+            Some(value) => {
+                self.refuse(Mistake::needs_text(subject, property, &value))
+                    .await
+            },
+            None => self.refuse(Mistake::missing(subject, property)).await,
         }
     }
 
@@ -193,23 +209,7 @@ impl RevisionView {
         &self,
         subject: &NamedNode,
     ) -> Result<Option<String>> {
-        self.source_of(&format!("{subject} ?predicate ?value"))
-            .await
-    }
-
-    /// The source that states `property` of `subject`, the first by name when
-    /// there are several.
-    pub async fn stated_in(
-        &self,
-        subject: &NamedNode,
-        property: &str,
-    ) -> Result<Option<String>> {
-        self.source_of(&format!("{subject} {} ?value", term(property)))
-            .await
-    }
-
-    async fn source_of(&self, statement: &str) -> Result<Option<String>> {
-        let pattern = self.pattern(statement, 0);
+        let pattern = self.pattern(&format!("{subject} ?predicate ?value"), 0);
         let mut rows = self
             .dataset
             .select(format!(

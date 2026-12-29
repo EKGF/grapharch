@@ -37,11 +37,11 @@ async fn invalid_rdf_targets_fail_the_build() -> Result<()> {
                 "ga:slug \"dprod\" ;",
                 "ga:slug \"dprod\" ; ga:scope ex:scope ;",
             ),
-            "declares scope",
+            "has a ga:scope, which a ga:RdfRenderer target does not use",
         ),
         (
             TARGETS.replace("ga:slug \"dprod\" ;", ""),
-            "requires a ga:slug",
+            "has no ga:slug",
         ),
         (
             TARGETS.replace("ga:slug \"dprod\"", "ga:slug \"Dprod\""),
@@ -59,11 +59,11 @@ async fn invalid_rdf_targets_fail_the_build() -> Result<()> {
                 "ga:rdfFormat ga:SourceTextFormat",
                 "ga:rdfFormat <urn:example:N3Format>",
             ),
-            "references undefined RdfFormat",
+            "describes as a ga:RdfFormat",
         ),
         (
             TARGETS.replace(" ; ga:negotiatedHtml ex:specification", ""),
-            "ga:negotiatedPath and ga:negotiatedHtml together",
+            "has no ga:negotiatedHtml",
         ),
         (
             TARGETS.replace(

@@ -30,7 +30,7 @@ pub use {
     prefixes::Prefixes,
     reader::{QuadReader, ReadBounds},
     sniff::{Head, SourceSyntax},
-    statement_lines::{StatementLines, TextStatement},
+    statement_lines::{StatementLines, WantedStatement},
     syntax::{OwlSyntax, RdfSyntax},
     terms::TermBridge,
     writer::RdfWriter,

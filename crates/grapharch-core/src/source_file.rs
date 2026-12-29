@@ -231,6 +231,9 @@ impl SourceFile {
         Ok(SourceRoot::enclosing(&path).await?.file(path))
     }
 
+    /// The directory that the name is relative to, if it is known.
+    pub(crate) fn root(&self) -> Option<&SourceRoot> { self.root.as_ref() }
+
     /// Where the file is read. This path is never published.
     pub fn path(&self) -> &Path { &self.path }
 

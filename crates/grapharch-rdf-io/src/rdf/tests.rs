@@ -241,6 +241,14 @@ async fn a_failure_is_at_the_line_that_the_parser_reached() {
             &format!("<urn:a> <urn:b> \"{long}\" .\n<urn:a> .\n<urn:a> .\n"),
             2,
         ),
+        // Nor do the valid lines after it count.
+        (
+            &format!(
+                "<urn:a> <urn:b> <urn:c> .\n<urn:a> <urn:b> .\n{}",
+                "<urn:a> <urn:b> <urn:c> .\n".repeat(40)
+            ),
+            2,
+        ),
     ] {
         let found = FailedLine::of(
             text.as_bytes(),
@@ -265,12 +273,12 @@ async fn a_statement_is_found_on_its_line() {
                   \"\"\"First\nsecond\"\"\"\n  .\n<urn:b> d:title \"Two\"@en \
                   .\n";
     let statement = |subject: &str, predicate: &str, text: oxrdf::Literal| {
-        TextStatement {
-            subject: oxrdf::NamedNode::new_unchecked(subject),
+        WantedStatement {
+            subject:   oxrdf::NamedNode::new_unchecked(subject),
             predicate: oxrdf::NamedNode::new_unchecked(format!(
                 "http://purl.org/dc/terms/{predicate}"
             )),
-            text,
+            object:    text.into(),
         }
     };
     let english = |text: &str| {
@@ -304,10 +312,10 @@ async fn a_text_on_two_lines_of_a_json_document_has_no_certain_line() {
                 \"urn:b\", \"urn:p\": \"Two\"},\n{\"@id\": \"urn:c\", \
                 \"urn:p\": \"Two\"}\n]\n";
     let statement = |subject: &str, text: &str| {
-        TextStatement {
+        WantedStatement {
             subject:   oxrdf::NamedNode::new_unchecked(subject),
             predicate: oxrdf::NamedNode::new_unchecked("urn:p"),
-            text:      oxrdf::Literal::new_simple_literal(text),
+            object:    oxrdf::Literal::new_simple_literal(text).into(),
         }
     };
     let found = StatementLines::of(
@@ -320,4 +328,91 @@ async fn a_text_on_two_lines_of_a_json_document_has_no_certain_line() {
     .await
     .unwrap();
     assert_eq!(found, [Some(2), None]);
+}
+
+#[tokio::test]
+async fn a_statement_is_found_where_its_subject_is_named_before() {
+    let turtle =
+        include_str!("../../../../tests/fixtures/publication/projects.ttl");
+    let named = |name: &str| {
+        oxrdf::NamedNode::new_unchecked(format!("urn:example:{name}"))
+    };
+    let property = |name: &str| {
+        oxrdf::NamedNode::new_unchecked(format!(
+            "https://ekgf.org/ontology/grapharch#{name}"
+        ))
+    };
+    let order = |subject: &str, number: i32| {
+        WantedStatement {
+            subject:   named(subject),
+            predicate: property("order"),
+            object:    oxrdf::Literal::from(number).into(),
+        }
+    };
+    let found = StatementLines::of(
+        turtle.as_bytes(),
+        RdfSyntax::Turtle,
+        "https://example.org/",
+        ReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        &[
+            order("spec-intro", 1),
+            order("reader-intro", 3),
+            order("pdf-intro", 2),
+            WantedStatement {
+                subject:   named("spec-profile"),
+                predicate: property("placement"),
+                object:    named("spec-intro").into(),
+            },
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(found, [Some(21), Some(22), Some(23), Some(18)]);
+}
+
+#[tokio::test]
+async fn windows_line_endings_and_a_long_line_keep_the_line_numbers() {
+    let long = "<urn:a> <urn:b> <urn:c> . ".repeat(20_000);
+    let bounds = ReadBounds::for_document(NonZeroUsize::new(1 << 22).unwrap());
+    for end in ["\n", "\r\n"] {
+        let valid = [
+            "@prefix e: <urn:example:> .",
+            &long,
+            "e:list e:has e:one .",
+            "e:one a e:Item ;",
+            "  e:order 1 .",
+            "e:two a e:Item ;",
+            "  e:order 1 .",
+            &long,
+        ]
+        .join(end);
+        let order = |subject: &str| {
+            WantedStatement {
+                subject:   oxrdf::NamedNode::new_unchecked(subject),
+                predicate: oxrdf::NamedNode::new_unchecked("urn:example:order"),
+                object:    oxrdf::Literal::from(1).into(),
+            }
+        };
+        let found = StatementLines::of(
+            valid.as_bytes(),
+            RdfSyntax::Turtle,
+            "https://example.org/",
+            bounds,
+            &[order("urn:example:one"), order("urn:example:two")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(found, [Some(5), Some(7)], "{end:?}");
+
+        let invalid = [&long, "<urn:a> <urn:b> .", &long, &long].join(end);
+        let found = FailedLine::of(
+            invalid.as_bytes(),
+            RdfSyntax::Turtle,
+            "https://example.org/",
+            bounds,
+        )
+        .await
+        .unwrap();
+        assert_eq!(found, 2, "{end:?}");
+    }
 }

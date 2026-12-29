@@ -1,11 +1,17 @@
+//! What the classes of a project's configuration need: the settings that a
+//! resource of each must have, can have once, and what their values are.
 use {
     crate::{
-        definitions::objects,
-        namespace::{RDF_TYPE, term},
+        Mistake,
+        collector_kind::CollectorKind,
+        definitions::Renderer,
+        documentor_kind::DocumentorKind,
+        exact_commit::exact_commit,
+        pdf_standard::PdfStandard,
+        publication_url::PublicationUrl,
     },
     anyhow::{Result, bail, ensure},
-    oxigraph::store::Store,
-    oxrdf::{NamedNode, NamedNodeRef, Term},
+    oxrdf::{NamedNode, Term, vocab::xsd},
 };
 
 pub(crate) struct Field {
@@ -100,95 +106,68 @@ impl Field {
         }
     }
 
+    /// Check a value of this field, which must be text.
     pub(crate) fn check_literal(
         &self,
         value: &Term,
         subject: &NamedNode,
-    ) -> Result<()> {
+    ) -> Result<(), Mistake> {
+        let name = self.name;
         let Term::Literal(literal) = value else {
-            bail!("{subject} {} must be a literal", self.name)
+            return Err(Mistake::needs_text(subject, name, value));
         };
-        if self.name == "order" {
-            unsigned(value, "order")?;
-        }
-        if matches!(self.name, "gitCommit" | "definitionsCommit") {
-            crate::exact_commit::exact_commit(
-                literal.value(),
-                &format!("{subject} {}", self.name),
-            )?;
-        }
-        if matches!(
-            self.name,
+        let needed = match name {
+            "order" if unsigned(value, name).is_err() => "a whole number",
+            "gitCommit" | "definitionsCommit"
+                if exact_commit(literal.value(), name).is_err() =>
+            {
+                "the 40 characters of a Git commit in lower case"
+            },
             "definedTermsOnly" | "allTargets" | "copiedFromWorkingTree"
-        ) {
-            ensure!(
-                literal.datatype().as_str() ==
-                    "http://www.w3.org/2001/XMLSchema#boolean",
-                "{subject} {} requires an xsd:boolean literal",
-                self.name
-            );
-        }
-        if self.name == "destination" {
-            ensure!(
-                !literal.value().is_empty(),
-                "{subject} empty destination"
-            );
-        }
-        Ok(())
+                if literal.datatype() != xsd::BOOLEAN =>
+            {
+                "true or false without quotes"
+            },
+            "destination" if literal.value().is_empty() => "a folder",
+            _ => return Ok(()),
+        };
+        Err(Mistake::is_not(subject, name, value, needed))
     }
 
-    pub(crate) fn check_iri(&self, value: &NamedNode) -> Result<()> {
-        if self.name == "renderer" {
-            crate::definitions::Renderer::from_node(value)?;
-        }
-        if self.name == "collectorType" {
-            crate::collector_kind::CollectorKind::from_node(value)?;
-        }
-        if self.name == "showcaseArtifactsUrl" {
-            crate::publication_url::PublicationUrl::try_new(value.as_str())?;
-        }
-        if self.name == "documentorType" {
-            crate::documentor_kind::DocumentorKind::from_node(value)?;
-        }
-        if self.name == "pdfStandard" {
-            crate::pdf_standard::PdfStandard::from_node(value)?;
-        }
-        Ok(())
-    }
-
-    /// Validate one field and return how many values it has.
-    fn validate(&self, store: &Store, subject: &NamedNode) -> Result<usize> {
-        let mut count = 0;
-        for object in objects(store, subject, self.name)? {
-            let object = object?;
-            count += 1;
-            if self.literal {
-                self.check_literal(&object, subject)?;
-            } else {
-                let Term::NamedNode(ref node) = object else {
-                    bail!("{subject} {} must reference an IRI", self.name)
-                };
-                self.check_iri(node)?;
-                if let Some(class) = self.reference {
-                    ensure!(
-                        has_type(store, node, class)?,
-                        "{subject} {} references undefined {class}: {node}",
-                        self.name
-                    );
-                }
-            }
-        }
-        ensure!(
-            !self.required || count > 0,
-            "{subject} missing {}",
-            self.name
-        );
-        ensure!(
-            self.multiple || count <= 1,
-            "{subject} has conflicting {} values",
-            self.name
-        );
-        Ok(count)
+    /// Check a value of this field, which is an identifier.
+    pub(crate) fn check_iri(
+        &self,
+        value: &NamedNode,
+        subject: &NamedNode,
+    ) -> Result<(), Mistake> {
+        let name = self.name;
+        let known = match name {
+            "renderer" => return Renderer::of(subject, value).map(|_| ()),
+            "collectorType" if CollectorKind::from_node(value).is_err() => {
+                "the collector of this kind of source, such as \
+                 ga:RdfFileCollector or ga:MarkdownFileCollector"
+            },
+            "documentorType" if DocumentorKind::from_node(value).is_err() => {
+                "one of ga:VocabularyReferenceDocumentor, \
+                 ga:MaturityModelDocumentor, ga:MaturityOverviewDocumentor and \
+                 ga:PublicationInventoryDocumentor"
+            },
+            "pdfStandard" if PdfStandard::from_node(value).is_err() => {
+                "ga:PdfUa1"
+            },
+            "showcaseArtifactsUrl"
+                if PublicationUrl::try_new(value.as_str()).is_err() =>
+            {
+                return Err(Mistake::is_not(
+                    subject,
+                    name,
+                    &value.clone().into(),
+                    "the address of a website",
+                ));
+            },
+            _ => return Ok(()),
+        };
+        Err(Mistake::unknown(subject, name, value, known))
     }
 }
 
@@ -219,124 +198,53 @@ impl<'a> TargetLayout<'a> {
 
     fn declares(&self, name: &str) -> bool { self.declared.contains(&name) }
 
-    pub(crate) fn check(
-        &self,
-        renderer: crate::definitions::Renderer,
-    ) -> Result<()> {
+    pub(crate) fn check(&self, renderer: Renderer) -> Result<(), Mistake> {
         let subject = self.subject;
+        let missing = |names: [&'static str; 2]| {
+            names.into_iter().find(|name| !self.declares(name))
+        };
         if renderer.arranges_scope() {
-            for name in Self::ARRANGED {
-                ensure!(self.declares(name), "{subject} missing {name}");
+            if let Some(name) = missing(Self::ARRANGED) {
+                return Err(Mistake::missing(subject, name));
             }
-            for name in Self::RDF_ONLY {
-                ensure!(
-                    !self.declares(name),
-                    "{subject} declares {name}, which only a ga:RdfRenderer \
-                     target uses"
-                );
+            if let Some(name) =
+                Self::RDF_ONLY.into_iter().find(|name| self.declares(name))
+            {
+                return Err(Mistake::new(
+                    subject,
+                    format!(
+                        "has a ga:{name}, which only a ga:RdfRenderer target \
+                         uses"
+                    ),
+                    "Remove it, or write `ga:renderer ga:RdfRenderer`",
+                )
+                .at(name));
             }
-        } else {
-            for name in Self::ARRANGED {
-                ensure!(
-                    !self.declares(name),
-                    "RDF target {subject} declares {name}; it publishes its \
-                     ga:rdfSource uses instead"
-                );
-            }
-            for name in Self::RDF {
-                ensure!(
-                    self.declares(name),
-                    "RDF target {subject} missing {name}"
-                );
-            }
-            ensure!(
-                self.declares("negotiatedPath") ==
-                    self.declares("negotiatedHtml"),
-                "RDF target {subject} must declare ga:negotiatedPath and \
-                 ga:negotiatedHtml together"
-            );
+            return Ok(());
         }
-        Ok(())
-    }
-}
-
-fn has_type(store: &Store, node: &NamedNode, class: &str) -> Result<bool> {
-    if class == "Processor" &&
-        (has_type(store, node, "CollectorUse")? ||
-            has_type(store, node, "DocumentorUse")?)
-    {
-        return Ok(true);
-    }
-    Ok(store
-        .quads_for_pattern(
-            Some(node.as_ref().into()),
-            Some(NamedNodeRef::new_unchecked(RDF_TYPE)),
-            Some(term(class).as_ref().into()),
-            None,
-        )
-        .next()
-        .transpose()?
-        .is_some())
-}
-
-/// Validate normalized definitions using the same constraints as the shipped
-/// SHACL. Iterates graph assertions without hydrating the project or corpus
-/// into memory.
-pub fn validate(store: &Store) -> Result<()> {
-    for (class, fields) in rules() {
-        for quad in store.quads_for_pattern(
-            None,
-            Some(NamedNodeRef::new_unchecked(RDF_TYPE)),
-            Some(term(class).as_ref().into()),
-            None,
-        ) {
-            let subject = quad?.subject;
-            let oxrdf::NamedOrBlankNode::NamedNode(subject) = subject else {
-                bail!("{class} requires a stable IRI, found {subject}")
-            };
-            let mut layout = TargetLayout::new(&subject);
-            for field in &fields {
-                layout.observe(field, field.validate(store, &subject)?);
-            }
-            if class == "Target" {
-                layout.check(crate::definitions::Renderer::from_node(
-                    &crate::definitions::node(store, &subject, "renderer")?,
-                )?)?;
-            }
-            if class == "Scope" {
-                validate_depth(store, &subject)?;
-            }
+        if let Some(name) =
+            Self::ARRANGED.into_iter().find(|name| self.declares(name))
+        {
+            return Err(Mistake::new(
+                subject,
+                format!(
+                    "has a ga:{name}, which a ga:RdfRenderer target does not \
+                     use: it publishes the sources that ga:rdfSource names"
+                ),
+                "Remove it",
+            )
+            .at(name));
+        }
+        if let Some(name) = missing(Self::RDF) {
+            return Err(Mistake::missing(subject, name));
+        }
+        let [path, html] = ["negotiatedPath", "negotiatedHtml"];
+        match (self.declares(path), self.declares(html)) {
+            (true, false) => Err(Mistake::missing(subject, html).at(path)),
+            (false, true) => Err(Mistake::missing(subject, path).at(html)),
+            _ => Ok(()),
         }
     }
-    Ok(())
-}
-
-fn validate_depth(store: &Store, subject: &NamedNode) -> Result<()> {
-    let mut depths = objects(store, subject, "maxDepth")?;
-    let depth = depths.next().transpose()?;
-    ensure!(
-        depths.next().transpose()?.is_none(),
-        "{subject} conflicting maxDepth"
-    );
-    let traverses = store
-        .quads_for_pattern(
-            Some(subject.as_ref().into()),
-            Some(term("traverse").as_ref()),
-            None,
-            None,
-        )
-        .next()
-        .transpose()?
-        .is_some();
-    ensure!(
-        !traverses || depth.is_some(),
-        "{subject} traverse requires maxDepth"
-    );
-    if let Some(depth) = depth {
-        unsigned(&depth, "scope maxDepth")?;
-    }
-
-    Ok(())
 }
 
 pub(crate) fn rules() -> impl Iterator<Item = (&'static str, Vec<Field>)> {

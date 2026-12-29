@@ -8,6 +8,7 @@ use {
         file_identity::{FileIdentifier, IdentifiedFile},
         network::Network,
         source_file::{SourceFile, SourceRoot},
+        source_lines::SourceRoots,
     },
     anyhow::{Context, Result, ensure},
     oxrdf::{NamedNode, Quad},
@@ -27,6 +28,7 @@ pub struct GraphWriter {
     root:       Option<SourceRoot>,
     files:      Option<Arc<dyn FileIdentifier>>,
     network:    Network,
+    sources:    SourceRoots,
 }
 
 enum Command {
@@ -100,12 +102,10 @@ impl GraphWriter {
     /// Name the files beneath `root` relative to it in the quality issues
     /// of this writer, so that no publication tells where it was built.
     pub fn within(mut self, root: SourceRoot) -> Self {
+        self.sources.add(&root);
         self.root = Some(root);
         self
     }
-
-    /// The directory that this writer names files relative to.
-    pub fn root(&self) -> Option<&SourceRoot> { self.root.as_ref() }
 
     /// Let `files` identify the files that contributions describe.
     pub fn identifying(mut self, files: Arc<dyn FileIdentifier>) -> Self {
@@ -163,6 +163,7 @@ impl GraphWriter {
             "writer byte limit must fit a positive u32"
         );
         let network = dataset.network().clone();
+        let sources = dataset.sources().clone();
         let (sender, mut receiver) = mpsc::channel(capacity);
         let bytes = Arc::new(Semaphore::new(byte_limit));
         let handle = tokio::spawn(async move {
@@ -250,6 +251,7 @@ impl GraphWriter {
                 root: None,
                 files: None,
                 network,
+                sources,
             },
             handle,
         ))
@@ -469,6 +471,7 @@ mod tests {
             root: None,
             files: None,
             network: Network::offline(),
+            sources: SourceRoots::default(),
         };
         let mut first = ContributionStream {
             writer:         writer.clone(),

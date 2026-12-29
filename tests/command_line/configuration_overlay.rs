@@ -343,10 +343,7 @@ async fn a_project_target_without_a_scope_explains_what_is_needed() -> Result<()
     let result = build(root.path()).await?;
     assert!(!result.status.success());
     let message = stderr(&result);
-    assert!(
-        !message.contains("missing or invalid scope IRI"),
-        "{message}"
-    );
+    assert!(!message.contains("has no ga:scope"), "{message}");
     assert!(
         message.contains("needs a ga:scope") &&
             message.contains("ga:SiteOverlay"),

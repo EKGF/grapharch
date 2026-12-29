@@ -1,5 +1,5 @@
 use {
-    crate::namespace::term,
+    crate::{Mistake, namespace::term},
     anyhow::{Result, bail, ensure},
     oxigraph::store::Store,
     oxrdf::{NamedNode, Term},
@@ -41,6 +41,20 @@ impl Renderer {
             ),
             other => bail!("unsupported publication renderer definition {other}"),
         }
+    }
+
+    /// The renderer that `subject` names.
+    pub fn of(subject: &NamedNode, value: &NamedNode) -> Result<Self, Mistake> {
+        Self::from_node(value).map_err(|_| {
+            Mistake::unknown(
+                subject,
+                "renderer",
+                value,
+                "one of ga:WebsiteRenderer, ga:SpecificationRenderer, \
+                 ga:SpecificationPagesRenderer, ga:BookshelfRenderer, \
+                 ga:HtmlRenderer, ga:TypstRenderer and ga:RdfRenderer",
+            )
+        })
     }
 
     /// Stable identity of this shared renderer definition.

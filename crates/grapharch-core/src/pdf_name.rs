@@ -2,7 +2,7 @@
 //! explicit edition build input:
 //! `<authority>-<document-type>-<document-name>[-<edition>].pdf`.
 use {
-    super::view::RevisionView,
+    super::{Mistake, view::RevisionView},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::fmt,
@@ -68,9 +68,23 @@ impl Slug {
         match view.optional(subject, "slug").await? {
             None => Ok(None),
             Some(Term::Literal(value)) => {
-                Ok(Some(Self::try_new(value.value())?))
+                match Self::try_new(value.value()) {
+                    Ok(slug) => Ok(Some(slug)),
+                    Err(error) => {
+                        let mistake = Mistake::new(
+                            subject,
+                            format!("has an {error:#}"),
+                            "Write it like `ga:slug \"harbour-guide\"`",
+                        )
+                        .at("slug");
+                        view.refuse(mistake).await
+                    },
+                }
             },
-            Some(_) => bail!("{subject} ga:slug must be a literal"),
+            Some(value) => {
+                let mistake = Mistake::needs_text(subject, "slug", &value);
+                view.refuse(mistake).await
+            },
         }
     }
 }
@@ -174,29 +188,29 @@ impl PdfName {
         })?;
         let publisher = match view.optional(target, "publisher").await? {
             Some(Term::NamedNode(publisher)) => publisher,
-            Some(_) => bail!("{target} ga:publisher must be an IRI"),
+            Some(value) => {
+                let mistake =
+                    Mistake::needs_identifier(target, "publisher", &value);
+                return view.refuse(mistake).await;
+            },
             None => {
-                bail!(
-                    "PDF target {target} requires a ga:publisher with a \
-                     ga:slug for its file name"
-                )
+                return view.refuse(Mistake::missing(target, "publisher")).await;
             },
         };
-        let authority =
-            Slug::declared(view, &publisher).await?.ok_or_else(|| {
-                anyhow::anyhow!(
-                    "publisher {publisher} of PDF target {target} requires a \
-                     ga:slug for its file name"
-                )
-            })?;
+        let Some(authority) = Slug::declared(view, &publisher).await? else {
+            return view.refuse(Mistake::missing(&publisher, "slug")).await;
+        };
         let kind = match view.optional(target, "documentType").await? {
             Some(Term::NamedNode(kind)) => DocumentType::from_node(&kind)?,
-            Some(_) => bail!("{target} ga:documentType must be an IRI"),
+            Some(value) => {
+                let mistake =
+                    Mistake::needs_identifier(target, "documentType", &value);
+                return view.refuse(mistake).await;
+            },
             None => {
-                bail!(
-                    "PDF target {target} requires a ga:documentType for its \
-                     file name"
-                )
+                return view
+                    .refuse(Mistake::missing(target, "documentType"))
+                    .await;
             },
         };
         let name = match Slug::declared(view, target).await? {

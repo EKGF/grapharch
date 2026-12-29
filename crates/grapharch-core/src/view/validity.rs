@@ -2,6 +2,7 @@
 use {
     super::RevisionView,
     crate::{
+        Mistake,
         definitions::Renderer,
         namespace::{RDF_TYPE, term},
         validation::{Field, TargetLayout, rules, unsigned},
@@ -26,8 +27,8 @@ impl ClassCheck {
     /// The local name of the class.
     pub fn class(&self) -> &'static str { self.class }
 
-    /// Fail when `subject` does not meet them in `view`. The project `known`
-    /// may be declared later than the view.
+    /// Fail with a [`Mistake`] when `subject` does not meet them in `view`. The
+    /// project `known` may be declared later than the view.
     pub async fn require(
         &self,
         view: &RevisionView,
@@ -40,7 +41,10 @@ impl ClassCheck {
             layout.observe(field, count);
         }
         match self.class {
-            "Target" => Self::target(view, subject, &layout).await,
+            "Target" => {
+                let renderer = view.node(subject, "renderer").await?;
+                Ok(layout.check(Renderer::of(subject, &renderer)?)?)
+            },
             "Scope" => Self::scope(view, subject).await,
             _ => Ok(()),
         }
@@ -55,74 +59,73 @@ impl ClassCheck {
         known: Option<&NamedNode>,
     ) -> Result<usize> {
         let mut rows = view.objects(subject, field.name).await?;
+        let mut values = Vec::new(); // bounded: what files state of one subject.
         let mut count = 0usize;
         while let Some(row) = rows.next().await? {
             count += 1;
             let value = &row["value"];
+            if !field.multiple {
+                values.push(value.clone());
+            }
             if field.literal {
                 field.check_literal(value, subject)?;
                 continue;
             }
             let Term::NamedNode(node) = value else {
-                bail!("{subject} {} must be an IRI", field.name)
+                bail!(Mistake::needs_identifier(
+                    subject, field.name, value
+                ))
             };
-            field.check_iri(node)?;
+            field.check_iri(node, subject)?;
             if let Some(reference) = field.reference {
                 ensure!(
                     (reference == "Project" && known == Some(node)) ||
                         view.has_type(node, reference).await?,
-                    "{subject} {} references undefined {reference}: {node}",
-                    field.name
+                    Mistake::undescribed(subject, field.name, node, reference)
                 );
             }
         }
         ensure!(
             !field.required || count > 0,
-            "{subject} missing {}",
-            field.name
+            Mistake::missing(subject, field.name)
         );
         ensure!(
-            field.multiple || count <= 1,
-            "{subject} conflicting {}",
-            field.name
+            values.len() <= 1,
+            Mistake::several(subject, &term(field.name), values)
         );
         Ok(count)
     }
 
-    async fn target(
-        view: &RevisionView,
-        subject: &NamedNode,
-        layout: &TargetLayout<'_>,
-    ) -> Result<()> {
-        let renderer: Result<Renderer> = view.renderer(subject).await;
-        let Ok(renderer) = renderer else {
-            bail!("{subject} unsupported renderer")
-        };
-        layout.check(renderer)?;
-        ensure!(
-            !view.text(subject, "destination").await?.is_empty(),
-            "{subject} empty destination"
-        );
-        Ok(())
-    }
-
     async fn scope(view: &RevisionView, subject: &NamedNode) -> Result<()> {
-        let depth = view.optional(subject, "maxDepth").await?;
-        let mut traversals = view.objects(subject, "traverse").await?;
-        ensure!(
-            depth.is_some() || traversals.next().await?.is_none(),
-            "{subject} traverse requires maxDepth"
-        );
-        if let Some(depth) = depth {
-            unsigned(&depth, "scope maxDepth")?;
+        let mut depths = view.objects(subject, "maxDepth").await?;
+        let mut found = Vec::new(); // bounded: what files state of one scope.
+        while let Some(row) = depths.next().await? {
+            found.push(row["value"].clone());
         }
+        drop(depths);
+        ensure!(
+            found.len() <= 1,
+            Mistake::several(subject, &term("maxDepth"), found)
+        );
+        let mut traversals = view.objects(subject, "traverse").await?;
+        let Some(depth) = found.first() else {
+            ensure!(
+                traversals.next().await?.is_none(),
+                Mistake::missing(subject, "maxDepth").at("traverse")
+            );
+            return Ok(());
+        };
+        ensure!(
+            unsigned(depth, "maxDepth").is_ok(),
+            Mistake::is_not(subject, "maxDepth", depth, "a whole number")
+        );
         Ok(())
     }
 }
 
 impl RevisionView {
-    /// Validate logical definitions using the same field contracts as
-    /// standalone validation.
+    /// Check every resource of the configuration. A mistake is reported with
+    /// its file and line.
     pub async fn validate(&self) -> Result<()> {
         for check in ClassCheck::all() {
             let class = check.class();
@@ -140,7 +143,9 @@ impl RevisionView {
                 let Term::NamedNode(subject) = &row["subject"] else {
                     bail!("{class} requires a stable IRI")
                 };
-                check.require(self, subject, None).await?;
+                if let Err(error) = check.require(self, subject, None).await {
+                    return Err(self.placed(error).await);
+                }
             }
         }
         Ok(())
