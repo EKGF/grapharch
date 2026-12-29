@@ -18,23 +18,34 @@ impl<'a> Flag<'a> {
     }
 
     pub async fn read(&self, plan: &Plan, subject: &NamedNode) -> Result<bool> {
-        match plan.source.optional(subject, self.property).await? {
-            None => Ok(self.default),
+        Ok(Self::stated(self.property, plan, subject)
+            .await?
+            .unwrap_or(self.default))
+    }
+
+    /// What `subject` states, for a flag whose default depends on the page.
+    pub async fn stated(
+        property: &str,
+        plan: &Plan,
+        subject: &NamedNode,
+    ) -> Result<Option<bool>> {
+        match plan.source.optional(subject, property).await? {
+            None => Ok(None),
             Some(Term::Literal(value))
                 if value.datatype().as_str() == XSD_BOOLEAN =>
             {
                 match value.value() {
-                    "true" | "1" => Ok(true),
-                    "false" | "0" => Ok(false),
+                    "true" | "1" => Ok(Some(true)),
+                    "false" | "0" => Ok(Some(false)),
                     other => {
-                        bail!("{subject} invalid {} {other}", self.property)
+                        bail!("{subject} invalid {} {other}", property)
                     },
                 }
             },
             Some(_) => {
                 bail!(
                     "{subject} {} requires an xsd:boolean literal",
-                    self.property
+                    property
                 )
             },
         }
