@@ -5,7 +5,6 @@ const CONTAINER: &str = include_str!("ekgf_site_container.css");
 const SITE: &str = include_str!("ekgf_site.css");
 const UMBRELLA: &str = include_str!("umbrella.css");
 const EKGF: &str = include_str!("ekgf.css");
-const DOCUMENTATION: &str = include_str!("ekgf_documentation.css");
 const REPOSITORY: &str = include_str!("repository_site.css");
 
 /// The gallery has no sidebar, yet it kept an empty column as wide as the
@@ -65,26 +64,9 @@ fn the_umbrella_header_ignores_the_saved_sidebar_width() {
     }
 }
 
-/// A project page has another layout than a documentation page, and its title
-/// was black on the dark blue banner.
-#[test]
-fn a_banner_title_is_white_in_each_layout() {
-    let title = DOCUMENTATION
-        .lines()
-        .find(|line| line.contains("article .project-hero-introduction h1{"))
-        .expect("a rule for the title");
-    assert!(title.contains(":is(.site-layout,.project-layout) "));
-    assert!(title.contains("color:#fff"));
-}
-
 #[test]
 fn every_ekgf_website_theme_carries_the_shared_container() {
-    for theme in [
-        Theme::EkgfSite,
-        Theme::Ekgf,
-        Theme::EkgfProject,
-        Theme::EkgfDocumentation,
-    ] {
+    for theme in [Theme::EkgfSite, Theme::Ekgf, Theme::EkgfProject] {
         assert!(theme.css().contains(CONTAINER));
     }
     for variable in [
@@ -118,7 +100,6 @@ fn no_theme_restates_the_container_width() {
         ("ekgf_site.css", SITE),
         ("umbrella.css", UMBRELLA),
         ("ekgf.css", EKGF),
-        ("ekgf_documentation.css", DOCUMENTATION),
     ] {
         for magic in [
             "max-width:1440px",
@@ -163,7 +144,7 @@ fn every_ekgf_landing_band_spans_the_container() {
         ".ekgf-site .project-hero-landing",
         ".ekgf-site .repository-content:has(.project-hero-landing) \
          .project-section",
-        "body.theme-ekgf:not(.ekgf-documentation)>.project-layout \
+        "body.theme-ekgf>.project-layout \
          :is(.project-hero,.project-section,.project-navigation)",
     ] {
         assert!(CONTAINER.contains(band), "{band}");
@@ -180,7 +161,6 @@ fn only_the_shared_container_sets_the_container_width() {
         ("ekgf_site.css", SITE),
         ("umbrella.css", UMBRELLA),
         ("ekgf.css", EKGF),
-        ("ekgf_documentation.css", DOCUMENTATION),
         (
             "ekgf_edge_rule.css",
             include_str!("ekgf_edge_rule.css"),
@@ -208,21 +188,9 @@ fn only_the_shared_container_sets_the_container_width() {
 #[test]
 fn project_breadcrumbs_start_on_the_same_line_as_the_introduction() {
     assert!(CONTAINER.contains(
-        "body.theme-ekgf:not(.ekgf-documentation)>.project-layout>main>.\
-         breadcrumbs{padding-inline:var(--site-text-start) \
-         var(--site-container-inset);"
+        "body.theme-ekgf>.project-layout>main>.breadcrumbs{padding-inline:\
+         var(--site-text-start) var(--site-container-inset);"
     ));
-}
-
-#[test]
-fn the_documentation_mark_overhangs_only_where_it_has_room() {
-    let overhang = ".documentation-identity-row \
-                    .identity-mark[data-edge-anchored]{transform:";
-    assert_eq!(DOCUMENTATION.matches(overhang).count(), 1);
-    let at = DOCUMENTATION.find(overhang).expect("the overhang rule");
-    // Windows checkouts end lines with CRLF.
-    let before = DOCUMENTATION[..at].trim_end();
-    assert!(before.ends_with("@media(min-width:100em){"));
 }
 
 #[test]

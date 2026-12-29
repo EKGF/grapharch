@@ -304,7 +304,7 @@ async fn an_overlay_theme_may_bring_its_own_layout() -> Result<()> {
     // generated chapters take the standard sidebar body.
     let overlay = fixture_overlay().replace(
         "ga:baseTheme ga:RepositoryTheme",
-        "ga:baseTheme ga:EkgfDocumentationTheme",
+        "ga:baseTheme ga:EkgfTheme",
     );
     let root = project(Some(&overlay));
     let result = build(root.path()).await?;

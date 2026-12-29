@@ -47,7 +47,6 @@ A profile needs only the theme IRI to choose a bundled design:
 | Theme | Design |
 | --- | --- |
 | `ga:RepositoryTheme` — Repository | The dotenvage design: aligned header, resizable sidebar, wide responsive frame and shared footer. Works with or without software-project facts. |
-| `ga:EkgfDocumentationTheme` — EKGF documentation | EKGF and OMG identity, documentation tabs and the EKGF footer. |
 | `ga:EkgfSiteTheme` — EKGF site | The ekgf.org website: EKGF logo, sections and OMG mark in one header row, a gradient landing hero, Roboto and the EKGF footer. |
 | `ga:EkgfProjectTheme` — EKGF project | EKGF project and landing-page presentation. |
 | `ga:EkgfTheme` — EKGF | EKGF community presentation. |
@@ -574,5 +573,4 @@ copy. The figure can use a retained [Fletcher diagram](../collectors/fletcher.md
 `grapharch: {hero: introduction, hero_image: https://images.example.org/a.jpg}`.
 The image is subject to the [remote image allowlist](../collectors/images.md#remote-images).
 Material's page `icon` (such as `icon: material/eye`) puts that bundled icon in
-the hero. The EKGF documentation theme presents an introduction hero as
-Material's theme card banner, inside the documentation layout.
+the hero.

@@ -102,7 +102,8 @@ impl Lineage {
             ensure!(
                 Builtin::from_iri(&current).is_some() ||
                     view.has_type(&current, "Theme").await?,
-                "{current} is not a declared ga:Theme"
+                "{}",
+                Builtin::undeclared(&current)
             );
             themes.push(current.clone());
             match view.optional(&current, "baseTheme").await? {

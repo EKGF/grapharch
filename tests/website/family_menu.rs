@@ -297,12 +297,11 @@ pub(super) fn texts(document: &scraper::Html, selector: &str) -> Vec<String> {
         .collect()
 }
 
-const THEMES: [&str; 6] = [
+const THEMES: [&str; 5] = [
     "",
     "; ga:theme ga:RepositoryTheme",
     "; ga:theme ga:ReaderTheme",
     "; ga:theme ga:EkgfProjectTheme",
-    "; ga:theme ga:EkgfDocumentationTheme",
     "; ga:theme ga:EkgfSiteTheme",
 ];
 
