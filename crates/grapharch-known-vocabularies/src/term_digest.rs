@@ -76,6 +76,7 @@ impl TermDigests {
     }
 
     /// The recorded form: space-separated `<local>=<hex>`, in name order.
+    #[cfg(any(test, feature = "refresh"))]
     pub(crate) fn render(&self) -> String {
         self.0
             .iter()

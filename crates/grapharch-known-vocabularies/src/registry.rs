@@ -91,7 +91,15 @@ pub struct KnownVersion {
 /// One official serialization of a version.
 #[derive(Clone, Debug)]
 pub(crate) struct Distribution {
+    #[cfg_attr(
+        not(feature = "refresh"),
+        allow(dead_code, reason = "only the refresh reads it")
+    )]
     pub(crate) node:      NamedNode,
+    #[cfg_attr(
+        not(feature = "refresh"),
+        allow(dead_code, reason = "only the refresh reads it")
+    )]
     pub(crate) retrieved: NamedNode,
     pub(crate) hash:      Option<CanonicalHash>,
     pub(crate) terms:     TermDigests,
@@ -148,6 +156,7 @@ impl Registry {
             .collect()
     }
 
+    #[cfg(any(test, feature = "refresh"))]
     pub(crate) fn vocabularies(&self) -> &[KnownVocabulary] {
         &self.vocabularies
     }
