@@ -3779,8 +3779,8 @@ ga:baseIri a owl:DatatypeProperty ;
 ga:projectNavigation a owl:DatatypeProperty ;
     rdfs:label "Project page navigation"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "States whether project-layout website pages show the generated bar linking the site's pages; the default is true."@en ;
-    dct:description "States whether project-layout website pages show the generated bar linking the site's pages; the default is true."@en ;
+    skos:definition "States whether project-layout website pages show the generated bar linking the site's pages; by default they do only when the header has no tabs."@en ;
+    dct:description "States whether project-layout website pages show the generated bar linking the site's pages; by default they do only when the header has no tabs."@en ;
     skos:scopeNote "Use false when the site's pages are reached through header links and page content, as on a product landing site. Pages remain in the sitemap, search index and metadata. Use ga:noindex to exclude individual pages from indexing."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .

@@ -1,7 +1,6 @@
 //! Generated website regions a profile may explicitly omit or rearrange.
 use {super::flag::Flag, anyhow::Result, grapharch_render_engine::model::Plan};
 
-const PROJECT_NAVIGATION: Flag<'static> = Flag::new("projectNavigation", true);
 const SITE_SEARCH: Flag<'static> = Flag::new("siteSearch", true);
 const SEARCH_HIGHLIGHT: Flag<'static> = Flag::new("searchHighlight", false);
 const BREADCRUMBS: Flag<'static> = Flag::new("breadcrumbs", true);
@@ -16,7 +15,7 @@ const SMART_SYMBOLS: Flag<'static> = Flag::new("smartSymbols", false);
 
 #[derive(Clone, Copy)]
 pub(crate) struct Options {
-    project_navigation:  bool,
+    project_navigation:  Option<bool>,
     search:              bool,
     search_highlight:    bool,
     breadcrumbs:         bool,
@@ -33,7 +32,12 @@ impl Options {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let profile = &plan.profile;
         Ok(Self {
-            project_navigation:  PROJECT_NAVIGATION.read(plan, profile).await?,
+            project_navigation:  Flag::stated(
+                "projectNavigation",
+                plan,
+                profile,
+            )
+            .await?,
             search:              SITE_SEARCH.read(plan, profile).await?,
             search_highlight:    SEARCH_HIGHLIGHT.read(plan, profile).await?,
             breadcrumbs:         BREADCRUMBS.read(plan, profile).await?,
@@ -51,8 +55,12 @@ impl Options {
         })
     }
 
-    /// Whether project pages show the generated page navigation bar.
-    pub fn project_navigation(self) -> bool { self.project_navigation }
+    /// Whether project pages show the generated page navigation bar: by
+    /// default only when the header has no `tabs`, which lead to the same
+    /// pages.
+    pub fn project_navigation(self, tabs: bool) -> bool {
+        self.project_navigation.unwrap_or(!tabs)
+    }
 
     /// Whether the site publishes its search index, button and dialog.
     pub fn search(self) -> bool { self.search }
