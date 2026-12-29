@@ -5,9 +5,11 @@
 # Published gallery transport. Publication hints are owned by the upstream RDF.
 # ga:gitRef is an exact commit or a moving reference such as HEAD; the KG
 # records the commit each build resolves.
+# This commit is the last one that names the pages of its website target with
+# ga:contentSource, which the showcase build still needs.
 <urn:grapharch:showcase:ekgf> a ga:Showcase ;
     ga:gitRepository "https://github.com/EKGF/ekg-ontologies.git" ;
-    ga:gitRef "HEAD" .
+    ga:gitRef "29047c7605197692185faf99ba53c9f2f7305569" .
 
 # Provenance of the offline acceptance corpus in sources/, copied from a working
 # tree based on this revision; it is not described as identical to it.
