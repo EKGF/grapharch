@@ -192,7 +192,7 @@ profile:
 
 This produces “Library overview”, “Browse this library”, and “in this library”
 consistently in generated content and navigation, including search results and
-PDF headings. The [OMG Commons showcase](https://github.com/EKGF/grapharch/tree/main/examples/omg-commons)
+PDF headings. The [OMG Commons edition](https://github.com/EKGF/omg-commons/tree/main/edition)
 uses this hint. Membership, ontology IRIs, the `artgov:Family` class and publication
 APIs keep their meanings; this is a presentation preference, not a new kind of
 ontology grouping.

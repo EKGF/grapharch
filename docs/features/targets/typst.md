@@ -186,23 +186,22 @@ the caption above or below it by `ga:tableCaptionAbove`; HTML wraps the table
 in a `figure` with that `figcaption`. A paragraph that is not directly followed
 by a table stays ordinary text.
 
-## The OMG Commons edition
+## Follow another publisher's house style
 
-The [Commons showcase](https://github.com/EKGF/grapharch/tree/main/examples/omg-commons)
-declares OMG's house style as a consumer theme, OMG's notices, preface and
-copyright holders, the OMG logo, and the Commons 1.3 release metadata. Its
-profile sets `ga:w3cFrontMatter false`, omits the family overview, coverage,
-quality, diagram-note and per-term class diagram material from the PDF, shows
-OMG's 24 overview figures with their captions, authors clauses 1 to 7 and
-Annex B as Markdown, and nests the ontology chapters under clause 8. Its `ga:termTable` presents each ontology as OMG's
-clause 8 does: a numbered metadata table of the ontology header and a numbered
+The [OMG Commons edition](https://github.com/EKGF/omg-commons/tree/main/edition)
+shows how far a theme and a profile go. Its settings declare OMG's house style
+as a theme of their own, with OMG's notices, preface and copyright holders, the
+logo and the release metadata; GraphArch has no code for it. The profile sets
+`ga:w3cFrontMatter false`, omits the family overview, coverage, quality,
+diagram-note and per-term class diagram material from the PDF, shows 24 overview
+figures with their captions, authors clauses 1 to 7 and Annex B as Markdown, and
+nests the ontology chapters under clause 8. Its `ga:termTable` presents each
+ontology as a numbered metadata table of the ontology header and a numbered
 details table of its classes, datatypes, individuals and properties, with
 labels, annotations and axioms in description-logic notation (see
-[Ontology families](../../usage/ontology-families.md#tabulate-each-ontology-reference)). Its cover states that it is a GraphArch rendering of
-Commons 1.3. The design references the
-[Commons 1.3 PDF](https://www.omg.org/spec/Commons/1.3/PDF),
-[OMG core templates at revision 7e9dbce](https://github.com/ObjectManagementGroup/mdsa-omg-core/tree/7e9dbcef362b47a1c362f93b7ee2b840fb694997),
-and [OMG specification template at revision 9801480](https://github.com/ObjectManagementGroup/mdsa-omg-spec/tree/98014805e3ea8ec7d865f91453dddaf89fb4222a).
+[Ontology families](../../usage/ontology-families.md#tabulate-each-ontology-reference)).
+Its cover says who made it. That repository also compares the PDF with the
+[Commons 1.3 PDF](https://www.omg.org/spec/Commons/1.3/PDF) of the OMG.
 
 ## Publish an audience overview
 
