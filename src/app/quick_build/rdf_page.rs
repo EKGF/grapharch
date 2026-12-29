@@ -247,6 +247,22 @@ impl RdfPage {
         Some(last.subject)
     }
 
+    /// The revision of what the pages show of the file at `snapshot`: pages
+    /// that are written again, with less on them, have another one.
+    pub(super) fn revision(&self, snapshot: &NamedNode) -> NamedNode {
+        let note = self.note().unwrap_or_default();
+        let list = self.list.as_ref().map_or("", |list| &list.text);
+        let parts = format!("{:?}", self.parts);
+        // bounded: what the page holds, and the subjects it leaves out.
+        let content: Vec<&str> = [snapshot.as_str(), &note, list, &parts]
+            .into_iter()
+            .chain(self.things.iter().map(|(_, text)| text.as_str()))
+            .chain(self.shown.iter().map(|shown| shown.subject.as_str()))
+            .chain(self.omitted.iter().map(NamedNode::as_str))
+            .collect();
+        identity("quick-rdf-page-revision", &content)
+    }
+
     /// The subjects the file's pages show.
     pub(super) fn subjects(&self) -> usize { self.shown.len() }
 

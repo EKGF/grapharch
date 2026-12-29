@@ -697,13 +697,23 @@ impl Context<'_> {
                 Literal::new_simple_literal(relative),
             ));
         }
+        // The page of a file that only repeats subjects lists its things.
+        let repeated = if source.has_subjects() {
+            None
+        } else {
+            self.things.list(source.all_instances(), source.directory())
+        };
+        let revision = repeated.as_ref().map_or_else(
+            || self.snapshot.clone(),
+            |list| list.revision(&self.snapshot),
+        );
         let mut stream = self
             .writer
             .begin_stage(
                 self.project.as_str(),
                 "urn:grapharch:quick-rdf-pages",
                 relative,
-                self.snapshot.as_str(),
+                revision.as_str(),
                 Stage::Document,
             )
             .await?;
@@ -715,9 +725,7 @@ impl Context<'_> {
                     relative,
                     (&title, &route),
                     &source.aliases,
-                    self.things
-                        .list(source.all_instances(), source.directory())
-                        .as_ref(),
+                    repeated.as_ref(),
                 )
                 .await?;
             } else {

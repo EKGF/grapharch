@@ -139,6 +139,11 @@ impl Site {
             ("ships.ttl", ships),
             ("quays.ttl", format!("{PREFIXES}{quays}")),
             ("vocabulary.ttl", vocabulary),
+            // This file only repeats a ship.
+            (
+                "voyage.ttl",
+                format!("{PREFIXES}v:s0 a v:Ship .\n"),
+            ),
             (
                 ".grapharch/project.ttl",
                 format!(
@@ -301,11 +306,17 @@ async fn texts_about_things_give_room_before_files_do() -> Result<()> {
         for code in ["rdf-pages-too-large", "things-without-pages"] {
             assert_eq!(site.issues(code).await?, 0, "{code} {guide}");
         }
-        for ship in [0, 39] {
+        // The first ships stay whole until the guide needs their room.
+        for (ship, whole) in [(0, guide == 0), (39, false)] {
             let page = site.page(&format!("ship/s{ship}/index.html")).await?;
             assert!(page.contains("A quiet ship."), "{page}");
-            assert!(page.contains("not shown"), "{page}");
+            assert_eq!(page.contains("not shown"), !whole, "{page}");
         }
+        let voyage = site.page("data/datasets/voyage.ttl/index.html").await?;
+        assert!(
+            voyage.contains("Things in this source"),
+            "{voyage}"
+        );
         let quay = site.page("quay/q0/index.html").await?;
         assert!(!quay.contains("not shown"), "{quay}");
     }
@@ -314,9 +325,10 @@ async fn texts_about_things_give_room_before_files_do() -> Result<()> {
 
 #[tokio::test]
 async fn things_lose_their_page_before_files_lose_a_subject() -> Result<()> {
-    // Even 2 KiB about each ship is more than the things may take.
+    // Even the shortest text about each ship is more than the things may
+    // take together.
     let capacity = PublicationCapacity {
-        content_bytes: 96 * 1024,
+        content_bytes: 64 * 1024,
         ..PublicationCapacity::default()
     };
     let site = Site::harbour(capacity, 0).await?;
@@ -332,6 +344,13 @@ async fn things_lose_their_page_before_files_lose_a_subject() -> Result<()> {
     assert!(
         ships.contains("40 subjects are not shown"),
         "{ships}"
+    );
+    // The page of a file that repeats a ship no longer links to its page.
+    let voyage = site.page("data/datasets/voyage.ttl/index.html").await?;
+    assert!(
+        voyage.contains("ships.ttl") &&
+            !voyage.contains("Things in this source"),
+        "{voyage}"
     );
     Ok(())
 }

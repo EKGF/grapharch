@@ -47,7 +47,7 @@ impl PageWriter<'_> {
                 self.project.as_str(),
                 PROCESSOR,
                 &page.file,
-                &format!("{}:{}", self.snapshot.as_str(), page.shown.len()),
+                page.revision(self.snapshot).as_str(),
                 Stage::Document,
             )
             .await?;

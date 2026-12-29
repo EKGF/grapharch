@@ -4,7 +4,7 @@ use {
         lists::{INDEX_ROUTE, LISTED_BYTES, link},
         plan::ThingPages,
     },
-    grapharch_core::limits::FRAGMENT_BYTES,
+    grapharch_core::{dataset::identity, limits::FRAGMENT_BYTES},
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},
 };
@@ -20,6 +20,17 @@ pub struct FileList {
     pub parts: Vec<String>,
     /// How many of the file's instances the listed things are.
     pub instances: usize,
+}
+
+impl FileList {
+    /// The revision of a page that shows this list of the things of a file
+    /// at `snapshot`: things can lose their pages after it was written.
+    pub fn revision(&self, snapshot: &NamedNode) -> NamedNode {
+        let content: Vec<&str> = std::iter::once(snapshot.as_str())
+            .chain(self.parts.iter().map(String::as_str))
+            .collect(); // bounded: `self`.
+        identity("things-of-file-revision", &content)
+    }
 }
 
 impl ThingPages {
