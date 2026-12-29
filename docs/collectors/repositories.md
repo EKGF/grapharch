@@ -60,6 +60,8 @@ For a repository on GitHub, a build with a `GITHUB_TOKEN` also lists the other
 repositories of its owner. It reads `.grapharch/families.ttl` of the owner's
 `.github` repository and `.grapharch/grapharch.ttl` of each repository, and
 records the menu of [repository families](../usage/project-websites.md#repository-families).
+It also takes the owner's name and website from its GitHub profile, for the
+[row of the organization](../usage/project-websites.md#the-row-of-an-organization).
 The project then has a `ga:familyMenu`. What a website may name follows the
 visibility of its own repository.
 

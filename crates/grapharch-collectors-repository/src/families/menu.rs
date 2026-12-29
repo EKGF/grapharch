@@ -32,6 +32,18 @@ pub(super) struct Entry {
     pub(super) current:     bool,
 }
 
+impl Entry {
+    /// A web address without credentials, which any reader can open.
+    pub(super) fn web_address(text: &str) -> Option<Url> {
+        let url = Url::parse(text).ok()?;
+        (matches!(url.scheme(), "https" | "http") &&
+            url.has_host() &&
+            url.username().is_empty() &&
+            url.password().is_none())
+        .then_some(url)
+    }
+}
+
 /// A family or module with its repositories.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Section {
@@ -122,7 +134,7 @@ impl Member {
             .find_map(|node| file.text(node, DESCRIPTION));
         let stated_url = subjects.iter().find_map(|node| {
             file.address(node, &format!("{NAMESPACE}publicationUrl"))
-                .and_then(|text| Self::web_address(&text))
+                .and_then(|text| Entry::web_address(&text))
         });
         Some(Self {
             entry: Entry {
@@ -131,7 +143,7 @@ impl Member {
                     .or_else(|| repository.description.clone()),
                 url:         stated_url
                     .or_else(|| {
-                        Self::web_address(repository.homepage.as_deref()?)
+                        Entry::web_address(repository.homepage.as_deref()?)
                     })
                     .unwrap_or_else(|| page.clone()),
                 current:     own.publishes(repository),
@@ -166,16 +178,6 @@ impl Member {
             }
         }
         subjects
-    }
-
-    /// A web address without credentials, which any reader can open.
-    fn web_address(text: &str) -> Option<Url> {
-        let url = Url::parse(text).ok()?;
-        (matches!(url.scheme(), "https" | "http") &&
-            url.has_host() &&
-            url.username().is_empty() &&
-            url.password().is_none())
-        .then_some(url)
     }
 }
 

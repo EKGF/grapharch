@@ -113,6 +113,9 @@ pub enum SiteIssue {
     EmptyChapter { declaration: NamedNode },
     /// Neither project nor target has a `dct:title`.
     MissingSiteTitle { fallback: String },
+    /// The umbrella that an organization states for its websites cannot be
+    /// shown; its name is there instead.
+    UnusableOrganizationUmbrella { organization: String, reason: String },
     /// A file's terms name more defining ontologies than are read.
     TooManyDefiningOntologies { file: String, kept: usize },
     /// A file's terms are defined by ontologies no collected file
@@ -288,6 +291,9 @@ impl SiteIssue {
             Self::EmptyChapter { .. } => "empty-chapter",
             Self::MisplacedWebsiteAddress { .. } => "misplaced-website-address",
             Self::MissingSiteTitle { .. } => "missing-site-title",
+            Self::UnusableOrganizationUmbrella { .. } => {
+                "organization-umbrella-unusable"
+            },
             Self::UnusableHint { .. } => "unusable-grapharch-hint",
             Self::UnreadableHints { .. } => "unreadable-grapharch-hints",
             Self::CompetingProjects { .. } => "competing-grapharch-projects",
@@ -374,6 +380,7 @@ impl SiteIssue {
             Self::EmptyChapter { .. } |
             Self::MisplacedWebsiteAddress { .. } |
             Self::MissingSiteTitle { .. } |
+            Self::UnusableOrganizationUmbrella { .. } |
             Self::UnlinkedSubjects { .. } |
             Self::LimitedThings(_) |
             Self::UnlabelledThings { .. } |
@@ -468,6 +475,11 @@ impl SiteIssue {
                 "Leave pages out with a .grapharchignore file, \
                  ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
                  parts of the repository as websites of their own"
+            },
+            Self::UnusableOrganizationUmbrella { .. } => {
+                "Correct the umbrella in .grapharch/families.ttl of the \
+                 .github repository of the organization; its addresses and \
+                 images must be absolute"
             },
             Self::MovedPage { .. } => {
                 "Rename the file, or give its page a permalink, if the \
@@ -654,6 +666,13 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "the website has room for {published} pages; {omitted} \
                      pages are not published, the first of them {first}"
+                )
+            },
+            Self::UnusableOrganizationUmbrella { organization, reason } => {
+                write!(
+                    formatter,
+                    "the umbrella of {organization} is not used, and its name \
+                     is above the header instead: {reason}"
                 )
             },
             Self::MovedPage { title, route, moved, kept } => {

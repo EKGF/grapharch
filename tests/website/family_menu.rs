@@ -61,9 +61,33 @@ fn node(
     })
 }
 
-/// The answer to one request of `body`; `own` is the visibility of the
-/// repository `tool`.
-fn answer(body: &str, own: &str, families: Option<&str>) -> Result<String> {
+/// The owner `example` on the mock of GitHub.
+#[derive(Clone, Copy)]
+pub(super) struct Owner {
+    /// The visibility of the repository `tool`.
+    pub(super) own:      &'static str,
+    /// More statements of the families file, or `None` without that file.
+    pub(super) families: Option<&'static str>,
+    pub(super) name:     Option<&'static str>,
+    pub(super) website:  Option<&'static str>,
+}
+
+impl Owner {
+    /// A public repository of an owner whose families file says `families`
+    /// too.
+    pub(super) fn stating(families: &'static str) -> Self {
+        Self {
+            own:      "PUBLIC",
+            families: Some(families),
+            name:     Some("Harbour & Co"),
+            website:  Some("https://harbour.example"),
+        }
+    }
+}
+
+/// The answer to one request of `body`.
+fn answer(body: &str, owner: &Owner) -> Result<String> {
+    let Owner { own, families, name: called, website } = *owner;
     let request: serde_json::Value = serde_json::from_str(body)?;
     if request["variables"]["name"].is_string() {
         return Ok(serde_json::json!({
@@ -89,13 +113,13 @@ fn answer(body: &str, own: &str, families: Option<&str>) -> Result<String> {
             None,
         ]));
     }
-    Ok(
-        serde_json::json!({"data": {"repositoryOwner": {"repositories": {
-            "pageInfo": { "hasNextPage": false, "endCursor": null },
-            "nodes": nodes,
-        }}}})
-        .to_string(),
-    )
+    Ok(serde_json::json!({"data": {"repositoryOwner": {
+        "login": "Example", "name": called, "websiteUrl": website,
+        "repositories": {
+        "pageInfo": { "hasNextPage": false, "endCursor": null },
+        "nodes": nodes,
+    }}}})
+    .to_string())
 }
 
 /// One request with its body.
@@ -121,10 +145,7 @@ async fn request(socket: &mut TcpStream) -> Result<String> {
 }
 
 /// Serve the API; other requests than GraphQL are not found.
-async fn serve(
-    own: &'static str,
-    families: Option<&'static str>,
-) -> Result<String> {
+async fn serve(owner: Owner) -> Result<String> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let base = format!("http://{}/", listener.local_addr()?);
     tokio::spawn(async move {
@@ -134,7 +155,7 @@ async fn serve(
             };
             let (status, body) = match request.split_once("\r\n\r\n") {
                 Some((head, body)) if head.starts_with("POST /graphql ") => {
-                    ("200 OK", answer(body, own, families).unwrap())
+                    ("200 OK", answer(body, &owner).unwrap())
                 },
                 _ => ("404 Not Found", "{}".to_owned()),
             };
@@ -149,7 +170,7 @@ async fn serve(
     Ok(base)
 }
 
-struct Built {
+pub(super) struct Built {
     root:  tempfile::TempDir,
     pages: PathBuf,
 }
@@ -162,7 +183,18 @@ impl Built {
         project: &str,
         profile: &str,
     ) -> Result<Self> {
-        let api = serve(own, families).await?;
+        let owner = Owner { own, families, ..Owner::stating("") };
+        Self::of(owner, project, profile, &[]).await
+    }
+
+    /// Build it for `owner` with more `arguments`.
+    pub(super) async fn of(
+        owner: Owner,
+        project: &str,
+        profile: &str,
+        arguments: &[&str],
+    ) -> Result<Self> {
+        let api = serve(owner).await?;
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");
         tokio::fs::create_dir_all(source.join("guide")).await?;
@@ -196,6 +228,7 @@ impl Built {
             .arg(&source)
             .arg("--output")
             .arg(root.path().join("output"))
+            .args(arguments)
             .env("GITHUB_API_URL", api)
             .env("GITHUB_TOKEN", "token")
             .env("XDG_CACHE_HOME", root.path().join("cache"))
@@ -219,14 +252,14 @@ impl Built {
         Ok(Self { root, pages })
     }
 
-    async fn page(&self, route: &str) -> Result<scraper::Html> {
+    pub(super) async fn page(&self, route: &str) -> Result<scraper::Html> {
         Ok(scraper::Html::parse_document(
             &tokio::fs::read_to_string(self.pages.join(route)).await?,
         ))
     }
 
     /// The files that the build published or kept and that contain `text`.
-    async fn holding(&self, text: &str) -> Result<Vec<PathBuf>> {
+    pub(super) async fn holding(&self, text: &str) -> Result<Vec<PathBuf>> {
         let mut found = Vec::new();
         for part in ["output", "cache"] {
             for file in files(self.root.path().join(part)).await? {
@@ -257,7 +290,7 @@ async fn files(directory: PathBuf) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-fn texts(document: &scraper::Html, selector: &str) -> Vec<String> {
+pub(super) fn texts(document: &scraper::Html, selector: &str) -> Vec<String> {
     document
         .select(&scraper::Selector::parse(selector).unwrap())
         .map(|element| element.text().collect::<String>().trim().to_owned())

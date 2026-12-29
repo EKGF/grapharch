@@ -1,3 +1,4 @@
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
@@ -481,13 +482,16 @@ ga:UmbrellaSelectionShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:umbrella."@en ;
     sh:name "Umbrella selection shape"@en ;
     sh:targetSubjectsOf ga:umbrella ;
-    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:Umbrella ] .
+    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+        sh:or ( [ sh:hasValue rdf:nil ] [ sh:class ga:Umbrella ] ) ] .
 
 ga:FamilyMenuShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:FamilyMenu."@en ;
     sh:name "Family menu shape"@en ;
     sh:targetClass ga:FamilyMenu ;
     sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path dct:subject ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^https?://" ] ;
     sh:property [ sh:path ga:menuPart ; sh:minCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:FamilyMenuPart ] .
 
 ga:FamilyMenuPartShape a sh:NodeShape ;

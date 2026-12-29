@@ -5,6 +5,7 @@ use {
         header::Header,
         repository_area::Area,
         shell,
+        site_chrome::Umbrella,
     },
     anyhow::Result,
     grapharch_core::chapter::ChapterIri,
@@ -238,30 +239,33 @@ pub(super) fn render(
     let header_links = header.links.html(prefix);
     let inline_identity =
         header.theme.inline_identity() && !header.identity.is_empty();
-    let organization = if (inline_identity || header.identity.is_empty()) &&
-        header_links.is_empty()
-    {
+    // A strip with the marks of the parent shows those of the website too.
+    let own_identity = !inline_identity &&
+        !header.identity.is_empty() &&
+        !header.umbrella.as_ref().is_some_and(Umbrella::has_marks);
+    let organization = if !own_identity && header_links.is_empty() {
         String::new()
     } else {
         format!(
             "<div class=\"repository-identity-row\">{brand}<nav \
              aria-label=\"{label}\">{header_links}</nav><div \
              class=\"identity-marks\">{marks}</div></div>",
-            brand = if inline_identity {
-                String::new()
-            } else {
+            brand = if own_identity {
                 header.identity.brand_html(prefix)
+            } else {
+                String::new()
             },
             label = esc(header.identity.organization().unwrap_or("Site")),
-            marks = if inline_identity {
-                String::new()
-            } else {
+            marks = if own_identity {
                 header.identity.marks_html(prefix)
+            } else {
+                String::new()
             },
         )
     };
+    let strip = header.strip_html(prefix);
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}{title_separator}{title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{color_scheme}{page_script}{page_parts}{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{frame_attribute}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{toggle}{pdf}{source}{marks}{menu}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1">{copy}<article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>graphArch.navigation()</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}{title_separator}{title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{color_scheme}{page_script}{page_parts}{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{frame_attribute}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{strip}{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{toggle}{pdf}{source}{marks}{menu}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1">{copy}<article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>graphArch.navigation()</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         title_separator = header.theme.title_separator(),
         color_scheme = header.theme.color_scheme_head(),

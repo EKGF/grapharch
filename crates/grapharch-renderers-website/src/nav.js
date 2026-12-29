@@ -155,6 +155,16 @@
     summary.focus();
   });
   addEventListener('click', event => {
+    // A family in the row of the organization shows its part of the menu.
+    const link = event.target.closest?.('.umbrella-links a[href^="#repository-family-"]');
+    const family = link && document.getElementById(link.hash.slice(1));
+    if (family) {
+      event.preventDefault();
+      families.forEach(other => { other.open = other === family; });
+      menu.open = true;
+      family.querySelector('summary').focus({ preventScroll: true });
+      return;
+    }
     if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
   menu.addEventListener('focusout', event => {

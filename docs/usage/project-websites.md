@@ -270,13 +270,41 @@ the second line everywhere at once; the saved width applies before the page is
 first shown and holds across the websites on the same origin.
 On narrow screens the sections and the parent strip fold into one menu.
 Breadcrumbs start at the site and are omitted on the pages the sections open.
-Without an umbrella the single-bar header is unchanged.
-
-Umbrella data is never defaulted: an umbrella without a title or a brand logo
-fails the build. The EKGF and EKGF project skins present umbrellas; selecting
-one with another skin is an error. `ga:EkgfTheme` declares the EKGF umbrella
-this way in the
+`ga:EkgfTheme` declares the EKGF umbrella this way in the
 [theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/).
+
+With `ga:RepositoryTheme` and the themes that look like it, the strip is above
+the usual header. It scrolls out of sight, and the header stays. The EKGF site
+and EKGF documentation skins have no strip: selecting an umbrella with one of
+them is an error, and so is an umbrella without a title or a brand logo.
+
+### The row of an organization
+
+A website whose repository is in a [family](#repository-families) has a
+row above its header. When neither the project nor its theme selects an
+umbrella, the row is that of the organization. An organization can state its
+umbrella once, in the same `.grapharch/families.ttl`, on its address on GitHub:
+
+```turtle
+<https://github.com/example> ga:umbrella <urn:example:parent> .
+<urn:example:parent> a ga:Umbrella ; dct:title "Example" ;
+    ga:brandLogo <urn:example:brand> .
+<urn:example:brand> a ga:BrandMark ; dct:title "Example" ;
+    ga:url "https://example.org/" ; ga:image "https://example.org/logo.svg" .
+```
+
+Its addresses are absolute, and an image can be a `data:` URL. If it is not
+usable, the build goes on and the quality report says why, as
+`organization-umbrella-unusable`.
+
+Without such an umbrella the row has the name of the organization, linked to
+the website in its GitHub profile or else to its GitHub page. The names of its
+families are beside it; each opens the menu at that family. On a phone only the
+name is there. An offline build has no such row.
+
+`ga:umbrella ()` on the project or profile leaves the row out, also that of a
+theme. A website has no default row when it is the website of the organization
+itself, or when it has a `ga:brandLogo` of its own.
 
 Use ordinary Markdown and the same page frontmatter as a documentation site.
 The content before the first level-two heading forms the hero, up to the first

@@ -53,7 +53,7 @@ A profile needs only the theme IRI to choose a bundled design:
 | `ga:EkgfTheme` — EKGF | EKGF community presentation. |
 
 An explicit theme always wins. Without one, the retained `ga:repository` URL
-identifies the GitHub owner. The theme catalogue maps `ekgf` to EKGF documentation
+identifies the GitHub owner. The theme catalogue maps `ekgf` to EKGF
 and `legra-ai` to Repository. Other owners, repositories without a recognized
 owner mapping, and publications without a repository use Repository.
 

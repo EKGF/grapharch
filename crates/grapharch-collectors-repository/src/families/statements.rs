@@ -72,6 +72,16 @@ impl Statements {
         found
     }
 
+    /// The statements about the named resources that `wanted` accepts.
+    pub(super) fn about<'a>(
+        &'a self,
+        wanted: impl Fn(&NamedNode) -> bool + 'a,
+    ) -> impl Iterator<Item = &'a Quad> {
+        self.0
+            .iter()
+            .filter(move |quad| Self::named(&quad.subject).is_some_and(&wanted))
+    }
+
     fn named(subject: &NamedOrBlankNode) -> Option<&NamedNode> {
         match subject {
             NamedOrBlankNode::NamedNode(node) => Some(node),

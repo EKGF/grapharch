@@ -16,6 +16,7 @@ mod collector;
 mod github;
 mod groups;
 mod menu;
+mod owner;
 mod record;
 mod repository;
 mod statements;
@@ -35,6 +36,7 @@ use {
     github::GitHubOwner,
     groups::{Group, Groups},
     menu::Menu,
+    owner::{Owner, Profile},
     repository::{Listing, OwnRepositories, Repository},
     statements::Statements,
 };

@@ -16,7 +16,16 @@ const MAX_PARTS: usize = 1000;
 
 pub(crate) struct FamilyMenu {
     /// The menu as every page shows it: its links are absolute.
-    html: String,
+    html:                 String,
+    /// The menu in the graph.
+    pub(super) iri:       NamedNode,
+    /// The name of the owner.
+    pub(super) owner:     String,
+    /// The families, each with the anchor of its part of the menu.
+    // bounded: MAX_PARTS.
+    pub(super) families: Vec<(String, String)>,
+    /// Whether the repository of the website is in one of the families.
+    pub(super) in_family: bool,
 }
 
 /// A repository, or a family or module with parts of its own.
@@ -52,7 +61,21 @@ impl FamilyMenu {
         let families = Part::parts(plan, &menu, 3).await?;
         Ok(Some(Self {
             html: Self::render(&owner, &families),
+            iri: menu,
+            owner,
+            in_family: families.iter().any(Part::holds_current),
+            families: families
+                .iter()
+                .enumerate()
+                .map(|(index, family)| {
+                    (family.title.clone(), Self::anchor(index + 1))
+                })
+                .collect(),
         }))
+    }
+
+    fn anchor(position: usize) -> String {
+        format!("repository-family-{position}")
     }
 
     fn render(owner: &str, families: &[Part]) -> String {
@@ -68,7 +91,7 @@ impl FamilyMenu {
                 .iter()
                 .map(|family| {
                     index += 1;
-                    family.family_html(index == open + 1)
+                    family.family_html(&Self::anchor(index), index == open + 1)
                 })
                 .collect::<String>();
             items += &match &group[0].heading {
@@ -184,12 +207,12 @@ impl Part {
 
     /// One family. The families share a name, so that a browser closes one
     /// when another opens.
-    fn family_html(&self, open: bool) -> String {
+    fn family_html(&self, anchor: &str, open: bool) -> String {
         let Content::Group(parts) = &self.content else {
             return self.entry_html();
         };
         format!(
-            "<li><details \
+            "<li><details id=\"{anchor}\" \
              name=\"family-menu\"{open}><summary{current}>{title}</\
              summary><div \
              class=\"family-repositories\">{description}{parts}</div></\

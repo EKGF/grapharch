@@ -1,5 +1,5 @@
-//! Why a declared `ga:Umbrella` cannot be presented. Umbrella navigation has
-//! no defaults: each defect is reported against the resource that has it.
+//! Why a declared `ga:Umbrella` cannot be presented. Each defect is reported
+//! against the resource that has it.
 use {oxrdf::NamedNode, std::fmt};
 
 #[derive(Debug)]
@@ -12,7 +12,7 @@ pub(crate) enum UmbrellaError {
     Untyped(NamedNode),
     /// A required property is absent or empty.
     Missing { subject: NamedNode, property: &'static str },
-    /// The selected skin has no two-level header.
+    /// The selected skin has no strip above its header.
     UnsupportedSkin(NamedNode),
 }
 
@@ -44,9 +44,9 @@ impl fmt::Display for UmbrellaError {
             Self::UnsupportedSkin(theme) => {
                 write!(
                     formatter,
-                    "website theme {theme} has no umbrella header; \
-                     ga:umbrella is supported by the EKGF and EKGF project \
-                     skins"
+                    "website theme {theme} has no umbrella header; the EKGF \
+                     site and EKGF documentation skins do not support \
+                     ga:umbrella"
                 )
             },
         }
