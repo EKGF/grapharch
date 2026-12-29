@@ -45,8 +45,7 @@ impl fmt::Display for UmbrellaError {
                 write!(
                     formatter,
                     "website theme {theme} has no umbrella header; the EKGF \
-                     site and EKGF documentation skins do not support \
-                     ga:umbrella"
+                     site skin does not support ga:umbrella"
                 )
             },
         }

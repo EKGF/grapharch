@@ -193,13 +193,8 @@ impl HeaderMarks {
 
 #[tokio::test]
 async fn an_empty_list_leaves_out_the_partner_marks_only() -> Result<()> {
-    // The first two have an umbrella, the others have none.
-    for base in [
-        "EkgfTheme",
-        "EkgfProjectTheme",
-        "EkgfDocumentationTheme",
-        "EkgfSiteTheme",
-    ] {
+    // The first two have an umbrella, the last has none.
+    for base in ["EkgfTheme", "EkgfProjectTheme", "EkgfSiteTheme"] {
         let plain = HeaderMarks::of(base, "").await?;
         assert_eq!(plain.brand, ["https://ekgf.org/"], "{base}");
         assert_eq!(plain.partners, ["https://www.omg.org/"], "{base}");

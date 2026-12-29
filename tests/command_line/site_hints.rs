@@ -132,7 +132,7 @@ fn footer_notes_of_several_files_add_up_below_a_themes_footer() -> Result<()> {
 #[test]
 fn a_project_leaves_out_the_partner_marks_of_its_theme() -> Result<()> {
     // The first has an umbrella, the other has none.
-    for theme in ["EkgfTheme", "EkgfDocumentationTheme"] {
+    for theme in ["EkgfTheme", "EkgfSiteTheme"] {
         for (marks, partners) in [("", 1), (" ; ga:identityMark ()", 0)] {
             let root = harbour(&[(
                 ".grapharch/grapharch.ttl",
@@ -151,6 +151,36 @@ fn a_project_leaves_out_the_partner_marks_of_its_theme() -> Result<()> {
                 "{theme}{marks}"
             );
         }
+    }
+    Ok(())
+}
+
+/// A theme that GraphArch has not got, or no longer has, must not leave the
+/// reader to find out what to write.
+#[test]
+fn an_unknown_theme_says_what_to_write_instead() -> Result<()> {
+    for (theme, advice) in [
+        (
+            "EkgfDocumentationTheme",
+            "write ga:EkgfTheme instead",
+        ),
+        (
+            "HarbourTheme",
+            "the themes of GraphArch are ga:ReaderTheme, ga:RepositoryTheme,",
+        ),
+    ] {
+        let root = harbour(&[(
+            ".grapharch/grapharch.ttl",
+            &format!("[] a ga:Project ; ga:theme ga:{theme} .\n"),
+        )]);
+        let output = run(root.path(), true)?;
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{theme}: {log}");
+        assert!(
+            log.contains(&format!("{theme}> is not a declared ga:Theme")) &&
+                log.contains(advice),
+            "{log}"
+        );
     }
     Ok(())
 }

@@ -109,7 +109,6 @@ async fn every_theme_footer_ends_with_the_grapharch_credit() -> Result<()> {
         "RepositoryTheme",
         "ReaderTheme",
         "EkgfTheme",
-        "EkgfDocumentationTheme",
         "EkgfProjectTheme",
         "EkgfSiteTheme",
     ] {
@@ -158,7 +157,7 @@ async fn every_theme_footer_ends_with_the_grapharch_credit() -> Result<()> {
 #[tokio::test]
 async fn every_ekgf_website_theme_enables_the_content_edge_rule() -> Result<()>
 {
-    for theme in ["EkgfTheme", "EkgfDocumentationTheme", "EkgfProjectTheme"] {
+    for theme in ["EkgfTheme", "EkgfProjectTheme"] {
         let html = render("EKGF", Some(theme)).await?;
         let document = Html::parse_document(&html);
         assert!(
@@ -221,11 +220,7 @@ async fn default_theme_follows_known_github_owner_and_explicit_selection_wins()
         ("custom-org", None, "ReaderTheme"),
         ("EKGF", Some("ReaderTheme"), "ReaderTheme"),
         ("EKGF", Some("RepositoryTheme"), "RepositoryTheme"),
-        (
-            "legra-ai",
-            Some("EkgfDocumentationTheme"),
-            "EkgfDocumentationTheme",
-        ),
+        ("legra-ai", Some("EkgfTheme"), "EkgfTheme"),
     ] {
         let html = render(owner, explicit).await?;
         assert!(html.contains(&format!("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#{expected}\"")), "{owner}: {expected}");

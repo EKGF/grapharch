@@ -193,7 +193,6 @@ async fn a_projects_own_note_ends_the_notes_with_every_theme() -> Result<()> {
         "SpecificationTheme",
         "OverviewTheme",
         "EkgfTheme",
-        "EkgfDocumentationTheme",
         "EkgfSiteTheme",
         "EkgfProjectTheme",
     ] {

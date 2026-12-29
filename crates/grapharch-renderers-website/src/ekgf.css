@@ -1,4 +1,4 @@
-/* EKGF companion identity. Tokens follow the shared EKGF documentation theme;
+/* EKGF companion identity. Tokens follow the shared MkDocs theme of EKGF;
    the CSS is independent of MkDocs and applies only to opted-in websites. */
 @font-face{font-family:Roboto;src:url("brand/roboto.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
 .theme-ekgf{--ink:#333338;--muted:#62626d;--line:#dedee4;--accent:#4051b5;--soft:#eef0fb;--paper:#fafafa;--chrome:#f4f4f5;--ekgf-orange:#ff6f00;font-family:Roboto,Arial,Helvetica,sans-serif;background:var(--paper);color:var(--ink);line-height:1.65}

@@ -208,11 +208,6 @@ ga:EkgfTheme a ga:Theme ;
     ga:contentEdgeRule "true"^^xsd:boolean ;
     ga:baseTheme ga:ReaderTheme .
 
-ga:EkgfDocumentationTheme a ga:Theme ;
-    rdfs:label "EKGF documentation"@en ;
-    dct:description "EKGF community identity for a documentation website in the arrangement of EKGF's Material for MkDocs sites: the EKGF logo, a centred site title, the OMG mark, top-level tabs and the EKGF documentation footer; PDF tokens are those of the reader theme."@en ;
-    ga:baseTheme ga:ReaderTheme .
-
 ga:EkgfSiteTheme a ga:Theme ;
     rdfs:label "EKGF site"@en ;
     dct:description "The ekgf.org website itself: the EKGF logo and wordmark, the site's sections and the OMG mark in one header row, a gradient landing hero, Roboto, icon resource cards, testimonial cards, a closing statement band and the EKGF footer."@en ;
@@ -300,18 +295,6 @@ ga:EkgfSiteTheme ga:brandLogo <https://ekgf.org/ontology/grapharch/theme/ekgf#br
 <https://ekgf.org/ontology/grapharch/theme/ekgf#site-initiative> ga:order 2 ;
     dct:description "An initiative of the Enterprise Knowledge Graph Forum (EKGF), a Managed Community of the Object Management Group (OMG)" .
 
-# EKGF documentation sites (principles, method, maturity, catalog) share the
-# community identity without the ekgf.org header links; their footer lists
-# the EKGF documentation sites and the website's own social links.
-ga:EkgfDocumentationTheme ga:brandLogo <https://ekgf.org/ontology/grapharch/theme/ekgf#brand> ;
-    ga:identityMark <https://ekgf.org/ontology/grapharch/theme/ekgf#omg> ;
-    ga:contentEdgeRule "true"^^xsd:boolean ;
-    ga:siteFooter <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-footer> .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-footer> a ga:SiteFooter ;
-    ga:footerGroup <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-about>, <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-sites>, <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-resources>, <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-connect> ;
-    ga:footerLicense <https://ekgf.org/ontology/grapharch/theme/ekgf#cc-by-sa> ;
-    ga:footerNote <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-initiative> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-sites> dct:title "Documentation" ; ga:order 2 ;
     ga:footerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-quadrants>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-method>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-catalog>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-dprod> .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-connect> dct:title "Connect" ; ga:order 4 ; ga:socialLinks "true"^^xsd:boolean .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#cc-by-sa> dct:title "CC BY-SA 4.0" ; ga:url "https://creativecommons.org/licenses/by-sa/4.0/" .

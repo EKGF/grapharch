@@ -11,7 +11,7 @@ PDF_CONTROL_EXEMPT = frozenset({'EkgfSiteTheme'})
 THEMES = (
     ('repository', 'RepositoryTheme'), ('reader', 'ReaderTheme'),
     ('specification', 'SpecificationTheme'), ('overview', 'OverviewTheme'),
-    ('ekgf', 'EkgfTheme'), ('ekgf-documentation', 'EkgfDocumentationTheme'),
+    ('ekgf', 'EkgfTheme'),
     ('ekgf-site', 'EkgfSiteTheme'),
     ('ekgf-project', 'EkgfProjectTheme'),
 )

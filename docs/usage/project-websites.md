@@ -275,8 +275,7 @@ Breadcrumbs start at the site and are omitted on the pages the sections open.
 
 With `ga:RepositoryTheme` and the themes that look like it, the strip is above
 the usual header. It scrolls out of sight, and the header stays. The EKGF site
-and EKGF documentation skins have no strip: selecting an umbrella with one of
-them is an error, and so is an umbrella without a title or a brand logo.
+skin has no strip: selecting an umbrella with it is an error, and so is an umbrella without a title or a brand logo.
 
 ### The row of an organization
 

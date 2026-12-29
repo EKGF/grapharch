@@ -43,7 +43,7 @@ pub(super) struct Header {
 impl Header {
     /// Whether the companion shell has a desktop sidebar width preference.
     pub(super) fn companion_sidebar_resizable(&self) -> bool {
-        self.theme.umbrella_header() || self.theme.documentation_identity()
+        self.theme.umbrella_header()
     }
 
     /// The strip above the header, empty for a website without a parent.

@@ -96,20 +96,13 @@ pub(super) fn render(
         outline: page_outline,
         ..
     } = page;
-    // A documentation identity skin keeps an introduction hero inside its
-    // documentation layout, as Material's theme card banner.
-    let hero_card = header.theme.documentation_identity() &&
-        page.presentation.explicit_hero &&
-        !page.presentation.landing &&
-        !page.report;
     let project_page = (header
         .chapters
         .project_layout(page.id)
         .unwrap_or(header.theme.project()) ||
         page.presentation.explicit_hero) &&
         !page.report &&
-        !header.chapters.contains(page.id) &&
-        !hero_card;
+        !header.chapters.contains(page.id);
     let report_chapter = header.chapter_issues.report_chapter(page.id);
     let repository_page = header.repository_area.is_some() &&
         (Area::contains(plan, page.id) ||
@@ -180,9 +173,7 @@ pub(super) fn render(
     );
     // A header without organization identity or header links keeps its
     // controls on the product row, beside the title and sections.
-    let community_row = header.theme.community() ||
-        !header.identity.is_empty() ||
-        !header.links.is_empty();
+    let community_row = !header.identity.is_empty() || !header.links.is_empty();
     let brand_context = if header.navigation.sectioned() {
         ""
     } else {
@@ -216,13 +207,6 @@ pub(super) fn render(
         header.primary_navigation(page.id, active, prefix, active_chapter);
     let header_content = if header.theme.umbrella_header() {
         super::umbrella_header::UmbrellaHeader {
-            header,
-            prefix,
-            tabs: &primary_navigation,
-        }
-        .html()
-    } else if header.theme.documentation_identity() {
-        super::documentation_header::DocumentationHeader {
             header,
             prefix,
             tabs: &primary_navigation,
@@ -264,9 +248,7 @@ pub(super) fn render(
     let explicit_sidebar = chapter_sidebar;
     // The chapter's quality-issues report is the sidebar's last item.
     let quality_item = header.quality_item(page.id, repository_page, prefix);
-    let primary_navigation = if header.theme.documentation_identity() ||
-        header.theme.umbrella_header()
-    {
+    let primary_navigation = if header.theme.umbrella_header() {
         String::new()
     } else if header.navigation.sectioned() {
         format!(
@@ -348,7 +330,7 @@ pub(super) fn render(
     } else {
         String::new()
     };
-    let body = if project_page || hero_card {
+    let body = if project_page {
         super::hero_media::HeroMedia {
             background: page.hero_background,
             icon:       page.presentation.hero_icon.as_deref(),
@@ -370,7 +352,6 @@ pub(super) fn render(
         page.body.into()
     };
     let heading = if project_page ||
-        hero_card ||
         (page.presentation.presents_sections() && !page.report)
     {
         ""
@@ -395,9 +376,7 @@ pub(super) fn render(
     let page_script = super::page_script::PageScript::of(header).head(prefix);
     let page_parts = parts.head();
     let body_attribute = if project_page && !header.theme.project() {
-        if header.theme.documentation_identity() {
-            " class=\"theme-ekgf ekgf-documentation project-website\""
-        } else if header.theme.community() {
+        if header.theme.community() {
             " class=\"theme-ekgf project-website\""
         } else {
             " class=\"project-website\""

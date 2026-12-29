@@ -28,14 +28,13 @@ For scope, audiences and multiple deliverables, see
 | `ga:SpecificationTheme` | Standard repository layout with specification theme tokens. Use the specification renderer for a specification layout. | Standards-oriented typography, cover, numbering and metadata presentation. |
 | `ga:OverviewTheme` | Standard repository layout with overview theme tokens. | A more spacious overview cover and introductory presentation; body tokens inherit from Reader. |
 | `ga:EkgfTheme` | EKGF community identity and umbrella/project header; shared footer and branded documentation body. Default for EKGF-owned repositories. | Reader-derived typography; publishing authority remains explicit. |
-| `ga:EkgfDocumentationTheme` | EKGF documentation layout with top-level tabs, reading navigation and the logo-aligned right-hand rule. | Reader-derived typography. |
 | `ga:EkgfSiteTheme` | The ekgf.org website on the standard repository layout: the EKGF logo and wordmark, the site's sections and the OMG mark in one header row; a landing page spans the window under the EKGF gradient hero with an orange primary action; Roboto; feature sections as icon-tile cards, testimonial sections with a quotation mark per card, a tinted closing section; marketing pages (`frame: marketing`) with the ekgf.org type scale, cards, buttons, muted panels and gradient callouts; a colour scheme toggle; and the EKGF footer with the Connect icons, the CC BY-SA 4.0 badge and the EDMA copyright. | Reader-derived typography. |
 | `ga:EkgfProjectTheme` | EKGF project layout: landing and introduction heroes, authored sections, cards and project navigation. Generated repository sections retain their navigation layout. | Reader-derived typography; all authored content stays in reading order. |
 
-These are eight named configurations, not eight unrelated design systems.
+These are seven named configurations, not seven unrelated design systems.
 `RepositoryTheme`, `SpecificationTheme`, `OverviewTheme` and `EkgfTheme` inherit
-from Reader; `EkgfProjectTheme` inherits from EKGF. The documentation variant
-and the EKGF site theme inherit Reader and declare their own EKGF branding. Consumer themes use
+from Reader; `EkgfProjectTheme` inherits from EKGF. The EKGF site
+theme inherits from Reader and declares its own EKGF branding. Consumer themes use
 `ga:baseTheme` to inherit a built-in style and override selected tokens.
 The authoritative values and lineage are in the
 [theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/).

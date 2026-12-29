@@ -356,12 +356,7 @@ async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
         },
         grapharch_core::dataset::Dataset,
     };
-    for theme in [
-        "RepositoryTheme",
-        "ReaderTheme",
-        "EkgfDocumentationTheme",
-        "EkgfProjectTheme",
-    ] {
+    for theme in ["RepositoryTheme", "ReaderTheme", "EkgfProjectTheme"] {
         let source = tempfile::tempdir()?;
         write(
             source.path(),

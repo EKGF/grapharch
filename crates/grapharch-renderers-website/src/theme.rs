@@ -13,8 +13,6 @@ pub(super) enum Theme {
     Repository,
     Ekgf,
     EkgfProject,
-    /// EKGF's documentation sites: identity row, tabs, EKGF footer.
-    EkgfDocumentation,
     /// The ekgf.org apex: the Repository shell with the EKGF identity, its
     /// brand logo and identity marks in one header row.
     EkgfSite,
@@ -32,7 +30,6 @@ impl Theme {
             Builtin::Overview => Self::Repository,
             Builtin::Ekgf => Self::Ekgf,
             Builtin::EkgfProject => Self::EkgfProject,
-            Builtin::EkgfDocumentation => Self::EkgfDocumentation,
             Builtin::EkgfSite => Self::EkgfSite,
         };
         Ok((theme, lineage.selected().clone()))
@@ -87,9 +84,7 @@ impl Theme {
 
     /// Whether the skin has the two-level header: the strip of a
     /// `ga:Umbrella`, if the website has one, above the site's own bar.
-    pub fn umbrella_header(self) -> bool {
-        matches!(self, Self::Ekgf | Self::EkgfProject)
-    }
+    pub fn umbrella_header(self) -> bool { self.community() }
 
     /// Whether the skin can show the strip of a `ga:Umbrella` at all.
     pub fn umbrella_strip(self) -> bool {
@@ -105,16 +100,7 @@ impl Theme {
     }
 
     pub fn community(self) -> bool {
-        matches!(
-            self,
-            Self::Ekgf | Self::EkgfProject | Self::EkgfDocumentation
-        )
-    }
-
-    /// Whether the header is the documentation identity row: brand logo,
-    /// centred site title and identity marks above the tabs.
-    pub fn documentation_identity(self) -> bool {
-        self == Self::EkgfDocumentation
+        matches!(self, Self::Ekgf | Self::EkgfProject)
     }
 
     pub fn css(self) -> &'static str {
@@ -150,19 +136,6 @@ impl Theme {
                     include_str!("ekgf_site_container.css"),
                     "\n",
                     include_str!("ekgf_edge_rule.css")
-                )
-            },
-            Self::EkgfDocumentation => {
-                concat!(
-                    include_str!("ekgf.css"),
-                    "\n",
-                    include_str!("project.css"),
-                    "\n",
-                    include_str!("color_scheme.css"),
-                    "\n",
-                    include_str!("ekgf_site_container.css"),
-                    "\n",
-                    include_str!("ekgf_documentation.css")
                 )
             },
             Self::EkgfProject => {
@@ -201,9 +174,6 @@ impl Theme {
             Self::EkgfSite => " class=\"theme-repository ekgf-site\"",
             Self::Ekgf => " class=\"theme-ekgf\"",
             Self::EkgfProject => " class=\"theme-ekgf project-website\"",
-            Self::EkgfDocumentation => {
-                " class=\"theme-ekgf ekgf-documentation\""
-            },
         }
     }
 
