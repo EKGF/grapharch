@@ -117,7 +117,8 @@ async fn nested_destinations_require_a_declared_containing_target() -> Result<()
         .err()
         .expect("undeclared nesting overlaps");
     assert!(
-        format!("{failure:#}").contains("overlapping output destinations"),
+        format!("{failure:#}")
+            .contains("ga:containsTarget <urn:specification:pdf>"),
         "{failure:#}"
     );
     let failure = plans(

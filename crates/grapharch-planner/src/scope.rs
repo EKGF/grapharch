@@ -5,8 +5,10 @@ use {
     anyhow::{Result, ensure},
     futures::future::BoxFuture,
     grapharch_core::{
+        Mistake,
         dataset::{Dataset, MAX_CHUNK_QUADS, Stage, identity},
         namespace::{RDF_TYPE, term},
+        view::RevisionView,
         writer::GraphWriter,
     },
     oxrdf::{NamedNode, Quad, Term},
@@ -147,10 +149,23 @@ impl ScopeResolver {
                 path.len() < 64,
                 "scope composition exceeds 64 levels"
             );
-            ensure!(
-                !path.contains(&scope),
-                "cyclic scope composition at {scope}"
-            );
+            if let Some(at) = path.iter().position(|outer| *outer == scope) {
+                let circle: Vec<_> = path[at..]
+                    .iter()
+                    .chain([&scope])
+                    .map(ToString::to_string)
+                    .collect(); // bounded: 64 levels.
+                let mistake = Mistake::new(
+                    &scope,
+                    format!(
+                        "includes itself through ga:compose: {}",
+                        circle.join(" names ")
+                    ),
+                    "Remove one of these ga:compose statements",
+                )
+                .at("compose");
+                return self.view().refuse(mistake).await;
+            }
             path.push(scope.clone());
             let kind = self.pattern(
                 &format!("{scope} <{RDF_TYPE}> {}", term("Scope")),
@@ -162,10 +177,18 @@ impl ScopeResolver {
                     "SELECT ?_physical0 WHERE {{ {kind} }} LIMIT 1"
                 ))
                 .await?;
-            ensure!(
-                defined.next().await?.is_some(),
-                "undefined scope {scope}"
-            );
+            if defined.next().await?.is_none() {
+                let mistake = Mistake::new(
+                    &scope,
+                    "is used as a scope, and no file describes it as a \
+                     ga:Scope",
+                    format!(
+                        "Correct the identifier, or describe it with `{scope} \
+                         a ga:Scope`"
+                    ),
+                );
+                return self.view().refuse(mistake).await;
+            }
             drop(defined);
             let graph = identity("scope-working-set", &[
                 registry.as_str(),
@@ -285,6 +308,10 @@ impl ScopeResolver {
             "scope traversal requires explicit maxDepth"
         );
         Ok(depth.unwrap_or(0))
+    }
+
+    fn view(&self) -> RevisionView {
+        RevisionView::new(self.dataset.clone(), self.snapshot.clone())
     }
 
     fn pattern(&self, pattern: &str, index: u16) -> String {

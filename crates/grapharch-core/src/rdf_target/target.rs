@@ -8,8 +8,8 @@ use {
         negotiation::Negotiation,
         source_text::SourceText,
     },
-    crate::{pdf_name::Slug, view::RevisionView},
-    anyhow::{Result, bail, ensure},
+    crate::{Mistake, pdf_name::Slug, view::RevisionView},
+    anyhow::{Result, ensure},
     async_fs_io::AsyncFile,
     oxrdf::{NamedNode, Term},
     serde::{Deserialize, Serialize},
@@ -46,35 +46,38 @@ impl RdfTarget {
         project: &NamedNode,
         target: &NamedNode,
     ) -> Result<Self> {
-        let slug = match view.optional(target, "slug").await? {
-            Some(Term::Literal(value)) => Slug::try_new(value.value())?,
-            _ => {
-                bail!("RDF target {target} requires a ga:slug naming its files")
-            },
+        let slug = match Slug::declared(view, target).await? {
+            Some(slug) => slug,
+            _ => return view.refuse(Mistake::missing(target, "slug")).await,
         };
         let sources =
             Self::iris(view, target, "rdfSource", MAX_SOURCES).await?;
-        ensure!(
-            !sources.is_empty(),
-            "RDF target {target} has no ga:rdfSource"
-        );
+        if sources.is_empty() {
+            return view.refuse(Mistake::missing(target, "rdfSource")).await;
+        }
         let mut formats = Vec::new();
         for iri in Self::iris(view, target, "rdfFormat", MAX_FORMATS).await? {
             formats.push(Format::read(view, &iri).await?);
         }
-        ensure!(
-            !formats.is_empty(),
-            "RDF target {target} has no ga:rdfFormat"
-        );
+        if formats.is_empty() {
+            return view.refuse(Mistake::missing(target, "rdfFormat")).await;
+        }
         if let Some(exact) =
-            formats.iter().find(|f| matches!(f, Format::ExactSource(_)))
+            formats.iter().find(|f| matches!(f, Format::ExactSource(_))) &&
+            sources.len() > 1
         {
-            ensure!(
-                sources.len() == 1,
-                "RDF target {target} publishes the exact source text ({}) and \
-                 needs exactly one ga:rdfSource",
-                exact.iri()
-            );
+            let mistake = Mistake::new(
+                target,
+                format!(
+                    "publishes the text of its source as it is, because of \
+                     `ga:rdfFormat {}`, and so needs exactly one ga:rdfSource",
+                    exact.iri()
+                ),
+                "Keep one ga:rdfSource, or write another format, for example \
+                 `ga:rdfFormat ga:TurtleFormat`",
+            )
+            .at("rdfSource");
+            return view.refuse(mistake).await;
         }
         Ok(Self {
             id: target.clone(),
@@ -126,7 +129,10 @@ impl RdfTarget {
                 "RDF target {target} exceeds {limit} ga:{property} values"
             );
             let Term::NamedNode(value) = &row["value"] else {
-                bail!("RDF target {target} ga:{property} must be an IRI")
+                let value = &row["value"];
+                return view
+                    .refuse(Mistake::needs_identifier(target, property, value))
+                    .await;
             };
             values.push(value.clone());
         }
@@ -170,12 +176,15 @@ impl RdfTarget {
         let mut names = BTreeSet::new();
         for (iri, serialization, _) in &planned {
             let name = RdfFileName::new(&self.slug, &serialization.extension);
-            ensure!(
-                names.insert(name.clone()),
-                "RDF target {} publishes {name} for more than one format, \
-                 including {iri}",
-                self.id
-            );
+            if !names.insert(name.clone()) {
+                let mistake = Mistake::new(
+                    &self.id,
+                    format!("publishes {name} for more than one format"),
+                    "Keep one of these formats",
+                )
+                .at_value("rdfFormat", &iri.clone().into());
+                return view.refuse(mistake).await;
+            }
         }
         let merged = if serializations.is_empty() {
             None

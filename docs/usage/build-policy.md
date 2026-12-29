@@ -81,6 +81,19 @@ used, and GraphArch reports `unusable-grapharch-resource` with the reason. Only
 GraphArch itself makes a `ga:BinaryAsset`, `ga:TextAsset` or
 `ga:FletcherDiagram`, so one in such a file is never used.
 
+The message about a mistake in the project's own definitions starts with the file
+and the line. It names the setting, says what it is for, and says what to write
+instead:
+
+```text
+.grapharch/grapharch.ttl:12: the ga:Placement "Quay" (<urn:harbour:quay>) has no
+ga:order, which says where it comes among the others. Add it, for example
+`ga:order 10`
+```
+
+When two values compete, the message has the file and line of each. A file in
+JSON-LD or RDFa has a line number only when it is certain.
+
 This does not depend on how the website is configured. Data stays data with a
 `ga:Project`, with a `ga:SiteOverlay` and without either, and so does what a
 collector of the project reads from a file, a URL, a Git repository or a SPARQL

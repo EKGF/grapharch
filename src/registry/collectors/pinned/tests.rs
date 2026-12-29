@@ -273,8 +273,7 @@ async fn fragment_contributing_uses_require_a_scope_inclusion() -> Result<()> {
         };
         assert!(
             error.contains(
-                "<urn:test:use> contributes fragment <urn:test:fragment> but \
-                 declares no ga:includedIn"
+                "makes the part <urn:test:fragment> and has no ga:includedIn"
             ),
             "{kind}: {error}"
         );
@@ -291,7 +290,7 @@ async fn fragment_contributing_uses_require_a_scope_inclusion() -> Result<()> {
         Err(error) => format!("{error:#}"),
     };
     assert!(
-        error.contains("references undefined ga:Scope"),
+        error.contains("which no file describes as a ga:Scope"),
         "{error}"
     );
     Ok(())

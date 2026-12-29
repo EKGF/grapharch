@@ -12,12 +12,13 @@
 use {
     super::{Dataset, RevisionView},
     crate::{
+        Mistake,
         dataset::{CONTROL, Stage},
         language_range::LanguageRange,
         namespace::{NAMESPACE, RDF_TYPE, term},
         vocabulary::TERM_ANNOTATIONS,
     },
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, bail},
     oxrdf::{Literal, NamedNode, Term, vocab::xsd},
 };
 
@@ -285,12 +286,14 @@ impl RevisionView {
                 .await?
                 .into_resource(),
         );
-        ensure!(
-            values.len() <= 1 ||
-                TERM_ANNOTATIONS.contains(&predicate.as_str()) &&
-                    !self.is_configuration(subject).await?,
-            "{subject} conflicting {predicate}"
-        );
+        if values.len() > 1 &&
+            (!TERM_ANNOTATIONS.contains(&predicate.as_str()) ||
+                self.is_configuration(subject).await?)
+        {
+            return self
+                .refuse(Mistake::several(subject, predicate, values))
+                .await;
+        }
         Ok(values.into_iter().next())
     }
 

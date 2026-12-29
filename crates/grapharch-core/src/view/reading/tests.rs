@@ -169,7 +169,9 @@ async fn two_titles_in_the_configuration_are_an_error() -> Result<()> {
     .await?;
     let error = view.optional_by(&subject(), &title()).await.unwrap_err();
     assert!(
-        error.to_string().contains("conflicting"),
+        error
+            .to_string()
+            .contains("has more than one dct:title: \"Port\" in a.ttl"),
         "{error}"
     );
     // A page about an ontology does not make that a configuration.
