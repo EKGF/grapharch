@@ -1,6 +1,7 @@
-/* The menu of repository families beside a website's title: the families on the
-   left, the repositories of the open one on the right. Narrow screens show
-   each family's repositories beneath it. */
+/* The menu of repository families, beside the name in the strip above the
+   header, or beside the website's title when there is no strip: the families
+   on the left, the repositories of the open one on the right. Narrow screens
+   show each family's repositories beneath it. */
 .family-brand{position:relative;display:flex;align-items:center;gap:4px;min-width:0}
 .family-menu{flex:none;font-size:14px;font-weight:400;letter-spacing:normal;line-height:1.35}
 .family-menu summary{cursor:pointer;list-style:none}
@@ -24,12 +25,15 @@ html[data-color-scheme="dark"] .family-menu .family-menu-panel{box-shadow:0 12px
 .family-menu .family-authority{margin:0;padding:10px 10px 4px;font-size:12px;font-weight:700;color:var(--muted)}
 .family-menu li+li>.family-authority{margin-top:8px;border-top:1px solid var(--line)}
 .family-menu .family-module{margin:14px 0 4px;padding:0 10px;font-size:12px;font-weight:700;color:var(--muted)}
+.family-menu ul+.family-module{margin-top:12px;border-top:1px solid var(--line);padding-top:14px}
 .family-menu .family-repositories a{display:block;padding:8px 10px;border:0;border-radius:6px;color:var(--ink);text-decoration:none}
 .family-menu .family-repositories a:hover{background:var(--chrome)}
 .family-menu .family-repositories a[aria-current]{background:var(--soft);box-shadow:inset 3px 0 var(--accent)}
 .family-repository-title{display:block;font-weight:600;overflow-wrap:anywhere}
 .family-repository-description{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
 .family-menu a[aria-current] .family-repository-title::after{content:"Current";margin-left:8px;font-size:11px;font-weight:500;color:var(--accent)}
+/* The open menu covers the page, with the edge that resizes the sidebar. */
+.site-header:has(.family-menu[open]){z-index:20}
 @media(max-width:760px){
 .family-brand{position:static}
 .family-brand>.repository-wordmark{padding-left:0}
@@ -40,5 +44,37 @@ html[data-color-scheme="dark"] .family-menu .family-menu-panel{box-shadow:0 12px
 .family-menu li>details[open]>summary::after{transform:rotate(45deg)}
 .family-menu li>details>summary[aria-current]{color:var(--accent);font-weight:600;box-shadow:inset 3px 0 var(--accent)}
 .family-repositories{position:static;padding:4px 0 8px 8px;overflow:visible}
+}
+/* In a strip the opener fits the row. */
+.umbrella-bar{position:relative;z-index:1}
+.umbrella-bar .family-brand{justify-self:start;max-width:100%}
+.umbrella-bar .family-menu>summary{width:28px;height:28px}
+.umbrella-bar .family-menu>summary::after{width:6px;height:6px}
+.umbrella-bar .family-menu .family-menu-panel{top:calc(100% + 4px)}
+.repository-header .umbrella-bar .family-menu-panel{left:14px}
+@media(max-width:760px){
+.repository-header .umbrella-bar .family-brand{flex:none;max-width:80%}
+.repository-header .umbrella-bar .family-brand>:first-child{max-width:none}
+.repository-header .umbrella-bar .family-menu>summary{width:44px;height:33px}
+.repository-header .umbrella-bar .family-menu-panel{left:12px}
+}
+@media(min-width:1025px){
+.umbrella-header .umbrella-bar .family-brand{grid-column:1}
+.umbrella-header .umbrella-bar .family-menu-panel{left:var(--rail-text-inset)}
+}
+/* In the drawer the umbrella's name and the opener are one row, and the
+   families open beneath it. */
+@media(max-width:1024px){
+.umbrella-header .umbrella-bar .family-brand{position:relative;display:block;flex:1 0 100%}
+.umbrella-header .umbrella-bar .family-brand>.brand-identity{position:absolute;left:0;top:0;height:44px}
+.umbrella-header .umbrella-bar .family-menu>summary{width:100%;height:44px;justify-items:end;box-sizing:border-box;padding-right:14px}
+.umbrella-header .umbrella-bar .family-menu:is([open],:hover)>summary{background:none}
+.umbrella-header .umbrella-bar .family-menu .family-menu-panel{position:static;width:auto;height:auto;max-height:none;overflow:visible;box-shadow:none}
+.umbrella-header .umbrella-bar .family-menu-panel>ul{width:auto;height:auto;overflow:visible;border:0;background:none}
+.umbrella-header .umbrella-bar .family-menu li>details>summary{min-height:44px}
+.umbrella-header .umbrella-bar .family-menu li>details[open]>summary::after{transform:rotate(45deg)}
+.umbrella-header .umbrella-bar .family-menu li>details>summary[aria-current]{color:var(--accent);font-weight:600;box-shadow:inset 3px 0 var(--accent)}
+.umbrella-header .umbrella-bar .family-repositories{position:static;padding:4px 0 8px 8px;overflow:visible}
+.umbrella-header .umbrella-bar .family-brand~.umbrella-marks{order:3;margin-left:0}
 }
 @media print{.family-menu{display:none}}

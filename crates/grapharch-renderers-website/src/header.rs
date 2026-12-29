@@ -50,13 +50,22 @@ impl Header {
     pub(super) fn strip_html(&self, prefix: &str) -> String {
         self.umbrella
             .as_ref()
-            .map(|umbrella| umbrella.strip_html(prefix))
+            .map(|umbrella| {
+                umbrella.strip_html(prefix, |brand| self.menu_beside(brand))
+            })
             .unwrap_or_default()
     }
 
-    /// `brand`, which names the website, with the menu of repository families
-    /// beside it.
+    /// `brand`, which names the website, with the menu of repository
+    /// families beside it. A website with a parent has the menu in the strip.
     pub(super) fn with_family_menu(&self, brand: &str) -> String {
+        if self.umbrella.is_some() {
+            return brand.to_owned();
+        }
+        self.menu_beside(brand)
+    }
+
+    fn menu_beside(&self, brand: &str) -> String {
         match &self.family_menu {
             Some(menu) => {
                 format!(
