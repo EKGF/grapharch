@@ -33,7 +33,7 @@ const DEFINING: [&str; 18] = [
 
 /// Statements that only a project with a website target can make, because an
 /// inferred website reads the whole directory.
-const CONFIGURED_ONLY: [&str; 8] = [
+const CONFIGURED_ONLY: [&str; 9] = [
     "contentSource",
     "documentor",
     "homeSourcePath",
@@ -41,7 +41,17 @@ const CONFIGURED_ONLY: [&str; 8] = [
     "includeSourcePattern",
     "maxDiscoveredSources",
     "showcase",
+    "showcaseArtifactsUrl",
     "showcasesSource",
+];
+
+/// Statements that only the renderers of a specification read.
+const OF_A_SPECIFICATION: [&str; 5] = [
+    "conformanceLanguage",
+    "documentType",
+    "metadataDisclosure",
+    "negotiatedHtml",
+    "tocFrontMatter",
 ];
 
 /// Statements that a renderer reads from the project.
@@ -58,15 +68,24 @@ const OF_THE_PROJECT: [&str; 9] = [
 ];
 
 /// Statements that a renderer reads from the website target.
-const OF_THE_TARGET: [&str; 17] = [
+const OF_THE_TARGET: [&str; 27] = [
+    "author",
+    "contributor",
     "copyright",
     "credit",
+    "documentNumber",
     "documentationGraphPath",
+    "editor",
+    "editorDraft",
     "footerText",
+    "formerEditor",
+    "implementationReport",
     "keyword",
+    "latestRecommendation",
     "license",
     "metadataRow",
     "notice",
+    "pairedPdf",
     "pdfTocDepth",
     "pdfWorkers",
     "productLogo",
@@ -76,21 +95,26 @@ const OF_THE_TARGET: [&str; 17] = [
     "releaseVersion",
     "statusUrl",
     "subtitle",
+    "testSuite",
 ];
 
 /// Statements that add up when several files make them. Of any other
 /// statement, one value counts.
-const ADDITIVE: [&str; 20] = [
+const ADDITIVE: [&str; 24] = [
     "abbreviationScheme",
+    "author",
     "authoritativeFor",
     "collector",
+    "contributor",
     "credit",
     "disableRenderer",
+    "editor",
     "excludeSourcePath",
     "excludeSourcePattern",
     "filePermalink",
     "footerGroup",
     "footerNote",
+    "formerEditor",
     "headerLink",
     "issueSeverity",
     "keyword",
@@ -231,6 +255,17 @@ impl<'a> Rule<'a> {
     /// Whether the statement needs a project with a website target.
     pub(super) fn needs_a_target(self) -> bool { self.is_in(&CONFIGURED_ONLY) }
 
+    /// Whether only a specification uses the statement.
+    pub(super) fn is_of_a_specification(self) -> bool {
+        self.is_in(&OF_A_SPECIFICATION)
+    }
+
+    /// Whether the statement can also be about the specifications of the
+    /// project, although an inferred website does not use it.
+    pub(super) fn is_shared(self) -> bool {
+        !self.needs_a_target() || self.is_in(&["documentor"])
+    }
+
     pub(super) fn is_additive(self) -> bool { self.is_in(&ADDITIVE) }
 
     /// Whether the statement counts outside the project's own definitions.
@@ -251,7 +286,10 @@ impl<'a> Rule<'a> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, grapharch_core::namespace::term};
+    use {
+        super::*,
+        grapharch_core::{namespace::term, ontology},
+    };
 
     #[test]
     fn a_copied_file_can_only_describe() {
@@ -280,12 +318,46 @@ mod tests {
         }
     }
 
+    /// A property that the vocabulary gives to a target only is no setting
+    /// of a profile, so it must be in one of the lists.
+    #[test]
+    fn every_property_of_a_target_has_a_place() {
+        // Set by GraphArch itself, or read from another target by its IRI.
+        let others = ["givenPublicationUrl", "pdfChapterPath"];
+        let mut found = 0;
+        for block in ontology::FILES
+            .iter()
+            .flat_map(|file| file.text().split("\nga:"))
+        {
+            let Some((name, rest)) = block.split_once(" a ") else {
+                continue
+            };
+            if !rest.contains("rdfs:domain ga:Target ") ||
+                others.contains(&name)
+            {
+                continue;
+            }
+            found += 1;
+            let property = term(name);
+            let rule = Rule::of(&property);
+            assert!(
+                rule.is_defining() ||
+                    rule.is_of_a_specification() ||
+                    rule.subjects().target ||
+                    rule.needs_a_target(),
+                "{name}"
+            );
+        }
+        assert!(found > 20, "only {found} properties");
+    }
+
     #[test]
     fn each_statement_is_about_what_its_renderer_reads() {
         assert!(Rule::of(&term("repository")).subjects().project);
         assert!(Rule::of(&term("footerText")).subjects().target);
         let maker = Rule::of(&term("publisher")).subjects();
         assert!(maker.project && maker.target && !maker.profile);
+        assert!(Rule::of(&term("editor")).subjects().target);
         assert!(Rule::of(&term("theme")).subjects().profile);
     }
 }

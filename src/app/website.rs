@@ -4,6 +4,7 @@ use grapharch_core::source_discovery::discovery;
 mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
+mod absent_exclusions;
 mod bindings;
 mod companion_pdf;
 mod custom_chapters;
@@ -23,6 +24,7 @@ use {
         collectors::{discovered::PythonCode, loose_code::LooseSources},
         documentors::{ProjectDocumentor, ProjectDocumentors},
     },
+    absent_exclusions::AbsentExclusions,
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
     data_chapter::DataChapter,
@@ -312,7 +314,7 @@ pub(crate) async fn collect_with_configuration(
         );
         let target_id = NamedNode::new(target)?;
         // bounded: one per omitted chapter value, chapter declaration
-        // problem, and one title and address.
+        // problem and exclusion, and one title and address.
         let mut issues = WebsiteAddress::misplaced(&view, &target_id).await?;
         let stated =
             WebsiteAddress::read(&view, &project_id, &target_id).await?;
@@ -336,6 +338,12 @@ pub(crate) async fn collect_with_configuration(
                 SiteIssue::InvalidOmittedChapter { value: value.0 }
             }),
         );
+        // Another tool's configuration can exclude what it writes itself.
+        if configuration.data_root == DataRoot::SourceTree {
+            issues.extend(
+                AbsentExclusions::issues(&source, &view, &project_id).await?,
+            );
+        }
         let own_ontology = OwnOntology::published_by(&view, &project_id)
             .await?
             .map(Arc::new);

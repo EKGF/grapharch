@@ -38,6 +38,9 @@ pub(super) struct HintNode {
     /// Its `dct:title` is the title of the website. The titles of a profile
     /// or a target name that resource itself.
     pub(super) titled:      bool,
+    /// The specifications of the project have the same resource, so what it
+    /// states can be about them.
+    pub(super) shared:      bool,
 }
 
 /// One value that a file states about the website.
@@ -49,6 +52,8 @@ pub(super) struct HintStatement {
     pub(super) specificity: Specificity,
     pub(super) file:        String,
     pub(super) place:       HintPlace,
+    /// The statement is of a shared [`HintNode`].
+    pub(super) shared:      bool,
 }
 
 impl HintNode {
@@ -57,6 +62,7 @@ impl HintNode {
             node,
             specificity: Specificity::Project,
             titled: true,
+            shared: false,
         }
     }
 
@@ -65,21 +71,42 @@ impl HintNode {
         view: &RevisionView,
         project: &NamedNode,
     ) -> Result<Vec<Self>> {
+        let site = SiteTarget::of(view, project).await?;
+        // The profiles of the project's other targets.
+        let mut others = Vec::new(); // bounded: MAX_TARGETS of a project.
+        let mut specified = false;
+        let mut rows = view.objects(project, "target").await?;
+        while let Some(row) = rows.next().await? {
+            let Term::NamedNode(target) = &row["value"] else {
+                bail!("{project} ga:target must name an IRI")
+            };
+            if site.as_ref().is_some_and(|site| site.iri() == target) {
+                continue;
+            }
+            specified = true;
+            others.extend(Self::profile(view, target).await?);
+        }
+        let node = |node: NamedNode, specificity, shared| {
+            Self { node, specificity, titled: false, shared }
+        };
         let mut nodes = vec![Self {
-            node:        project.clone(),
-            specificity: Specificity::Project,
-            titled:      true,
+            titled: true,
+            ..node(project.clone(), Specificity::Project, specified)
         }];
-        nodes.extend(Self::profile(view, project, Specificity::Project).await?);
-        if let Some(site) = SiteTarget::of(view, project).await? {
-            nodes.extend(
-                Self::profile(view, site.iri(), Specificity::Target).await?,
-            );
-            nodes.push(Self {
-                node:        site.iri().clone(),
-                specificity: Specificity::Target,
-                titled:      false,
-            });
+        if let Some(profile) = Self::profile(view, project).await? {
+            let shared = others.contains(&profile);
+            nodes.push(node(profile, Specificity::Project, shared));
+        }
+        if let Some(site) = site {
+            if let Some(profile) = Self::profile(view, site.iri()).await? {
+                let shared = others.contains(&profile);
+                nodes.push(node(profile, Specificity::Target, shared));
+            }
+            nodes.push(node(
+                site.iri().clone(),
+                Specificity::Target,
+                false,
+            ));
         }
         Ok(nodes)
     }
@@ -87,13 +114,10 @@ impl HintNode {
     async fn profile(
         view: &RevisionView,
         owner: &NamedNode,
-        specificity: Specificity,
-    ) -> Result<Option<Self>> {
+    ) -> Result<Option<NamedNode>> {
         Ok(match view.optional(owner, "profile").await? {
             None => None,
-            Some(Term::NamedNode(node)) => {
-                Some(Self { node, specificity, titled: false })
-            },
+            Some(Term::NamedNode(node)) => Some(node),
             Some(_) => bail!("{owner} ga:profile must name a resource"),
         })
     }
@@ -181,6 +205,7 @@ impl HintNode {
                 specificity: self.specificity,
                 file:        file.value().to_owned(),
                 place:       *place,
+                shared:      self.shared,
             });
         }
         Ok(statements)

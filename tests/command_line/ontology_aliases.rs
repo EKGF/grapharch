@@ -98,6 +98,62 @@ async fn earlier_addresses_of_an_ontology_lead_to_its_page() -> Result<()> {
     Ok(())
 }
 
+/// The redirects are written after the pages that link to them, and after the
+/// header, footer and navigation of every page.
+#[tokio::test]
+async fn links_to_an_earlier_address_lead_somewhere() -> Result<()> {
+    let (root, source) = family(
+        r#"<https://example.org/finance/> ga:routeAlias "/spec/old-finance/", "money/" .
+<https://example.org/trade/> ga:routeAlias "/trade-of-old/" .
+<urn:test:overlay> a ga:SiteOverlay ;
+    ga:headerLink <urn:test:head>, <urn:test:dead-head> ;
+    ga:footerGroup <urn:test:more> ; ga:navigation <urn:test:nav> .
+<urn:test:head> dct:title "Old" ; ga:order 1 ; ga:url "spec/old-finance/" .
+<urn:test:dead-head> dct:title "Gone" ; ga:order 2 ; ga:url "gone-header/" .
+<urn:test:more> dct:title "More" ; ga:order 1 ; ga:footerLink <urn:test:foot> .
+<urn:test:foot> dct:title "Trade" ; ga:order 1 ;
+    ga:url "https://example.org/quay/trade-of-old/" .
+<urn:test:nav> a ga:Navigation ; dct:title "Footer" ;
+    ga:navigationRegion "footer" ;
+    ga:navigationEntry <urn:test:about>, <urn:test:entry>, <urn:test:dead> .
+<urn:test:about> a ga:NavigationEntry ; dct:title "About" ; ga:order 1 .
+<urn:test:entry> a ga:NavigationEntry ; dct:title "Money" ; ga:order 1 ;
+    ga:parentEntry <urn:test:about> ; ga:url "spec/finance/money/" .
+<urn:test:dead> a ga:NavigationEntry ; dct:title "Gone" ; ga:order 2 ;
+    ga:parentEntry <urn:test:about> ; ga:url "gone-navigation/" ."#,
+    )?;
+    let links: String = [
+        "spec/old-finance/",
+        "spec/old-finance",
+        "spec/old-finance/index.html",
+        "spec/old-finance/#Account",
+        "spec/finance/money/",
+        "trade-of-old/",
+        "spec/gone-page/",
+    ]
+    .iter()
+    .map(|link| format!("- [to](https://example.org/quay/{link})\n"))
+    .collect();
+    std::fs::write(
+        source.join("README.md"),
+        format!("# Finance\n\n{links}"),
+    )?;
+    let site = build(root.path(), &source).await?;
+    let report = std::fs::read_to_string(site.join("quality-issues.html"))?;
+    for gone in ["spec/gone-page/", "gone-header/", "gone-navigation/"] {
+        assert!(
+            report.contains(&format!("quay/{gone}, which")),
+            "{gone}: {report}"
+        );
+    }
+    for address in ["spec/old-finance", "spec/finance/money", "trade-of-old"] {
+        // The report has the header and navigation too, with relative links.
+        let issue = format!("quay/{address}");
+        assert!(!report.contains(&issue), "{address}: {report}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn an_alias_of_an_ontology_needs_its_own_page() -> Result<()> {
     for (statement, expected) in [
