@@ -80,10 +80,19 @@ impl ParentStrip<'_> {
             Ok(Some(stated)) => return Ok(stated),
             Ok(None) => {},
             Err(error) => {
+                let root = match plan
+                    .source
+                    .optional(&menu.iri, "familiesRepository")
+                    .await?
+                {
+                    Some(Term::NamedNode(root)) => Some(root),
+                    _ => None,
+                };
                 self.catalog.issues.report(
                     SiteIssue::UnusableOrganizationUmbrella {
                         organization: menu.owner.clone(),
-                        reason:       format!("{error:#}"),
+                        root,
+                        reason: format!("{error:#}"),
                     }
                     .diagnostic(&plan.target),
                 )?;

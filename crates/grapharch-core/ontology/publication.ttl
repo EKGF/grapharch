@@ -3890,7 +3890,7 @@ ga:umbrella a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Places a website under the umbrella whose parent strip tops its header."@en ;
     dct:description "Places a website under the umbrella whose parent strip tops its header."@en ;
-    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the umbrella once, on a shared theme, so that its projects do not copy it. When neither has one and the repository of the website is in a family, the umbrella of its owner applies, which .grapharch/families.ttl of the owner's .github repository states on the address of the owner; without that, the name of the owner is above the header. An empty list, (), leaves the row out. A ga:Project without targets states it for its website; a project with targets states it on the profile. The EKGF site and EKGF documentation skins have no such row, and reject an umbrella that a profile or theme states."@en ;
+    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the umbrella once, on a shared theme, so that its projects do not copy it. When neither has one and the repository of the website is in a family, the umbrella of its owner applies, which .grapharch/families.ttl of the owner's .github repository states on the address of the owner, or which the root repository that ga:familiesRepository names states on its own address or that of the owner; without that, the name of the owner is above the header. An empty list, (), leaves the row out. A ga:Project without targets states it for its website; a project with targets states it on the profile. The EKGF site and EKGF documentation skins have no such row, and reject an umbrella that a profile or theme states."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:project> a ga:Project ; ga:umbrella () ."@en, "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <https://github.com/example> ga:umbrella <urn:example:parent> ."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range [ a owl:Class ; owl:unionOf ( ga:Umbrella rdf:List ) ] .
@@ -3900,7 +3900,7 @@ ga:FamilyMenu a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The menu of a website that offers the other repositories of the same owner, grouped by family."@en ;
     dct:description "The menu of a website that offers the other repositories of the same owner, grouped by family."@en ;
-    skos:scopeNote "A build records it for a project whose repository is on GitHub and whose owner describes families in .grapharch/families.ttl of its .github repository. Its dct:title is the name of the owner, its dct:subject the owner's page on GitHub, its ga:url the owner's website or else that page, and its ga:menuPart values are the families. Its ga:umbrella is the one that the owner states. It holds only repositories that the readers of the website may know: a public website names public repositories only."@en .
+    skos:scopeNote "A build records it for a project whose repository is on GitHub and whose owner describes families in .grapharch/families.ttl of its .github repository, or of the root repository that ga:familiesRepository names. Its dct:title is the name of the owner, its dct:subject the owner's page on GitHub, its ga:url the owner's website or else that page, and its ga:menuPart values are the families. Its ga:umbrella is the one that the owner states. It holds only repositories that the readers of the website may know: a public website names public repositories only."@en .
 
 ga:FamilyMenuPart a owl:Class ;
     rdfs:label "Family menu part"@en ;
@@ -3950,6 +3950,26 @@ ga:listedRepository a owl:ObjectProperty ;
     skos:scopeNote "A website built from a private repository shows no other private repository unless its project names it here. The statement has no effect on a website built from a public or internal repository, but its definitions then name the repository themselves. Public repositories, and internal ones on an internal or private website, need no statement."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:project> a ga:Project ;\n    ga:listedRepository <https://github.com/example/internal-tool> ."@en ;
     rdfs:domain ga:Project ;
+    rdfs:range rdfs:Resource .
+
+ga:familiesRepository a owl:ObjectProperty ;
+    rdfs:label "Families repository"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the root repository, whose .grapharch/families.ttl describes the families of a repository."@en ;
+    dct:description "Names the root repository, whose .grapharch/families.ttl describes the families of a repository."@en ;
+    skos:scopeNote "A repository states it on its own address in its .grapharch/grapharch.ttl. The root is a repository of the same owner. Without the statement it is the .github repository of the owner, or the repository itself when its .grapharch/families.ttl lists members. With it, the menu of families has only the repositories that the root lists with ga:memberRepository and that name the same root, and the other repositories of the owner are not listed. A ga:FamilyMenu has it when the repository of the website names a root."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<https://github.com/example/tool> ga:familiesRepository <https://github.com/example/root> ."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range rdfs:Resource .
+
+ga:memberRepository a owl:ObjectProperty ;
+    rdfs:label "Member repository"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Lists a repository whose families a root repository describes."@en ;
+    dct:description "Lists a repository whose families a root repository describes."@en ;
+    skos:scopeNote "The root states it on its own address in its .grapharch/families.ttl, for at most 1000 repositories of the same owner. A member names the root with ga:familiesRepository. The same file can state artgov:inFamily or artgov:inModule, dct:title, dct:description and ga:publicationUrl on the address of a member. They apply when the member does not state them, and to every other member when a build reads the root from a local checkout."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<https://github.com/example/root> ga:memberRepository <https://github.com/example/tool> ."@en ;
+    rdfs:domain rdfs:Resource ;
     rdfs:range rdfs:Resource .
 
 ga:image a owl:DatatypeProperty ;

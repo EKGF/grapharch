@@ -183,11 +183,13 @@ impl Requested {
                 "SELECT DISTINCT ?file WHERE {{ {} GRAPH <{CONTROL}> {{ {} \
                  ?_attempt0 {} ?file }} FILTER(isIRI(?node) && \
                  REGEX(STR(?node), \"^https?://\", \"i\") && (?property IN \
-                 (<{ARTGOV}inFamily>, <{ARTGOV}inModule>) || (?property = {} \
-                 && ?value = <{ARTGOV}Repository>))) }}",
+                 (<{ARTGOV}inFamily>, <{ARTGOV}inModule>, {}, {}) || \
+                 (?property = {} && ?value = <{ARTGOV}Repository>))) }}",
                 inspection.view.pattern("?node ?property ?value", 0),
                 Dataset::logical_attempt(0),
                 term("source"),
+                term("familiesRepository"),
+                term("memberRepository"),
                 rdf::TYPE
             ))
             .await?;

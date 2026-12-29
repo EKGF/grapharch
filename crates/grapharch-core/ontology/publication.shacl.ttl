@@ -513,6 +513,18 @@ ga:ListedRepositoryShape a sh:NodeShape ;
     sh:targetSubjectsOf ga:listedRepository ;
     sh:property [ sh:path ga:listedRepository ; sh:maxCount 256 ; sh:nodeKind sh:IRI ] .
 
+ga:FamiliesRepositoryShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:familiesRepository."@en ;
+    sh:name "Families repository shape"@en ;
+    sh:targetSubjectsOf ga:familiesRepository ;
+    sh:property [ sh:path ga:familiesRepository ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ga:MemberRepositoryShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:memberRepository."@en ;
+    sh:name "Member repository shape"@en ;
+    sh:targetSubjectsOf ga:memberRepository ;
+    sh:property [ sh:path ga:memberRepository ; sh:maxCount 1000 ; sh:nodeKind sh:IRI ] .
+
 ga:PublicationInventoryVisibilityShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:advertised."@en ;
     sh:name "Publication inventory visibility shape"@en ;
