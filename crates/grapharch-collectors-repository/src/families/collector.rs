@@ -272,14 +272,9 @@ impl RepositoryFamilies {
         if let Some(reason) = &self.misstated {
             bail!("{reason}")
         }
-        match &self.local {
-            Some(local @ LocalRoot::Given(_)) => {
-                return self.stated(local).await;
-            },
-            Some(local) if network.is_offline() => {
-                return self.stated(local).await;
-            },
-            _ => {},
+        // Only a checkout that somebody gives decides without the forge.
+        if let Some(local @ LocalRoot::Given(_)) = &self.local {
+            return self.stated(local).await;
         }
         let environment = &*self.environment;
         let (api, client) = resolve(network, &self.own.owner, environment)?;
@@ -361,6 +356,11 @@ impl RepositoryFamilies {
         } else {
             owner.listing(audience).await?
         };
+        // The file of a root names all members, also those that the website
+        // may not name. Only a public one has told everybody already.
+        if self.own.root.named && !listing.has_public_root(&self.own) {
+            return Ok(listing);
+        }
         if let Err(error) = cache.store(&listing).await {
             tracing::debug!("the repository families are not kept: {error:#}");
         }

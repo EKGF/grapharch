@@ -185,13 +185,13 @@ impl Members {
     }
 }
 
-/// Where a build finds the files of the root when it asks no forge.
+/// Where the files of the root are on this machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum LocalRoot {
     /// A checkout that the command line gives. It is always used.
     Given(std::path::PathBuf),
-    /// The website's own repository is the root. Its own copy takes the place
-    /// of the forge in an offline build.
+    /// The website's own repository is the root. Its copy of the file can be
+    /// newer than the one on the forge, which still says who can read what.
     Own(std::path::PathBuf),
 }
 
@@ -204,6 +204,8 @@ impl LocalRoot {
         let path = directory.join(FamiliesRoot::FILE);
         async_fs_io::read_string_bounded_if_exists(&path, Self::MAX_BYTES)
             .await
-            .with_context(|| path.display().to_string())
+            .ok()
+            // A report that is published must not have a path of this machine.
+            .with_context(|| format!("{} is not readable", FamiliesRoot::FILE))
     }
 }

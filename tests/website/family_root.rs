@@ -165,9 +165,9 @@ fn an_offline_build_with_a_checkout_of_the_root_has_the_menu_and_the_row()
 }
 
 #[test]
-fn the_root_itself_has_them_without_an_option() -> Result<()> {
+fn the_root_itself_is_its_own_checkout() -> Result<()> {
     let checkouts = Checkouts::new()?;
-    let [page, issues] = checkouts.built("root", None)?;
+    let [page, issues] = checkouts.built("root", Some(Path::new(".")))?;
     assert_menu(&page, "The harbour");
     assert_no_issue(&issues);
     Ok(())

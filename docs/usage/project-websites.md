@@ -262,8 +262,8 @@ states their families and what their entries show:
 ```
 
 Everything but the family is optional. What a repository states in its own
-`grapharch.ttl` comes first where the build can read it. An offline build of the
-root itself needs no `--families-checkout`.
+`grapharch.ttl` comes first where the build can read it. The root itself is
+built with `--families-checkout .`.
 
 ### What a website may name
 
@@ -287,7 +287,11 @@ A repository counts as public when GitHub does not say what it is. When the
 project's `ga:repository` and the clone's `origin` are different repositories,
 the more visible one decides. The names of other repositories are in no page,
 knowledge graph, report or cache. This also holds for the families: they are
-only shown when the `.github` repository may be named.
+only shown when the repository that describes them may be named. Of a root repository
+that is not public, a build keeps nothing in its cache.
+
+With `--families-checkout` this table does not apply: whoever builds the website
+decides that it may name every repository that the file in the checkout lists.
 
 A website can be public although its repository is private, for example on
 GitHub Pages. Its menu then names internal repositories. Turn that website off or

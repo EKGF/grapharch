@@ -194,6 +194,14 @@ impl Listing {
         self.audience >= audience
     }
 
+    /// Whether everybody can read the root that describes the families.
+    pub(super) fn has_public_root(&self, own: &OwnRepositories) -> bool {
+        self.repositories.iter().any(|repository| {
+            own.is_root(repository) &&
+                repository.visibility == Some(Visibility::Public)
+        })
+    }
+
     pub(super) fn repositories(&self) -> &[Repository] { &self.repositories }
 
     /// Use `definitions` for the repository that the website is built from.

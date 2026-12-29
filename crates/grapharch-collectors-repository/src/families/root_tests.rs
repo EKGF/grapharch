@@ -209,20 +209,55 @@ async fn an_unusable_checkout_is_reported_and_ends_nothing() {
 }
 
 #[tokio::test]
-async fn the_root_itself_needs_no_checkout_offline() {
+async fn the_root_itself_needs_the_option_when_it_does_not_ask() {
     let github = GitHub::serve(organization()).await;
-    let website = Website::new(&github, &repository_statement("root"));
+    let mut website = Website::new(&github, &repository_statement("root"));
     let text = format!(
         "{PREFIXES}{FAMILIES} o:root artgov:inFamily <urn:f:b> ; dct:title \
          \"The root\" ."
     );
     write(website.source.path(), "families.ttl", &text).await;
-    for network in [Network::offline(), Network::online()] {
-        let built = website.built(network).await;
-        for shown in ["The root", "Crane by root", "currentEntry"] {
-            assert!(built.contains(shown), "{shown}: {built}");
-        }
+    // Nobody said that the website may name them all.
+    let built = website.built(Network::offline()).await;
+    assert!(built.contains("--families-checkout"), "{built}");
+    assert!(!built.contains("familyMenu") && !built.contains("crane"));
+    // Its own copy is used, and GitHub says what may be named.
+    let built = website.built(Network::online()).await;
+    assert!(built.contains("The root") && built.contains("Crane by root"));
+    assert!(!built.contains("inside"), "{built}");
+    website.checkout = Some(website.source.path().to_owned());
+    let built = website.built(Network::offline()).await;
+    for shown in ["The root", "Crane by root", "currentEntry"] {
+        assert!(built.contains(shown), "{shown}: {built}");
     }
+}
+
+#[tokio::test]
+async fn the_file_of_a_root_that_is_not_public_is_not_kept() {
+    let mut repositories = organization();
+    repositories[0] = root(Visibility::Internal);
+    repositories[1] = member("tool", Visibility::Internal, "root");
+    repositories[4] = member("inside", Visibility::Private, "root");
+    let github = GitHub::serve(repositories).await;
+    let website = website(&github, "tool").await;
+    let built = website.built(Network::online()).await;
+    assert!(built.contains("Crane by root"), "{built}");
+    assert!(!built.contains("inside"), "{built}");
+    assert_eq!(website.kept().await, "");
+}
+
+#[tokio::test]
+async fn an_unreadable_checkout_gives_no_path_of_this_machine() {
+    let github = GitHub::serve(organization()).await;
+    let mut website = website(&github, "tool").await;
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join(".grapharch/families.ttl");
+    tokio::fs::create_dir_all(&file).await.unwrap();
+    website.checkout = Some(directory.path().to_owned());
+    let built = website.built(Network::offline()).await;
+    assert!(built.contains("repository-families-unavailable"));
+    let path = directory.path().file_name().unwrap().to_str().unwrap();
+    assert!(!built.contains(path), "{built}");
 }
 
 #[tokio::test]
