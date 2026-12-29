@@ -81,7 +81,8 @@ standalone scheme's concept section.
 
 English `skos:prefLabel` takes precedence over `rdfs:label`. Ordinary reference
 entries retain competing annotations for [quality review](quality-review.md).
-A standalone vocabulary's heading metadata must currently be unambiguous.
+The heading of a standalone vocabulary shows the first of several labels in
+alphabetical order.
 Definitions, alternative and hidden labels,
 notations, notes, examples, hierarchy links, scheme membership, collections,
 and mappings remain source assertions in the KG. Reference entries show retained

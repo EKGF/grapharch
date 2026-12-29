@@ -353,6 +353,7 @@ impl Collector for MarkdownFile {
         } else {
             normalized
         };
+        let mut repeated = Vec::new(); // bounded: one page's frontmatter.
         let (mut frontmatter, body) =
             if let Some(rest) = normalized.strip_prefix("---\n") {
                 let Some(end) = rest.find("\n---\n") else {
@@ -361,11 +362,10 @@ impl Collector for MarkdownFile {
                         self.0.path().display()
                     )
                 };
-                (
-                    grapharch_yaml::from_str::<Frontmatter>(&rest[..end])
-                        .context("invalid Markdown frontmatter")?,
-                    &rest[end + 5..],
-                )
+                let read = super::frontmatter::Frontmatter::read(&rest[..end])
+                    .context("invalid Markdown frontmatter")?;
+                repeated = read.repeated;
+                (read.value, &rest[end + 5..])
             } else {
                 (Frontmatter::default(), normalized.as_str())
             };
@@ -516,6 +516,9 @@ impl Collector for MarkdownFile {
             },
             None => input.source().to_owned(),
         };
+        for key in &repeated {
+            metadata.extend(key.quads(&input, &file)?);
+        }
         let diagrams = grapharch_core::mermaid::MermaidPlace::quads(
             &input.fragment_id(),
             &file,
@@ -679,10 +682,10 @@ impl Collector for MarkdownFile {
                     .as_deref()
                     .or(license_route.as_deref()),
             )?;
-            let navigation_order = frontmatter
-                .page
-                .nav_order
-                .unwrap_or(if route.is_empty() { 0 } else { 999 });
+            let navigation_order =
+                frontmatter.page.nav_order.unwrap_or_else(|| {
+                    grapharch_core::page::default_navigation_order(&route)
+                });
             metadata.extend([
                 input.quad(
                     &fragment,

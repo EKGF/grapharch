@@ -230,19 +230,19 @@ pub(super) async fn introduction(
     let mut paragraphs = Vec::new(); // bounded: the same admitted annotation values.
     let mut bytes = 0;
     for predicate in grapharch_core::ONTOLOGY_DESCRIPTIONS {
-        let mut rows = view
-            .objects_by(ontology, &NamedNode::new_unchecked(predicate))
+        let stated = view
+            .values_beside_page(ontology, &NamedNode::new_unchecked(predicate))
             .await?;
         let mut values = BTreeSet::new(); // bounded: at most 64 annotations per predicate.
         let mut count = 0;
-        while let Some(row) = rows.next().await? {
+        for value in &stated {
             count += 1;
             ensure!(
                 count <= 64,
                 "ontology introduction annotation count exceeds 64 per \
                  predicate"
             );
-            let Term::Literal(value) = &row["value"] else {
+            let Term::Literal(value) = value else {
                 anyhow::bail!("ontology introduction must be literal");
             };
             if grapharch_core::language_range::LanguageRange::english()

@@ -104,6 +104,9 @@ impl GraphWriter {
         self
     }
 
+    /// The directory that this writer names files relative to.
+    pub fn root(&self) -> Option<&SourceRoot> { self.root.as_ref() }
+
     /// Let `files` identify the files that contributions describe.
     pub fn identifying(mut self, files: Arc<dyn FileIdentifier>) -> Self {
         self.files = Some(files);

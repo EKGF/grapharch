@@ -1,6 +1,10 @@
 use {
     anyhow::{Result, ensure},
-    grapharch_core::{dataset::Dataset, view::RevisionView},
+    grapharch_core::{
+        dataset::Dataset,
+        language_range::LanguageRange,
+        view::RevisionView,
+    },
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, HashSet},
 };
@@ -50,7 +54,7 @@ pub(super) async fn text(
     required: bool,
 ) -> Result<String> {
     let mut rows = view.objects_by(id, &NamedNode::new(predicate)?).await?;
-    let mut selected = None;
+    let mut stated = Vec::new(); // bounded: 64.
     let mut count = 0;
     while let Some(row) = rows.next().await? {
         count += 1;
@@ -61,18 +65,16 @@ pub(super) async fn text(
         let Term::Literal(value) = &row["value"] else {
             anyhow::bail!("use-case text must be literal: {id}")
         };
-        if grapharch_documentor_support::description::selected(value, "en") {
-            ensure!(
-                selected.is_none(),
-                "ambiguous English use-case annotation: {id} {predicate}"
-            );
-            ensure!(
-                value.value().len() <= 256 * 1024,
-                "use-case text exceeds byte budget"
-            );
-            selected = Some(value.value().to_owned());
-        }
+        ensure!(
+            value.value().len() <= 256 * 1024,
+            "use-case text exceeds byte budget"
+        );
+        stated.push(value.clone());
     }
+    // Of several the first in alphabetical order; an issue names them all.
+    let selected = LanguageRange::english()
+        .first(stated)
+        .map(|text| text.value().to_owned());
     ensure!(
         !required || selected.as_ref().is_some_and(|s| !s.trim().is_empty()),
         "missing English use-case annotation: {id} {predicate}"
@@ -84,6 +86,11 @@ fn english(variable: &str) -> String {
         "FILTER(isLiteral({variable}) && (LANG({variable}) = '' || \
          LCASE(LANG({variable})) = 'en'))"
     )
+}
+/// The order in which the text to show comes first: with a language, and then
+/// alphabetical.
+fn first(variable: &str) -> String {
+    format!("DESC(LCASE(LANG({variable}))) STR({variable})")
 }
 /// Batch related labels and descriptions, never issue a query per graph edge.
 pub(super) async fn related(
@@ -119,18 +126,16 @@ pub(super) async fn related(
         .select(format!(
             "SELECT DISTINCT ?predicate ?target ?label ?description WHERE {{ \
              {facts} OPTIONAL {{ {labels} {} }} OPTIONAL {{ {descriptions} {} \
-             }} }} ORDER BY ?predicate ?target LIMIT 513",
+             }} }} ORDER BY ?predicate ?target {} {} LIMIT 513",
             english("?label"),
-            english("?description")
+            english("?description"),
+            first("?label"),
+            first("?description")
         ))
         .await?;
     let mut result = Vec::new(); // bounded: 64 related resources and 256 KiB combined text/identity bytes.
     let mut bytes = 0;
     while let Some(row) = rows.next().await? {
-        ensure!(
-            result.len() < 64,
-            "use-case related-resource budget exceeded"
-        );
         let (Term::NamedNode(predicate), Term::NamedNode(target)) =
             (&row["predicate"], &row["target"])
         else {
@@ -143,11 +148,16 @@ pub(super) async fn related(
         else {
             anyhow::bail!("unexpected use-case relation: {predicate}")
         };
+        if result
+            .iter()
+            .any(|r: &Related| r.predicate == *name && &r.subject == target)
+        {
+            // Another label or description, which comes later.
+            continue;
+        }
         ensure!(
-            !result.iter().any(|r: &Related| {
-                r.predicate == *name && &r.subject == target
-            }),
-            "ambiguous related-resource labels or descriptions: {target}"
+            result.len() < 64,
+            "use-case related-resource budget exceeded"
         );
         let Some(Term::Literal(label)) = row.get("label") else {
             anyhow::bail!("related resource lacks an English label: {target}")
@@ -186,30 +196,31 @@ impl Tree {
         let mut rows = dataset
             .select(format!(
                 "SELECT DISTINCT ?subject ?label WHERE {{ {typed} OPTIONAL {{ \
-                 {labels} {} }} }} ORDER BY ?subject LIMIT 8193",
-                english("?label")
+                 {labels} {} }} }} ORDER BY ?subject {} LIMIT 8193",
+                english("?label"),
+                first("?label")
             ))
             .await?;
         let mut nodes = BTreeMap::new();
         let mut bytes = 0;
         while let Some(row) = rows.next().await? {
+            let Term::NamedNode(id) = &row["subject"] else {
+                anyhow::bail!("use cases require named identities")
+            };
+            if nodes.contains_key(id) {
+                // Another label, which comes later.
+                continue;
+            }
             ensure!(
                 nodes.len() < 4096,
                 "use-case tree exceeds 4096-node budget"
             );
-            let Term::NamedNode(id) = &row["subject"] else {
-                anyhow::bail!("use cases require named identities")
-            };
             let Some(Term::Literal(label)) = row.get("label") else {
                 anyhow::bail!("missing English use-case label: {id}")
             };
             ensure!(
                 !label.value().trim().is_empty() && label.value().len() <= 160,
                 "invalid use-case label: {id}"
-            );
-            ensure!(
-                !nodes.contains_key(id),
-                "ambiguous English use-case label: {id}"
             );
             bytes += id.as_str().len() + label.value().len();
             ensure!(

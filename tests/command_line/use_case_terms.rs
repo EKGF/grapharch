@@ -442,3 +442,27 @@ async fn the_ekgf_theme_links_to_the_home_page_of_the_catalog() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn a_use_case_with_two_labels_has_the_first() -> Result<()> {
+    let built = harbour(&[(
+        "second-label.ttl",
+        "h:pilotage a uc:UseCase ;\n  rdfs:label \"Pilotage\"@en ,\n    \
+         \"Guide a vessel\"@en ;\n  rdfs:comment \"A pilot steers.\"@en .",
+    )])
+    .await?;
+    let site = built.site();
+    let issues = issues(&site);
+    for part in [
+        "\"Guide a vessel\" in second-label.ttl (line 9)",
+        "\"Pilotage\" in second-label.ttl (line 8)",
+    ] {
+        ensure!(
+            issues.contains(part),
+            "{part} is not in: {issues}"
+        );
+    }
+    let home = std::fs::read_to_string(site.join("index.html"))?;
+    ensure!(!home.contains("Pilotage"), "{home}");
+    Ok(())
+}

@@ -22,6 +22,12 @@ pub struct PageHints {
     pub noindex:     bool,
 }
 
+/// The place in the navigation of the page at `route` when its file states
+/// none.
+pub fn default_navigation_order(route: &str) -> u32 {
+    if route.is_empty() { 0 } else { 999 }
+}
+
 /// Whether GraphArch makes the page `id`, which then has an identity derived
 /// from what it is about. That of an authored page is derived from its file, or
 /// is one that the page states.

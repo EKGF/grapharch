@@ -627,10 +627,10 @@ async fn build(
         "http://www.w3.org/2000/01/rdf-schema#label",
     )
     .await?;
-    ensure!(
-        family_name.len() == 1,
-        "registered family requires one English label"
-    );
+    let family_name = family_name
+        .into_iter()
+        .next()
+        .context("registered family requires an English label")?;
     let family_pattern = view.pattern(
         &format!(
             "?reference <{GOVERNANCE}inFamily> {family} ; \
@@ -833,16 +833,20 @@ async fn build(
                     .collect()
             };
             let labels = vocabulary_labels(&source, ontology).await?;
-            ensure!(
-                labels.len() == 1 && !labels[0].trim().is_empty(),
-                "ontology {ontology} requires one English label for its \
-                 chapter title"
-            );
+            let title = labels
+                .into_iter()
+                .find(|label| !label.trim().is_empty())
+                .with_context(|| {
+                    format!(
+                        "ontology {ontology} requires an English label for \
+                         its chapter title"
+                    )
+                })?;
             members.push(Member {
                 scheme,
                 ontology: ontology.clone(),
                 prefix,
-                title: labels[0].clone(),
+                title,
                 namespace,
                 view: source,
                 snapshot,
@@ -1068,7 +1072,7 @@ async fn build(
             "# {}\n\nExplore the {ontology_count} {noun} in this \
              {collection_term}. Select {selection} to read its vocabulary \
              reference.\n\n",
-            family_name[0]
+            family_name
         );
         let mut coverage = format!(
             "{ontology_count} {noun}; {term_count} documented named \
@@ -1569,6 +1573,9 @@ async fn build(
     for target in &website.websites {
         super::website::bind(dataset, writer, project, target.as_str()).await?;
     }
+    if website.websites.is_empty() {
+        super::website::report_repeated_texts(dataset, writer, project).await?;
+    }
     let revision = Assembler::new(dataset.clone()).assemble(project).await?;
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis(),
@@ -1624,16 +1631,14 @@ async fn vocabulary_labels(
     view: &RevisionView,
     subject: &NamedNode,
 ) -> Result<Vec<String>> {
-    let preferred = english(
+    let mut preferred = english(
         view,
         subject,
         "http://www.w3.org/2004/02/skos/core#prefLabel",
     )
     .await?;
-    ensure!(
-        preferred.len() <= 1,
-        "{subject} has ambiguous English skos:prefLabel annotations"
-    );
+    // The first in alphabetical order; an issue lists all of them.
+    preferred.truncate(1);
     if !preferred.is_empty() {
         return Ok(preferred);
     }
@@ -1648,32 +1653,49 @@ async fn vocabulary_labels(
             return Ok(labels);
         }
     }
-    Ok(Vec::new())
+    // No file names it, but a page about it can have a title.
+    let title = view
+        .page_text(
+            subject,
+            &NamedNode::new_unchecked("http://purl.org/dc/terms/title"),
+        )
+        .await?;
+    Ok(title
+        .filter(|title| {
+            grapharch_core::language_range::LanguageRange::english()
+                .selects(title)
+        })
+        .map(|title| title.value().to_owned())
+        .into_iter()
+        .collect()) // bounded: one.
 }
 
+/// The English texts of `subject` itself, without those of a page about it. The
+/// one to show when there is room for one is first.
 async fn english(
     view: &RevisionView,
     subject: &NamedNode,
     predicate: &str,
 ) -> Result<Vec<String>> {
-    let mut rows = view
-        .objects_by(subject, &NamedNode::new(predicate)?)
-        .await?;
     let mut values = Vec::new();
     let mut literals = Vec::new(); // bounded: the subject's annotations.
-    while let Some(row) = rows.next().await? {
-        let Term::Literal(value) = &row["value"] else {
+    for value in view
+        .values_beside_page(subject, &NamedNode::new(predicate)?)
+        .await?
+    {
+        let Term::Literal(value) = value else {
             anyhow::bail!("text annotation must be literal")
         };
-        literals.push(value.clone());
+        literals.push(value);
     }
     for value in grapharch_core::language_range::LanguageRange::english()
         .preferred(&literals)
     {
-        values.push(value.value().to_owned());
+        let value = value.value().to_owned();
+        if !values.contains(&value) {
+            values.push(value);
+        }
     }
-    values.sort();
-    values.dedup();
     Ok(values)
 }
 fn q(subject: &NamedNode, field: &str, object: impl Into<Term>) -> Quad {

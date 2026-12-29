@@ -23,7 +23,7 @@ impl FailedLine {
     ) -> Result<usize, RdfCodecError> {
         let lines = AtomicUsize::new(0);
         let mut reader = QuadReader::new(
-            LineByLine { input, lines: &lines, within: false },
+            LineByLine::new(input, &lines),
             syntax,
             base,
             bounds,
@@ -42,12 +42,18 @@ impl FailedLine {
 
 /// Hands out one line at a time, so that what a parser has read when it stops
 /// ends at the line it could not read.
-struct LineByLine<'a, R> {
+pub(super) struct LineByLine<'a, R> {
     input:  R,
     /// The lines handed out, completely or in part.
     lines:  &'a AtomicUsize,
     /// A part of the last line was handed out.
     within: bool,
+}
+
+impl<'a, R> LineByLine<'a, R> {
+    pub(super) fn new(input: R, lines: &'a AtomicUsize) -> Self {
+        Self { input, lines, within: false }
+    }
 }
 
 impl<R: AsyncBufRead + Unpin> AsyncRead for LineByLine<'_, R> {

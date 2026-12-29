@@ -143,18 +143,19 @@ fn joined(values: Vec<String>) -> Option<String> {
     (!values.is_empty()).then(|| values.join("\n\n"))
 }
 
-/// The English or untagged literals of one annotation, in lexical order.
+/// The English or untagged literals of one annotation of `subject` itself,
+/// without those of a page about it, in lexical order.
 async fn english(
     source: &RevisionView,
     subject: &NamedNode,
     property: &str,
 ) -> Result<Vec<String>> {
-    let mut rows = source
-        .objects_by(subject, &NamedNode::new(property)?)
-        .await?;
     let mut values = Vec::new(); // bounded: MAX_VALUES.
-    while let Some(row) = rows.next().await? {
-        if let Term::Literal(value) = &row["value"] &&
+    for value in source
+        .values_beside_page(subject, &NamedNode::new(property)?)
+        .await?
+    {
+        if let Term::Literal(value) = &value &&
             value
                 .language()
                 .is_none_or(|language| language.starts_with("en"))

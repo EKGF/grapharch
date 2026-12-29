@@ -6,6 +6,7 @@ use {
     super::part_order::UndecidedOrder,
     anyhow::Result,
     grapharch_core::{
+        TERM_ANNOTATIONS,
         dataset::{CONTROL, Dataset, identity},
         diagnostic_graph::{
             Context,
@@ -13,6 +14,7 @@ use {
         },
         diagnostics::{Diagnostic, Severity, SourceLocation},
         issue_budget::{FURTHER_VALUES, IssueShortlist, Kinded},
+        issue_kind::IssueKind,
         issue_severity::SeverityOverrides,
         namespace::{shacl, term},
         quality_result::QualityResult,
@@ -23,6 +25,8 @@ use {
 };
 
 const COMPETING: &str = "competing-source-annotations";
+/// The issue of a text of which a publication shows one.
+const STATED_TWICE: &str = "text-stated-twice";
 /// Most values one competing-annotation issue lists.
 const VALUES: usize = 128;
 /// Most text of one competing-annotation issue.
@@ -158,32 +162,34 @@ impl QualityReview<'_> {
         let pattern = self.view.pattern("?subject ?predicate ?value", 0);
         let selection =
             selection_pattern(self.dataset, self.selected, "?subject");
-        let fields = [
-            "http://www.w3.org/2000/01/rdf-schema#label",
-            "http://www.w3.org/2004/02/skos/core#prefLabel",
-            "http://purl.org/dc/terms/title",
-            "http://purl.org/dc/elements/1.1/title",
-            "http://www.w3.org/ns/shacl#name",
-            "http://www.w3.org/ns/shacl#description",
-            "http://purl.org/dc/elements/1.1/description",
-            "http://www.w3.org/ns/prov#definition",
-            "http://purl.org/dc/terms/description",
-            "http://www.w3.org/2004/02/skos/core#definition",
-            "https://ekgf.org/ontology/annotation#markdownDescription",
-        ]
-        .map(|iri| format!("<{iri}>"))
-        .join(" ");
+        let fields = TERM_ANNOTATIONS.map(|iri| format!("<{iri}>")).join(" ");
         let source = format!(
             "GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" }}",
             Dataset::logical_attempt(0),
             term("stage")
         );
+        // A text of which one is shown is already reported, with the lines of
+        // its places.
+        let beside = format!(
+            "{} FILTER(!{} || NOT EXISTS {{ {} }})",
+            RevisionView::beside_page("?subject", 0),
+            self.view.is_shown_once(92),
+            self.view.pattern(
+                &format!(
+                    "?_known {} {} ; {} ?subject",
+                    shacl("sourceConstraintComponent"),
+                    IssueKind::for_code(STATED_TWICE).iri(),
+                    shacl("focusNode")
+                ),
+                91
+            )
+        );
         let mut groups = self
             .dataset
             .select(format!(
                 "SELECT ?subject ?predicate ?language ?datatype WHERE {{ \
-                 {pattern} {source} {selection} VALUES ?predicate {{ {fields} \
-                 }} FILTER(isIRI(?subject) && isLiteral(?value)) \
+                 {pattern} {source} {selection} {beside} VALUES ?predicate {{ \
+                 {fields} }} FILTER(isIRI(?subject) && isLiteral(?value)) \
                  BIND(LCASE(LANG(?value)) AS ?language) BIND(DATATYPE(?value) \
                  AS ?datatype) }} GROUP BY ?subject ?predicate ?language \
                  ?datatype HAVING(COUNT(DISTINCT ?value) > 1) ORDER BY \
@@ -229,14 +235,15 @@ impl QualityReview<'_> {
             .select(format!(
                 "SELECT DISTINCT ?value ?origin ?location WHERE {{ {values} \
                  GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} \
-                 ?origin }} FILTER(isLiteral(?value) && LCASE(LANG(?value)) = \
-                 {language} && DATATYPE(?value) = {datatype}) \
-                 BIND(COALESCE(IRI(STR(?origin)), \
+                 ?origin }} {} FILTER(isLiteral(?value) && \
+                 LCASE(LANG(?value)) = {language} && DATATYPE(?value) = \
+                 {datatype}) BIND(COALESCE(IRI(STR(?origin)), \
                  <urn:grapharch:no-artifact>) AS ?artifact) OPTIONAL {{ \
                  {location} }} }} ORDER BY ?value ?origin ?location LIMIT {}",
                 Dataset::logical_attempt(0),
                 term("stage"),
                 term("source"),
+                RevisionView::beside_page(&subject.to_string(), 0),
                 VALUES + 1
             ))
             .await?;

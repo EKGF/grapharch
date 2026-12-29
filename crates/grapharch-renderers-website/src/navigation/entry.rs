@@ -9,6 +9,8 @@ use {
     oxrdf::{NamedNode, Term},
 };
 
+const TITLE: &str = "http://purl.org/dc/terms/title";
+
 pub(super) struct Entry {
     pub(super) label:  String,
     pub(super) parent: Option<String>,
@@ -84,7 +86,14 @@ impl Entry {
             let title = match (explicit_label, &page) {
                 (Some(title), _) => title,
                 (None, Some(value)) => {
-                    label(plan, node(value)?).await?.unwrap_or_default()
+                    plan.source
+                        .page_text(
+                            node(value)?,
+                            &NamedNode::new_unchecked(TITLE),
+                        )
+                        .await?
+                        .map(|title| title.value().to_owned())
+                        .unwrap_or_default()
                 },
                 (None, None) => String::new(),
             };
@@ -173,10 +182,7 @@ pub(super) async fn label(
 ) -> Result<Option<String>> {
     match plan
         .source
-        .optional_by(
-            id,
-            &NamedNode::new_unchecked("http://purl.org/dc/terms/title"),
-        )
+        .optional_by(id, &NamedNode::new_unchecked(TITLE))
         .await?
     {
         None => Ok(None),

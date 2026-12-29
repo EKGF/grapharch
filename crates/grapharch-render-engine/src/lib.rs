@@ -65,7 +65,7 @@ pub mod typst_markdown;
 pub mod unofficial_copy;
 
 pub use {
-    model::{BookPublication, PublicationManifest, title as page_title},
+    model::{BookPublication, PublicationManifest, page_title, title},
     publication::{Publication, PublishOutcome, QUALITY_REPORT},
     rdf_publication::RdfPublication,
     site_bar::{SiteBar, SiteBarVersion},

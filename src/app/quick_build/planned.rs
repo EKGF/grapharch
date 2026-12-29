@@ -431,8 +431,7 @@ impl BuildRequest {
             dataset.clone(),
             dataset.snapshot_for(project.as_str()).await?,
         );
-        let title =
-            grapharch_render_engine::page_title(&view, &project).await?;
+        let title = grapharch_render_engine::title(&view, &project).await?;
         Box::pin(specifications.render(
             publication,
             &title,

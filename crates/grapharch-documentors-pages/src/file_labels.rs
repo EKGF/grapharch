@@ -61,10 +61,16 @@ impl FileLabels {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?path ?title WHERE {{ {} {} FILTER(REGEX(?path, \
+                "SELECT ?path ?title WHERE {{ {} FILTER(REGEX(?path, \
                  \"(^|/)readme\\\\.mdx?$\", \"i\")) }}",
-                view.pattern(&format!("?page {} ?path", term("sourcePath")), 0),
-                view.pattern(&format!("?page <{DCT_TITLE}> ?title"), 1),
+                // One file states both.
+                view.pattern(
+                    &format!(
+                        "?page {} ?path ; <{DCT_TITLE}> ?title",
+                        term("sourcePath")
+                    ),
+                    0
+                ),
             ))
             .await?;
         let mut titles = BTreeMap::new(); // bounded: one per README page.

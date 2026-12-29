@@ -51,19 +51,13 @@ impl Documentor for PublicationInventoryDocumentor<'_> {
             return Ok(())
         };
         let inventory = Inventory::read(dataset, &view, &job.subject).await?;
-        let description = match view
-            .optional_by(
+        let description = view
+            .page_text(
                 &job.page,
                 &NamedNode::new("http://purl.org/dc/terms/description")?,
             )
             .await?
-        {
-            None => None,
-            Some(oxrdf::Term::Literal(value)) => Some(value.value().to_owned()),
-            Some(_) => {
-                anyhow::bail!("inventory page description must be a literal")
-            },
-        };
+            .map(|text| text.value().to_owned());
         let body = page::VersionPage {
             job:         &job,
             description: description.as_deref(),

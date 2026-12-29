@@ -26,7 +26,7 @@ use {
     grapharch_render_engine::{
         later_links::LaterLinks,
         markup::html_escape as esc,
-        model::{Plan, node, title},
+        model::{Plan, node, page_title},
     },
     oxrdf::{NamedNode, Term, vocab::xsd},
     std::{
@@ -581,45 +581,55 @@ impl Catalog {
         let (hidden, order, parent_title) = if asset {
             (true, 999, None)
         } else {
-            let hidden = match plan
+            let hidden = plan
                 .source
-                .text(&owner, "navigationHidden")
+                .page_setting(
+                    &owner,
+                    "navigationHidden",
+                    Some("false"),
+                    boolean,
+                )
                 .await?
-                .as_str()
-            {
-                "true" => true,
-                "false" => false,
-                _ => anyhow::bail!("invalid navigationHidden"),
-            };
-            let order =
-                plan.source.text(&owner, "navigationOrder").await?.parse()?;
+                .ok_or_else(|| {
+                    anyhow::anyhow!("{owner} has no navigationHidden")
+                })?;
+            let default =
+                grapharch_core::page::default_navigation_order(&route)
+                    .to_string();
+            let order = plan
+                .source
+                .page_setting(
+                    &owner,
+                    "navigationOrder",
+                    Some(&default),
+                    |value| {
+                        match value {
+                            Term::Literal(value) => value.value().parse().ok(),
+                            _ => None,
+                        }
+                    },
+                )
+                .await?
+                .ok_or_else(|| {
+                    anyhow::anyhow!("{owner} has no navigationOrder")
+                })?;
             let parent_title = plan
                 .source
-                .optional(&owner, "parentTitle")
-                .await?
-                .map(|value| {
+                .page_setting(&owner, "parentTitle", None, |value| {
                     match value {
-                        oxrdf::Term::Literal(value) => {
-                            Ok(value.value().to_owned())
-                        },
-                        _ => anyhow::bail!("parentTitle must be a literal"),
+                        Term::Literal(value) => Some(value.value().to_owned()),
+                        _ => None,
                     }
                 })
-                .transpose()?;
+                .await?;
             (hidden, order, parent_title)
         };
-        let noindex = match plan.source.optional(&owner, "noindex").await? {
-            None => false,
-            Some(Term::Literal(value)) if value.datatype() == xsd::BOOLEAN => {
-                match value.value() {
-                    "true" | "1" => true,
-                    "false" | "0" => false,
-                    _ => anyhow::bail!("{owner} has invalid noindex value"),
-                }
-            },
-            _ => anyhow::bail!("{owner} noindex must be a boolean"),
-        };
-        let title = title(&plan.source, &owner).await?;
+        let noindex = plan
+            .source
+            .page_setting(&owner, "noindex", None, boolean)
+            .await?
+            .unwrap_or(false);
+        let title = page_title(&plan.source, &owner).await?;
         self.assets += usize::from(asset);
         self.pages.insert(owner.as_str().into(), Page {
             navigation_label: title.clone(),
@@ -634,15 +644,13 @@ impl Catalog {
             order,
             parent: plan
                 .source
-                .optional(&owner, "parentTopic")
-                .await?
-                .map(|value| {
+                .page_setting(&owner, "parentTopic", None, |value| {
                     match value {
-                        oxrdf::Term::NamedNode(id) => Ok(id),
-                        _ => anyhow::bail!("page parentTopic must be an IRI"),
+                        Term::NamedNode(id) => Some(id.clone()),
+                        _ => None,
                     }
                 })
-                .transpose()?,
+                .await?,
             parent_title,
             headings: HashSet::new(),
             size: TextSize::default(),
@@ -754,6 +762,20 @@ impl Catalog {
             }
         }
         Ok(out)
+    }
+}
+
+/// The truth value that `value` states, if it is one.
+fn boolean(value: &Term) -> Option<bool> {
+    match value {
+        Term::Literal(value) if value.datatype() == xsd::BOOLEAN => {
+            match value.value() {
+                "true" | "1" => Some(true),
+                "false" | "0" => Some(false),
+                _ => None,
+            }
+        },
+        _ => None,
     }
 }
 

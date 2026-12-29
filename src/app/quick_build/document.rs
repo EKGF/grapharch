@@ -54,30 +54,45 @@ pub(super) async fn title(
         .replace(['-', '_'], " "))
 }
 
+/// The name of `subject` itself. That of a page about it counts only when no
+/// other file names it.
 pub(super) async fn label(
     view: &RevisionView,
     subject: &NamedNode,
 ) -> Result<Option<String>> {
+    const TITLE: &str = "http://purl.org/dc/terms/title";
     for predicate in [
-        "http://purl.org/dc/terms/title",
+        TITLE,
         "http://www.w3.org/2004/02/skos/core#prefLabel",
         "http://www.w3.org/2000/01/rdf-schema#label",
         "http://www.w3.org/ns/shacl#name",
     ] {
-        let mut rows = view
-            .objects_by(subject, &NamedNode::new_unchecked(predicate))
+        let values = view
+            .values_beside_page(subject, &NamedNode::new_unchecked(predicate))
             .await?;
-        while let Some(row) = rows.next().await? {
-            if let Term::Literal(value) = &row["value"] &&
-                grapharch_core::language_range::LanguageRange::english()
-                    .selects(value) &&
-                !value.value().trim().is_empty()
-            {
-                return Ok(Some(value.value().to_owned()));
-            }
+        if let Some(label) = english(&values) {
+            return Ok(Some(label));
         }
     }
-    Ok(None)
+    let values = view
+        .page_values(subject, &NamedNode::new_unchecked(TITLE))
+        .await?;
+    Ok(english(&values))
+}
+
+/// The first text among `values` in English or without a language.
+fn english(values: &[Term]) -> Option<String> {
+    values.iter().find_map(|value| {
+        match value {
+            Term::Literal(text)
+                if grapharch_core::language_range::LanguageRange::english()
+                    .selects(text) =>
+            {
+                Some(text.value().to_owned())
+            },
+            _ => None,
+        }
+    })
 }
 
 pub(super) async fn defaults(

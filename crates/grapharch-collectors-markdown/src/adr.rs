@@ -109,7 +109,10 @@ pub async fn collect(
                 authored_index = Some(id.clone());
             }
         }
-        if recognizes(path) {
+        // A page with two parents has two rows.
+        if recognizes(path) &&
+            records.last().is_none_or(|last: &Page| last.id != *id)
+        {
             ensure!(
                 records.len() < MAX_RECORDS,
                 "ADR collector exceeds {MAX_RECORDS} records"

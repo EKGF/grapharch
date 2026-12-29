@@ -1,5 +1,5 @@
 use {
-    anyhow::Result,
+    anyhow::{Result, ensure},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -102,10 +102,6 @@ async fn invalid_maturity_hierarchy_fails_before_fragments_are_written()
             "mm:inArea <urn:area>",
             "mm:inArea <urn:area>, <urn:pillar>",
         ),
-        SOURCE.replace(
-            "rdfs:label \"Vision\"",
-            "rdfs:label \"Vision\", \"Ambiguous\"",
-        ),
         SOURCE.replace("a mm:Capability;", "a mm:Capability, mm:Pillar;"),
     ] {
         let temp = tempfile::tempdir()?;
@@ -137,6 +133,43 @@ async fn invalid_maturity_hierarchy_fails_before_fragments_are_written()
         drop(writer);
         worker.await??;
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn of_two_labels_the_first_in_alphabetical_order_is_shown() -> Result<()>
+{
+    let temp = tempfile::tempdir()?;
+    let source = temp.path().join("model.ttl");
+    let labels = SOURCE.replace(
+        "rdfs:label \"Vision\"",
+        "rdfs:label \"Vision\", \"Ambition\"",
+    );
+    ensure!(labels != SOURCE, "the capability has no label");
+    async_fs_io::write_bytes(&source, labels.as_ref()).await?;
+    let dataset = Dataset::memory()?;
+    let (writer, worker) = graph_writer(dataset.clone(), 4, 1024 * 1024)?;
+    RdfFile::new("urn:project", "urn:collector", source)?
+        .collect(&writer)
+        .await?;
+    let doc = MaturityModelDocumentor::new(
+        dataset.clone(),
+        dataset.snapshot_for("urn:project").await?,
+        "urn:project",
+    )?;
+    doc.document(&writer).await?;
+    let view = RevisionView::new(
+        dataset.clone(),
+        dataset.snapshot_for("urn:project").await?,
+    );
+    let area = doc.fragment_id(&NamedNode::new("urn:area")?);
+    let body = view.text(&area, "body").await?;
+    ensure!(
+        body.contains("[Ambition](urn:capability)") && !body.contains("Vision"),
+        "{body}"
+    );
+    drop(writer);
+    worker.await??;
     Ok(())
 }
 

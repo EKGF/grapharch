@@ -24,7 +24,8 @@ numeric order, so `A.1.2` precedes `A.1.10`.
 Source `rdfs:label` supplies labels, `rdfs:comment` supplies plain-text taglines,
 and `dct:description` supplies the Markdown descriptions used by this model's
 authoring convention. English or language-neutral annotations are selected;
-ambiguous selected values fail. Generated hierarchy links use the original
+of several, the first in alphabetical order is used and a `text-stated-twice`
+warning names all of them. Generated hierarchy links use the original
 subject identities so publication plans can choose their routes.
 
 ```rust

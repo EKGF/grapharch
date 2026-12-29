@@ -149,6 +149,33 @@ of them, and links to it lead there: the page that would keep an address when
 [two files have the same one](#two-files-with-one-address). A
 `page-identifier-shared` warning names both files and lines.
 
+A key that is there twice, such as a second `title`, does not cost the page:
+the first one counts, and a `frontmatter-key-repeated` warning names the line of
+the other.
+
+### A page about something that an RDF file describes
+
+`grapharch.subject` can be the IRI of something that an RDF file describes too,
+such as an ontology. Both can have a title and a description, and both keep
+them:
+
+- The page shows what its own file states: its heading, browser title, place in
+  the navigation, breadcrumbs, search results and description. What the page
+  does not state comes from the RDF file.
+- Where the ontology itself is named, it has the title of the RDF file.
+
+`ga:navigationOrder`, `ga:navigationHidden`, `ga:noindex` and `ga:parentTitle`
+in the RDF file place a page whose own front matter says nothing about them. Of
+texts in several languages, the website shows the one in English, and then the
+one without a language.
+
+An RDF file, or two of them, can also state two titles of one resource in the
+same language. That is no reason to end a build. Wherever the website shows one,
+it is the same one: the first in alphabetical order. A `text-stated-twice`
+warning names the file and line of each. Two titles of a resource in the
+project's own configuration, such as a `ga:Target`, do end the build. An ontology
+can have several descriptions: its introduction shows them all.
+
 `parent` is the title of another page. When no page has exactly that title,
 GraphArch uses the one page whose title differs only in upper and lower case.
 If there is none, if several pages have the title, or if the parent is beneath
