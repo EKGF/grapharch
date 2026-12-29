@@ -161,6 +161,11 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
         main.contains("Identical to SKOS 2009-08-18"),
         "{main}"
     );
+    assert!(
+        main.contains("read its official specification."),
+        "a link shows its text only: {main}"
+    );
+    assert!(!main.contains("Licence: <"), "{main}");
     let links: Vec<String> = skos
         .select(&scraper::Selector::parse("main a").unwrap())
         .filter_map(|a| a.value().attr("href").map(str::to_owned))
@@ -194,6 +199,12 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
         ["World Wide Web Consortium (W3C)", "2009-08-18", "External"]
     {
         assert!(index.contains(expected), "{expected}: {index}");
+    }
+    for markup in ["](", "<http"] {
+        assert!(
+            !index.contains(markup),
+            "Markdown as text: {index}"
+        );
     }
     // The modified copy is the project's own, with its specification.
     assert!(

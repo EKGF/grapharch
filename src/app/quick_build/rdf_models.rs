@@ -404,11 +404,11 @@ fn vendored_index(entries: &[Entry]) -> Result<String> {
             cell(external.version),
             external.license.map_or_else(
                 || "—".to_owned(),
-                |license| format!("<{license}>")
+                |license| format!("<{}>", license.as_str())
             ),
             external.specification.map_or_else(
                 || "—".to_owned(),
-                |spec| format!("[Official specification](<{spec}>)")
+                |spec| format!("[Official specification](<{}>)", spec.as_str())
             ),
             entry.source.replace('`', "'"),
         )?;

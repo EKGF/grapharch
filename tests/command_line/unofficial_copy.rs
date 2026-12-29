@@ -39,7 +39,10 @@ fn ontology(source: &str) -> String {
 }
 
 /// The website of a copy whose ontology makes the statements `source`.
-fn build(source: &str) -> Result<tempfile::TempDir> {
+fn build(source: &str) -> Result<tempfile::TempDir> { build_with(source, "") }
+
+/// The same, with more `definitions` of the project.
+fn build_with(source: &str, definitions: &str) -> Result<tempfile::TempDir> {
     let root = tempfile::tempdir()?;
     for (name, text) in [
         ("README.md", "# Tides\n\nA copy.\n".to_owned()),
@@ -48,7 +51,10 @@ fn build(source: &str) -> Result<tempfile::TempDir> {
             "# Guide\n\nHow to use it.\n".to_owned(),
         ),
         ("berths.ttl", ontology(source)),
-        (".grapharch/grapharch.ttl", SETTINGS.to_owned()),
+        (
+            ".grapharch/grapharch.ttl",
+            format!("{SETTINGS}{definitions}"),
+        ),
     ] {
         let path = root.path().join(name);
         std::fs::create_dir_all(path.parent().unwrap())?;
@@ -143,6 +149,42 @@ fn an_ontology_without_one_source_links_the_official_work() -> Result<()> {
                 path.display()
             );
         }
+    }
+    Ok(())
+}
+
+/// An unchanged copy says what its publisher wrote, so the project states the
+/// official version of a file in its own definitions.
+#[test]
+fn the_source_that_the_project_states_comes_first() -> Result<()> {
+    let stated = format!("<https://example.org/berths> dct:source <{FILE}> .");
+    // Also on the page of a copy that the website lists as an external
+    // vocabulary, which offers no downloads.
+    let external = "\n<urn:overlay> a ga:SiteOverlay ; ga:vendored \
+                    <https://example.org/berths> .";
+    let root = build_with("", &format!("{stated}{external}"))?;
+    let pages_of_file = pages(&site(&root))?
+        .into_iter()
+        .filter(|(_, html)| html.contains(&format!("<a href=\"{FILE}\">")))
+        .map(|(_, html)| html)
+        .collect::<Vec<_>>();
+    assert_eq!(pages_of_file.len(), 1);
+    assert!(pages_of_file[0].contains("copy of an external vocabulary"));
+    for source in [
+        String::new(),
+        " ; dct:source <https://www.example.org/draft>".to_owned(),
+        " ; dct:source <https://www.example.org/draft>, \
+         <https://www.example.org/other>"
+            .to_owned(),
+        // Both state the same.
+        format!(" ; dct:source <{FILE}>"),
+    ] {
+        let root = build_with(&source, &stated)?;
+        let of_file = pages(&site(&root))?
+            .into_iter()
+            .filter(|(_, html)| html.contains(&format!("<a href=\"{FILE}\">")))
+            .count();
+        assert_eq!(of_file, 1, "{source}");
     }
     Ok(())
 }

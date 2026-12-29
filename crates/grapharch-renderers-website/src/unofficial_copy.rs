@@ -3,12 +3,16 @@
 use {
     super::catalog::Catalog,
     anyhow::Result,
-    grapharch_core::view::RevisionView,
+    grapharch_core::{dataset::identity, namespace::term, view::RevisionView},
     grapharch_render_engine::{model::Plan, unofficial_copy::UnofficialCopy},
     oxrdf::{NamedNode, Term},
     std::collections::HashMap,
     url::Url,
 };
+
+const SOURCE: &str = "http://purl.org/dc/terms/source";
+/// The most sources of one ontology that are compared.
+const MAX_SOURCES: usize = 64;
 
 /// The copy that a website publishes, if it is one.
 pub(super) struct CopyBanner(Option<PublishedCopy>);
@@ -27,17 +31,12 @@ impl CopyBanner {
         let Some(of) = UnofficialCopy::read(plan).await? else {
             return Ok(Self(None));
         };
+        let ontologies = Self::ontologies(plan).await?;
         let mut files = HashMap::new();
         for (id, page) in &catalog.pages {
-            if page.asset {
-                continue;
-            }
-            if let Some(Term::NamedNode(collector)) = plan
-                .source
-                .optional(&page.id, "ontologyDownloadSource")
-                .await? &&
+            if let Some(ontology) = ontologies.get(page.id.as_str()) &&
                 let Some(file) =
-                    Self::official_file(plan, &collector).await?
+                    Self::official_file(plan, &page.id, ontology).await?
             {
                 files.insert(id.clone(), file);
             }
@@ -45,13 +44,47 @@ impl CopyBanner {
         Ok(Self(Some(PublishedCopy { of, files })))
     }
 
-    /// The one web address that the ontology collected by `collector` states
-    /// as its `dct:source`. With several, none of them is known to be the
-    /// official version of the file.
+    /// The ontology of each page of an ontology, also of one that the website
+    /// lists as a copy of a known vocabulary.
+    async fn ontologies(plan: &Plan) -> Result<HashMap<String, NamedNode>> {
+        let decision = term("provenanceOf");
+        let page = term("decidedPage");
+        let mut rows = plan
+            .source
+            .dataset()
+            .select(format!(
+                "SELECT ?page ?ontology WHERE {{ {} }}",
+                plan.source.pattern(
+                    &format!("?decision {decision} ?ontology ; {page} ?page"),
+                    0
+                )
+            ))
+            .await?;
+        // bounded: the website's ontology pages.
+        let mut ontologies = HashMap::new();
+        while let Some(row) = rows.next().await? {
+            if let (Term::NamedNode(page), Term::NamedNode(ontology)) =
+                (&row["page"], &row["ontology"])
+            {
+                ontologies.insert(page.as_str().to_owned(), ontology.clone());
+            }
+        }
+        Ok(ontologies)
+    }
+
+    /// The official version of the file that `page` documents: the one web
+    /// address that the project states elsewhere as the `dct:source` of its
+    /// `ontology`, or else the one that the file states. An unchanged copy
+    /// states what its publisher wrote, so the project's own statement comes
+    /// first. Of several addresses, none is known to be the right one.
     async fn official_file(
         plan: &Plan,
-        collector: &NamedNode,
+        page: &NamedNode,
+        ontology: &NamedNode,
     ) -> Result<Option<Url>> {
+        let path = plan.source.text(page, "sourcePath").await?;
+        let collector =
+            identity("quick-source", &[plan.project.as_str(), &path]);
         let dataset = plan.source.dataset();
         let file = RevisionView::new(
             dataset.clone(),
@@ -62,24 +95,36 @@ impl CopyBanner {
                 )
                 .await?,
         );
-        let mut rows = dataset
-            .select(format!(
-                "SELECT DISTINCT ?source WHERE {{ {} {} }} LIMIT 2",
-                file.contribution_pattern(
-                    "?ontology a <http://www.w3.org/2002/07/owl#Ontology>",
-                    0
-                ),
-                file.contribution_pattern(
-                    "?ontology <http://purl.org/dc/terms/source> ?source",
-                    1
-                )
-            ))
-            .await?;
-        let first = rows.next().await?.map(|row| row["source"].clone());
-        if rows.next().await?.is_some() {
-            return Ok(None);
+        let stated = Self::sources(&file, ontology).await?;
+        let mut elsewhere = Self::sources(&plan.source, ontology).await?;
+        elsewhere.retain(|source| !stated.contains(source));
+        let sources = if elsewhere.is_empty() {
+            stated
+        } else {
+            elsewhere
+        };
+        Ok(match sources.as_slice() {
+            [source] => Self::web_address(source),
+            _ => None,
+        })
+    }
+
+    /// The distinct sources of `ontology` in `view`.
+    async fn sources(
+        view: &RevisionView,
+        ontology: &NamedNode,
+    ) -> Result<Vec<Term>> {
+        let source = NamedNode::new_unchecked(SOURCE);
+        let mut rows = view.objects_by(ontology, &source).await?;
+        let mut sources = Vec::new(); // bounded: MAX_SOURCES.
+        while sources.len() < MAX_SOURCES &&
+            let Some(row) = rows.next().await?
+        {
+            if !sources.contains(&row["value"]) {
+                sources.push(row["value"].clone());
+            }
         }
-        Ok(first.as_ref().and_then(Self::web_address))
+        Ok(sources)
     }
 
     /// Ontologies state an address as an IRI or as text.
