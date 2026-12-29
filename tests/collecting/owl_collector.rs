@@ -223,3 +223,83 @@ async fn import_locations_the_graph_cannot_hold_are_reported()
     );
     Ok(())
 }
+
+/// Protégé and ROBOT write forms that the W3C grammar does not have. They mean
+/// the same as their standard forms, and each place is reported.
+#[tokio::test]
+async fn the_forms_that_only_the_owl_api_writes_are_read_and_reported()
+-> anyhow::Result<()> {
+    let header = "Prefix: : <https://example.org/pizza#>\nPrefix: rdfs: \
+                  <http://www.w3.org/2000/01/rdf-schema#>\nOntology: \
+                  <https://example.org/pizza>\nAnnotationProperty: \
+                  rdfs:comment\nObjectProperty: :topping\nObjectProperty: \
+                  :base\nClass: :Food\n";
+    let dir = tempfile::tempdir()?;
+    let read = async |name: &str, body: &str| -> anyhow::Result<_> {
+        let path = dir.path().join(name);
+        async_fs_io::write_bytes(&path, format!("{header}{body}").as_bytes())
+            .await?;
+        collect(Arc::new(
+            OwlFile::new("urn:project:test", "urn:collector:owl", path)?
+                .as_content(),
+        ))
+        .await
+    };
+    let (standard, codes) = read(
+        "standard.omn",
+        "Class: :Pizza\n    HasKey: :topping :base\n",
+    )
+    .await?;
+    assert!(codes.is_empty(), "{codes:?}");
+    let reported = BTreeSet::from(["owl-form-outside-grammar".to_owned()]);
+    let (commas, codes) = read(
+        "commas.omn",
+        "Class: :Pizza\n    HasKey: :topping, :base\n",
+    )
+    .await?;
+    assert_eq!(codes, reported);
+    // The identifier of the key's list depends on the file.
+    let shapes = |statements: BTreeSet<String>| -> BTreeSet<String> {
+        statements
+            .iter()
+            .map(|statement| {
+                statement
+                    .split(' ')
+                    .map(|term| {
+                        if term.starts_with("<urn:grapharch:skolem:") {
+                            "_"
+                        } else {
+                            term
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect()
+    };
+    assert_eq!(shapes(commas), shapes(standard));
+    for (name, body) in [
+        (
+            "expression.omn",
+            "Class: :topping some :Food\n    SubClassOf: :Food\n",
+        ),
+        (
+            "inverse.omn",
+            "ObjectProperty: inverse (:topping)\n    Domain: :Food\n",
+        ),
+        (
+            "annotations.omn",
+            "Class: Annotations: rdfs:comment \"Draft\" :Pizza\n",
+        ),
+    ] {
+        let (statements, codes) = read(name, body).await?;
+        assert_eq!(codes, reported, "{name}");
+        assert!(
+            statements.iter().any(|statement| {
+                statement.contains("https://example.org/pizza#Food")
+            }),
+            "{name}: {statements:?}"
+        );
+    }
+    Ok(())
+}

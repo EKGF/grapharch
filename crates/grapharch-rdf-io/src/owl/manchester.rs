@@ -4,6 +4,7 @@ use {
     crate::rdf::OwlSyntax,
     iri_rfc3987::Iri,
     owl_manchester_codec::{
+        Deviation,
         DocumentLimits,
         Limits,
         ManchesterReader,
@@ -13,7 +14,10 @@ use {
         ReadFailure,
     },
     owl_structural_model::DeclarationFacts,
-    std::num::NonZeroUsize,
+    std::{
+        num::NonZeroUsize,
+        sync::mpsc::{Receiver, channel},
+    },
     tokio::io::AsyncRead,
 };
 
@@ -42,6 +46,7 @@ impl DeclaredProperties {
             return Ok(Self::default());
         }
         ManchesterReader::new(input, bounds.manchester())
+            .with_owl_api_forms(|_| {})
             .declared_properties(Self::HELD_BYTES)
             .await
             .map(Self)
@@ -86,8 +91,13 @@ impl OwlCodecError {
     }
 }
 
-/// Reads one Manchester document as [`OwlEvent`]s.
-pub(super) struct ManchesterDocument<R>(ManchesterReader<R>);
+/// Reads one Manchester document as [`OwlEvent`]s, also with the forms that
+/// only the OWL API writes, and so Protégé and ROBOT.
+pub(super) struct ManchesterDocument<R> {
+    reader:     ManchesterReader<R>,
+    // bounded: `next_event` empties it at each event.
+    deviations: Receiver<Deviation>,
+}
 
 impl<R: AsyncRead + Unpin + Send> ManchesterDocument<R> {
     pub(super) fn new(
@@ -101,17 +111,26 @@ impl<R: AsyncRead + Unpin + Send> ManchesterDocument<R> {
             iri_bytes:   bounds.item_bytes,
             depth:       Limits::MAX_DEPTH,
         };
-        Self(
-            ManchesterReader::new(input, bounds.manchester())
-                .with_declared_properties(expressions, Some(scope), declared.0),
-        )
+        let (found, deviations) = channel();
+        let reader = ManchesterReader::new(input, bounds.manchester())
+            .with_declared_properties(expressions, Some(scope), declared.0)
+            .with_owl_api_forms(move |deviation| {
+                // Fails only once the document that reads it is gone.
+                let _ = found.send(deviation);
+            });
+        Self { reader, deviations }
+    }
+
+    /// The forms outside the W3C grammar found since the last call.
+    pub(super) fn deviations(&mut self) -> Vec<Deviation> {
+        self.deviations.try_iter().collect()
     }
 
     /// The next event, or `None` once the whole document was accepted.
     pub(super) async fn next_event(
         &mut self,
     ) -> Result<Option<OwlEvent>, OwlCodecError> {
-        match self.0.next_event().await {
+        match self.reader.next_event().await {
             Ok(Some(event)) => Ok(OwlEvent::manchester(event)),
             Ok(None) => {
                 Err(OwlCodecError::invalid(

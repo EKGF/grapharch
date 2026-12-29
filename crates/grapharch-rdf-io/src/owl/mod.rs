@@ -14,6 +14,7 @@ pub use {
     event::OwlEvent,
     manchester::DeclaredProperties,
     owl_json_codec::{ImportEntry, ImportLocation},
+    owl_manchester_codec::{Deviation, GrammarDeviation},
     rdf_mapping::{Mapped, OwlToRdf, Unmapped},
     reader::{OwlReadBounds, OwlReader},
     writer::OwlWriter,

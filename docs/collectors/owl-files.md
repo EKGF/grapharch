@@ -42,6 +42,17 @@ declarations of all properties first. The same file must declare each property
 that such an expression uses, also one that an imported ontology declares;
 otherwise the file is reported as invalid.
 
+Protégé and ROBOT write some forms in Manchester Syntax that the W3C grammar does
+not have. The collector reads them with the meaning that these tools give them,
+and reports each place, because other tools can refuse the file:
+
+| Form | Example |
+| --- | --- |
+| Commas between the properties of a key | `HasKey: registeredIn, registrationNumber` |
+| A class expression instead of the name of a class | `Class: hasPart some Wheel` |
+| An inverse property instead of the name of a property | `ObjectProperty: inverse (hasPart)` |
+| Annotations before the name | `Class: Annotations: rdfs:comment "Draft" Wheel` |
+
 The collector is part of the OWL Collector Suite (`grapharch-collectors-owl`)
 and reads through the Legra OWL codecs. It streams the document one axiom at
 a time and maps each axiom to RDF following the
@@ -57,6 +68,7 @@ sources are.
 | `invalid-owl-file-skipped` | Error | A content file does not parse; it contributes nothing else. |
 | `rdf-file-too-large` | Error | A content file has more than 8 MiB; it contributes nothing else. |
 | `owl-construct-not-mapped` | Warning | One axiom, or the annotations on an ontology annotation, has no RDF mapping; the rest of the ontology is kept. The first 256 are reported one by one, then a count. |
+| `owl-form-outside-grammar` | Info | A Manchester file has one of the four forms above at this line. Nothing is left out. The first 256 are reported one by one, then a count. |
 | `owl-import-locations-dropped` | Info | An OWL/JSON import states locations. The import is kept; the message lists its locations. |
 
 A configured source that does not parse fails collection instead, as an RDF

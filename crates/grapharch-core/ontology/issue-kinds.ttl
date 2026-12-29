@@ -320,6 +320,12 @@ ga:OwlConstructNotMapped a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "owl-construct-not-mapped" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:OwlFormOutsideGrammar a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "OWL form outside the W3C grammar"@en ;
+    rdfs:comment "A file in Manchester Syntax uses a form that Protégé and ROBOT write, but that is not in the W3C grammar. GraphArch reads it; other tools can refuse the file."@en ;
+    skos:notation "owl-form-outside-grammar" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:OwlImportLocationsDropped a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Locations of an OWL import not kept"@en ;
     rdfs:comment "An OWL file states where an imported ontology can be found. The import keeps its IRI, but these locations are not in the knowledge graph."@en ;
@@ -979,6 +985,7 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:InvalidOwlFileSkipped ,
         ga:InvalidRdfFileSkipped ,
         ga:OwlConstructNotMapped ,
+        ga:OwlFormOutsideGrammar ,
         ga:OwlImportLocationsDropped ,
         ga:PersonServiceUnavailable ,
         ga:RdfFileTooLarge ,
