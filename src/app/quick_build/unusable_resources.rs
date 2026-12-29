@@ -4,7 +4,11 @@
 //! GraphArch resource: the data is kept without the statements that make it
 //! one, and an issue says why.
 use {
-    super::{definitions::OwnDefinitions, discover::Inventory},
+    super::{
+        definitions::OwnDefinitions,
+        discover::Inventory,
+        hints::PROCESSOR as SITE_HINTS,
+    },
     anyhow::{Result, bail},
     grapharch_collector_support::{
         restated::RestatedContribution,
@@ -28,8 +32,35 @@ use {
 };
 
 const SUBCLASS: &str = "http://www.w3.org/2000/01/rdf-schema#subClassOf";
-/// The classes whose resources only GraphArch makes, from files it retains.
-const GENERATED: [&str; 3] = ["BinaryAsset", "TextAsset", "FletcherDiagram"];
+/// The classes whose resources GraphArch makes, from files it retains, and
+/// what it needs of each to publish it.
+const GENERATED: [(&str, &[&str]); 3] = [
+    ("BinaryAsset", &[
+        "route",
+        "format",
+        "contentDigest",
+        "contentSize",
+        "chunk",
+    ]),
+    ("TextAsset", &["route", "format", "body"]),
+    ("FletcherDiagram", &[
+        "route",
+        "sourcePath",
+        "typstImageSource",
+        "body",
+        "asset",
+    ]),
+];
+
+/// Collects the definitions of a declared website.
+pub(crate) const WEBSITE_DEFINITIONS: &str =
+    "urn:grapharch:website-definitions";
+/// Collects the definitions of a project's RDF targets.
+pub(in crate::app::quick_build) const RDF_TARGET_DEFINITIONS: &str =
+    "urn:grapharch:rdf-target-definitions";
+/// Collects the other definitions files of a project.
+pub(in crate::app::quick_build) const MORE_DEFINITIONS: &str =
+    "urn:grapharch:more-definitions";
 
 /// The contribution of one source: its processor and the source's name.
 type Contribution = (NamedNode, String);
@@ -128,6 +159,90 @@ impl<'a> CollectedData<'a> {
         }
     }
 
+    /// Fail when the project's own definitions describe a resource of a class
+    /// that GraphArch makes, and nothing gives it what publishing it needs.
+    /// They are no data, and the check of the definitions themselves knows
+    /// only the classes that a project configures. Collectors can complete
+    /// such a resource, so this comes after them.
+    pub(crate) async fn require_complete_assets(&self) -> Result<()> {
+        if let Own::Processor(None) = self.own {
+            return Ok(());
+        }
+        let snapshot = self
+            .dataset
+            .snapshot_document_input_for(self.project.as_str())
+            .await?;
+        let view = RevisionView::new(self.dataset.clone(), snapshot);
+        let files = match self.own {
+            Own::Files(inventory) => {
+                Some(OwnDefinitions::read(&view, inventory).await?)
+            },
+            Own::Processor(_) => None,
+        };
+        for (class, needed) in GENERATED {
+            for stated in Self::made_by(&view, class).await? {
+                let mut rows = Self::statements(
+                    &view,
+                    "",
+                    &format!("?subject <{RDF_TYPE}> {stated}"),
+                )
+                .await?;
+                while let Some(row) = rows.next().await? {
+                    let (
+                        Term::NamedNode(processor),
+                        Term::Literal(source),
+                        Term::NamedNode(subject),
+                    ) = (&row["collector"], &row["source"], &row["subject"])
+                    else {
+                        continue;
+                    };
+                    let own = match processor.as_str() {
+                        WEBSITE_DEFINITIONS |
+                        RDF_TARGET_DEFINITIONS |
+                        MORE_DEFINITIONS => true,
+                        // Files elsewhere can have hints too, and the
+                        // definitions can be data as well.
+                        name => {
+                            match (&self.own, &files) {
+                                (Own::Processor(own), _) => {
+                                    own.as_ref() == Some(processor)
+                                },
+                                (_, Some(files)) => {
+                                    (name == SITE_HINTS ||
+                                        self.processors.contains(processor)) &&
+                                        files.contains(source.value())
+                                },
+                                _ => false,
+                            }
+                        },
+                    };
+                    if !own {
+                        continue;
+                    }
+                    for name in needed {
+                        let mut values = view.objects(subject, name).await?;
+                        if values.next().await?.is_some() {
+                            continue;
+                        }
+                        drop(values);
+                        return view
+                            .refuse(Mistake::new(
+                                subject,
+                                format!(
+                                    "has no ga:{name}, which GraphArch states \
+                                     of each ga:{class} that it makes"
+                                ),
+                                "Name the file in a ga:CollectorUse, which \
+                                 makes the resource, or remove its class",
+                            ))
+                            .await;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Whether the data names a GraphArch class of a resource or a class.
     /// Most websites have none, and need no further look.
     async fn states_grapharch_resources(&self) -> Result<bool> {
@@ -176,7 +291,11 @@ impl<'a> CollectedData<'a> {
         let checks: BTreeMap<&str, ClassCheck> = ClassCheck::all()
             .map(|check| (check.class(), check))
             .collect(); // bounded: the fixed vocabulary schema.
-        for class in checks.keys().copied().chain(GENERATED) {
+        for class in checks
+            .keys()
+            .copied()
+            .chain(GENERATED.map(|(class, _)| class))
+        {
             for stated in Self::made_by(&view, class).await? {
                 let mut rows = Self::statements(
                     &view,
@@ -213,6 +332,10 @@ impl<'a> CollectedData<'a> {
                         _ => false,
                     };
                     if own {
+                        // `require_complete_assets` decides about these.
+                        if !checks.contains_key(class) {
+                            continue;
+                        }
                         return Err(view.placed(refused).await);
                     }
                     found
@@ -306,7 +429,7 @@ impl<'a> CollectedData<'a> {
     fn classes() -> String {
         ClassCheck::all()
             .map(|check| check.class())
-            .chain(GENERATED)
+            .chain(GENERATED.map(|(class, _)| class))
             .map(|class| term(class).to_string())
             .collect::<Vec<_>>() // bounded: the fixed vocabulary schema.
             .join(" ")

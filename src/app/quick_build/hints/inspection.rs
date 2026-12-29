@@ -21,7 +21,8 @@ use {
 };
 
 /// Owns the statements that refine the inferred publication.
-pub(super) const PROCESSOR: &str = "urn:grapharch:site-hints";
+pub(in crate::app::quick_build) const PROCESSOR: &str =
+    "urn:grapharch:site-hints";
 
 /// The hints of some files, in a dataset of their own.
 pub(super) struct Inspection {

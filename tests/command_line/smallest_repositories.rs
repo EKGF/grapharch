@@ -143,13 +143,17 @@ async fn one_file_is_enough_for_a_website() -> Result<()> {
 
 #[tokio::test]
 async fn a_file_that_cannot_be_read_costs_only_itself() -> Result<()> {
-    let repository =
-        Repository::build("broken RDF", &[("quay.ttl", "ex:q a \n")]).await?;
+    let repository = Repository::build("broken RDF", &[(
+        "quay.ttl",
+        "@prefix ex: <https://example.org/> .\r\nex:q a ex:Quay .\r\nex:q a \
+         .\r\nex:r a ex:Quay .\r\n",
+    )])
+    .await?;
     assert_eq!(repository.home()?, "harbour");
     assert!(
         repository
             .messages()
-            .contains("invalid-rdf-file-skipped: quay.ttl"),
+            .contains("invalid-rdf-file-skipped: quay.ttl:3:"),
         "{}",
         repository.messages()
     );

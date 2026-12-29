@@ -273,12 +273,20 @@ pub(super) async fn plain(
             )
             .await?;
             super::unusable_resources::CollectedData::new(
-                &dataset, &project, inventory, data,
+                &dataset,
+                &project,
+                inventory,
+                data.clone(),
             )
             .await?
             .leave_out_unusable(&writer)
             .await?;
         }
+        let collected = super::unusable_resources::CollectedData::new(
+            &dataset, &project, inventory, data,
+        )
+        .await?;
+        Box::pin(collected.require_complete_assets()).await?;
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot);
         let title = match settings.and_then(overlay::SiteOverlay::title) {

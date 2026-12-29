@@ -475,14 +475,14 @@ async fn build(
     managed.retire(writer, false).await?;
     collect_all(work, writer, concurrency).await?;
     let project_id = NamedNode::new(project)?;
-    CollectedData::of(
+    let collected = CollectedData::of(
         dataset,
         &project_id,
         sources.iter().cloned().chain([defining.clone()]).collect(),
         Some(defining),
-    )
-    .leave_out_unusable(writer)
-    .await?;
+    );
+    collected.leave_out_unusable(writer).await?;
+    Box::pin(collected.require_complete_assets()).await?;
     // bounded: the one repository of the family.
     let checkouts = site
         .and_then(site::SiteSource::git)

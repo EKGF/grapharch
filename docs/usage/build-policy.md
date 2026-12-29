@@ -79,7 +79,9 @@ one, that is incomplete or has a wrong value, such as a `ga:Placement` without a
 RDF file it does not count as a resource of that class, the rest of the file is
 used, and GraphArch reports `unusable-grapharch-resource` with the reason. Only
 GraphArch itself makes a `ga:BinaryAsset`, `ga:TextAsset` or
-`ga:FletcherDiagram`, so one in such a file is never used.
+`ga:FletcherDiagram`, so one in such a file is never used. One in the project's own
+definitions ends the build unless they, or a collector they name, state all that
+GraphArch needs to publish it.
 
 The message about a mistake in the project's own definitions starts with the file
 and the line. It names the setting, says what it is for, and says what to write

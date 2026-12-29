@@ -1,7 +1,13 @@
 //! A GraphArch resource that is incomplete or wrong ends the build only in
 //! the project's own definitions. In any other RDF file it is not used, and a
 //! quality issue names the file and the reason.
-use {anyhow::Result, std::process::Output, tokio::process::Command};
+use {
+    anyhow::Result,
+    base64::{Engine, engine::general_purpose::STANDARD},
+    sha2::{Digest, Sha256},
+    std::process::Output,
+    tokio::process::Command,
+};
 
 const PREFIXES: &str = r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
@@ -203,6 +209,28 @@ async fn the_definitions_of_the_project_still_end_the_build() -> Result<()> {
              <https://example.org/harbour#thing> has the ga:gitCommit \
              \"abc\", which is not the 40 characters of a Git commit",
         ),
+        (
+            "ex:thing a ga:BinaryAsset .",
+            "grapharch.ttl:7: the ga:BinaryAsset \
+             <https://example.org/harbour#thing> has no ga:route, which \
+             GraphArch states of each ga:BinaryAsset that it makes. Name the \
+             file in a ga:CollectorUse, which makes the resource, or remove \
+             its class",
+        ),
+        (
+            "ex:thing a ga:BinaryAsset ; ga:route \"a.png\" ; ga:format \
+             \"image/png\" .",
+            "has no ga:contentDigest",
+        ),
+        (
+            "ex:thing a ga:TextAsset .",
+            "has no ga:route, which GraphArch states of each ga:TextAsset",
+        ),
+        (
+            "ex:thing a ga:FletcherDiagram .",
+            "has no ga:route, which GraphArch states of each \
+             ga:FletcherDiagram",
+        ),
     ] {
         let definitions = format!("ex:site a ga:SiteOverlay . {statements}");
         let (_root, output) = build(&[("grapharch.ttl", &definitions)]).await?;
@@ -210,5 +238,64 @@ async fn the_definitions_of_the_project_still_end_the_build() -> Result<()> {
         let error = String::from_utf8_lossy(&output.stderr);
         assert!(error.contains(message), "{error}");
     }
+    Ok(())
+}
+
+/// The definitions of a target with this renderer, with `asset` in them.
+fn declared(renderer: &str, asset: &str) -> String {
+    format!(
+        "ex:harbour a ga:Project ; <http://purl.org/dc/terms/title> \"Harbour\" ; ga:scope ex:all ; ga:target ex:web . \
+         ex:web a ga:Target ; <http://purl.org/dc/terms/title> \"Harbour\" ; ga:scope ex:all ; ga:profile ex:plain ; \
+         ga:renderer ga:{renderer} ; ga:destination \"site\" . ex:all a \
+         ga:Scope . ex:plain a ga:Profile . {asset}"
+    )
+}
+
+#[tokio::test]
+async fn an_incomplete_asset_in_a_declared_project_ends_the_build() -> Result<()>
+{
+    for renderer in ["WebsiteRenderer", "HtmlRenderer"] {
+        let definitions = declared(renderer, "ex:thing a ga:BinaryAsset .");
+        let (_root, output) = build(&[("grapharch.ttl", &definitions)]).await?;
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{renderer}: {error}");
+        assert!(
+            error.contains(
+                "grapharch.ttl:7: the ga:BinaryAsset \
+                 <https://example.org/harbour#thing> has no ga:route"
+            ),
+            "{renderer}: {error}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_complete_asset_in_the_definitions_is_accepted() -> Result<()> {
+    let image = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" \
+                 height=\"8\"><rect width=\"8\" height=\"8\"/></svg>";
+    let asset = format!(
+        "ex:thing a ga:BinaryAsset ; ga:route \"assets/thing.svg\" ; \
+         ga:sourcePath \"assets/thing.svg\" ; ga:format \"image/svg+xml\" ; \
+         ga:contentSize {} ; ga:contentDigest \"{}\" ; ga:chunk ex:chunk . \
+         ex:chunk ga:order 0 ; ga:base64 \"{}\" .",
+        image.len(),
+        hex::encode(Sha256::digest(image)),
+        STANDARD.encode(image)
+    );
+    for definitions in [
+        declared("WebsiteRenderer", &asset),
+        format!("ex:site a ga:SiteOverlay . {asset}"),
+    ] {
+        let (_root, output) = build(&[("grapharch.ttl", &definitions)]).await?;
+        let messages = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{messages}");
+        assert!(!messages.contains(CODE), "{messages}");
+    }
+    // This target has no ontology to publish; the asset is not what is wrong.
+    let definitions = declared("HtmlRenderer", &asset);
+    let (_root, output) = build(&[("grapharch.ttl", &definitions)]).await?;
+    let messages = String::from_utf8_lossy(&output.stderr);
+    assert!(!messages.contains("ga:BinaryAsset"), "{messages}");
     Ok(())
 }

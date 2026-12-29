@@ -20,7 +20,8 @@ and repository discovery select Turtle, RDF/XML, N-Triples, N-Quads, TriG,
 JSON-LD and N3; HTML pages are read only as configured sources. Blank-node identities
 are normalised for source isolation, and source graph information is retained.
 Malformed input fails collection, or is skipped with an
-`invalid-rdf-file-skipped` quality issue when the file is content; imports
+`invalid-rdf-file-skipped` quality issue when the file is content. Both name the
+line that the reader had reached: the error is there or before it. Imports
 are not fetched implicitly. A content file of more than 8 MiB is skipped with an
 `rdf-file-too-large` quality issue; see
 [Large RDF files](../usage/build-policy.md#large-rdf-files).
