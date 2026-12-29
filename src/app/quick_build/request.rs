@@ -65,19 +65,19 @@ pub struct BuildOptions {
     /// Publish only this target of the declared ga:Project (default: every
     /// declared target).
     #[arg(long, value_name = "IRI")]
-    pub target:          Option<super::targets::TargetSelector>,
+    pub target:            Option<super::targets::TargetSelector>,
     /// Public URL of the deployed website, ending in a slash (default: the
     /// address that the hosting platform or GitHub Pages gives).
     #[arg(long, value_name = "URL")]
-    pub site_url:        Option<PublicationUrl>,
+    pub site_url:          Option<PublicationUrl>,
     /// Most sources discovery selects; the others are left out and reported
     /// (default 16384).
     #[arg(long, value_name = "COUNT")]
-    pub max_sources:     Option<u64>,
+    pub max_sources:       Option<u64>,
     /// Most named typed subjects the RDF reference documents; the rest are
     /// reported as one quality issue (default: every subject).
     #[arg(long, value_name = "COUNT")]
-    pub max_subjects:    Option<u64>,
+    pub max_subjects:      Option<u64>,
     /// Most distinct prefix bindings the RDF source files may declare
     /// before the build fails (default 1024).
     #[arg(long, value_name = "COUNT")]
@@ -86,26 +86,31 @@ pub struct BuildOptions {
     /// Make no network request: use what earlier builds kept, and report
     /// what is missing.
     #[arg(long)]
-    pub offline:         bool,
+    pub offline:           bool,
+    /// Checkout of the repository whose .grapharch/families.ttl describes the
+    /// repository families. The menu then has the repositories that this file
+    /// lists, and no request is made for them.
+    #[arg(long, value_name = "DIRECTORY")]
+    pub families_checkout: Option<PathBuf>,
     /// Whether PDFs are compiled now; only a preview defers them.
     #[arg(skip)]
-    pub pdfs:            Pdfs,
+    pub pdfs:              Pdfs,
     /// Whether the website is only shown on this computer.
     #[arg(skip)]
-    pub(crate) preview:  bool,
+    pub(crate) preview:    bool,
     /// What one publication may hold. Not an option of the command line.
     #[arg(skip)]
     pub(crate) capacity:
         grapharch_core::publication_capacity::PublicationCapacity,
     /// Which earlier output the build may replace.
     #[arg(skip)]
-    pub(crate) claim:    OutputClaim,
+    pub(crate) claim:      OutputClaim,
     /// Which quality issues are printed; the global `--verbose` selects it.
     #[arg(skip)]
-    pub listing:         IssueListing,
+    pub listing:           IssueListing,
     /// The showcases a preview keeps between its builds.
     #[arg(skip)]
-    pub(crate) gallery:  crate::app::gallery::GalleryMemory,
+    pub(crate) gallery:    crate::app::gallery::GalleryMemory,
 }
 
 impl BuildOptions {
@@ -268,6 +273,10 @@ impl BuildRequest {
                         extra_collectors: Vec::new(),
                         network: network.clone(),
                         forge: ForgeAccess::Allowed,
+                        families_checkout: self
+                            .options
+                            .families_checkout
+                            .as_deref(),
                         address: hints.address(self.options.site_address()),
                         max_prefixes: self.options.max_prefixes.or_else(|| {
                             hints
@@ -349,6 +358,7 @@ impl BuildRequest {
             web: facts.forge.as_ref().map(|forge| forge.web_url()),
             network: network.clone(),
             forge: ForgeAccess::Allowed,
+            families_checkout: self.options.families_checkout.as_deref(),
             address,
             stated,
             pdfs: self.options.pdfs,

@@ -347,18 +347,22 @@ impl TargetBuild {
                 4,
                 &grapharch_collectors_image::default_http_image_factory,
                 website::WebsiteBuildOptions {
-                    network:      build.network.clone(),
+                    network:           build.network.clone(),
                     forge:
                         grapharch_collectors_repository::ForgeAccess::Allowed,
-                    address:      build.address,
-                    max_prefixes: build.options.max_prefixes,
-                    pdfs:         build.options.pdfs,
-                    edition:      build.edition,
-                    omitted:      &omitted,
-                    definitions:  build
+                    families_checkout: build
+                        .options
+                        .families_checkout
+                        .as_deref(),
+                    address:           build.address,
+                    max_prefixes:      build.options.max_prefixes,
+                    pdfs:              build.options.pdfs,
+                    edition:           build.edition,
+                    omitted:           &omitted,
+                    definitions:       build
                         .more_definitions(site.project.as_str())
                         .await?,
-                    gallery:      build.options.gallery.clone(),
+                    gallery:           build.options.gallery.clone(),
                 },
             ))
             .await;
