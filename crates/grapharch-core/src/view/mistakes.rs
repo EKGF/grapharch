@@ -28,7 +28,9 @@ impl RevisionView {
     pub async fn placed(&self, error: Error) -> Error {
         match error.downcast::<Mistake>() {
             Ok(mistake) => {
-                match self.explain(&mistake).await {
+                // On the heap: every check can end here, and few do, so its
+                // state is no part of theirs.
+                match Box::pin(self.explain(&mistake)).await {
                     Ok(message) => anyhow!(message),
                     Err(error) => error,
                 }
@@ -89,12 +91,13 @@ impl RevisionView {
         subject: &NamedNode,
         property: &str,
     ) -> Result<Option<SourceLocation>> {
-        Ok(self
-            .places(subject, &term(property), None)
-            .await?
-            .into_iter()
-            .next()
-            .map(|place| place.at))
+        Ok(
+            Box::pin(self.places(subject, &term(property), None))
+                .await?
+                .into_iter()
+                .next()
+                .map(|place| place.at),
+        )
     }
 
     /// The places that state `predicate` of `subject`, with this value or
