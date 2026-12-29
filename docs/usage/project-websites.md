@@ -262,8 +262,8 @@ states their families and what their entries show:
 ```
 
 Everything but the family is optional. What a repository states in its own
-`grapharch.ttl` comes first where the build can read it. The root itself is
-built with `--families-checkout .`.
+`grapharch.ttl` comes first where the build can read it. An offline build of
+the root itself needs `--families-checkout .` too.
 
 ### What a website may name
 
