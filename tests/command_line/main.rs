@@ -57,6 +57,7 @@ mod output_takeover;
 mod overlay_pdf_opt_out;
 mod own_address_links;
 mod page_addresses;
+mod page_and_resource;
 mod part_order;
 mod pdf_granularity;
 mod project_directory;

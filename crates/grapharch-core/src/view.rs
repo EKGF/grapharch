@@ -1,10 +1,11 @@
 //! Typed, streaming access to the logical assertions of one pinned revision.
+mod reading;
 mod validity;
 pub use validity::ClassCheck;
 use {
     super::dataset::{CONTROL, Dataset, Rows},
     crate::namespace::{AT_LOCATION, RDF_TYPE, is_made_up, term},
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, bail},
     oxrdf::{NamedNode, NamedNodeRef, Term},
 };
 
@@ -136,28 +137,14 @@ impl RevisionView {
             .await
     }
 
-    /// Read an optional singleton, rejecting ambiguity across contributions.
+    /// Read an optional singleton, rejecting ambiguity across contributions
+    /// as [`Self::optional_by`] does.
     pub async fn optional(
         &self,
         subject: &NamedNode,
         property: &str,
     ) -> Result<Option<Term>> {
         self.optional_by(subject, &term(property)).await
-    }
-
-    /// Read an optional singleton for a fully qualified RDF predicate.
-    pub async fn optional_by(
-        &self,
-        subject: &NamedNode,
-        predicate: &NamedNode,
-    ) -> Result<Option<Term>> {
-        let mut rows = self.objects_by(subject, predicate).await?;
-        let value = rows.next().await?.map(|row| row["value"].clone());
-        ensure!(
-            rows.next().await?.is_none(),
-            "{subject} conflicting {predicate}"
-        );
-        Ok(value)
     }
 
     /// What to call `source` in a message: where it is, when its own name

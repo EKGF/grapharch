@@ -136,8 +136,9 @@ impl PageHead {
             return Ok(Self::default())
         };
         let frontmatter = &rest[..end];
-        let mut head: Self =
-            grapharch_yaml::from_str(frontmatter).unwrap_or_default();
+        let mut head: Self = super::frontmatter::Frontmatter::read(frontmatter)
+            .map(|read| read.value)
+            .unwrap_or_default();
         if let Some(hints) = &head.grapharch {
             head.identifiers = hints.identifiers(frontmatter);
         }

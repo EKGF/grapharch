@@ -1,6 +1,10 @@
 use {
     anyhow::{Result, ensure},
-    grapharch_core::{dataset::Dataset, view::RevisionView},
+    grapharch_core::{
+        dataset::Dataset,
+        language_range::LanguageRange,
+        view::RevisionView,
+    },
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
 };
@@ -63,7 +67,7 @@ pub(super) async fn text(
     required: bool,
 ) -> Result<String> {
     let mut rows = view.objects_by(id, &NamedNode::new(predicate)?).await?;
-    let mut selected = None;
+    let mut stated = Vec::new(); // bounded: 64.
     let mut count = 0;
     while let Some(row) = rows.next().await? {
         count += 1;
@@ -74,18 +78,16 @@ pub(super) async fn text(
         let Term::Literal(value) = &row["value"] else {
             anyhow::bail!("maturity text must be literal: {id} {predicate}")
         };
-        if grapharch_documentor_support::description::selected(value, "en") {
-            ensure!(
-                selected.is_none(),
-                "ambiguous maturity annotation: {id} {predicate}"
-            );
-            ensure!(
-                value.value().len() <= 256 * 1024,
-                "maturity text exceeds byte budget: {id}"
-            );
-            selected = Some(value.value().to_owned());
-        }
+        ensure!(
+            value.value().len() <= 256 * 1024,
+            "maturity text exceeds byte budget: {id}"
+        );
+        stated.push(value.clone());
     }
+    // Of several the first in alphabetical order; an issue names them all.
+    let selected = LanguageRange::english()
+        .first(stated)
+        .map(|text| text.value().to_owned());
     ensure!(
         !required || selected.as_ref().is_some_and(|v| !v.trim().is_empty()),
         "missing maturity annotation: {id} {predicate}"

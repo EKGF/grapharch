@@ -257,3 +257,67 @@ async fn a_failure_is_at_the_line_that_the_parser_reached() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_statement_is_found_on_its_line() {
+    let turtle = "@prefix d: <http://purl.org/dc/terms/> .\n<urn:a> d:title \
+                  \"One\"@en\n  ,\n  \"Two\"@en ; d:description \
+                  \"\"\"First\nsecond\"\"\"\n  .\n<urn:b> d:title \"Two\"@en \
+                  .\n";
+    let statement = |subject: &str, predicate: &str, text: oxrdf::Literal| {
+        TextStatement {
+            subject: oxrdf::NamedNode::new_unchecked(subject),
+            predicate: oxrdf::NamedNode::new_unchecked(format!(
+                "http://purl.org/dc/terms/{predicate}"
+            )),
+            text,
+        }
+    };
+    let english = |text: &str| {
+        oxrdf::Literal::new_language_tagged_literal(text, "en").unwrap()
+    };
+    let found = StatementLines::of(
+        turtle.as_bytes(),
+        RdfSyntax::Turtle,
+        "https://example.org/",
+        ReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        &[
+            statement("urn:a", "title", english("Two")),
+            statement("urn:a", "title", english("One")),
+            statement(
+                "urn:a",
+                "description",
+                oxrdf::Literal::new_simple_literal("First\nsecond"),
+            ),
+            statement("urn:b", "title", english("Two")),
+            statement("urn:b", "title", english("One")),
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(found, [Some(4), Some(2), Some(4), Some(7), None]);
+}
+
+#[tokio::test]
+async fn a_text_on_two_lines_of_a_json_document_has_no_certain_line() {
+    let json = "[\n{\"@id\": \"urn:a\", \"urn:p\": \"One\"},\n{\"@id\": \
+                \"urn:b\", \"urn:p\": \"Two\"},\n{\"@id\": \"urn:c\", \
+                \"urn:p\": \"Two\"}\n]\n";
+    let statement = |subject: &str, text: &str| {
+        TextStatement {
+            subject:   oxrdf::NamedNode::new_unchecked(subject),
+            predicate: oxrdf::NamedNode::new_unchecked("urn:p"),
+            text:      oxrdf::Literal::new_simple_literal(text),
+        }
+    };
+    let found = StatementLines::of(
+        json.as_bytes(),
+        RdfSyntax::JsonLd,
+        "https://example.org/",
+        ReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        &[statement("urn:a", "One"), statement("urn:b", "Two")],
+    )
+    .await
+    .unwrap();
+    assert_eq!(found, [Some(2), None]);
+}

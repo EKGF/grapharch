@@ -3,7 +3,10 @@
 use grapharch_core::source_discovery::discovery;
 mod native_models;
 mod pages;
-pub(crate) use pages::SitePages;
+pub(crate) use {
+    pages::SitePages,
+    repeated_texts::report as report_repeated_texts,
+};
 mod absent_exclusions;
 mod bindings;
 mod companion_pdf;
@@ -12,6 +15,7 @@ mod data_chapter;
 mod navigation;
 mod page_addresses;
 mod page_room;
+mod repeated_texts;
 mod repository_chapter;
 use {
     super::{

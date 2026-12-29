@@ -43,6 +43,7 @@ pub(crate) async fn document(
     ProjectDocumentors::new(dataset, &NamedNode::new(project)?)
         .document_website(&NamedNode::new(target)?, writer)
         .await?;
+    super::repeated_texts::report(dataset, writer, project).await?;
     super::navigation::bind(dataset, writer, project).await
 }
 

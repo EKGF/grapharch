@@ -96,7 +96,8 @@ kind that fails the build, and its last line counts those kinds.
 
 **Fail fast** stops at the first issue that is at least a warning, as builds did
 before issues existed. Informational review findings, such as competing source
-annotations, never stop a build.
+annotations, never stop a build. Two titles of one ontology in one language are a
+`text-stated-twice` warning, because the publication shows only one of them.
 
 A project can declare [several targets](publication-families.md#build-every-target).
 One that cannot be built at all is more than an issue: the exit status is nonzero

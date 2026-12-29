@@ -7,6 +7,7 @@ pub(crate) mod anchors;
 pub(crate) mod authored;
 pub(crate) mod badges;
 pub(crate) mod figures;
+mod frontmatter;
 mod import_refinement;
 pub(crate) mod includes;
 pub(crate) mod inline_icons;

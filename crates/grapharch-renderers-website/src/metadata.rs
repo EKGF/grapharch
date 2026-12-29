@@ -12,6 +12,8 @@ use {
     std::path::Path,
 };
 
+const DESCRIPTION: &str = "http://purl.org/dc/terms/description";
+
 pub(super) struct Metadata {
     base:        Option<url::Url>,
     description: Option<Term>,
@@ -28,9 +30,7 @@ impl Metadata {
             .source
             .optional_by(
                 &plan.project,
-                &NamedNode::new_unchecked(
-                    "http://purl.org/dc/terms/description",
-                ),
+                &NamedNode::new_unchecked(DESCRIPTION),
             )
             .await?;
         Ok(Self { base, description, cards: SocialCards::default() })
@@ -57,23 +57,22 @@ impl Metadata {
                 files,
             )
             .await?;
-        if let Some(description) = plan
+        // The page's own file states one that fits. Another file describes the
+        // resource that the page is about, at any length.
+        let description = plan
             .source
-            .optional_by(
-                &page.id,
-                &NamedNode::new_unchecked(
-                    "http://purl.org/dc/terms/description",
-                ),
-            )
+            .page_values(&page.id, &NamedNode::new_unchecked(DESCRIPTION))
             .await?
-            .or_else(|| self.description.clone())
-        {
-            let Term::Literal(value) = description else {
-                anyhow::bail!("page description must be a literal")
+            .into_iter()
+            .find(Self::fits)
+            .or_else(|| self.description.clone());
+        if let Some(description) = description {
+            let Term::Literal(value) = &description else {
+                anyhow::bail!("the project's dct:description must be a literal")
             };
             ensure!(
-                !value.value().trim().is_empty() && value.value().len() <= 2048,
-                "page description must contain 1–2048 bytes"
+                Self::fits(&description),
+                "the project's dct:description must contain 1–2048 bytes"
             );
             Self::append_description(&mut head, value.value());
         }
@@ -113,6 +112,16 @@ impl Metadata {
             Self::append_description(&mut head, description);
         }
         Ok(head)
+    }
+
+    /// Whether a search result can show `description`.
+    fn fits(description: &Term) -> bool {
+        matches!(
+            description,
+            Term::Literal(text)
+                if !text.value().trim().is_empty() &&
+                    text.value().len() <= 2048
+        )
     }
 
     fn append_description(head: &mut String, description: &str) {

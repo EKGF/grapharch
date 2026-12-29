@@ -575,7 +575,7 @@ async fn build_case(
             child.clone(),
             NamedNode::new(&publication.manifest.input_revision)?,
         );
-        let title = grapharch_render_engine::page_title(&view, &target).await?;
+        let title = grapharch_render_engine::title(&view, &target).await?;
         let mut graph = None;
         if let Some(placement) =
             super::graph_placement::GraphPlacement::of(&view, &target).await?

@@ -14,6 +14,7 @@ mod n3;
 mod prefixes;
 mod reader;
 mod sniff;
+mod statement_lines;
 mod syntax;
 mod terms;
 mod views;
@@ -29,6 +30,7 @@ pub use {
     prefixes::Prefixes,
     reader::{QuadReader, ReadBounds},
     sniff::{Head, SourceSyntax},
+    statement_lines::{StatementLines, TextStatement},
     syntax::{OwlSyntax, RdfSyntax},
     terms::TermBridge,
     writer::RdfWriter,

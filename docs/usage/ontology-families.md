@@ -161,8 +161,9 @@ registered members fail the build, preventing a silently incomplete publication.
 
 The current builder requires explicit membership and namespace declarations;
 it does not infer a family from an arbitrary folder or namespace prefix. Each
-ontology source file must declare one named ontology. Each ontology needs one
-unambiguous English `rdfs:label` for its chapter title. Namespace and prefix hints
+ontology source file must declare one named ontology. Each ontology needs an
+English `rdfs:label` for its chapter title; of several, the first in alphabetical
+order is used and a `text-stated-twice` warning names all of them. Namespace and prefix hints
 use `sh:declare` and can be supplied separately without editing the source files.
 An ontology may declare further display prefixes for vocabularies it reuses;
 with several declarations, the one whose namespace is the ontology IRI names

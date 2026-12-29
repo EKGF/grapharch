@@ -134,5 +134,6 @@ pub use {
         LICENCE_ROLE,
         MARKDOWN_DESCRIPTION,
         ONTOLOGY_DESCRIPTIONS,
+        TERM_ANNOTATIONS,
     },
 };

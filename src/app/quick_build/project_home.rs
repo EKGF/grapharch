@@ -83,7 +83,7 @@ impl ProjectHome {
         );
         let mut rows = dataset
             .select(format!(
-                "SELECT ?page ?path ?title ?order ?route WHERE {{ {} OPTIONAL {{ {} }} }} ORDER BY ?path",
+                "SELECT ?page ?path ?title ?route WHERE {{ {} }} ORDER BY ?path",
                 view.pattern(
                     &format!(
                         "?page a {} ; {} ?path ; <http://purl.org/dc/terms/title> ?title ; {} ?route",
@@ -93,7 +93,6 @@ impl ProjectHome {
                     ),
                     0
                 ),
-                view.pattern(&format!("?page {} ?order", term("navigationOrder")), 1),
             ))
             .await?;
         let mut entries = Vec::new(); // bounded: the pages of one folder.
@@ -117,15 +116,24 @@ impl ProjectHome {
             if !self.pages.contains(path.value()) {
                 continue;
             }
-            let order = match row.get("order") {
-                Some(order) => {
-                    grapharch_core::validation::unsigned(
-                        order,
-                        "navigation order",
-                    )?
-                },
-                None => u32::MAX,
-            };
+            let default =
+                grapharch_core::page::default_navigation_order(route.value())
+                    .to_string();
+            let order = view
+                .page_setting(
+                    page,
+                    "navigationOrder",
+                    Some(&default),
+                    |order| {
+                        grapharch_core::validation::unsigned(
+                            order,
+                            "navigation order",
+                        )
+                        .ok()
+                    },
+                )
+                .await?
+                .unwrap_or(u32::MAX);
             entries.push((
                 order,
                 route.value().is_empty(),

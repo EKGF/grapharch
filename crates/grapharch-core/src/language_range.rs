@@ -71,6 +71,26 @@ impl LanguageRange {
         }
     }
 
+    /// The one to show of the selected literals: with exactly this language,
+    /// then with a regional tag, then without a language, and the first in
+    /// alphabetical order of several.
+    pub fn first(
+        &self,
+        literals: impl IntoIterator<Item = Literal>,
+    ) -> Option<Literal> {
+        literals
+            .into_iter()
+            .filter(|literal| self.selects(literal))
+            .min_by_key(|literal| {
+                (
+                    literal.language().is_none(),
+                    !self.is_exact(literal),
+                    literal.language().map(str::to_ascii_lowercase),
+                    literal.value().to_owned(),
+                )
+            })
+    }
+
     /// Whether a source literal is selected: language-neutral text, or text
     /// whose language tag this range matches.
     /// Whether `literal` is text in this range. An empty or whitespace-only

@@ -452,10 +452,25 @@ impl Plan {
     }
 }
 
+/// The title of `subject` as a resource, or else its IRI.
 pub async fn title(view: &RevisionView, subject: &NamedNode) -> Result<String> {
     Ok(declared_title(view, subject)
         .await?
         .unwrap_or_else(|| subject.as_str().to_owned()))
+}
+
+/// The title that `page` shows, which its own file decides, or else its IRI.
+pub async fn page_title(
+    view: &RevisionView,
+    page: &NamedNode,
+) -> Result<String> {
+    let predicate = NamedNode::new("http://purl.org/dc/terms/title")?;
+    Ok(
+        view.page_text(page, &predicate).await?.map_or_else(
+            || page.as_str().to_owned(),
+            |title| title.value().to_owned(),
+        ),
+    )
 }
 
 pub(super) async fn declared_title(

@@ -1,8 +1,8 @@
 //! Authority identity and role semantics shared with ekg-ontologies.
 use {
     super::view::RevisionView,
-    crate::namespace::RDF_TYPE,
-    anyhow::{Result, ensure},
+    crate::{language_range::LanguageRange, namespace::RDF_TYPE},
+    anyhow::{Context, Result, ensure},
     oxrdf::{NamedNode, Term},
 };
 pub const AUTHORITY: &str =
@@ -43,7 +43,6 @@ pub async fn name(view: &RevisionView, role: &NamedNode) -> Result<String> {
             &NamedNode::new("http://www.w3.org/2000/01/rdf-schema#label")?,
         )
         .await?;
-    let mut selected = Vec::new();
     let mut labels = Vec::new(); // bounded: the authority's labels.
     while let Some(row) = names.next().await? {
         let Term::Literal(label) = &row["value"] else {
@@ -51,20 +50,11 @@ pub async fn name(view: &RevisionView, role: &NamedNode) -> Result<String> {
         };
         labels.push(label.clone());
     }
-    for label in
-        crate::language_range::LanguageRange::english().preferred(&labels)
-    {
-        selected.push(label.value().to_owned());
-    }
-    ensure!(
-        selected.len() == 1,
-        "authority requires exactly one English rdfs:label"
-    );
-    ensure!(
-        !selected[0].is_empty(),
-        "authority label cannot be empty"
-    );
-    Ok(selected.remove(0))
+    Ok(LanguageRange::english()
+        .first(labels)
+        .context("authority requires an English rdfs:label")?
+        .value()
+        .to_owned())
 }
 
 pub async fn acronym(view: &RevisionView, role: &NamedNode) -> Result<String> {

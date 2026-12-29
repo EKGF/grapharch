@@ -552,8 +552,9 @@ They never reopen the source RDF or invoke Python to draw diagrams.
   labels, and supplied descriptions in reference tables.
 
 English labels and source descriptions are required. The EKGF
-`markdownDescription` annotation is supported. Missing or ambiguous text,
-dangling ownership/reuse endpoints, multiple ownership parents, and ownership
+`markdownDescription` annotation is supported. Of two labels or comments in
+English the first in alphabetical order is used, and a `text-stated-twice` warning
+names both. Missing text, dangling ownership/reuse endpoints, multiple ownership parents, and ownership
 cycles are hard errors. There is no ontology reasoning or implicit import fetch.
 The initial bounded implementation supports 4096 cases, 65536 ownership/reuse
 edges, a 16 MiB topology index, ownership depth 32, and up to 128 distinct nodes

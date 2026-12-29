@@ -25,3 +25,19 @@ pub const LICENCE_ROLE: &str = "repository-license";
 pub const ADR_RECORD_CLASS: &str = "ArchitectureDecisionRecord";
 /// Local name of the class of the architecture decision record index page.
 pub const ADR_INDEX_CLASS: &str = "ArchitectureDecisionRecordIndex";
+
+/// The annotations that name or describe a term. A source may give a term
+/// several values of one of them, all of which are kept.
+pub const TERM_ANNOTATIONS: [&str; 11] = [
+    "http://www.w3.org/2000/01/rdf-schema#label",
+    "http://www.w3.org/2004/02/skos/core#prefLabel",
+    "http://purl.org/dc/terms/title",
+    "http://purl.org/dc/elements/1.1/title",
+    "http://www.w3.org/ns/shacl#name",
+    "http://www.w3.org/ns/shacl#description",
+    "http://purl.org/dc/elements/1.1/description",
+    "http://www.w3.org/ns/prov#definition",
+    "http://purl.org/dc/terms/description",
+    "http://www.w3.org/2004/02/skos/core#definition",
+    MARKDOWN_DESCRIPTION,
+];

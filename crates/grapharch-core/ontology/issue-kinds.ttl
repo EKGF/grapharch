@@ -110,6 +110,12 @@ ga:CompetingSourceAnnotations a owl:NamedIndividual , ekg-data-quality:IssueKind
     skos:notation "competing-source-annotations" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:TextStatedTwice a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Two names or descriptions in one language"@en ;
+    rdfs:comment "The files give one resource several titles, labels or descriptions in the same language. All are kept. Wherever the publication shows one, it is the first in alphabetical order."@en ;
+    skos:notation "text-stated-twice" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:ConflictingNamespacePrefix a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Prefix bound to several namespaces"@en ;
     rdfs:comment "The sources bind one prefix to different namespaces. IRIs in these namespaces are shown in full instead of with the prefix."@en ;
@@ -156,6 +162,12 @@ ga:IconAttributeIgnored a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Icon attribute not reproduced"@en ;
     rdfs:comment "An icon shortcode in Markdown has an attribute GraphArch does not reproduce. The icon is shown without it."@en ;
     skos:notation "icon-attribute-ignored" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:FrontmatterKeyRepeated a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Front matter key repeated"@en ;
+    rdfs:comment "The front matter of a page has the same key twice, such as two titles. The page is published with the first of them."@en ;
+    skos:notation "frontmatter-key-repeated" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:IconUnknown a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -1000,6 +1012,7 @@ ga:TermDescriptions a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     skos:member
         ga:AmbiguousOntologyMembership ,
         ga:CompetingSourceAnnotations ,
+        ga:TextStatedTwice ,
         ga:ConflictingNamespacePrefix ,
         ga:DuplicateOntologyDeclaration ,
         ga:InvalidNamespaceDeclaration ,
@@ -1020,6 +1033,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:comment "Markdown that uses something GraphArch cannot reproduce, or links to something that does not exist."@en ;
     skos:member
         ga:AbbreviationRedefined ,
+        ga:FrontmatterKeyRepeated ,
         ga:IconAttributeIgnored ,
         ga:IconUnknown ,
         ga:MarkdownHeadingLevelSkipped ,
