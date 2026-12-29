@@ -87,7 +87,7 @@ async fn write(
             bail!(
                 "{target} declares ga:thisVersion {declared}; a revision \
                  build derives every selected target's version from its \
-                 publication URL (--publication-url) and ga:destination"
+                 publication URL and ga:destination"
             )
         }
         let renderer = definitions.renderer(target).await?;

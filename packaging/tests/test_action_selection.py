@@ -119,11 +119,6 @@ class LatestWorkflow(unittest.TestCase):
         self.assertNotIn('pull_request', condition)
         self.assertIn('repository["default_branch"]', workflow)
 
-    def test_family_pages_do_not_require_an_obsolete_release_pin(self):
-        workflow = (ROOT / '.github/workflows/publish-family-pages.yml').read_text()
-        self.assertIn('uses: EKGF/grapharch/.github/actions/grapharch@latest', workflow)
-        self.assertNotIn('inputs.version', workflow)
-
 
 class SourceBuild(unittest.TestCase):
     def test_source_build_requires_an_exact_clean_checkout(self):

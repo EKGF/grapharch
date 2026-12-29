@@ -203,53 +203,27 @@ to that PDF. Publication stages and promotes the paired artifacts together.
 
 ## Exact-revision builds
 
-A trusted central workflow can publish a designated branch of a repository
-without a showcase registry, without executing code from that branch, and
-without the branch carrying any GraphArch configuration. One controlling
-branch holds every GraphArch definition. GraphArch runs once per designated
-branch: definitions come from a checkout of the controlling branch, and only
-content comes from the designated branch, at an exact commit:
+An exact-revision build takes its content from one exact commit and its GraphArch
+definitions from another, the controlling commit. The published branch then needs
+no GraphArch configuration, and none of its code runs. GraphArch builds this way:
 
-```sh
-grapharch publication build-revision \
-  --git-repository https://github.com/EKGF/dprod.git \
-  --git-commit <exact-content-commit> \
-  --definitions controlling/publication/definitions/develop.ttl \
-  --definitions-commit <exact-controlling-commit> \
-  --project urn:dprod-showcase:project \
-  --all-targets \
-  --generator-revision <exact-generator-commit> \
-  --publication-url https://ekgf.github.io/dprod/spec/develop/ \
-  --git-cache output/git-cache \
-  --output-root output/publication --json
-```
+- the [versions](chapters.md#versions) of a specification that a website
+  publishes from branches, tags, commits and pull requests, when the project names
+  its collectors;
+- a gallery showcase that names two exact commits.
 
-All three revision arguments require full lowercase Git commit IDs; branch
-names and abbreviated IDs are rejected before any network access. The
-definitions checkout is verified strictly before the content is fetched: its
-`HEAD` must be `--definitions-commit`, the file must be tracked and committed
-there, and the working file must be identical to the committed blob. The
-definitions are then read from the checkout's object database, never from the
-working tree. Content is fetched into the bare cache and read as data only.
+The definitions file must be committed, and the working file must be identical to
+the committed one. GraphArch reads both the definitions and the content from Git's
+objects, never from the working tree.
 
-Select targets with one or more `--target <IRI>` options, published in the
-given order, or with `--all-targets`, which publishes every target the
-project registers in IRI order. Exactly one form is required.
-
-Where the output is deployed is a build input, never source content.
-`--publication-url` names the deployed URL of the output root: an absolute
-HTTP(S) directory URL ending in `/`, without credentials, query or fragment.
-Each selected target's `ga:thisVersion`, or the address of a website, is derived from it and the target's
-`ga:destination`: the destination directory, with a trailing `/`, for HTML
-renderers (specification, website, HTML, specification pages and bookshelf),
-and the destination's `document.pdf` for a Typst target. With the URL above, a
-specification at `specification` is `…/spec/develop/specification/` and a PDF
-at `pdf/ekgf` is `…/spec/develop/pdf/ekgf/document.pdf`. A definitions file
-that declares `ga:thisVersion` on a selected target is rejected as a conflict
-with the derived value. Other version links, such as `ga:latestVersion` and
-`ga:editorDraft`, remain authored metadata, and authored links between
-co-built targets stay relative to the page. The same output therefore works at
-any deployment base the orchestrator chooses.
+Where the output is deployed is an input of the build, never source content. Each
+target's `ga:thisVersion`, or the address of a website, is derived from the address
+of the publication and the target's `ga:destination`: the destination directory,
+with a trailing `/`, for HTML renderers, and the PDF file for a Typst target. A
+version of a specification that states its own `ga:thisVersion` beneath the address
+of the website is [published there](chapters.md#versions) instead. Other version
+links, such as `ga:latestVersion` and `ga:editorDraft`, remain authored metadata,
+and authored links between targets of one build stay relative to the page.
 
 The definitions name every collector use with `ga:collector`, each reading
 one `ga:sourcePath` of the content tree; the content cannot add collectors.
@@ -278,15 +252,6 @@ explicit definition value for a derived predicate. A source without an
 issuance date instead declares an explicit `ga:publicationDate` on its targets
 and does not derive it; this describes the publication without adding an
 issuance assertion to the source ontology.
-
-Every selected target is rendered from a restored `documentation.nq`. The new
-output directory appears only after all targets succeed; a failed build
-removes its staging directory, and an existing output is rejected.
-`build-provenance.json` (version 2) records the project, the target selection,
-the publication URL, the content repository and commit, the definitions repository, path, commit,
-blob and SHA-256 digest, the declared generator revision with its version and
-executable digest, the graph file, and each publication manifest with its
-destination.
 
 ## Reasoning
 

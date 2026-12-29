@@ -43,7 +43,7 @@ Pass an optional positional output root to any invocation. Defaults are
 `output/pdf/grapharch-showcase`, `output/pdf/grapharch-mixed-sources`, `output/pdf/grapharch-specification`,
 and `output/pdf/grapharch-w3c-rdf12-n-triples`. The DPROD example is an
 exact-revision build; its tests commit `content/` and `definitions.ttl` to two
-Git repositories and run `grapharch publication build-revision`
+Git repositories and build from those commits
 (`cargo nextest run --test platform --test documentation -E 'test(revision_build::) | test(dprod_showcase::)'`).
 The RDF 1.2 run reports an `unresolved-native-reference` quality issue because
 its upstream source has an unresolved link; with `--strict` it exits nonzero

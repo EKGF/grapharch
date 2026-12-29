@@ -6,12 +6,7 @@ use {
         app::ontology_family,
         registry::renderers::{Publication, PublishOutcome, Publisher},
     },
-    grapharch_core::{
-        dataset::Dataset,
-        pdf_name::Edition,
-        resolved_plan::ResolvedPlan,
-    },
-    oxrdf::NamedNode,
+    grapharch_core::{dataset::Dataset, pdf_name::Edition},
     std::path::PathBuf,
 };
 
@@ -109,7 +104,21 @@ impl Fixture {
         Ok(Self { _root: root, source, definitions, output })
     }
 
-    /// Build and render one target from a fresh KG, as `build-family` does.
+    async fn collect(
+        &self,
+        target: &str,
+    ) -> Result<ontology_family::CollectedFamily> {
+        ontology_family::collect(
+            &self.source,
+            &self.definitions,
+            "urn:example:project",
+            target,
+            2,
+        )
+        .await
+    }
+
+    /// Build and render one target from a fresh KG.
     async fn publish(&self, target: &str) -> Result<Publication> {
         self.publish_edition(target, Some(Edition::Default)).await
     }
@@ -119,20 +128,13 @@ impl Fixture {
         target: &str,
         edition: Option<Edition>,
     ) -> Result<Publication> {
-        let built = ontology_family::collect(
-            &self.source,
-            &self.definitions,
-            "urn:example:project",
-            target,
-            2,
-        )
-        .await?;
+        let built = self.collect(target).await?;
+        let mut publisher = Publisher::new(built.dataset);
+        if let Some(edition) = edition {
+            publisher = publisher.with_edition(edition);
+        }
         let PublishOutcome::Published(publication) =
-            Publisher::new(built.dataset)
-                .with_edition(grapharch_core::pdf_name::Edition::Default)
-                .with_edition_input(edition)
-                .render(&built.plan, &self.output)
-                .await?
+            publisher.render(&built.plan, &self.output).await?
         else {
             panic!("expected a published family target")
         };
@@ -178,61 +180,40 @@ async fn family_typst_target_publishes_only_a_specification_styled_pdf()
     Ok(())
 }
 
-/// Competing English labels from two sources are a reported quality warning
-/// in every publishing path: the family build and a later render of its
-/// exported KG both succeed and both report the finding.
+/// Competing English labels from two sources are a reported quality warning,
+/// from the graph of the build and from its exported copy.
 #[tokio::test]
-async fn competing_labels_are_one_warning_rule_for_build_and_render()
+async fn competing_labels_are_one_warning_for_a_build_and_its_exported_graph()
 -> Result<()> {
-    use tokio::process::Command;
     let fixture = Fixture::new("pdf", "")?;
     std::fs::write(
         fixture.source.join("alias.ttl"),
         "<https://example.org/ontology#Thing> \
          <http://www.w3.org/2000/01/rdf-schema#label> \"RDF Thing\"@en .\n",
     )?;
-    let binary = env!("CARGO_BIN_EXE_grapharch");
-    let built = Command::new(binary)
-        .args(["publication", "build-family", "--source"])
-        .arg(&fixture.source)
-        .arg("--definitions")
-        .arg(&fixture.definitions)
-        .args(["--project", "urn:example:project", "--target", PAGES])
-        .arg("--output-root")
-        .arg(&fixture.output)
-        .arg("--json")
-        .output()
-        .await?;
-    let stderr = String::from_utf8_lossy(&built.stderr).into_owned();
-    assert!(built.status.success(), "{stderr}");
-    assert!(
-        stderr.contains("competing-source-annotations"),
-        "build-family reports the warning: {stderr}"
-    );
-    let report: serde_json::Value = serde_json::from_slice(&built.stdout)?;
-    let graph = Dataset::memory()?;
-    graph
-        .import(fixture.output.join("documentation.nq"))
-        .await?;
-    let PublishOutcome::Published(rendered) = Publisher::new(graph)
-        .render(
-            &ResolvedPlan {
-                id:       NamedNode::new(report["plan"].as_str().unwrap())?,
-                snapshot: NamedNode::new(report["snapshot"].as_str().unwrap())?,
-            },
-            &fixture.output.join("rerendered"),
-        )
-        .await?
-    else {
-        anyhow::bail!("a warning-only publication renders")
-    };
-    assert!(
-        rendered
-            .manifest
-            .diagnostics
-            .iter()
-            .any(|issue| issue.code == "competing-source-annotations")
-    );
+    let built = fixture.collect(PAGES).await?;
+    let archive = fixture.output.join("documentation.nq");
+    built.dataset.export(archive.clone()).await?;
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    for (graph, output) in
+        [(built.dataset, "rendered"), (restored, "rerendered")]
+    {
+        let PublishOutcome::Published(rendered) = Publisher::new(graph)
+            .render(&built.plan, &fixture.output.join(output))
+            .await?
+        else {
+            anyhow::bail!("a warning-only publication renders")
+        };
+        assert!(
+            rendered
+                .manifest
+                .diagnostics
+                .iter()
+                .any(|issue| issue.code == "competing-source-annotations"),
+            "{output}"
+        );
+    }
     Ok(())
 }
 
@@ -319,28 +300,5 @@ async fn pdf_targets_share_a_directory_and_collide_on_equal_names() -> Result<()
         format!("{failure:#}").contains("collision"),
         "{failure:#}"
     );
-    Ok(())
-}
-
-/// The command line has no implicit edition: building a PDF target without
-/// `--edition` fails before anything is published.
-#[tokio::test]
-async fn build_family_without_an_edition_fails_for_a_pdf_target() -> Result<()>
-{
-    let fixture = Fixture::new("pdf", "")?;
-    let built = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "build-family", "--source"])
-        .arg(&fixture.source)
-        .arg("--definitions")
-        .arg(&fixture.definitions)
-        .args(["--project", "urn:example:project", "--target", PDF])
-        .arg("--output-root")
-        .arg(&fixture.output)
-        .output()
-        .await?;
-    let stderr = String::from_utf8_lossy(&built.stderr);
-    assert!(!built.status.success());
-    assert!(stderr.contains("explicit edition"), "{stderr}");
-    assert!(!fixture.output.join("pdf").exists());
     Ok(())
 }

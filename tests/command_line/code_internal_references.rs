@@ -3,7 +3,6 @@
 use {anyhow::Result, std::path::Path, tokio::fs};
 
 const MODULES: &[&str] = &[
-    "crates/grapharch-core/src/dataset/backend/remote/quads",
     "crates/grapharch-class-diagram/src/expression/read",
     "crates/grapharch-documentor-support/src/namespace_bindings",
     "crates/grapharch-documentor-support/src/source_prefixes",

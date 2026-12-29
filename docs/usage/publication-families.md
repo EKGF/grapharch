@@ -98,8 +98,7 @@ place beneath the output directory:
 | Any target | Its `ga:destination` |
 | A specification with an `ga:ontologySource`, in a project with a website | Its `ga:destination` beneath the website's |
 
-These are the places the `publication` commands use, so a deployment finds the
-same files. GraphArch's own documentation declares a website at `site` and an
+GraphArch's own documentation declares a website at `site` and an
 ontology specification at `spec/develop`, and gets `site/index.html` and
 `site/spec/develop/index.html`.
 
@@ -163,15 +162,12 @@ companion PDF and no download link.
     ga:body """<a href="urn:example:pdf">Community draft</a>""" .
 ```
 
-## CLI and implementation boundaries
+## The DPROD example
 
-All these renderers are part of the same Rust library and CLI. `publication build-revision` collects and
-documents one exact content commit with definitions from an exact controlling
-commit, then resolves and renders the selected targets from a restored KG; see
-[exact-revision builds](publication-pipeline.md#exact-revision-builds). The
-DPROD showcase builds this way, with `specification/`, `website/`, and `pdf/`
-output directories. `grapharch build` builds [every
-target](#build-every-target).
+The DPROD showcase is an
+[exact-revision build](publication-pipeline.md#exact-revision-builds): its content
+and its definitions come from two exact commits. It publishes `specification/`,
+`website/` and `pdf/`.
 
 ## PDF edition names
 
@@ -184,7 +180,7 @@ download: `<authority>-<document-type>-<document-name>[-<edition>].pdf`, such as
 | authority | `ga:slug` of the target's `ga:publisher` |
 | document type | `ga:slug` of the target's `ga:documentType`: `ga:SpecificationDocument` (`spec`), `ga:OverviewDocument` (`overview`), `ga:SubmissionDocument` (`submission`) or `ga:ReviewDocument` (`review`) |
 | document name | the target's `ga:slug`, else the `ga:slug` of the family its profile publishes |
-| edition | [the build](#how-a-build-finds-its-edition), or the input `--edition` of the `publication` commands |
+| edition | [the build](#how-a-build-finds-its-edition) |
 
 Slugs are lowercase ASCII letters and digits in hyphen-separated words. A missing
 declaration is an error; nothing is derived from titles.
@@ -232,13 +228,7 @@ earlier edition replaces it: the PDFs of the earlier edition are removed, and
 other files that GraphArch did not write stay. The build plan in
 `documentation.nq` gives the edition of each output with `ga:edition`.
 
-### The `publication` commands
-
-`--edition` is required for every PDF that a `publication` command renders. Pass
-`default` only for the build of the declared default branch, which publishes the
-unsuffixed name. Every other build passes its branch slug, `pr-<number>` for a
-pull-request preview, or the release version, so builds of different branches
-never overwrite each other's PDFs. A PDF build without `--edition` fails.
+### Several PDFs in one directory
 
 A `ga:TypstRenderer` target owns exactly its one PDF file, not its destination
 directory, so several PDF targets can share one directory such as `pdf/`. A

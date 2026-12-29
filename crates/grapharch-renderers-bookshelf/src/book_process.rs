@@ -20,7 +20,7 @@ const WORKER_DEADLINE: Duration = Duration::from_secs(1800);
 /// Upper bound on the diagnostics a worker may write to its error pipe.
 const DIAGNOSTIC_BYTES: u64 = 64 * 1024;
 
-/// A running `grapharch publication <subcommand>` child.
+/// A running `grapharch book-worker` child.
 pub struct BookProcess {
     child:  Child,
     stderr: Option<ChildStderr>,

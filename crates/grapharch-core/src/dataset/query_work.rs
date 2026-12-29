@@ -1,6 +1,6 @@
 //! What evaluating one query costs, for tests that bound it.
 use {
-    super::{Dataset, backend::BackendStore},
+    super::Dataset,
     oxigraph::sparql::{QueryResults, SparqlEvaluator},
     serde::Deserialize,
     std::sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -69,14 +69,11 @@ impl Dataset {
     }
 
     /// The rows `query` returns and the solutions its evaluation produces on
-    /// the way, on an embedded dataset.
+    /// the way.
     pub fn rows_and_work(&self, query: &str) -> anyhow::Result<(usize, u64)> {
-        let BackendStore::Embedded(store) = self.store.as_ref() else {
-            anyhow::bail!("only an embedded dataset explains its queries")
-        };
         let (results, explanation) = SparqlEvaluator::new()
             .parse_query(query)?
-            .on_store(store)
+            .on_store(self.store.store())
             .compute_statistics()
             .explain();
         let QueryResults::Solutions(solutions) = results? else {

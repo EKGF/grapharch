@@ -45,10 +45,6 @@ of the inferred website. `build` and `serve` publish all of them into one output
 `--target` selects one. See
 [Build every target](publication-families.md#build-every-target).
 
-The `grapharch publication` commands build one target from another place, such as
-a remote repository or an exact commit, and run single stages (collect, assemble,
-plan, render) against a retained knowledge graph.
-
 See
 [Getting started](getting-started.md) for prebuilt installation options, current
 release availability, and the contributor-only source-build path.

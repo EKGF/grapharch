@@ -197,17 +197,6 @@ impl PublicationHints {
     pub fn select(&self, selection: &TargetSelection) -> Result<FamilyTargets> {
         let selected = match selection {
             TargetSelection::All => self.targets.clone(),
-            TargetSelection::Single => {
-                ensure!(
-                    self.targets.len() == 1,
-                    "publication hints project {} registers {} targets ({}); \
-                     select the target to publish explicitly",
-                    self.project,
-                    self.targets.len(),
-                    self.listed()
-                );
-                self.targets.clone()
-            },
             TargetSelection::Targets(targets) => {
                 for target in targets {
                     ensure!(
@@ -272,14 +261,6 @@ impl PublicationHints {
             );
         }
         Ok(FamilyTargets::new(selected, primary))
-    }
-
-    fn listed(&self) -> String {
-        self.targets
-            .iter()
-            .map(NamedNode::as_str)
-            .collect::<Vec<_>>()
-            .join(", ")
     }
 
     fn profile(&self, target: &NamedNode) -> Result<NamedNode> {

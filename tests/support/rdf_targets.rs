@@ -2,6 +2,10 @@
 use {
     super::revision_fixture::RevisionFixture,
     anyhow::Result,
+    grapharch::{
+        app::revision_build::TargetSelection,
+        registry::renderers::Publication,
+    },
     std::path::Path,
 };
 
@@ -21,18 +25,19 @@ ex:rdf-all a ga:Target ; ga:renderer ga:RdfRenderer ;
         ga:TriGFormat, ga:JsonLdFormat, ga:RdfXmlFormat ;
     ga:negotiatedPath "ontology" ; ga:negotiatedHtml ex:specification .
 "#;
-/// Build the fixture with `extra` definitions and the `selection` arguments.
+/// Publish `targets` of the fixture with `extra` definitions, in `published`
+/// of the returned directory.
 pub async fn build(
     extra: &str,
-    selection: &[&str],
-) -> Result<(std::process::Output, tempfile::TempDir)> {
+    targets: TargetSelection,
+) -> Result<(Result<Vec<Publication>>, tempfile::TempDir)> {
     let mut fixture = RevisionFixture::new(Path::new("examples/dprod"))?;
     fixture.edit_definitions(|definitions| {
         Ok(format!("{definitions}\n{extra}"))
     })?;
     let output = tempfile::tempdir()?;
     let result = fixture
-        .build(&output.path().join("published"), selection)
-        .await?;
+        .build(&output.path().join("published"), targets)
+        .await;
     Ok((result, output))
 }

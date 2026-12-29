@@ -59,7 +59,6 @@ class SiteAddress(unittest.TestCase):
         # It needs the installed program, and the build needs its result.
         self.assertIn('- id: source-install', before)
         self.assertIn('packaging/build_action.py"', after)
-        self.assertIn("if: inputs.mode == 'install' || inputs.mode == 'build'\n", step)
         self.assertIn('GITHUB_TOKEN: ${{ github.token }}', step)
         self.assertIn('packaging/site_address.py', step)
 

@@ -1,6 +1,5 @@
-"""Run the pinned CLI with explicit arguments and say what it published."""
+"""Run `grapharch build` with explicit arguments and say what it published."""
 
-import json
 import os
 import re
 import signal
@@ -19,53 +18,12 @@ def required(name):
 
 
 def configuration():
+    """The arguments of `grapharch build`, or None to only install it."""
     mode = required("GRAPHARCH_MODE")
     if mode == "install":
         return None
-    if mode == "build":
-        return build_configuration()
-    if mode != "build-family":
-        raise ValueError("mode must be build, build-family or install")
-    kind = required("GRAPHARCH_SOURCE_KIND")
-    if kind not in {"directory", "checkout"}:
-        raise ValueError("source-kind must be directory or checkout")
-    arguments = ["publication", "build-family"]
-    option = "--source" if kind == "directory" else "--local-repository"
-    arguments.extend([option, required("GRAPHARCH_SOURCE")])
-    overrides = [
-        os.environ.get(f"GRAPHARCH_{name}", "")
-        for name in ["DEFINITIONS", "PROJECT", "TARGET"]
-    ]
-    if any(overrides):
-        if not all(overrides):
-            raise ValueError(
-                "definitions, project and target must be supplied together, "
-                "or omitted to discover repository hints"
-            )
-        for option, name in [
-            ("--definitions", "DEFINITIONS"),
-            ("--project", "PROJECT"),
-            ("--target", "TARGET"),
-        ]:
-            arguments.extend([option, required(f"GRAPHARCH_{name}")])
-    arguments.extend(["--output-root", required("GRAPHARCH_OUTPUT")])
-    # PDF targets require an explicit edition; GraphArch rejects a PDF build
-    # without one, so an omitted input is passed through as absent.
-    edition = os.environ.get("GRAPHARCH_EDITION", "")
-    if edition:
-        arguments.extend(["--edition", required("GRAPHARCH_EDITION")])
-    return arguments
-
-
-def build_configuration():
-    """The arguments of `grapharch build`, which finds everything else."""
-    for name, reason in [
-        ("DEFINITIONS", "it finds the definitions in the source directory"),
-        ("PROJECT", "it finds the project in the definitions"),
-        ("EDITION", "it names the PDFs itself"),
-    ]:
-        if os.environ.get(f"GRAPHARCH_{name}", ""):
-            raise ValueError(f"mode build takes no {name.lower()}: {reason}")
+    if mode != "build":
+        raise ValueError("mode must be build or install")
     arguments = ["build", required("GRAPHARCH_SOURCE")]
     if os.environ.get("GRAPHARCH_TARGET", ""):
         arguments.extend(["--target", required("GRAPHARCH_TARGET")])
@@ -135,10 +93,9 @@ def build_report(output_root):
         if pdf.startswith(path) and "/" not in pdf[len(path):]
     ]
     return {
-        "schema_version": 1,
-        "publication_path": str(output_root / path),
-        "pdf_path": str(output_root / pdfs[0]) if len(pdfs) == 1 else None,
-        "kg_path": str(graph),
+        "publication-path": output_root / path,
+        "pdf-path": output_root / pdfs[0] if len(pdfs) == 1 else None,
+        "kg-path": graph,
     }
 
 
@@ -176,58 +133,31 @@ def main():
     if arguments is None or sys.argv[1:] == ["validate"]:
         return 0
     command = [required("GRAPHARCH_BINARY"), *arguments]
-    if arguments[0] == "build":
-        result = subprocess.run(command, env=build_variables(), check=False)
-    else:
-        command.append("--json")
-        result = subprocess.run(
-            command, env=build_variables(), stdout=subprocess.PIPE, text=True, check=False
-        )
+    result = subprocess.run(command, env=build_variables(), check=False)
     if result.returncode != 0:
         return result.returncode
-    if arguments[0] == "build":
-        report = build_report(Path(required("GRAPHARCH_OUTPUT")).resolve())
-    else:
-        report = json.loads(result.stdout)
-    if (
-        not isinstance(report, dict)
-        or type(report.get("schema_version")) is not int
-        or report["schema_version"] != 1
-    ):
-        raise ValueError("Unsupported GraphArch publication report schema")
-    outputs = {}
     output_root = Path(required("GRAPHARCH_OUTPUT")).resolve()
-    for key in ["publication_path", "pdf_path", "kg_path"]:
-        if key not in report:
-            raise ValueError(f"Publication report requires {key}")
-        value = report[key]
-        if key == "pdf_path" and value is None:
-            outputs["pdf-path"] = ""
+    outputs = {}
+    for key, value in build_report(output_root).items():
+        if value is None:
+            outputs[key] = ""
             continue
-        if not isinstance(value, str) or not value:
-            raise ValueError(f"Publication report requires {key}")
-        if any(character in value for character in "\n\r\x00"):
-            raise ValueError(f"Invalid path in publication report: {key}")
-        path = Path(value).resolve()
+        path = value.resolve()
+        if any(character in str(path) for character in "\n\r\x00"):
+            raise ValueError(f"Invalid path of the build: {key}")
         if not path.is_relative_to(output_root) or path == output_root:
-            raise ValueError(
-                f"Publication report path must be under output root: {key}"
-            )
-        if key == "publication_path":
+            raise ValueError(f"The build must publish under the output root: {key}")
+        if key == "publication-path":
             index = (path / "index.html").resolve()
-            if (
-                not path.is_dir()
-                or not index.is_file()
-                or not index.is_relative_to(path)
-            ):
+            if not index.is_file() or not index.is_relative_to(path):
                 raise ValueError("Publication directory must contain index.html")
         elif not path.is_file():
-            raise ValueError(f"Publication report file does not exist: {key}")
-        outputs[key.replace("_", "-")] = str(path)
+            raise ValueError(f"The build published no such file: {key}")
+        outputs[key] = str(path)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for key, value in outputs.items():
             output.write(f"{key}={value}\n")
-    print(f"GraphArch publication: {report['publication_path']}")
+    print(f"GraphArch publication: {outputs['publication-path']}")
     return 0
 
 

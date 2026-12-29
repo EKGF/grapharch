@@ -17,8 +17,7 @@ The example is split the way an exact-revision build reads it:
   sections, and the authored placements of both reference profiles.
 
 Tests commit `content/` and `definitions.ttl` to two separate Git repositories
-and build them with `grapharch publication build-revision`, or with the same
-library pipeline, from three independent targets of one assembled KG revision:
+and build three independent targets of one assembled KG revision from them:
 
 - `specification/`: the ontology and SHACL reference, with standards front matter.
 - `website/`: a companion site with an introduction, story, and getting-started guide.

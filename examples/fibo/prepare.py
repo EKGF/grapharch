@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare external GraphArch benchmark hints; never copy or edit FIBO sources."""
+"""Write GraphArch benchmark definitions for FIBO; never copy or edit its ontologies."""
 import argparse
 import hashlib
 import json
@@ -12,6 +12,11 @@ from pathlib import Path
 RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
 OWL = "{http://www.w3.org/2002/07/owl#}"
 XML = "{http://www.w3.org/XML/1998/namespace}"
+RENDERERS = {
+    "specification": "SpecificationRenderer",
+    "specification-pages": "SpecificationPagesRenderer",
+    "bookshelf": "BookshelfRenderer",
+}
 
 
 def prepare(source: Path, output: Path, title: str, base_url: str, renderer: str = "specification") -> dict:
@@ -73,7 +78,7 @@ def prepare(source: Path, output: Path, title: str, base_url: str, renderer: str
     dct:description "Local documentation and performance preview of the selected FIBO sources.";
     rdfs:comment "Unofficial GraphArch documentation preview. No approval is implied, imports are not fetched, and no reasoning is performed.";
     ga:scope <urn:fibo-benchmark:scope>; ga:profile <urn:fibo-benchmark:profile>;
-    ga:renderer "{renderer}"; ga:destination "specification"; ga:tocDepth 4;
+    ga:renderer ga:{RENDERERS[renderer]}; ga:destination "specification"; ga:tocDepth 4;
     ga:publicationStatus "Documentation Preview";
     ga:publicationDate "2026-10-26"^^<http://www.w3.org/2001/XMLSchema#date>;
     ga:thisVersion <{base_url}>; ga:latestVersion <{base_url}>;
@@ -98,7 +103,7 @@ def main() -> None:
     parser.add_argument("--source", type=Path, default=Path("../fibo"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--title", default="Financial Industry Business Ontology (FIBO)")
-    parser.add_argument("--renderer", choices=("specification", "specification-pages", "bookshelf"), default="specification")
+    parser.add_argument("--renderer", choices=tuple(RENDERERS), default="specification")
     parser.add_argument("--base-url", default="http://localhost:8872/specification/")
     args = parser.parse_args()
     url = urllib.parse.urlsplit(args.base_url)

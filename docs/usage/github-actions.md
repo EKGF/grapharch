@@ -9,8 +9,8 @@ grapharch:
 
 # Build documentation in GitHub Actions
 
-Keep your publication configuration with your ontologies, then use one GraphArch
-step to build their specification website, PDF and documentation KG. The action
+One GraphArch step builds the website, the specifications, their PDFs and the
+documentation KG of your repository. The action
 installs and verifies the latest published GraphArch release on every run.
 
 ## Build in one step
@@ -23,7 +23,6 @@ repository without a source commit. After checking out your repository, add:
 - uses: EKGF/grapharch/.github/actions/grapharch@latest
   id: docs
   with:
-    source-kind: checkout
     source: .
     output: build/docs
 ```
@@ -41,27 +40,20 @@ hits. Release selection happens before looking up the versioned binary cache.
 An API, metadata or verification failure stops the run; an older cached release
 or the action's own Cargo version is never substituted.
 
-GraphArch discovers a unique project and target from publication hints in your
-repository’s RDF. Put those hints in your ontologies or a separate RDF file
-alongside them. Ambiguous or incomplete hints fail explicitly. To use external
-definitions instead, supply `definitions`, `project` and `target` together.
-
-`source-kind: checkout` records provenance from a local Git
-checkout. Use `directory` to collect a plain source directory; GraphArch never
-switches between these modes implicitly. Paths with spaces are supported. Keep
-generated output directories ignored in your repository when also building
-locally.
+The step runs [`grapharch build`](getting-started.md) in the directory `source`,
+the root of the checkout by default. Everything else comes from the repository:
+without publication definitions, GraphArch uses defaults. To publish one of the
+targets that the definitions declare, set `target` to its IRI. Paths with spaces
+are supported. Keep generated output directories ignored in your repository when
+also building locally.
 
 The step exposes `publication-path`, `pdf-path` and `kg-path` as absolute paths.
-The publication path is the website directory containing `index.html`. Use
-these outputs to upload artifacts or integrate your own deployment process.
-The KG archive is exposed separately. `pdf-path` is empty for paginated or bookshelf publications without a single collection PDF; book PDFs remain inside the publication directory. A failed build fails the step.
-
-To run [`grapharch build`](getting-started.md), set `mode: build`. It takes only
-`source`, `output` and, to publish one target, `target`: everything else comes
-from the repository. It exposes the same three paths. `publication-path` is the
-website, or the only specification of a build without a website, and `pdf-path`
-is that publication's own PDF.
+`publication-path` is the directory of the website, or of the only specification
+of a build without a website. It contains `index.html`. `pdf-path` is the PDF of
+that publication itself, and is empty when it has none or several; the PDFs of a
+bookshelf stay in its directory. `kg-path` is the documentation graph. Use these
+outputs to upload artifacts or to integrate your own deployment. A failed build
+fails the step.
 
 For installation alone, set `mode: install`; the `grapharch` command is then
 available to subsequent steps. Give its `build` an `--output` directory without a
@@ -80,7 +72,7 @@ verified release source commit. Deployment is a separate choice.
 
 ### The address of the website
 
-With `mode: build` or `mode: install`, the action finds the
+The action finds the
 [public address](project-websites.md#the-public-address) of the repository's
 website. It sets `GRAPHARCH_SITE_URL` for its own build and for the steps that
 follow. The website then gets its social cards, canonical links and sitemap, also
@@ -88,8 +80,8 @@ from a build with `--offline`.
 
 A job that builds several websites must state the address of each: this one
 address is that of the whole GitHub Pages site. Give each `grapharch build` its
-own `--site-url`. For `mode: build`, declare the address in the sources, or set
-`GRAPHARCH_SITE_URL` in the `env` of each step.
+own `--site-url`. If the action builds them, declare the address in the sources, or
+set `GRAPHARCH_SITE_URL` in the `env` of each step.
 
 For a private repository on GitHub Pages, give the job that builds the website
 the permission to read the address:
@@ -123,8 +115,6 @@ the token of the workflow run, `github.token`. You need no extra permissions:
   - uses: EKGF/grapharch/.github/actions/grapharch@latest
     env:
       GITHUB_TOKEN: ${{ github.token }}
-    with:
-      mode: build
   ```
 
 - **Without a token:** the build still works, without the menu.
@@ -197,41 +187,8 @@ Windows yet; release installation remains available there.
 `binary-path` and `version` retain their existing meanings; `revision` records
 the exact source commit. Source builds use a separate runner-temporary build
 directory and do not use the release binary cache. `source-revision` explicitly tests an unreleased local action checkout; an
-invalid selector or failed build fails the action. Every selection supports `mode: install` and the normal family build
-mode.
-
-## Build a Pages artifact
-
-The reusable workflow checks out your repository, builds the family, and stages
-the generated website with a downloadable `documentation.nq`. It uploads a
-Pages artifact without deploying by default. Start with a manual workflow:
-
-```yaml
-name: Documentation
-on:
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-jobs:
-  documentation:
-    uses: EKGF/grapharch/.github/workflows/publish-family-pages.yml@main
-    with:
-      source-kind: checkout
-      source: .
-      deploy: false
-```
-
-The moving reusable workflow installs the latest verified GraphArch release. The workflow reads the
-publication paths returned by the build; it does not recollect sources to
-assemble the deployment artifact.
-
-After inspecting the artifact, enable GitHub Pages with **GitHub Actions** as
-the publishing source and set `deploy: true`. The deployment uses the
-`github-pages` environment and returns a `page-url` workflow output. Set
-`include-kg: false` to omit the downloadable KG. You can add branch triggers
-when you are ready for automatic publication.
+invalid selector or failed build fails the action. A source build can build your
+documentation too, without `mode: install`.
 
 ## Build a repository documentation website
 

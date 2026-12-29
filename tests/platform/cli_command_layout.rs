@@ -1,46 +1,8 @@
 #[test]
-fn publication_command_keeps_backend_options_indirect() {
-    // Windows PathBuf is larger than Unix PathBuf. Keep CLI alternatives
-    // bounded on both platforms instead of suppressing large_enum_variant.
-    assert!(
-        std::mem::size_of::<grapharch::cli::publication::PublicationCommand>() <=
-            336,
-        "publication backend configuration must not inflate every command"
-    );
-}
-
-#[test]
-fn revision_build_future_is_bounded() {
-    let request = grapharch::app::revision_build::BuildRequest {
-        git_repository:     String::new(),
-        git_commit:         String::new(),
-        definitions:        std::path::PathBuf::new(),
-        definitions_commit: String::new(),
-        project:            String::new(),
-        targets:            Vec::new(),
-        all_targets:        false,
-        generator_revision: String::new(),
-        publication_url:
-            grapharch_core::publication_url::PublicationUrl::try_new(
-                "https://example.org/",
-            )
-            .unwrap(),
-        edition:            None,
-        git_cache:          std::path::PathBuf::new(),
-        output_root:        std::path::PathBuf::new(),
-    };
-    let size = std::mem::size_of_val(&request.build());
-    assert!(
-        size <= 16 * 1024,
-        "revision build future occupies {size} bytes"
-    );
-}
-
-#[test]
-fn publication_parser_fits_on_a_bounded_stack() {
+fn command_line_parser_fits_on_a_bounded_stack() {
     const STACK_BYTES: usize = 768 * 1024;
     std::thread::Builder::new()
-        .name("publication-parser".into())
+        .name("command-line-parser".into())
         .stack_size(STACK_BYTES)
         .spawn(|| {
             use {clap::Parser, grapharch::cli::Cli};

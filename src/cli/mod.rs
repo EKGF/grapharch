@@ -1,5 +1,5 @@
 //! The command line: the global arguments, the commands, logging and the
-//! `publication` operations.
+//! commands for maintainers.
 mod arguments;
 pub mod book_worker;
 mod commands;

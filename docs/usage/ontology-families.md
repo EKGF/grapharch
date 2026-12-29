@@ -9,8 +9,8 @@ grapharch:
 
 # Publish an ontology family
 
-GraphArch can publish a family of related ontologies from a directory, a local
-Git checkout, or a remote Git repository. The same collectors and renderers work
+GraphArch can publish a family of related ontologies from a directory or a Git
+checkout. The same collectors and renderers work
 with your own ontologies, namespaces, family registry, and publishing authority.
 Family membership and publication identities come from your project configuration.
 
@@ -21,16 +21,14 @@ PDF, alongside a separately configured companion website.
 
 ## Choose your source
 
-For a directory or a local Git checkout, use
-[`grapharch build`](publication-families.md#build-every-target). For a remote
-repository, use `publication build-family` with a source option:
+Use [`grapharch build`](publication-families.md#build-every-target) with a
+directory or a Git checkout. It reads the files as they are, including
+uncommitted edits. For a remote repository, clone it first:
 
-| Source | Command | Contents read |
-| --- | --- | --- |
-| Directory | `build ./ontologies` | RDF files in that directory tree |
-| Local Git checkout | `build /path/to/your-repo` | Working-tree files, including uncommitted edits |
-| Remote Git repository | `publication build-family --git-repository https://git.example.org/team/ontologies.git --git-ref main` | Files at one resolved commit |
-| GitHub repository | `publication build-family --github OWNER/REPO --git-ref main` | The same remote Git mode, with a GitHub URL shortcut |
+```sh
+git clone --branch main https://git.example.org/team/ontologies.git
+grapharch build ontologies
+```
 
 Declare a `ga:Project` with its targets in `.grapharch/grapharch.ttl`, then
 build the checkout:
@@ -41,10 +39,6 @@ grapharch build /path/to/your-repo
 
 This publishes every target of the project. The source owns its title,
 authority, family membership, and publication settings.
-
-`publication build-family` reads the hints from any RDF file of the remote
-repository, an ontology included. It publishes one target, so a repository with
-several projects or targets needs the override options below.
 
 A gallery family showcase publishes every target the hinted project registers, in
 IRI order, each into its own `ga:destination`. A `targets` list in the showcase
@@ -68,24 +62,6 @@ Pages can then link to the graph with a portable relative reference:
 
 With `grapharch build` this also works for a website and for the specifications
 in it: each has the graph it was built from.
-
-To publish a remote repository with definitions of your own, supply all three
-override options:
-
-```sh
-grapharch publication build-family \
-  --github OWNER/REPO \
-  --definitions ./publication.ttl \
-  --project urn:example:project \
-  --target urn:example:specification \
-  --output-root ./output/family
-```
-
-Replace the paths and identifiers with your own. The project and target must be
-defined in `publication.ttl`. Generated files stay under the chosen output root;
-the source repository is not modified. With a target destination of
-`specification`, outputs include `specification/index.html`, its PDF and Typst
-source, and `documentation.nq`.
 
 A `ga:TypstRenderer` target publishes a PDF-only edition of the family, with no
 single-page HTML copy. Give it its own profile that declares the family and
@@ -113,12 +89,6 @@ The target needs the same scope, title, description, status comment and
 publication metadata as the HTML specification target. `grapharch build`
 publishes it with the project's other targets, as
 `pdf/example-spec-example-ontologies.pdf`.
-
-For a remote source, unqualified refs mean branches; use
-`refs/tags/<tag>` for a tag or a full commit ID for an immutable selection.
-If `--git-ref` is omitted, GraphArch follows the remote default branch (`HEAD`).
-Each build resolves that moving ref once and records the concrete commit in the
-documentation KG. The cached bare repository is refreshed on subsequent runs.
 
 ## Describe your family
 
@@ -282,15 +252,6 @@ English `rdfs:label`; acronyms use `artgov:authorityAcronym` or its equivalent
 
 GraphArch reads Turtle, RDF/XML (`.rdf`), N-Triples, N-Quads, TriG, and N3.
 XML catalog files are not treated as RDF sources.
-
-Remote repositories are cached locally between runs. The default cache is under
-the system temporary directory; use `--git-cache /path/to/cache` to choose another
-location. Each run checks for updates and reads one fixed commit, without
-creating a checkout. A failed update stops the build rather than publishing
-outdated cached content.
-
-GraphArch uses your Git credential configuration. Public repositories do not
-require a GitHub API token.
 
 The KG retains the selected commit's author, committer, and timestamps. Local
 working-tree contents are identified independently from HEAD by the file

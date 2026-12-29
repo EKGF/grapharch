@@ -45,36 +45,28 @@ commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", 
 url = "https://github.com/EKGF/principles"
 revision = "7238d7789a3bcfc5552c351de8f18b59bac4ce16"
 
-# Ontologies: a website, a family specification and a book from one project,
-# built by the script that its workflow runs.
+# Ontologies: a website, a family specification and a book from one project.
 [[repository]]
 name = "ekg-ontologies"
-commands = [
-  ["python3", "-B", "scripts/build_grapharch_pages.py", "--grapharch", "{grapharch}",
-   "--edition", "default"],
-  ["mv", "_site", "{output}"],
-]
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]
 [[repository.checkout]]
 url = "https://github.com/EKGF/ekg-ontologies"
-revision = "d9c6d2295ddb59282f19597491219e08dfd59362"
+revision = "7016e0aeedd94497fb8eecb85047da542af62634"
 depth = 1
 
-# Content from one exact commit, definitions from another.
+# A website with versions of its specification, each from an exact commit. The
+# definitions also ask for previews of the open pull requests. An offline build
+# cannot list those: it publishes everything else and exits with 1.
 [[repository]]
 name = "dprod"
-commands = [["{grapharch}", "publication", "build-revision",
-             "--git-repository", "https://github.com/EKGF/dprod.git",
-             "--git-commit", "a8478ea0feeaae12d427ac8a16fae55f3586dd5f",
-             "--definitions", "publication/definitions/develop.ttl",
-             "--definitions-commit", "a8478ea0feeaae12d427ac8a16fae55f3586dd5f",
-             "--project", "urn:dprod-showcase:project", "--all-targets",
-             "--edition", "default",
-             "--generator-revision", "0000000000000000000000000000000000000001",
-             "--publication-url", "https://ekgf.org/dprod/spec/develop/",
-             "--git-cache", "{root}/git-cache", "--output-root", "{output}"]]
+commands = [
+  ["git", "fetch", "--quiet", "--no-tags", "--depth", "1", "origin",
+   "e146b2be541a4aac3f3709eb878fbd7ec871cead:refs/remotes/origin/main"],
+  ["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."],
+]
 [[repository.checkout]]
 url = "https://github.com/EKGF/dprod"
-revision = "a8478ea0feeaae12d427ac8a16fae55f3586dd5f"
+revision = "6428ee7bd5dfcfd5459787c53597a8a3c0c75c4d"
 branch = "develop"
 depth = 1
 

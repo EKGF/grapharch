@@ -6,10 +6,16 @@
 use {
     super::family_repository,
     anyhow::Result,
-    grapharch::app::revision_build::{
-        RevisionInputs,
-        TargetSelection,
-        {self},
+    grapharch::{
+        app::{
+            revision_build::{
+                RevisionInputs,
+                TargetSelection,
+                {self},
+            },
+            showcases,
+        },
+        registry::renderers::{Publication, Publisher},
     },
     grapharch_collectors_git::git::{
         CommittedDefinitions,
@@ -27,8 +33,6 @@ use {
 pub const PROJECT: &str = "urn:dprod-showcase:project";
 /// Definitions path within the controlling checkout.
 pub const DEFINITIONS: &str = "publication/definitions.ttl";
-/// Generator revision declared by the test orchestrator.
-pub const GENERATOR: &str = "1111111111111111111111111111111111111111";
 /// Deployment base supplied by the test orchestrator, never by definitions.
 pub const PUBLICATION_URL: &str = "https://example.org/dprod/spec/develop/";
 
@@ -89,7 +93,7 @@ impl RevisionFixture {
         self.controlling().join(DEFINITIONS)
     }
 
-    /// Bare transport cache shared by library and CLI builds.
+    /// Bare transport cache shared by the builds.
     pub fn cache(&self) -> PathBuf { self.root.path().join("cache") }
 
     /// Edit one content file and pin the edit as the designated commit.
@@ -210,54 +214,41 @@ impl RevisionFixture {
         .await
     }
 
-    /// Run `publication build-revision` with these pins and `selection`
-    /// arguments.
+    /// Publish `targets` in `output`, from the exported documentation graph
+    /// alone.
     pub async fn build(
         &self,
         output: &Path,
-        selection: &[&str],
-    ) -> Result<std::process::Output> {
-        self.build_with(output, selection, &[]).await
+        targets: TargetSelection,
+    ) -> Result<Vec<Publication>> {
+        let (dataset, plans) = self.collect(targets).await?;
+        std::fs::create_dir_all(output)?;
+        let output = output.canonicalize()?;
+        let graph = output.join("documentation.nq");
+        dataset.export(graph.clone()).await?;
+        drop(dataset);
+        let restored = Dataset::memory()?;
+        restored.import(graph).await?;
+        let publisher = Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default);
+        showcases::publish(&publisher, &plans, &output).await
     }
+}
 
-    /// Run `publication build-revision`, overriding pinned arguments.
-    pub async fn build_with(
-        &self,
-        output: &Path,
-        selection: &[&str],
-        overrides: &[(&str, &str)],
-    ) -> Result<std::process::Output> {
-        let definitions = self.definitions();
-        let cache = self.cache();
-        let mut arguments = vec![
-            ("--git-repository", self.repository.as_str()),
-            ("--git-commit", self.commit.as_str()),
-            ("--definitions", definitions.to_str().unwrap()),
-            (
-                "--definitions-commit",
-                self.definitions_commit.as_str(),
-            ),
-            ("--project", PROJECT),
-            ("--generator-revision", GENERATOR),
-            ("--publication-url", PUBLICATION_URL),
-            ("--edition", "default"),
-            ("--git-cache", cache.to_str().unwrap()),
-            ("--output-root", output.to_str().unwrap()),
-        ];
-        for (name, value) in overrides {
-            let argument = arguments
-                .iter_mut()
-                .find(|(existing, _)| existing == name)
-                .expect("known argument");
-            argument.1 = value;
-        }
-        let mut command =
-            tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"));
-        command.args(["publication", "build-revision", "--json"]);
-        for (name, value) in arguments {
-            command.args([name, value]);
-        }
-        command.args(selection);
-        Ok(command.output().await?)
-    }
+/// Select `targets` by their IRIs.
+pub fn select(targets: &[&str]) -> Result<TargetSelection> {
+    TargetSelection::targets(
+        targets
+            .iter()
+            .map(|target| Ok(oxrdf::NamedNode::new(*target)?))
+            .collect::<Result<_>>()?,
+    )
+}
+
+/// The message of a build that must fail.
+pub fn failure<T>(built: Result<T>) -> String {
+    format!(
+        "{:#}",
+        built.err().expect("the build was expected to fail")
+    )
 }

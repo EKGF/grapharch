@@ -23,14 +23,10 @@ use {
 };
 
 mod location;
-mod request;
 mod selection;
 mod trust;
 use grapharch_core::publication_url::PublicationUrl;
-pub use {
-    request::{BuildManifest, BuildRequest},
-    selection::TargetSelection,
-};
+pub use selection::TargetSelection;
 
 /// Processor of the controlling definitions contribution.
 pub const DEFINITIONS_PROCESSOR: &str = "urn:grapharch:publication-definitions";

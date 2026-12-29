@@ -25,9 +25,9 @@ class CandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(candidate.os.environ, environment, clear=True):
             producer = json.loads(BuildContext.current(REVISION).json())
             identity = dict(IDENTITY, generator_build=producer)
-            root, engine, _, messages, manifest = self.fixture(temporary)
+            root, engine, messages, manifest = self.fixture(temporary)
             with patch.object(candidate, 'identity', return_value=identity):
-                candidate.record(root, REVISION, messages, manifest, True)
+                candidate.record(root, REVISION, messages, manifest)
             with patch.dict(candidate.os.environ, {'GITHUB_RUN_ATTEMPT':'2'}), patch.object(candidate, 'identity', return_value=dict(IDENTITY)):
                 self.assertEqual(candidate.verify(root, REVISION, manifest, 'engine'), engine)
                 self.assertEqual(candidate.load(root, REVISION, manifest)['identity']['generator_build'], producer)
@@ -46,21 +46,20 @@ class CandidateTests(unittest.TestCase):
         target.mkdir(parents=True)
         engine = target / 'grapharch'
         engine.write_bytes(b'\x7fELF\x02\x01' + b'\0' * 12 + struct.pack('<H', 62) + b'candidate engine')
-        native = target / 'sparql'
-        native.write_bytes(b'\x7fELF\x02\x01' + b'\0' * 12 + struct.pack('<H', 62) + b'compiled test harness')
+        harness = target / 'sparql'
+        harness.write_bytes(b'\x7fELF\x02\x01' + b'\0' * 12 + struct.pack('<H', 62) + b'compiled test harness')
         messages = [{'reason': 'compiler-artifact', 'target': {'name': name, 'kind': [kind]},
                      'profile': {'test': test, 'opt_level': '0'}, 'features': [], 'executable': str(path)}
                     for name, kind, test, path in [('grapharch', 'bin', False, engine),
-                        ('grapharch', 'bin', True, native), ('sparql', 'test', True, native)]]
+                        ('grapharch', 'bin', True, harness), ('sparql', 'test', True, harness)]]
         manifest = root / 'output/ci-engine.json'
-        return root, engine, native, messages, manifest
+        return root, engine, messages, manifest
 
-    def test_reuses_exact_cli_and_harness_with_space_safe_arguments(self):
+    def test_reuses_exact_cli_with_space_safe_arguments(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
-            root, engine, native, messages, manifest = self.fixture(temporary)
-            candidate.record(root, REVISION, messages, manifest, True)
+            root, engine, messages, manifest = self.fixture(temporary)
+            candidate.record(root, REVISION, messages, manifest)
             self.assertEqual(candidate.verify(root, REVISION, manifest, 'engine'), engine)
-            self.assertEqual(candidate.verify(root, REVISION, manifest, 'native-store'), native)
             with patch.object(candidate.subprocess, 'run') as run:
                 candidate.execute(root, REVISION, manifest, 'engine', ['publication', 'a path', '$(literal)'])
                 self.assertEqual(run.call_args.args[0], [str(engine), 'publication', 'a path', '$(literal)'])
@@ -68,8 +67,8 @@ class CandidateTests(unittest.TestCase):
 
     def test_rejects_corruption_and_wrong_build_identity_without_rebuild(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
-            root, engine, _, messages, manifest = self.fixture(temporary)
-            candidate.record(root, REVISION, messages, manifest, True)
+            root, engine, messages, manifest = self.fixture(temporary)
+            candidate.record(root, REVISION, messages, manifest)
             for key, value in [('revision', 'b' * 40), ('os', 'Windows'), ('arch', 'aarch64'),
                                ('profile', 'release'), ('features', 'default'), ('run_id', '456')]:
                 with self.subTest(key=key), patch.object(candidate, 'identity', return_value=dict(IDENTITY, **{key: value})), self.assertRaisesRegex(ValueError, 'changed'):
@@ -78,14 +77,14 @@ class CandidateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'checksum'):
                 candidate.verify(root, REVISION, manifest, 'engine')
 
-    def test_rejects_manifest_tampering_missing_harness_and_escaped_target(self):
+    def test_rejects_manifest_tampering_missing_engine_and_escaped_target(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
-            root, engine, _, messages, manifest = self.fixture(temporary)
-            with self.assertRaisesRegex(ValueError, 'required executables'):
-                candidate.record(root, REVISION, messages[:1], manifest, True)
+            root, engine, messages, manifest = self.fixture(temporary)
+            with self.assertRaisesRegex(ValueError, 'did not produce the engine'):
+                candidate.record(root, REVISION, messages[1:], manifest)
             with self.assertRaisesRegex(ValueError, 'duplicate'):
-                candidate.record(root, REVISION, messages + messages[:1], manifest, True)
-            candidate.record(root, REVISION, messages, manifest, True)
+                candidate.record(root, REVISION, messages + messages[:1], manifest)
+            candidate.record(root, REVISION, messages, manifest)
             body = json.loads(manifest.read_text()); body['identity']['features'] = 'default'
             manifest.write_text(json.dumps(body))
             with self.assertRaisesRegex(ValueError, 'fingerprint'):
@@ -93,18 +92,18 @@ class CandidateTests(unittest.TestCase):
             outside = root / 'unexpected executable'; outside.write_bytes(b'exe')
             messages[0]['executable'] = str(outside)
             with self.assertRaisesRegex(ValueError, 'target directory'):
-                candidate.record(root, REVISION, messages, manifest, True)
+                candidate.record(root, REVISION, messages, manifest)
 
     def test_suites_do_not_repeat_full_self_documentation_checks(self):
         self.assertEqual(candidate.test_arguments('full'), [])
         self.assertEqual(candidate.test_arguments('sparql'), ['--test', 'sparql'])
         self.assertEqual(candidate.test_arguments('docs'), ['--test', 'documentation', '--test', 'platform', '--test', 'sparql'])
-        self.assertEqual(candidate.test_arguments('docs', native=False), ['--test', 'documentation', '--test', 'platform'])
+        self.assertEqual(candidate.test_arguments('docs', sparql=False), ['--test', 'documentation', '--test', 'platform'])
 
     def test_the_programs_and_tests_named_by_a_filter_exist(self):
         tests = Path(__file__).resolve().parents[2] / 'tests'
         with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
-            for group in ('docs', 'showcases', 'protocol', 'native'):
+            for group in ('docs', 'showcases', 'sparql'):
                 candidate.run_tests(Path('/w'), REVISION, Path('m.json'), group, True, 'f')
                 command = run.call_args.args[0]
                 expression = command[command.index('-E') + 1]
@@ -141,16 +140,16 @@ class CandidateTests(unittest.TestCase):
 
     def test_rejects_wrong_executable_machine_even_with_an_authentic_hash(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
-            root, engine, _, messages, manifest = self.fixture(temporary)
+            root, engine, messages, manifest = self.fixture(temporary)
             engine.write_bytes(b'\x7fELF\x02\x01' + b'\0' * 12 + struct.pack('<H', 183))
             with self.assertRaisesRegex(ValueError, 'machine'):
-                candidate.record(root, REVISION, messages, manifest, True)
+                candidate.record(root, REVISION, messages, manifest)
 
     def test_archive_corruption_and_other_producer_fingerprints_never_execute(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
-            root, _, _, messages, manifest = self.fixture(temporary)
+            root, _, messages, manifest = self.fixture(temporary)
             archive = root / 'candidate-tests.tar.zst'; archive.write_bytes(b'archive')
-            body = candidate.record(root, REVISION, messages, manifest, True, archive)
+            body = candidate.record(root, REVISION, messages, manifest, archive)
             with patch.object(candidate.subprocess, 'run') as run:
                 with self.assertRaisesRegex(ValueError, 'fingerprint'):
                     candidate.verify(root, REVISION, manifest, 'engine', 'b' * 64)

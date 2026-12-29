@@ -329,3 +329,19 @@ async fn independent_assembly_can_detect_pending_and_failed_inputs()
     dataset.ensure_ready("urn:project:test").await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_malformed_import_leaves_the_store_empty() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let archive = directory.path().join("invalid.nq");
+    std::fs::write(
+        &archive,
+        "<urn:first> <urn:p> <urn:o> <urn:graph> .\ninvalid",
+    )?;
+    let dataset = Dataset::memory()?;
+    assert!(dataset.import(archive).await.is_err());
+    let output = directory.path().join("empty.nq");
+    dataset.export(output.clone()).await?;
+    assert_eq!(std::fs::metadata(output)?.len(), 0);
+    Ok(())
+}

@@ -58,11 +58,6 @@ async fn verified_checkout_definitions_come_from_the_committed_blob()
         DEFINITIONS.as_bytes()
     );
     assert_eq!(
-        definitions.sha256(),
-        hex::encode(Sha256::digest(DEFINITIONS.as_bytes()))
-    );
-    assert_eq!(definitions.blob_id().len(), 40);
-    assert_eq!(
         definitions.provenance().identity()?.processor,
         DEFINITIONS_PROVENANCE
     );

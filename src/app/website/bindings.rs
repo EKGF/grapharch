@@ -80,7 +80,7 @@ async fn place_within(
     let target = NamedNode::new(target)?;
     ensure!(
         view.renderer(&target).await?.as_str() == "website",
-        "build-site requires a website target"
+        "a website build requires a website target"
     );
     let scope = view.node(&target, "scope").await?;
     let profile = view.node(&target, "profile").await?;

@@ -42,16 +42,36 @@ async fn all(mut rows: Rows) -> Result<Vec<Term>> {
     Ok(values)
 }
 
+/// The values of `variable` a SPARQL query finds for `statement`, which a point
+/// read must equal.
+async fn queried(
+    dataset: &Dataset,
+    snapshot: &NamedNode,
+    variable: &str,
+    statement: &str,
+) -> Result<Rows> {
+    let pattern = Dataset::logical_pattern(snapshot, statement, 0);
+    dataset
+        .select(format!(
+            "SELECT DISTINCT {variable} WHERE {{ {pattern} }}"
+        ))
+        .await
+}
+
 /// The point read, after checking that SPARQL answers the same in the same
 /// order.
 async fn read(dataset: &Dataset, snapshot: &NamedNode) -> Result<Vec<Term>> {
     let (subject, property) = (node("subject"), node("property"));
     let point =
         all(dataset.values(snapshot, &subject, &property).await?).await?;
-    let mut queried = dataset.clone();
-    queried.point_reads = PointReads::Query;
-    let query =
-        all(queried.values(snapshot, &subject, &property).await?).await?;
+    let query = all(queried(
+        dataset,
+        snapshot,
+        "?value",
+        &format!("{subject} {property} ?value"),
+    )
+    .await?)
+    .await?;
     assert_eq!(point, query);
     let properties = async |dataset: &Dataset| -> Result<Vec<Term>> {
         let absent = node("absent");
@@ -66,7 +86,6 @@ async fn read(dataset: &Dataset, snapshot: &NamedNode) -> Result<Vec<Term>> {
         Ok(values)
     };
     assert_eq!(properties(dataset).await?, query);
-    assert_eq!(properties(&queried).await?, query);
     for name in ["a", "b", "c", "d"] {
         for subject in [Some(&subject), None] {
             let object = node(name);
@@ -75,9 +94,22 @@ async fn read(dataset: &Dataset, snapshot: &NamedNode) -> Result<Vec<Term>> {
                 .await?;
             assert_eq!(
                 found,
-                queried
-                    .states(snapshot, subject, property.as_ref(), &object)
-                    .await?
+                queried(
+                    dataset,
+                    snapshot,
+                    "?_physical0",
+                    &format!(
+                        "{} {property} {object}",
+                        subject.map_or_else(
+                            || "?subject".to_owned(),
+                            ToString::to_string
+                        )
+                    ),
+                )
+                .await?
+                .next()
+                .await?
+                .is_some()
             );
             assert_eq!(found, point.contains(&object.into()));
         }

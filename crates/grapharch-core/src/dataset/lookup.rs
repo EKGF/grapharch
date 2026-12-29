@@ -1,8 +1,8 @@
 //! Point reads of a pinned snapshot: the values of one property of one
 //! subject, and whether a statement is present.
 //!
-//! A build asks hundreds of thousands of these. An embedded store answers
-//! them from its indexes; parsing and planning a SPARQL query for each took
+//! A build asks hundreds of thousands of these. The store answers them
+//! from its indexes; parsing and planning a SPARQL query for each took
 //! most of the time of a build. Both ways see exactly the statements
 //! [`Dataset::logical_pattern`] matches.
 use {
@@ -36,8 +36,6 @@ pub(super) enum PointReads {
     Memory,
     /// Disk indexes, read off the async workers.
     Disk,
-    /// One SPARQL query each, at a remote store.
-    Query,
 }
 
 /// Which physical graphs each pinned snapshot shows. Snapshots, versions and
@@ -127,12 +125,6 @@ impl Visibility {
 }
 
 impl Dataset {
-    /// Whether only this process writes the store, so that nothing changes
-    /// it unnoticed.
-    pub(super) fn is_exclusive(&self) -> bool {
-        self.point_reads != PointReads::Query
-    }
-
     /// The distinct values of `predicate` on `subject` in `snapshot`, as
     /// rows binding `?value`.
     pub(crate) async fn values(
@@ -152,7 +144,7 @@ impl Dataset {
             })
             .await?
         };
-        if let Some(Some(values)) = read {
+        if let Some(values) = read {
             self.count_read();
             let variables: Arc<[Variable]> =
                 Arc::from([Variable::new_unchecked("value")]);
@@ -209,7 +201,7 @@ impl Dataset {
             })
             .await?
         };
-        if let Some(Some(rows)) = read {
+        if let Some(rows) = read {
             self.count_read();
             let variables: Arc<[Variable]> = Arc::from([
                 Variable::new_unchecked("predicate"),
@@ -247,7 +239,7 @@ impl Dataset {
         predicate: NamedNodeRef<'_>,
         object: &NamedNode,
     ) -> Result<bool> {
-        let read = {
+        let found = {
             let (snapshot, subject, predicate, object) = (
                 snapshot.clone(),
                 subject.cloned(),
@@ -266,35 +258,17 @@ impl Dataset {
             })
             .await?
         };
-        if let Some(found) = read {
-            self.count_read();
-            return Ok(found);
-        }
-        let subject =
-            subject.map_or_else(|| "?subject".to_owned(), ToString::to_string);
-        let pattern = Self::logical_pattern(
-            snapshot,
-            &format!("{subject} {predicate} {object}"),
-            0,
-        );
-        let mut rows = self
-            .select(format!(
-                "SELECT ?_physical0 WHERE {{ {pattern} }} LIMIT 1"
-            ))
-            .await?;
-        Ok(rows.next().await?.is_some())
+        self.count_read();
+        Ok(found)
     }
 
     /// Whether `snapshot` shows a statement that `matches`, found in one pass
-    /// over the store; `None` when only SPARQL reaches the store.
+    /// over the store.
     pub(crate) async fn shows_any(
         &self,
         snapshot: &NamedNode,
         matches: impl Fn(&Quad) -> bool + Send + 'static,
-    ) -> Result<Option<bool>> {
-        if self.point_reads == PointReads::Query {
-            return Ok(None);
-        }
+    ) -> Result<bool> {
         let (snapshot, visibility) =
             (snapshot.clone(), self.visibility.clone());
         self.observe(move |store| {
@@ -304,39 +278,35 @@ impl Dataset {
                     matches(&quad) &&
                     visibility.shows(store, &snapshot, physical)?
                 {
-                    return Ok(Some(true));
+                    return Ok(true);
                 }
             }
-            Ok(Some(false))
+            Ok(false)
         })
         .await
     }
 
-    /// Run `read` on the embedded indexes; `None` when only SPARQL reaches
-    /// the store.
+    /// Run `read` on the indexes of the store.
     pub(super) async fn point_read<T: Send + 'static>(
         &self,
         read: impl FnOnce(&BackendStore, &Visibility) -> io::Result<T>
         + Send
         + 'static,
-    ) -> Result<Option<T>> {
+    ) -> Result<T> {
         match self.point_reads {
             PointReads::Memory => {
                 // Let other tasks run between thousands of ready answers.
                 tokio::task::consume_budget().await;
-                Ok(Some(read(&self.store, &self.visibility)?))
+                Ok(read(&self.store, &self.visibility)?)
             },
             PointReads::Disk => {
                 let (store, visibility) =
                     (self.store.clone(), self.visibility.clone());
-                Ok(Some(
-                    tokio::task::spawn_blocking(move || {
-                        read(&store, &visibility)
-                    })
-                    .await??,
-                ))
+                Ok(tokio::task::spawn_blocking(move || {
+                    read(&store, &visibility)
+                })
+                .await??)
             },
-            PointReads::Query => Ok(None),
         }
     }
 

@@ -3,18 +3,16 @@ use {
     crate::{rdf_targets, revision_fixture},
     anyhow::Result,
     rdf_targets::{TARGETS, build},
-    revision_fixture::RevisionFixture,
+    revision_fixture::{RevisionFixture, failure, select},
     std::path::Path,
 };
 
 #[tokio::test]
 async fn invalid_rdf_targets_fail_the_build() -> Result<()> {
-    let selected = [
-        "--target",
+    let selected = select(&[
         "urn:dprod-showcase:rdf-source",
-        "--target",
         "urn:dprod-showcase:rdf-all",
-    ];
+    ])?;
     for (definitions, message) in [
         (
             TARGETS.replace(
@@ -97,10 +95,9 @@ async fn invalid_rdf_targets_fail_the_build() -> Result<()> {
             "which only a ga:RdfRenderer target uses",
         ),
     ] {
-        let (output, _temp) = build(&definitions, &selected).await?;
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{message}: accepted");
-        assert!(stderr.contains(message), "{message}: {stderr}");
+        let (built, _temp) = build(&definitions, selected.clone()).await?;
+        let error = failure(built);
+        assert!(error.contains(message), "{message}: {error}");
     }
     Ok(())
 }
@@ -118,19 +115,19 @@ async fn content_cannot_redefine_an_rdf_format() -> Result<()> {
         ))
     })?;
     let output = tempfile::tempdir()?;
-    let result = fixture
-        .build(&output.path().join("published"), &[
-            "--target",
-            "urn:dprod-showcase:rdf-all",
-        ])
-        .await?;
-    let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(!result.status.success());
+    let error = failure(
+        fixture
+            .build(
+                output.path(),
+                select(&["urn:dprod-showcase:rdf-all"])?,
+            )
+            .await,
+    );
     assert!(
-        stderr.contains(
+        error.contains(
             "only the controlling definitions may define publications"
         ),
-        "{stderr}"
+        "{error}"
     );
     Ok(())
 }
