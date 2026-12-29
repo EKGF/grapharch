@@ -2,8 +2,9 @@
 use {
     super::{
         addresses::{Addresses, Clash},
+        class_names::ClassNames,
         classes::{Broader, Class},
-        instance::{Candidate, Instance, NAMED_INDIVIDUAL},
+        instance::{Candidate, Instance},
         lists::list_pages,
         omitted::OmittedThings,
         room::kept,
@@ -11,7 +12,6 @@ use {
     },
     anyhow::Result,
     grapharch_core::{
-        resource_name::ResourceName,
         thing_limit::{LimitedClass, ThingLimit},
         view::RevisionView,
     },
@@ -79,7 +79,7 @@ pub struct ThingPages {
     // bounded: the named typed subjects of the RDF files.
     places: HashMap<NamedNode, usize>,
     /// The title of the thing that each IRI names, whether or not there is
-    /// room for its page.
+    /// room for its page, and the names of the classes of things.
     // bounded: as `places`.
     names: Arc<HashMap<NamedNode, String>>,
     limit:              Option<ThingLimit>,
@@ -115,26 +115,20 @@ impl ThingPages {
         if things.is_empty() {
             return Ok(Self::default());
         }
+        let names = ClassNames::read(view, &things).await?;
         let mut classes = Vec::new(); // bounded: the classes of the things.
         for class in Class::of(&things, &broader) {
-            let title = if class.iri.as_str() == NAMED_INDIVIDUAL {
-                "Named individual".to_owned()
-            } else {
-                title(
-                    ResourceName::read(view, &class.iri)
-                        .await?
-                        .label()
-                        .map(str::to_owned),
-                    &class.iri,
-                    prefixes,
-                )
-            };
+            let title = names.title(&class.iri, prefixes);
             classes.push((class, title));
         }
         let authored = Authored::read(collected).await?;
-        Ok(Self::place(
-            things, classes, &authored, prefixes, room,
-        ))
+        let mut planned =
+            Self::place(things, classes, &authored, prefixes, room);
+        let known = Arc::make_mut(&mut planned.names);
+        for (class, name) in names.links(prefixes) {
+            known.entry(class).or_insert(name);
+        }
+        Ok(planned)
     }
 
     /// Give every class and thing its address, and pages to those there is
@@ -278,7 +272,7 @@ impl ThingPages {
     /// Whether the thing that `iri` names has a page.
     pub fn has(&self, iri: &NamedNode) -> bool { self.places.contains_key(iri) }
 
-    /// The name of the thing that each IRI names, for the text of links.
+    /// The name of each thing and class by its IRI, for the text of links.
     pub fn names(&self) -> &Arc<HashMap<NamedNode, String>> { &self.names }
 
     /// The place of the thing with a page that `iri` names.
@@ -300,7 +294,7 @@ impl ThingPages {
 }
 
 /// The title of the page of `iri`.
-fn title(
+pub(crate) fn title(
     label: Option<String>,
     iri: &NamedNode,
     prefixes: &BTreeMap<String, String>,

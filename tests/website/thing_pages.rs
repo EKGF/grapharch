@@ -181,6 +181,14 @@ async fn files_classes_and_names_list_their_things() -> Result<()> {
         leads(&south, "data/datasets/south.ttl", "North quay"),
         ["berth/north-quay"]
     );
+    // The links of files have a record; those of things repeat the files.
+    let records = std::fs::read_to_string(site.join("references.nq"))?;
+    let records_of =
+        |page: &str| records.contains(&format!("#referenceSource> \"{page}\""));
+    assert!(records_of("north.ttl"));
+    for page in ["berth/index.md", "berth/north-quay/index.md"] {
+        assert!(!records_of(page), "{page}");
+    }
     // Two tugs are called Anna: their plain address tells them apart.
     let annas = page(&site, "tug/anna");
     let lead = leads(&annas, "tug/anna", "Anna");
@@ -192,6 +200,13 @@ async fn files_classes_and_names_list_their_things() -> Result<()> {
         // What holds for each ship is on the page of the class.
         let text = texts(&anna, "main").join(" ");
         assert!(!text.contains("someValuesFrom"), "{text}");
+        // Its class has its name, and leads to where it is documented.
+        let class = leads(&anna, &route, "Tug");
+        assert!(
+            class.iter().any(|to| to.starts_with("data/")),
+            "{class:?}"
+        );
+        assert!(leads(&anna, &route, "v:Tug").is_empty());
         // Its preview is that of its class: one image for all tugs.
         assert_eq!(preview(&anna), preview(&page(&site, "tug")));
     }

@@ -163,8 +163,10 @@ mod tests {
 
     #[test]
     fn a_list_that_is_too_long_counts_the_rest() {
-        let pages = harbour(15_000, 20_000);
-        let iris: Vec<_> = (0..15_000)
+        // More lines, each of at least 45 bytes, than the list has room for.
+        let ships = LISTED_BYTES / 45 + 1000;
+        let pages = harbour(ships, 2 * ships);
+        let iris: Vec<_> = (0..ships)
             .map(|ship| iri(&format!("ship{ship:05}")))
             .collect();
         let list = pages.list(iris.iter(), "data/datasets/a.ttl/").unwrap();
@@ -173,9 +175,9 @@ mod tests {
         let text = list.parts.concat();
         assert!(text.len() < PAGE_CONTENT_BYTES);
         let listed = text.matches("\n- ").count();
-        assert!(listed > 5000 && listed < 15_000, "{listed}");
+        assert!(listed > 5000 && listed < ships, "{listed}");
         assert!(
-            text.contains(&format!("{} more things", 15_000 - listed)),
+            text.contains(&format!("{} more things", ships - listed)),
             "{}",
             &text[text.len() - 200..]
         );

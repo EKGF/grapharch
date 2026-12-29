@@ -94,6 +94,7 @@ mod tests {
             order:            500,
             parent:           None,
             parent_title:     None,
+            thing_role:       None,
             headings:         HashSet::new(),
             size:             Default::default(),
         })

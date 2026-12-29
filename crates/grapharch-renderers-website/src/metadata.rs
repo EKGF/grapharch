@@ -1,7 +1,7 @@
 //! Search metadata comes from the pinned page and publication definitions.
 use {
     super::{
-        catalog::{Catalog, Page},
+        catalog::{Catalog, Page, ThingRole},
         repository_area::Area,
         social_card::SocialCards,
     },
@@ -66,9 +66,7 @@ impl Metadata {
             .as_ref()
             .and_then(|class| catalog.pages.get(class.as_str()));
         let card = match class {
-            Some(class)
-                if plan.source.has_type(&page.id, "ThingPage").await? =>
-            {
+            Some(class) if page.thing_role == Some(ThingRole::Thing) => {
                 &class.title
             },
             _ => &page.title,

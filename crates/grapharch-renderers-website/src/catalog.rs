@@ -13,8 +13,8 @@ mod repository_sections;
 pub(super) mod revisions;
 mod sidebar;
 mod source_aliases;
+mod thing_role;
 mod unbuilt_targets;
-pub(super) use sidebar::TOP_PAGES;
 use {
     self::reference_lines::ReferenceLines,
     anyhow::{Result, ensure},
@@ -35,6 +35,7 @@ use {
         time::Instant,
     },
 };
+pub(super) use {sidebar::TOP_PAGES, thing_role::ThingRole};
 
 #[derive(Clone)]
 pub(super) struct Page {
@@ -51,6 +52,8 @@ pub(super) struct Page {
     pub order:            u32,
     pub parent:           Option<NamedNode>,
     pub parent_title:     Option<String>,
+    /// What the page shows of the things of RDF files.
+    pub thing_role:       Option<ThingRole>,
     pub headings:         HashSet<String>,
     /// The size of the page's own Markdown.
     pub size:             TextSize,
@@ -652,6 +655,7 @@ impl Catalog {
                 })
                 .await?,
             parent_title,
+            thing_role: ThingRole::of(&plan.source, &owner).await?,
             headings: HashSet::new(),
             size: TextSize::default(),
         });

@@ -510,6 +510,11 @@ too, with the described subject as their source. Each decision is published as a
 `references.nq`, and a zero-configuration build adds them to `documentation.nq`
 for backlink and broken-link queries.
 
+The links of [the pages of things](chapters.md#a-page-for-every-thing) repeat the
+statements of RDF files that the website publishes as they are. A record for each
+would make `references.nq` most of a website with thousands of things, so only the
+links of these pages that need attention have one, such as a broken link.
+
 A relative link to a repository file that is not a page goes to the file on the
 forge at the collected commit, `<repository>/blob/<commit>/<path>`
 (`/-/blob/` on GitLab), or at `HEAD` for a copy without Git. A link that would

@@ -3,6 +3,7 @@
 //! files together state about it. The pages are listed by class, and the page
 //! of a file leads to those of the things it describes.
 mod addresses;
+mod class_names;
 mod classes;
 mod file_list;
 mod instance;
