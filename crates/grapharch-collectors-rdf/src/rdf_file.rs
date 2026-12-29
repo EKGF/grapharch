@@ -217,7 +217,11 @@ impl Collector for RdfFile {
                 self.syntax_error(format, base.as_str()).await?
         {
             let source = self.input.source();
-            let location = SourceLocation::file(source);
+            let line = self.failed_line(format, base.as_str()).await?;
+            let location = match u32::try_from(line) {
+                Ok(line) => SourceLocation::line(source, line),
+                Err(_) => SourceLocation::file(source),
+            };
             Observer {
                 project: self.input.project.as_str(),
                 processor: self.input.collector.as_str(),
@@ -233,7 +237,10 @@ impl Collector for RdfFile {
                     source,
                 )
                 .at(location)
-                .suggest("Fix the reported RDF syntax error"),
+                .suggest(
+                    "Fix the reported RDF syntax error, at that line or \
+                     before it",
+                ),
             )
             .await?;
             return Ok(format!("{raw_revision}:skipped"))

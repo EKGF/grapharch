@@ -10,7 +10,14 @@ use {
                 {self},
             },
             ontology_specification::SpecificationFailure,
-            quick_build::{DataSources, request::BuildOptions},
+            quick_build::{
+                DataSources,
+                request::BuildOptions,
+                unusable_resources::{
+                    MORE_DEFINITIONS,
+                    RDF_TARGET_DEFINITIONS,
+                },
+            },
             site_address::SiteAddress,
             website,
         },
@@ -115,7 +122,7 @@ impl TargetOptions<'_> {
         for file in self.definitions.iter().skip(1) {
             collectors.push(Arc::new(RdfFile::new(
                 project,
-                "urn:grapharch:more-definitions",
+                MORE_DEFINITIONS,
                 names.file(file),
             )?));
         }
@@ -282,7 +289,7 @@ impl TargetBuild {
         let result = async {
             RdfFile::new(
                 project,
-                "urn:grapharch:rdf-target-definitions",
+                RDF_TARGET_DEFINITIONS,
                 names.file(build.first()?),
             )?
             .collect(&writer)
@@ -299,12 +306,11 @@ impl TargetBuild {
                 &Default::default(),
             )
             .await?;
-            DataSources::none(build.root, build.first()?)
-                .await?
-                .collected(&dataset, &NamedNode::new(project)?)
-                .await?
-                .leave_out_unusable(&writer)
-                .await?;
+            let project_id = NamedNode::new(project)?;
+            let sources = DataSources::none(build.root, build.first()?).await?;
+            let collected = sources.collected(&dataset, &project_id).await?;
+            collected.leave_out_unusable(&writer).await?;
+            Box::pin(collected.require_complete_assets()).await?;
             let revision =
                 Assembler::new(dataset.clone()).assemble(project).await?;
             let planner = TargetPlanner::new(dataset.clone(), revision);

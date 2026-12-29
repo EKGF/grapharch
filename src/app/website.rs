@@ -21,7 +21,7 @@ use {
     super::{
         gallery::GalleryMemory,
         own_ontology::OwnOntology,
-        quick_build::{DataSources, ImportedHints},
+        quick_build::{DataSources, ImportedHints, WEBSITE_DEFINITIONS},
         site_address::SiteAddress,
     },
     crate::registry::{
@@ -184,7 +184,7 @@ pub(crate) async fn collect_with_access(
         SourceConfiguration {
             collector:        Arc::new(RdfFile::new(
                 project,
-                "urn:grapharch:website-definitions",
+                WEBSITE_DEFINITIONS,
                 file,
             )?),
             data_root:        DataRoot::SourceTree,
@@ -485,11 +485,9 @@ pub(crate) async fn collect_with_configuration(
                 &no_files
             },
         };
-        sources
-            .collected(&dataset, &project_id)
-            .await?
-            .leave_out_unusable(&writer)
-            .await?;
+        let collected = sources.collected(&dataset, &project_id).await?;
+        collected.leave_out_unusable(&writer).await?;
+        Box::pin(collected.require_complete_assets()).await?;
         grapharch_collectors_repository::RepositoryFamilies::collect(
             &source,
             &dataset,

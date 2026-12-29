@@ -62,7 +62,7 @@ pub(crate) use {
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
     published::BuiltSite,
-    unusable_resources::CollectedData,
+    unusable_resources::{CollectedData, WEBSITE_DEFINITIONS},
 };
 pub use {
     request::{BuildOptions, BuildRequest},

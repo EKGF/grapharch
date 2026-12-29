@@ -19,4 +19,9 @@ mod theme;
 mod uncollected;
 mod unmatched;
 
-pub(super) use {merge::Publication, reader::SiteHints, requested::Requested};
+pub(super) use {
+    inspection::PROCESSOR,
+    merge::Publication,
+    reader::SiteHints,
+    requested::Requested,
+};
