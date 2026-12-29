@@ -200,6 +200,12 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
     {
         assert!(index.contains(expected), "{expected}: {index}");
     }
+    for markup in ["](", "<http"] {
+        assert!(
+            !index.contains(markup),
+            "Markdown as text: {index}"
+        );
+    }
     // The modified copy is the project's own, with its specification.
     assert!(
         site.join(

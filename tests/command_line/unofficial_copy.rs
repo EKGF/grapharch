@@ -158,6 +158,18 @@ fn an_ontology_without_one_source_links_the_official_work() -> Result<()> {
 #[test]
 fn the_source_that_the_project_states_comes_first() -> Result<()> {
     let stated = format!("<https://example.org/berths> dct:source <{FILE}> .");
+    // Also on the page of a copy that the website lists as an external
+    // vocabulary, which offers no downloads.
+    let external = "\n<urn:overlay> a ga:SiteOverlay ; ga:vendored \
+                    <https://example.org/berths> .";
+    let root = build_with("", &format!("{stated}{external}"))?;
+    let pages_of_file = pages(&site(&root))?
+        .into_iter()
+        .filter(|(_, html)| html.contains(&format!("<a href=\"{FILE}\">")))
+        .map(|(_, html)| html)
+        .collect::<Vec<_>>();
+    assert_eq!(pages_of_file.len(), 1);
+    assert!(pages_of_file[0].contains("copy of an external vocabulary"));
     for source in [
         String::new(),
         " ; dct:source <https://www.example.org/draft>".to_owned(),
