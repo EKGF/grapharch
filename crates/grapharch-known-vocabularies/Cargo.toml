@@ -2,7 +2,7 @@
 name = "grapharch-known-vocabularies"
 description = "The published vocabularies GraphArch knows, and whether an ontology found in a repository is a vendored copy of one"
 readme = "README.md"
-include = ["/src/**", "/README.md", "/ontology/**"]
+include = ["/src/**", "/examples/**", "/README.md", "/ontology/**"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,11 +17,19 @@ grapharch-rdf-io.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
-tracing.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, optional = true }
 url.workspace = true
 sha2.workspace = true
 hex.workspace = true
+
+[features]
+# Retrieve the official distributions and hash them again. Only the example
+# uses it, so the `grapharch` program has no code for it.
+refresh = ["dep:reqwest"]
+
+[[example]]
+name = "refresh-known-vocabularies"
+required-features = ["refresh"]
 
 [dev-dependencies]
 tempfile.workspace = true

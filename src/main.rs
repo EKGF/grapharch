@@ -25,7 +25,6 @@ async fn run() -> anyhow::Result<()> {
         Commands::Query { request } => Box::pin(request.run()).await,
         Commands::Mcp { request } => request.serve().await,
         Commands::BookWorker { command } => Box::pin(command.run()).await,
-        Commands::Publication { command } => Box::pin(command.run()).await,
     }
 }
 

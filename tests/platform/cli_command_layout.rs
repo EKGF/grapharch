@@ -28,6 +28,7 @@ fn command_line_parser_fits_on_a_bounded_stack() {
                 ])
                 .is_ok()
             );
+            assert!(Cli::try_parse_from(["grapharch", "publication"]).is_err());
         })
         .expect("start parser thread")
         .join()

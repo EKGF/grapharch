@@ -9,6 +9,7 @@ mod evidence;
 mod family;
 mod overrides;
 mod record;
+#[cfg(feature = "refresh")]
 mod refresh;
 mod registry;
 mod registry_read;
@@ -17,6 +18,8 @@ mod term_digest;
 #[cfg(test)]
 mod tests;
 
+#[cfg(feature = "refresh")]
+pub use refresh::refresh;
 #[cfg(test)]
 pub(crate) use term_digest::TermDigests;
 pub use {
@@ -25,6 +28,5 @@ pub use {
     family::{FamilyPlacement, VocabularyFamily},
     overrides::{VendoredOntologies, VendoringOverrides},
     record::ProvenanceRecord,
-    refresh::refresh,
     registry::{ONTOLOGY_FILES, Registry},
 };

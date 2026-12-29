@@ -4,12 +4,10 @@ use {
     std::path::{Path, PathBuf},
 };
 
-/// Code that sends without it: the transport itself, the clients of a SPARQL
-/// store that holds the documentation graph, which no offline build opens,
-/// and the maintainers' refresh of vendored vocabularies.
+/// Code that sends without it: the transport itself and the maintainers'
+/// refresh of known vocabularies, which is no part of the program.
 const SENDERS: &[&str] = &[
     "crates/grapharch-core/src/network.rs",
-    "crates/grapharch-core/src/dataset/backend/remote/",
     "crates/grapharch-known-vocabularies/src/refresh.rs",
     // A preview server that connects to its own address.
     "crates/grapharch-preview/src/session.rs",

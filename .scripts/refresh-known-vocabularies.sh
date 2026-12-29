@@ -9,13 +9,10 @@ root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel) || {
     printf 'not inside the GraphArch repository\n' >&2
     exit 1
 }
-ontology="$root/crates/grapharch-known-vocabularies/ontology"
-if ! cargo run --quiet --manifest-path "$root/Cargo.toml" -- publication \
-    refresh-known-vocabularies \
-    --registry "$ontology/known-vocabularies.ttl" \
-    --output "$ontology/known-vocabulary-digests.ttl"; then
+if ! cargo run --quiet --manifest-path "$root/Cargo.toml" \
+    --package grapharch-known-vocabularies --features refresh \
+    --example refresh-known-vocabularies; then
     printf 'refreshing the known vocabularies failed\n' >&2
     exit 1
 fi
-printf 'Updated %s; review the diff before committing.\n' \
-    "$ontology/known-vocabulary-digests.ttl"
+printf 'Updated known-vocabulary-digests.ttl; review the diff before committing.\n'
