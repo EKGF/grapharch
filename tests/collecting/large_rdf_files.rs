@@ -927,3 +927,48 @@ async fn an_error_is_listed_before_any_number_of_review_findings() -> Result<()>
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn a_large_ontology_lists_its_terms_and_its_things() -> Result<()> {
+    let mut ontology =
+        format!("{PREFIXES}@prefix owl: <http://www.w3.org/2002/07/owl#> .\n");
+    for class in 0..1100 {
+        writeln!(
+            ontology,
+            "ex:C{class:04} a owl:Class ; rdfs:label \"Class {class:04}\" ; \
+             rdfs:comment \"A class.\" ."
+        )?;
+    }
+    for berth in ["North", "South"] {
+        writeln!(
+            ontology,
+            "ex:{berth}Quay a ex:C0000 ; rdfs:label \"{berth} quay\" ; \
+             rdfs:comment \"A quiet berth.\" ."
+        )?;
+    }
+    let overlay = OVERLAY.replace("ga:omitOutput ga:ThingPages ;", "");
+    let built =
+        Built::configured(&[("harbour.ttl", ontology)], &overlay, &[]).await?;
+    assert!(built.success, "{}", built.stderr);
+    let home = std::fs::read_dir(built.site().join("data/ontologies"))?
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.join("terms-2/index.html").exists())
+        .expect("the terms are on two pages");
+    assert!(!home.join("instances").exists());
+    let html = std::fs::read_to_string(home.join("index.html"))?;
+    let home = Html::parse_document(&html);
+    let headings = texts(&home, "main h2");
+    let place = |name: &str| {
+        headings
+            .iter()
+            .position(|heading| heading == name)
+            .unwrap_or_else(|| panic!("{name}: {headings:?}"))
+    };
+    assert!(place("1100 terms") < place("2 instances"));
+    let links = texts(&home, "main li a");
+    for name in ["Class 0000", "Class 1099", "North quay", "South quay"] {
+        assert!(links.iter().any(|link| link == name), "{name}");
+    }
+    assert!(!html.contains("A quiet berth."));
+    Ok(())
+}

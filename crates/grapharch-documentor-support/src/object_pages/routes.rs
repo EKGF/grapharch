@@ -2,6 +2,7 @@
 //! edit.
 use {
     super::{authored::Authored, kind::ObjectKind},
+    grapharch_core::resource_name::ResourceName,
     oxrdf::NamedNode,
     sha2::{Digest, Sha256},
     std::collections::BTreeMap,
@@ -22,7 +23,7 @@ impl Segment {
         slug.into_iter()
             .chain(title)
             .find_map(Self::spelled)
-            .or_else(|| Self::spelled(&words(local_name(iri)?)))
+            .or_else(|| Self::spelled(&words(ResourceName::local(iri)?)))
             .unwrap_or_else(|| Self(digest(iri)))
     }
 
@@ -30,7 +31,7 @@ impl Segment {
     /// else one that only identifies the IRI. A changed title leaves the
     /// address of a thing with a name as it is.
     pub fn named(iri: &NamedNode, title: Option<&str>) -> Self {
-        local_name(iri)
+        ResourceName::local(iri)
             .and_then(|name| Self::spelled(&words(name)))
             .unwrap_or_else(|| Self::of(None, title, iri))
     }
@@ -64,20 +65,6 @@ impl Segment {
     pub fn after(&self, owner: &str) -> Self {
         Self(format!("{owner}-{}", self.0))
     }
-}
-
-/// The last part of `iri` when it is a name; an identifier, such as a hash
-/// or a UUID, is not.
-fn local_name(iri: &NamedNode) -> Option<&str> {
-    let name = iri
-        .as_str()
-        .rsplit(['#', '/', ':'])
-        .find(|part| !part.is_empty())?;
-    let hexadecimal = name.len() >= 8 &&
-        name.chars().any(|c| c.is_ascii_digit()) &&
-        name.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
-    (!hexadecimal && name.contains(|c: char| c.is_ascii_alphabetic()))
-        .then_some(name)
 }
 
 /// `name` with a space where a new word starts with a capital letter.

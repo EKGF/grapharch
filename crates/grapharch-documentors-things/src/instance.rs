@@ -3,9 +3,9 @@ use {
     anyhow::Result,
     grapharch_core::{
         anonymous_order::AnonymousOrder,
-        language_range::LanguageRange,
         namespace::{NAMESPACE, RDF_TYPE},
         plain_text::PlainText,
+        resource_name::ResourceName,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
@@ -22,14 +22,6 @@ const TERM_NAMESPACES: [&str; 5] = [
 pub(crate) const NAMED_INDIVIDUAL: &str =
     "http://www.w3.org/2002/07/owl#NamedIndividual";
 pub(crate) const SAME_AS: &str = "http://www.w3.org/2002/07/owl#sameAs";
-/// The predicates that name a resource, the preferred one first.
-const LABELS: [&str; 5] = [
-    "http://www.w3.org/2004/02/skos/core#prefLabel",
-    "http://www.w3.org/2000/01/rdf-schema#label",
-    "http://www.w3.org/ns/shacl#name",
-    "http://purl.org/dc/terms/title",
-    "http://purl.org/dc/elements/1.1/title",
-];
 /// Most other names that are read of one resource.
 const MAX_SAME: usize = 1024;
 
@@ -48,7 +40,7 @@ pub struct Instance {
     /// Its classes in IRI order, without `owl:NamedIndividual`.
     // bounded: the types one resource states.
     pub(crate) classes: Vec<NamedNode>,
-    pub(crate) label:   Option<String>,
+    pub(crate) name:    ResourceName,
     /// The resources it states to be the same thing.
     // bounded: MAX_SAME.
     pub(crate) same: Vec<NamedNode>,
@@ -76,12 +68,11 @@ impl Instance {
         let mut instance = Self {
             iri:     candidate.iri,
             classes: Vec::new(),
-            label:   None,
+            name:    ResourceName::default(),
             same:    Vec::new(),
             facts:   0,
             files:   candidate.files,
         };
-        let mut label = Label::default();
         let mut rows = view.statements(&instance.iri).await?;
         while let Some(row) = rows.next().await? {
             let Term::NamedNode(predicate) = &row["predicate"] else {
@@ -117,13 +108,12 @@ impl Instance {
                 },
                 _ => {
                     instance.facts += 1;
-                    label.observe(predicate, value);
+                    instance.name.observe(predicate, value);
                 },
             }
         }
         instance.classes.sort();
         instance.classes.dedup();
-        instance.label = label.found();
         Ok(Some(instance))
     }
 
@@ -152,69 +142,8 @@ impl Instance {
     pub(crate) fn weight(&self) -> usize { self.facts + self.classes.len() }
 }
 
-/// The English name of a resource, as its statements come by.
-#[derive(Default)]
-pub(crate) struct Label(Option<(usize, String)>);
-
-impl Label {
-    /// The English name that `resource` has.
-    pub(crate) async fn read(
-        view: &RevisionView,
-        resource: &NamedNode,
-    ) -> Result<Option<String>> {
-        let mut label = Self::default();
-        let mut rows = view.statements(resource).await?;
-        while let Some(row) = rows.next().await? {
-            if let Term::NamedNode(predicate) = &row["predicate"] {
-                label.observe(predicate, &row["value"]);
-            }
-        }
-        Ok(label.found())
-    }
-
-    /// Take `value` when `predicate` names a resource better than what was
-    /// found. Of equal ones the first counts.
-    fn observe(&mut self, predicate: &NamedNode, value: &Term) {
-        let Term::Literal(value) = value else { return };
-        let Some(rank) =
-            LABELS.iter().position(|label| *label == predicate.as_str())
-        else {
-            return
-        };
-        if LanguageRange::english().selects(value) &&
-            self.0.as_ref().is_none_or(|(known, _)| rank < *known)
-        {
-            self.0 = Some((rank, value.value().trim().to_owned()));
-        }
-    }
-
-    fn found(self) -> Option<String> { self.0.map(|(_, label)| label) }
-}
-
 #[cfg(test)]
 mod tests {
-    use {super::*, oxrdf::Literal};
-
-    #[test]
-    fn the_preferred_english_label_counts() {
-        let mut label = Label::default();
-        let mut observe = |predicate: usize, value: Literal| {
-            label.observe(
-                &NamedNode::new_unchecked(LABELS[predicate]),
-                &value.into(),
-            );
-        };
-        observe(
-            1,
-            Literal::new_language_tagged_literal_unchecked("Kade", "nl"),
-        );
-        observe(3, Literal::new_simple_literal("Quay title"));
-        observe(1, Literal::new_simple_literal("Quay 4"));
-        observe(1, Literal::new_simple_literal("Quay four"));
-        observe(0, Literal::new_simple_literal(" "));
-        assert_eq!(label.found().as_deref(), Some("Quay 4"));
-    }
-
     #[test]
     fn a_file_is_named_as_text() {
         let mut quay = crate::thing::tests::instance("quay", "Berth", 1, &[]);

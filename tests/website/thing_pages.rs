@@ -19,7 +19,9 @@ const PREFIXES: &str = r#"
 const VOCABULARY: &str = r#"
 v:Tug a rdfs:Class ; rdfs:label "Tug" ; rdfs:comment "Pulls." ;
     rdfs:subClassOf v:Ship .
-v:Ship a rdfs:Class ; rdfs:label "Ship" ; rdfs:comment "Floats." .
+v:Ship a rdfs:Class ; rdfs:label "Ship" ; rdfs:comment "Floats." ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty v:flag ;
+        owl:someValuesFrom v:Flag ] .
 "#;
 
 const NORTH: &str = r#"
@@ -37,7 +39,10 @@ h:NorthQuay a v:Berth ; v:depth 12 .
 h:Kade1 a v:Berth ; owl:sameAs h:NorthQuay .
 h:Kade2 a v:Berth ; owl:sameAs h:Kade1 ; rdfs:label "Kade 2" .
 h:Bo a v:Skipper ; rdfs:label "Bo" ; rdfs:comment "Steers." ;
-    v:likes h:Kade1 .
+    v:likes h:Kade1 ; v:holds <urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01> .
+<urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01> a v:Permit ;
+    v:slug "night-permit" ; v:issuedTo h:HarbourMaster .
+h:HarbourMaster a v:Office ; v:near h:NorthQuay .
 "#;
 
 /// Two files about one harbour, their vocabulary, and what a person wrote.
@@ -85,6 +90,13 @@ fn leads(html: &Html, route: &str, name: &str) -> Vec<String> {
             to.path().trim_matches('/').to_owned()
         })
         .collect()
+}
+
+/// The address of the image that social media show for a page.
+fn preview(html: &Html) -> String {
+    let image = Selector::parse("meta[property='og:image']").unwrap();
+    let image = html.select(&image).next().expect("the page has a preview");
+    image.value().attr("content").unwrap().to_owned()
 }
 
 #[tokio::test]
@@ -137,13 +149,14 @@ async fn a_thing_has_one_page_with_what_all_files_state() -> Result<()> {
 
 #[tokio::test]
 async fn files_classes_and_names_list_their_things() -> Result<()> {
-    let built = harbour("").await?;
+    let built =
+        harbour("ga:publicationUrl <https://quiet.example/harbour/> ;").await?;
     let site = built.site();
     let things = overview(&page(&site, "data"))
         .into_iter()
         .find(|row| row.0 == "Things")
         .expect("the Data chapter has things");
-    assert_eq!(things.1, "5");
+    assert_eq!(things.1, "7");
     let index = page(&site, "data/things");
     assert_eq!(leads(&index, "data/things", "v:Berth"), ["berth"]);
     assert_eq!(leads(&index, "data/things", "Tug"), ["tug"]);
@@ -174,8 +187,55 @@ async fn files_classes_and_names_list_their_things() -> Result<()> {
     assert_eq!(lead.len(), 2, "{lead:?}");
     for route in lead {
         assert!(route.starts_with("tug/anna-"), "{route}");
-        assert_eq!(texts(&page(&site, &route), "main h1"), ["Anna"]);
+        let anna = page(&site, &route);
+        assert_eq!(texts(&anna, "main h1"), ["Anna"]);
+        // What holds for each ship is on the page of the class.
+        let text = texts(&anna, "main").join(" ");
+        assert!(!text.contains("someValuesFrom"), "{text}");
+        // Its preview is that of its class: one image for all tugs.
+        assert_eq!(preview(&anna), preview(&page(&site, "tug")));
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_thing_without_a_label_is_named_everywhere() -> Result<()> {
+    let built = harbour("").await?;
+    let site = built.site();
+    // An identifier names it, or else the last part of its IRI.
+    let permit = page(&site, "permit/night-permit");
+    assert_eq!(texts(&permit, "main h1"), ["night-permit"]);
+    let office = page(&site, "office/harbour-master");
+    assert_eq!(texts(&office, "main h1"), ["Harbour Master"]);
+    // Links have the same names, and the label of what has one.
+    assert_eq!(
+        leads(&permit, "permit/night-permit", "Harbour Master"),
+        ["office/harbour-master"]
+    );
+    assert_eq!(
+        leads(&office, "office/harbour-master", "North quay"),
+        ["berth/north-quay"]
+    );
+    let bo = page(&site, "skipper/bo");
+    assert_eq!(leads(&bo, "skipper/bo", "night-permit"), [
+        "permit/night-permit"
+    ]);
+    // One issue for the class, and none for a thing that has only a UUID.
+    let mut reports = String::new();
+    for entry in std::fs::read_dir(&site)? {
+        let path = entry?.path();
+        if path.file_name().is_some_and(|name| {
+            name.to_string_lossy().starts_with("quality-issues")
+        }) {
+            reports.push_str(&std::fs::read_to_string(path)?);
+        }
+    }
+    assert!(
+        reports.contains("1 thing of the class"),
+        "{reports}"
+    );
+    assert!(reports.contains("https://harbour.example/v#Office"));
+    assert!(!reports.contains("https://harbour.example/v#Permit"));
     Ok(())
 }
 

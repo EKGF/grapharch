@@ -3,7 +3,7 @@ use {
     super::{
         addresses::{Addresses, Clash},
         classes::{Broader, Class},
-        instance::{Candidate, Instance, Label, NAMED_INDIVIDUAL},
+        instance::{Candidate, Instance, NAMED_INDIVIDUAL},
         lists::list_pages,
         omitted::OmittedThings,
         room::kept,
@@ -11,6 +11,7 @@ use {
     },
     anyhow::Result,
     grapharch_core::{
+        resource_name::ResourceName,
         thing_limit::{LimitedClass, ThingLimit},
         view::RevisionView,
     },
@@ -20,7 +21,10 @@ use {
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
-    std::collections::{BTreeMap, HashMap},
+    std::{
+        collections::{BTreeMap, HashMap},
+        sync::Arc,
+    },
 };
 
 /// Most characters of a title. A longer label is shown whole on the page.
@@ -74,6 +78,10 @@ pub struct ThingPages {
     /// The thing with a page that each IRI names.
     // bounded: the named typed subjects of the RDF files.
     places: HashMap<NamedNode, usize>,
+    /// The title of the thing that each IRI names, whether or not there is
+    /// room for its page.
+    // bounded: as `places`.
+    names: Arc<HashMap<NamedNode, String>>,
     limit:              Option<ThingLimit>,
 }
 
@@ -113,7 +121,10 @@ impl ThingPages {
                 "Named individual".to_owned()
             } else {
                 title(
-                    Label::read(view, &class.iri).await?,
+                    ResourceName::read(view, &class.iri)
+                        .await?
+                        .label()
+                        .map(str::to_owned),
                     &class.iri,
                     prefixes,
                 )
@@ -153,10 +164,13 @@ impl ThingPages {
                 .own
                 .iter()
                 .map(|place| {
-                    let main = &things[*place].main;
+                    let thing = &things[*place];
                     (
-                        Segment::named(&main.iri, main.label.as_deref()),
-                        &main.iri,
+                        Segment::named(
+                            &thing.main.iri,
+                            thing.name().as_deref(),
+                        ),
+                        &thing.main.iri,
                     )
                 })
                 .collect(); // bounded: the things.
@@ -200,11 +214,7 @@ impl ThingPages {
                 .zip(places)
                 .map(|(thing, (class, route))| {
                     ThingPage {
-                        title: title(
-                            thing.main.label.clone(),
-                            &thing.main.iri,
-                            prefixes,
-                        ),
+                        title: title(thing.name(), &thing.main.iri, prefixes),
                         thing,
                         route,
                         class,
@@ -224,6 +234,17 @@ impl ThingPages {
                 page.thing.iris().map(move |iri| (iri.clone(), place))
             })
             .collect();
+        planned.names = Arc::new(
+            planned
+                .things
+                .iter()
+                .flat_map(|page| {
+                    page.thing
+                        .iris()
+                        .map(|iri| (iri.clone(), page.title.clone()))
+                })
+                .collect(),
+        );
         planned.limit = planned.without_pages(room, sizes.iter().sum());
         planned
     }
@@ -256,6 +277,9 @@ impl ThingPages {
 
     /// Whether the thing that `iri` names has a page.
     pub fn has(&self, iri: &NamedNode) -> bool { self.places.contains_key(iri) }
+
+    /// The name of the thing that each IRI names, for the text of links.
+    pub fn names(&self) -> &Arc<HashMap<NamedNode, String>> { &self.names }
 
     /// The place of the thing with a page that `iri` names.
     pub(crate) fn place_of(&self, iri: &NamedNode) -> Option<usize> {
@@ -300,7 +324,12 @@ pub(crate) mod tests {
             .collect();
         for berth in ["a/Quay", "b/Quay"] {
             let mut berth = instance(berth, "Berth", 1, &[]);
-            berth.label = Some("Quay".into());
+            berth.name.observe(
+                &NamedNode::new_unchecked(
+                    grapharch_core::resource_name::LABELS[0],
+                ),
+                &oxrdf::Literal::new_simple_literal("Quay").into(),
+            );
             instances.push(berth);
         }
         let mut alias = instance("vessel", "Ship", 0, &["ship00000"]);

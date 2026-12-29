@@ -12,7 +12,7 @@ use {
         dataset::{Dataset, Stage, identity},
         limits::{PAGE_CONTENT_BYTES, THING_ADDRESSES},
         namespace::{RDF_TYPE, term},
-        publication_capacity::PublicationCapacity,
+        site_issue::SiteIssue,
         stable_route::IriSlug,
         thing_limit::ThingLimit,
         view::RevisionView,
@@ -46,7 +46,8 @@ pub struct Output<'a> {
     pub dataset:  &'a Dataset,
     pub writer:   &'a GraphWriter,
     pub project:  &'a NamedNode,
-    /// Everything that documentors read.
+    /// What the source files state, without what follows from it: the facts
+    /// that all things of a class share are on the page of the class.
     pub snapshot: &'a NamedNode,
     /// The prefix of each namespace.
     pub prefixes: &'a Arc<BTreeMap<String, String>>,
@@ -55,7 +56,9 @@ pub struct Output<'a> {
     /// Whether the project only uses a resource, and need not describe it.
     pub foreign:  &'a (dyn Fn(&NamedNode) -> bool + Send + Sync),
     pub markdown: &'a dyn GeneratedMarkdown,
-    pub capacity: PublicationCapacity,
+    /// The bytes of Markdown that the pages of files leave for the rest of
+    /// the website.
+    pub room:     usize,
 }
 
 /// What was written so far.
@@ -77,7 +80,7 @@ impl Output<'_> {
             return Ok(limits);
         }
         let mut progress = Progress {
-            text:      TextRoom::new(self.capacity, pages.shown().count()),
+            text:      TextRoom::new(self.room, pages.shown().count()),
             addresses: HashSet::new(),
             shortened: 0,
             unnamed:   0,
@@ -108,8 +111,36 @@ impl Output<'_> {
         Ok(limits)
     }
 
+    /// The things without a label that the project should describe, as one
+    /// issue for each class, against the page of the class.
+    pub fn unlabelled(
+        &self,
+        pages: &ThingPages,
+    ) -> Vec<(SiteIssue, NamedNode)> {
+        // bounded: the classes of the things.
+        let mut classes: BTreeMap<usize, (usize, &NamedNode)> = BTreeMap::new();
+        for page in pages.shown() {
+            let iri = &page.thing.main.iri;
+            if page.thing.label().is_none() && !(self.foreign)(iri) {
+                classes.entry(page.class).or_insert((0, iri)).0 += 1;
+            }
+        }
+        classes
+            .into_iter()
+            .map(|(class, (things, example))| {
+                let class = &pages.classes[class];
+                let issue = SiteIssue::UnlabelledThings {
+                    class: class.class.iri.clone(),
+                    things,
+                    example: example.clone(),
+                };
+                (issue, self.class_page(class))
+            })
+            .collect()
+    }
+
     pub(crate) fn revision(&self) -> String {
-        format!("thing-pages-v1:{}", self.snapshot.as_str())
+        format!("thing-pages-v2:{}", self.snapshot.as_str())
     }
 
     async fn contribute(
@@ -200,7 +231,16 @@ impl Output<'_> {
                     "##",
                 ));
             }
-            let documentor = self.documentor(instance, room, order, body)?;
+            // A section is about another name of the thing.
+            let unlabelled = if order == 0 {
+                thing.title.clone()
+            } else {
+                AnnotatedTermDocumentor::compacted(self.prefixes, &instance.iri)
+            };
+            let documentor = self
+                .documentor(instance, room, order, body)?
+                .with_names(pages.names().clone())
+                .with_unlabelled_name(unlabelled);
             let topic = documentor.topic().await?;
             shortened |= topic.shortened();
             progress.text.taken += topic.size().stored;

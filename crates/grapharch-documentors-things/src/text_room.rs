@@ -1,16 +1,13 @@
 //! How much Markdown each thing may take, so that a website holds all of
 //! them.
-use grapharch_core::{
-    limits::FRAGMENT_BYTES,
-    publication_capacity::PublicationCapacity,
-};
+use grapharch_core::limits::FRAGMENT_BYTES;
 
 /// The least Markdown that a thing has room for.
 pub(crate) const LEAST: usize = 2048;
 
 /// The Markdown that the things of a website have room for.
 pub(crate) struct TextRoom {
-    /// What all of them may take: the other pages need the rest.
+    /// What all of them may take: the pages that come later need the rest.
     all:              usize,
     pub(crate) taken: usize,
     /// The things that still need room.
@@ -18,12 +15,10 @@ pub(crate) struct TextRoom {
 }
 
 impl TextRoom {
-    pub(crate) fn new(capacity: PublicationCapacity, pages: usize) -> Self {
-        Self {
-            all: capacity.content_bytes / 4 * 3,
-            taken: 0,
-            pages,
-        }
+    /// The room of `pages` things on a website that has `left` bytes for
+    /// everything but the pages of its files.
+    pub(crate) fn new(left: usize, pages: usize) -> Self {
+        Self { all: left / 4 * 3, taken: 0, pages }
     }
 
     /// The room of the next thing: as much as any subject has until half is
@@ -43,11 +38,7 @@ mod tests {
 
     #[test]
     fn later_things_share_what_is_left() {
-        let capacity = PublicationCapacity {
-            content_bytes: 4 * 1024 * 1024,
-            ..PublicationCapacity::default()
-        };
-        let mut room = TextRoom::new(capacity, 100);
+        let mut room = TextRoom::new(4 * 1024 * 1024, 100);
         assert_eq!(room.next(), FRAGMENT_BYTES);
         room.taken = 2 * 1024 * 1024;
         room.pages = 64;

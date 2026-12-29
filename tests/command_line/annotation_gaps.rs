@@ -154,14 +154,21 @@ fn iris(iris: &[&str]) -> BTreeSet<String> {
 
 #[tokio::test]
 async fn only_the_projects_own_terms_miss_an_annotation() -> Result<()> {
-    let own = iris(&[
-        "https://example.org/kite#Tail",
-        "https://example.org/kite#anna",
-    ]);
     let [labels, definitions] =
         gaps(&[("kite.ttl", KITE), ("makers.ttl", MAKERS)]).await?;
-    assert_eq!(labels, own);
-    assert_eq!(definitions, own);
+    // Things without a label are one issue of the page of their class.
+    let (classes, labels): (BTreeSet<_>, BTreeSet<_>) = labels
+        .into_iter()
+        .partition(|iri| iri.starts_with("urn:grapharch:thing-class:"));
+    assert_eq!(classes.len(), 1);
+    assert_eq!(labels, iris(&["https://example.org/kite#Tail"]));
+    assert_eq!(
+        definitions,
+        iris(&[
+            "https://example.org/kite#Tail",
+            "https://example.org/kite#anna",
+        ])
+    );
     Ok(())
 }
 

@@ -52,6 +52,7 @@ impl Metadata {
     pub async fn head(
         &self,
         plan: &Plan,
+        catalog: &Catalog,
         project: &str,
         page: &Page,
         stage: &Path,
@@ -60,11 +61,15 @@ impl Metadata {
         // Thousands of things would need as many images, which are most of
         // what a small page takes. Those of one class share the image of
         // their class.
-        let card = match &page.parent_title {
+        let class = page
+            .parent
+            .as_ref()
+            .and_then(|class| catalog.pages.get(class.as_str()));
+        let card = match class {
             Some(class)
                 if plan.source.has_type(&page.id, "ThingPage").await? =>
             {
-                class
+                &class.title
             },
             _ => &page.title,
         };

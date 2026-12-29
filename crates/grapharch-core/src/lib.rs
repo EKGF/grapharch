@@ -71,6 +71,7 @@ pub mod reference;
 pub mod remote_image;
 pub mod repository;
 pub mod resolved_plan;
+pub mod resource_name;
 pub mod rfc3339;
 pub mod rustdoc;
 pub mod scope_inclusion;

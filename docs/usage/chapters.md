@@ -178,7 +178,7 @@ of a thing is made of its class and its name:
 | `urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01`, labelled "Day rate" | `h:Tariff` | `/tariff/day-rate/` |
 
 - The name is the last part of the IRI. When that is only a number or a hash, it
-  is the label.
+  is the title of the page.
 - A thing with several classes is at the address of its narrowest one, and on the
   list of each of the narrowest. Of several, the first by IRI counts. A thing that
   is only an `owl:NamedIndividual` is under `/named-individual/`.
@@ -188,8 +188,22 @@ of a thing is made of its class and its name:
 - A page that you wrote keeps its address; the thing beside it gets such a part.
 - `/iri/` followed by the IRI without its scheme, with `_` for each `/`, leads to the
   page as well, such as `/iri/harbour.example_id_NorthQuay/`. Use it to link from
-  elsewhere when you know only the IRI. A website has at most 65,536 of these addresses, and none for an
-  IRI that makes one of more than 200 bytes.
+  elsewhere when you know only the IRI. A website has at most 65,536 of these addresses, and
+  none for an IRI that makes one of more than 200 bytes.
+
+### Their names
+
+The title of a thing's page is its label, from `skos:prefLabel`, `rdfs:label`,
+`sh:name` or a title of Dublin Core. A thing without one is named by the first of
+these that it has:
+
+1. an identifier that reads as a name: the value of a property of any vocabulary
+   whose own name is `slug`, `notation` or `identifier`;
+2. the last part of its IRI, as words: "North Quay" for `NorthQuay`;
+3. an identifier that is only a number or a code.
+
+When it has none of them, the title is the IRI. Links to a thing show the same name.
+The quality report counts the things without a label once for each class.
 
 ### Several IRIs for one thing
 
@@ -216,14 +230,16 @@ documented on the page of its file instead.
 
 ### Many things
 
-A website holds at most 34,816 pages, and pages of authors, code and use cases
-have their room first. When the pages of all things don't fit, the classes with
-the most things have none, so that all other classes are complete. The build
+A website holds at most 34,816 pages, and pages of authors, code and use cases have
+their room first. When the pages of all things don't fit, the classes with the most
+things have none, so that all other classes are complete. The build
 [reports](build-policy.md#large-rdf-files) how many things that is and what to do.
-A list of more than 1,000 things is on several pages. When the pages of all things
-hold more than 4 MiB of Markdown, the PDF of the website leaves them out, because
-a PDF that large takes too much memory to make. The preview image for social media
-is the one of the class: an image for each thing would be most of the website.
+The pages of files have their text first as well, so the terms of an ontology never
+give way to things. A list of more than 1,000 things is on several pages. When the
+pages of all things hold more than 4 MiB of Markdown, the PDF of the website leaves
+them out, because a PDF that large takes too much memory to make. The preview image
+for social media is the one of the class: an image for each thing would be most of
+the website.
 
 ## One home per file
 

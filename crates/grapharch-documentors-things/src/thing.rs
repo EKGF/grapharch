@@ -84,6 +84,23 @@ impl Thing {
             .chain(&self.names)
     }
 
+    /// The instances that state something, the main one first.
+    fn instances(&self) -> impl Iterator<Item = &Instance> {
+        std::iter::once(&self.main).chain(&self.others)
+    }
+
+    /// The label that any of its instances has, the main one first.
+    pub(crate) fn label(&self) -> Option<&str> {
+        self.instances().find_map(|instance| instance.name.label())
+    }
+
+    /// The label, or else what the main instance is best known by.
+    pub(crate) fn name(&self) -> Option<String> {
+        self.label()
+            .map(str::to_owned)
+            .or_else(|| self.main.name.of(&self.main.iri))
+    }
+
     /// The classes of all its instances, which may repeat.
     pub(crate) fn classes(&self) -> impl Iterator<Item = &NamedNode> {
         self.main
@@ -114,7 +131,7 @@ impl Same {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::*;
+    use {super::*, grapharch_core::resource_name::ResourceName};
 
     pub(crate) fn instance(
         name: &str,
@@ -131,7 +148,7 @@ pub(crate) mod tests {
                 .then(|| node(class))
                 .into_iter()
                 .collect(),
-            label: None,
+            name: ResourceName::default(),
             same: same.iter().map(|name| node(name)).collect(),
             facts,
             files: vec!["ships.ttl".into()],

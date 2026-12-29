@@ -164,6 +164,7 @@ impl Topics<'_> {
         .with_class_diagrams(self.class_diagrams.clone())
         .with_source_annotations()
         .with_label_heading()
+        .with_names(self.things.names().clone())
         .with_term_anchor(Self::anchor(anchors, subject));
         let documentor = if self.foreign.contains(subject) {
             documentor.with_foreign_term()

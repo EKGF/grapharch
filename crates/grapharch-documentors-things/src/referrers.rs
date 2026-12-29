@@ -159,12 +159,11 @@ mod tests {
         let text =
             referrers.markdown(&harbour(2, 100), &prefixes, &known, "##");
         assert!(text.contains(
-            "## Referred to by\n\n- `h:berth`: https://harbour.example/ship"
+            "## Referred to by\n\n- `h:berth`: ship00000, [ship00001]"
         ));
-        assert!(text.contains(
-            "[https://harbour.example/ship00001]\
-             (<https://harbour.example/ship00001>)"
-        ));
+        assert!(
+            text.contains("[ship00001](<https://harbour.example/ship00001>)")
+        );
         assert!(text.contains(" and 3 more\n- `h:owner`: h:elsewhere\n"));
         let none = Referrers::default();
         assert!(

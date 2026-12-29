@@ -81,6 +81,12 @@ impl RdfPageLimits {
     /// The subjects links lead to.
     pub(super) fn linked(&self) -> &Arc<HashSet<NamedNode>> { &self.linked }
 
+    /// The bytes of Markdown that the pages written so far leave for the rest
+    /// of the website.
+    pub(super) fn left(&self) -> usize {
+        self.capacity.content_bytes.saturating_sub(self.bytes)
+    }
+
     /// Show `subject` on `page`, or name the limit that has no room for it.
     pub(super) fn admit(
         &mut self,
@@ -307,6 +313,7 @@ mod tests {
         let mut next = page("b", 2);
         assert_eq!(limits.exhausted(&next, true), None);
         limits.capacity.content_bytes = limits.bytes + 1;
+        assert_eq!(limits.left(), 1);
         assert_eq!(
             limits.admit(&mut next, subject(5000, 2)),
             Err(SubjectLimit::Website)

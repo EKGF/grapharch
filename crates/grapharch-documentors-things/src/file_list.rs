@@ -148,9 +148,8 @@ mod tests {
         assert!(text.starts_with("These are 3 things, because 1 of them is"));
         assert!(
             text.contains(
-                "**[Ship](../../../ship/index.md)**\n\n\
-                 - [https://harbour.example/ship00000]\
-                 (../../../ship/ship00000/index.md)\n"
+                "**[Ship](../../../ship/index.md)**\n\n- \
+                 [ship00000](../../../ship/ship00000/index.md)\n"
             ),
             "{text}"
         );

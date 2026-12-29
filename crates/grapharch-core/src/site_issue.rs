@@ -140,6 +140,12 @@ pub enum SiteIssue {
     UnlinkedSubjects { linked: usize, unlinked: usize },
     /// The pages of things reached a limit of the website.
     LimitedThings(ThingLimit),
+    /// Things of one class have no label, such as `example`.
+    UnlabelledThings {
+        class:   NamedNode,
+        things:  usize,
+        example: NamedNode,
+    },
     /// A website has no room for some pages, `first` and those after it.
     OmittedPages {
         published: usize,
@@ -296,6 +302,7 @@ impl SiteIssue {
             Self::UnlistedTerms { .. } => "rdf-terms-not-listed",
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
             Self::LimitedThings(limit) => limit.code(),
+            Self::UnlabelledThings { .. } => "missing-source-label",
             Self::OmittedPages { .. } => "website-too-many-pages",
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
@@ -329,7 +336,9 @@ impl SiteIssue {
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
             Self::UnlinkedSubjects { .. } => Severity::Error,
-            Self::UnknownSiteAddress { .. } => Severity::Info,
+            Self::UnlabelledThings { .. } | Self::UnknownSiteAddress { .. } => {
+                Severity::Info
+            },
             _ => Severity::Warning,
         }
     }
@@ -365,6 +374,7 @@ impl SiteIssue {
             Self::MissingSiteTitle { .. } |
             Self::UnlinkedSubjects { .. } |
             Self::LimitedThings(_) |
+            Self::UnlabelledThings { .. } |
             Self::OmittedPages { .. } |
             Self::GroupedPdfFailed { .. } |
             Self::UnknownSiteAddress { .. } => None,
@@ -449,6 +459,9 @@ impl SiteIssue {
                  ga:excludeSourcePath or ga:excludeSourcePattern"
             },
             Self::LimitedThings(limit) => limit.suggestion(),
+            Self::UnlabelledThings { .. } => {
+                "Give each of them an rdfs:label or skos:prefLabel"
+            },
             Self::OmittedPages { .. } => {
                 "Leave pages out with a .grapharchignore file, \
                  ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
@@ -609,6 +622,19 @@ impl fmt::Display for SiteIssue {
                      page has room for {listed} of them and not for the other \
                      {unlisted}",
                     listed + unlisted
+                )
+            },
+            Self::UnlabelledThings { class, things, example } => {
+                write!(
+                    formatter,
+                    "{things} {} no English or language-neutral label, such \
+                     as {example}; an identifier or the last part of the IRI \
+                     names each",
+                    if *things == 1 {
+                        format!("thing of the class {class} has")
+                    } else {
+                        format!("things of the class {class} have")
+                    }
                 )
             },
             Self::UnlinkedSubjects { linked, unlinked } => {

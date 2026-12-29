@@ -26,7 +26,6 @@ use {
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
         namespace::term,
-        publication_capacity::PublicationCapacity,
         site_issue::SiteIssue,
         stable_route::SourcePath,
         view::RevisionView,
@@ -290,7 +289,7 @@ pub(super) async fn rdf_pages(
         written.push(page);
     }
     models.write(writer, project).await?;
-    let things = context.things(limits.capacity).await?;
+    let things = context.things(page_limits.left()).await?;
     // Each issue is reported against the page of the file it is about.
     let issues = context
         .routes
@@ -372,24 +371,25 @@ async fn report(
 }
 
 impl Context<'_> {
-    /// Write the pages of things, and return the limits they reached.
-    async fn things(
-        &self,
-        capacity: PublicationCapacity,
-    ) -> Result<Vec<(SiteIssue, NamedNode)>> {
-        let limits = Output {
+    /// Write the pages of things, for which the pages of files leave `room`
+    /// bytes of Markdown, and return the limits they reached.
+    async fn things(&self, room: usize) -> Result<Vec<(SiteIssue, NamedNode)>> {
+        let stated = self
+            .dataset
+            .snapshot_collected_for(self.project.as_str())
+            .await?;
+        let output = Output {
             dataset: self.dataset,
             writer: self.writer,
             project: self.project,
-            snapshot: &self.snapshot,
+            snapshot: &stated,
             prefixes: &self.prefixes,
             known: &self.known,
             foreign: &|iri: &NamedNode| self.foreign.contains(iri),
             markdown: &GeneratedMarkdownFiles,
-            capacity,
-        }
-        .write(&self.things)
-        .await?;
+            room,
+        };
+        let limits = output.write(&self.things).await?;
         Ok(limits
             .into_iter()
             .map(|limit| {
@@ -398,6 +398,7 @@ impl Context<'_> {
                     self.project.clone(),
                 )
             })
+            .chain(output.unlabelled(&self.things))
             .collect())
     }
 

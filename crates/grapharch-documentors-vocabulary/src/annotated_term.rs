@@ -19,6 +19,7 @@ use {
         documentor::Documentor,
         limits::FRAGMENT_BYTES,
         namespace::{RDF_TYPE, term},
+        resource_name::ResourceName,
         stable_route::NamedTermAnchor,
         view::RevisionView,
         writer::GraphWriter,
@@ -26,7 +27,7 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::{
-        collections::{BTreeMap, HashSet},
+        collections::{BTreeMap, HashMap, HashSet},
         sync::Arc,
     },
 };
@@ -47,6 +48,10 @@ pub struct AnnotatedTermDocumentor {
     source_annotations:  bool,
     /// Whether the project is expected to describe the term.
     own_term:            bool,
+    /// The names that links to resources have instead of their IRI.
+    names:               Arc<HashMap<NamedNode, String>>,
+    /// What heads the topic when the resource has no label.
+    unlabelled:          Option<String>,
     family_reference:    bool,
     label_heading:       bool,
     /// An explicit anchor placed under the heading.
@@ -84,6 +89,8 @@ impl AnnotatedTermDocumentor {
             documented,
             source_annotations: false,
             own_term: true,
+            names: Arc::default(),
+            unlabelled: None,
             family_reference: false,
             label_heading: false,
             term_anchor: None,
@@ -138,14 +145,30 @@ impl AnnotatedTermDocumentor {
         self
     }
 
-    /// Head the term with its label, else its compact IRI, and show its IRI
-    /// once beside the predicate table.
+    /// Name the resources that values lead to, by their IRI.
+    pub fn with_names(
+        mut self,
+        names: Arc<HashMap<NamedNode, String>>,
+    ) -> Self {
+        self.names = names;
+        self
+    }
+
+    /// Head the topic with `name` when the resource has no label. The caller
+    /// reports a missing label, once for many resources.
+    pub fn with_unlabelled_name(mut self, name: String) -> Self {
+        self.unlabelled = Some(name);
+        self
+    }
+
     /// Place an explicit anchor, such as `term:Berth`, under the heading.
     pub fn with_term_anchor(mut self, anchor: &str) -> Self {
         self.term_anchor = Some(anchor.to_owned());
         self
     }
 
+    /// Head the term with its label, else its compact IRI, and show its IRI
+    /// once beside the predicate table.
     pub fn with_label_heading(mut self) -> Self {
         self.label_heading = true;
         self
@@ -181,11 +204,7 @@ impl AnnotatedTermDocumentor {
     ) -> String {
         if self.documented.contains(iri) {
             references.insert(iri.clone());
-            format!(
-                "[{}]({})",
-                escape(&self.compact(iri)),
-                iri.as_str()
-            )
+            format!("[{}]({})", escape(&self.named(iri)), iri.as_str())
         } else {
             self.undocumented(iri)
         }
@@ -213,7 +232,10 @@ impl AnnotatedTermDocumentor {
     /// to itself, which the reference classifier may lead to the sibling
     /// website documenting its namespace; any other IRI is code.
     fn undocumented(&self, iri: &NamedNode) -> String {
-        let text = code(&self.compact(iri));
+        let text = match self.names.get(iri) {
+            Some(name) => escape(name),
+            None => code(&self.compact(iri)),
+        };
         if iri.as_str().starts_with("https://") ||
             iri.as_str().starts_with("http://")
         {
@@ -221,6 +243,24 @@ impl AnnotatedTermDocumentor {
         } else {
             text
         }
+    }
+
+    /// The name of `iri`, or else its compact form.
+    fn named(&self, iri: &NamedNode) -> String {
+        self.names
+            .get(iri)
+            .cloned()
+            .unwrap_or_else(|| self.compact(iri))
+    }
+
+    /// What heads the topic, given the labels of the resource.
+    fn heading(&self, labels: &[String]) -> String {
+        if !labels.is_empty() {
+            return labels.join("; ");
+        }
+        self.unlabelled
+            .clone()
+            .unwrap_or_else(|| self.compact(&self.subject))
     }
 
     pub(crate) fn compact(&self, iri: &NamedNode) -> String {
@@ -515,14 +555,7 @@ impl AnnotatedTermDocumentor {
                 if self.selected(value) {
                     values.push(value.value().to_owned());
                 }
-                if !matches!(
-                    predicate.as_str(),
-                    "http://www.w3.org/2000/01/rdf-schema#label" |
-                        "http://www.w3.org/2004/02/skos/core#prefLabel" |
-                        "http://www.w3.org/ns/shacl#name" |
-                        "http://purl.org/dc/terms/title" |
-                        "http://purl.org/dc/elements/1.1/title"
-                ) {
+                if !ResourceName::is_label(predicate) {
                     continue;
                 }
             }
@@ -654,7 +687,8 @@ impl AnnotatedTermDocumentor {
             self.subject,
             self.language
         );
-        let missing_label = self.own_term && label.is_empty();
+        let missing_label =
+            self.own_term && self.unlabelled.is_none() && label.is_empty();
         let missing_definition =
             self.own_term && markdown.is_none() && definitions.is_empty();
         let defined = if markdown.is_some() {
@@ -694,18 +728,9 @@ impl AnnotatedTermDocumentor {
             (self.label_heading &&
                 (!individual || self.arrangement.depth == Some(0)))
         {
-            if label.is_empty() {
-                self.compact(&self.subject)
-            } else {
-                label.join("; ")
-            }
+            self.heading(&label)
         } else if individual {
-            let name = if label.is_empty() {
-                self.compact(&self.subject)
-            } else {
-                label.join("; ")
-            };
-            format!("Named individual: {name}")
+            format!("Named individual: {}", self.heading(&label))
         } else {
             self.compact(&self.subject)
         };

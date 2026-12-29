@@ -74,10 +74,7 @@ impl fmt::Display for SubjectLimit {
 
 #[cfg(test)]
 mod tests {
-    use {
-        super::SubjectLimit,
-        crate::site_issue::SiteIssue,
-    };
+    use {super::SubjectLimit, crate::site_issue::SiteIssue};
 
     #[test]
     fn an_issue_counts_the_subjects_with_pages_of_their_own() {
