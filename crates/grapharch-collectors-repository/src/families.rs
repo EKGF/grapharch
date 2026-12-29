@@ -17,6 +17,7 @@ mod github;
 mod groups;
 mod menu;
 mod owner;
+mod readme_title;
 mod record;
 mod repository;
 mod statements;

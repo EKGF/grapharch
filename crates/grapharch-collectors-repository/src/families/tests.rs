@@ -78,6 +78,7 @@ pub(super) fn repository(
             )
         }),
         families:    None,
+        heading:     None,
     }
 }
 
@@ -296,6 +297,61 @@ async fn families_and_modules_are_in_order_without_empty_ones() {
 }
 
 #[tokio::test]
+async fn the_name_is_what_the_repository_states_else_the_title_of_its_readme() {
+    let repository = |name: &str, project: &str, heading: Option<&str>| {
+        Repository {
+            definitions: Some(format!(
+                "@prefix artgov: \
+                 <https://ekgf.org/ontology/artifact-governance#> . @prefix \
+                 ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: \
+                 <http://purl.org/dc/terms/> . <https://github.com/org/{name}> \
+                 artgov:inFamily <urn:f:b> . {project}"
+            )),
+            heading: heading.map(str::to_owned),
+            ..repository(name, Visibility::Public, "")
+        }
+    };
+    let menu = menu(
+        vec![
+            repository(
+                "a",
+                "[] a ga:Project ; dct:title \"Own title\" ; \
+                 ga:publicationUrl <https://a.example/> .",
+                Some("Of the readme"),
+            ),
+            repository("b", "", Some("The readme")),
+            repository("c", "[] a ga:Project .", None),
+            repository(
+                "d",
+                "[] a ga:Project ; ga:target [ ga:renderer \
+                 ga:WebsiteRenderer ; dct:title \"The website\" ] .",
+                None,
+            ),
+            // Two projects: neither stands for the repository.
+            repository(
+                "e",
+                "[] a ga:Project ; dct:title \"One\" . [] a ga:Project ; \
+                 dct:title \"Two\" .",
+                None,
+            ),
+        ],
+        &own(&["org/x"], &[]),
+    )
+    .await;
+    let entries = &menu.families[0].entries;
+    let titles: Vec<&str> =
+        entries.iter().map(|entry| entry.title.as_str()).collect();
+    assert_eq!(titles, [
+        "c",
+        "e",
+        "Own title",
+        "The readme",
+        "The website"
+    ]);
+    assert_eq!(entries[2].url.as_str(), "https://a.example/");
+}
+
+#[tokio::test]
 async fn a_repository_describes_itself_over_what_github_says() {
     let stated = Repository {
         homepage: Some("https://old.example/".into()),
@@ -479,6 +535,13 @@ impl GitHub {
                     "isArchived": repository.archived,
                     "definitions": blob(&repository.definitions),
                     "families": blob(&repository.families),
+                    // A long file: only its start is needed.
+                    "readme": repository.heading.as_ref().map(|title| {
+                        serde_json::json!({
+                            "text": format!("[![CI](a)](b)\n\n# {title}\n"),
+                            "isTruncated": true,
+                        })
+                    }),
                 })
             })
             .collect();
@@ -620,6 +683,26 @@ async fn a_public_website_never_holds_the_name_of_another_repository() {
     let requests = github.requests.lock().unwrap().join("\n");
     assert!(requests.contains(r#""visibility":"PUBLIC""#));
     assert!(requests.contains("POST /api/graphql "));
+}
+
+#[tokio::test]
+async fn the_title_of_a_readme_is_in_the_menu_and_the_rest_is_not_kept() {
+    let mut repositories = organization();
+    for repository in &mut repositories {
+        repository.heading = Some(format!("Title of {}", repository.name));
+    }
+    let github = GitHub::serve(repositories).await;
+    let website = Website::new(&github, &repository_statement("open"));
+    for network in [Network::online(), Network::offline()] {
+        let built = website.built(network).await;
+        assert!(built.contains("\"Title of open\""), "{built}");
+        assert!(!built.contains("Title of secret"));
+    }
+    let kept = website.kept().await;
+    assert!(
+        !kept.contains("[![CI]") && !kept.contains("secret"),
+        "{kept}"
+    );
 }
 
 #[tokio::test]

@@ -22,6 +22,8 @@ pub(super) struct Repository {
     pub(super) definitions: Option<String>,
     /// The text of `.grapharch/families.ttl`.
     pub(super) families:    Option<String>,
+    /// The title at the top of `README.md`.
+    pub(super) heading:     Option<String>,
 }
 
 impl Repository {

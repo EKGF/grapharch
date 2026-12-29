@@ -8,6 +8,7 @@ use {
         OwnRepositories,
         Profile,
         Repository,
+        readme_title::ReadmeTitle,
     },
     anyhow::{Context, Result, bail, ensure},
     serde::{Deserialize, Serialize, de::DeserializeOwned},
@@ -16,8 +17,8 @@ use {
 
 const PER_PAGE: usize = 50;
 const MAX_PAGES: usize = 20;
-/// Largest accepted page: every repository can hold two files.
-const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
+/// Largest accepted page: every repository can hold three files.
+const MAX_PAGE_BYTES: usize = 16 * 1024 * 1024;
 
 const VISIBILITY: &str = "query($owner:String!,$name:String!\
                           ){repository(owner:$owner,name:$name){visibility}}";
@@ -35,7 +36,8 @@ const REPOSITORIES: &str =
      definitions:object(expression:\"HEAD:.grapharch/grapharch.ttl\"){... on \
      Blob{text isTruncated}} \
      families:object(expression:\"HEAD:.grapharch/families.ttl\"){... on \
-     Blob{text isTruncated}}}}}}";
+     Blob{text isTruncated}} readme:object(expression:\"HEAD:README.md\"){... \
+     on Blob{text isTruncated}}}}}}";
 
 #[derive(Serialize)]
 struct Request<'a> {
@@ -127,6 +129,7 @@ struct Node {
     is_archived:  bool,
     definitions:  Option<Blob>,
     families:     Option<Blob>,
+    readme:       Option<Blob>,
 }
 
 /// Empty when the path is not a file.
@@ -163,6 +166,10 @@ impl From<Node> for Repository {
             archived:    node.is_archived,
             definitions: node.definitions.and_then(Blob::whole),
             families:    node.families.and_then(Blob::whole),
+            // Its start is enough.
+            heading:     node
+                .readme
+                .and_then(|readme| ReadmeTitle::of(&readme.text?)),
         }
     }
 }
