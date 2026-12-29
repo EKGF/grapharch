@@ -197,10 +197,10 @@ The source collector parses the Python files of the documentation root,
 subject to the usual discovery exclusions, whether or not the root contains
 `pyproject.toml`. Without one, scripts and tests have no page. It records
 source paths and the names and line numbers of top-level functions, classes
-and class methods, but not of declarations inside `if` or `try` blocks. It also
-records the signatures of [overloads and
-registrations](../usage/code-reference.md#canonical-urls). GraphArch never executes the Python it collects. The same
-Packages page renders the code components from the retained graph.
+and class methods, also those that an `if` or `try` statement declares, with
+their conditions. It also records the signatures of [overloads, registrations and
+alternatives](../usage/code-reference.md#canonical-urls). GraphArch never executes
+the Python it collects. The same Packages page renders the code components from the retained graph.
 
 ## GitHub repository profiles
 

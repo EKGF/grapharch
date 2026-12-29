@@ -208,3 +208,79 @@ async fn the_parts_of_a_python_function_share_its_page() -> Result<()> {
     assert!(!fs::try_exists(module.join("function/_")).await?);
     Ok(())
 }
+
+/// Declarations in the branches of `if` and `try` statements.
+const BRANCHES: &str = r#"from typing import TYPE_CHECKING
+try:
+    from fast import berth
+except ImportError:
+    def berth(ship): return "7"
+if has_crane:
+    class Quay(Crane):
+        def lift(self): return 1
+        def moor(self): return 2
+else:
+    class Quay:
+        def moor(self, ship): return 3
+if TYPE_CHECKING:
+    def tide(): ...
+if __name__ == "__main__":
+    def main(): return 0
+"#;
+
+#[tokio::test]
+async fn python_branches_show_their_conditions() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::write(source.path().join("README.md"), "# Harbour\n").await?;
+    fs::write(source.path().join("harbour.py"), BRANCHES).await?;
+    let output = tempfile::tempdir()?;
+    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--verbose"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path().join("build"))
+        .output()
+        .await?;
+    let messages = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{messages}");
+    assert!(
+        !messages.contains("is declared more than once"),
+        "{messages}"
+    );
+    let module = output.path().join("build/site/code/python/modules/harbour");
+    for (route, line, facts) in [
+        ("function/berth", 5, vec![
+            "try … except ImportError",
+        ]),
+        ("class/Quay", 7, vec![
+            "class Quay(Crane)",
+            "if has_crane",
+            "line 11",
+            "if has_crane … else",
+        ]),
+        ("method/Quay/lift", 8, vec!["if has_crane"]),
+        ("method/Quay/moor", 9, vec![
+            "def moor(self)",
+            "def moor(self, ship)",
+            "if has_crane … else",
+        ]),
+        ("function/tide", 14, vec![
+            "if TYPE_CHECKING",
+            "for type checkers only",
+        ]),
+    ] {
+        let html =
+            fs::read_to_string(module.join(route).join("index.html")).await?;
+        let text: String = scraper::Html::parse_document(&html)
+            .root_element()
+            .text()
+            .collect();
+        let location = format!("harbour.py:{line}");
+        assert!(text.contains(&location), "{route}: {text}");
+        for fact in facts {
+            assert!(text.contains(fact), "{route}: {fact}: {text}");
+        }
+    }
+    assert!(!fs::try_exists(module.join("function/main")).await?);
+    Ok(())
+}

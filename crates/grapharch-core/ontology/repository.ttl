@@ -703,18 +703,34 @@ ga:declarationLine a owl:DatatypeProperty ;
 ga:declarationVariant a owl:ObjectProperty ;
     rdfs:label "Declaration variant"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Links a Python function to one of the declarations it is made of: an overload, a registration for another type, or a getter that replaces it."@en ;
-    dct:description "Links a Python function to one of the declarations it is made of: an overload, a registration for another type, or a getter that replaces it."@en ;
+    skos:definition "Links a Python function or class to one of the declarations it is made of: an overload, a registration for another type, a getter that replaces it, or the alternative that a branch declares."@en ;
+    dct:description "Links a Python function or class to one of the declarations it is made of: an overload, a registration for another type, a getter that replaces it, or the alternative that a branch declares."@en ;
     rdfs:domain ga:PythonCodeDeclaration ;
     rdfs:range ga:PythonCodeDeclaration .
 
 ga:declarationSignature a owl:DatatypeProperty ;
     rdfs:label "Declaration signature"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The name, parameters and result type of a variant of a Python function, as written in the source, on one line."@en ;
-    dct:description "The name, parameters and result type of a variant of a Python function, as written in the source, on one line."@en ;
+    skos:definition "The name, parameters and result type of a variant of a Python declaration, as written in the source, on one line."@en ;
+    dct:description "The name, parameters and result type of a variant of a Python declaration, as written in the source, on one line."@en ;
     rdfs:domain ga:PythonCodeDeclaration ;
     rdfs:range xsd:string .
+
+ga:declarationCondition a owl:DatatypeProperty ;
+    rdfs:label "Declaration condition"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The conditions of the if and try statements around a Python declaration, as written in the source, the outermost first."@en ;
+    dct:description "The conditions of the if and try statements around a Python declaration, as written in the source, the outermost first."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range xsd:string .
+
+ga:forTypeCheckersOnly a owl:DatatypeProperty ;
+    rdfs:label "For type checkers only"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Whether a Python declaration exists only for type checkers, and not when the program runs."@en ;
+    dct:description "Whether a Python declaration exists only for type checkers, and not when the program runs."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range xsd:boolean .
 
 ga:requiresPython a owl:DatatypeProperty ;
     rdfs:label "Python requirement"@en ;
