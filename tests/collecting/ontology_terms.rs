@@ -66,7 +66,7 @@ async fn the_page_has_what_the_specification_leaves_out() -> Result<()> {
     )
     .await?;
     let [specification, data] = headings(&built);
-    for name in ["harbour tug", "remark", "Sea Cloud"] {
+    for name in ["harbour tug", "remark"] {
         assert!(
             data.contains(name),
             "{name} is on the page: {data}"
@@ -74,6 +74,21 @@ async fn the_page_has_what_the_specification_leaves_out() -> Result<()> {
         assert!(!specification.contains(name), "{specification}");
     }
     assert!(!data.contains("seagoing ship"), "{data}");
+    // An individual has a page of its own, which the ontology's page lists.
+    let site = built.site();
+    let links = texts(&page(&site, "data/ontologies/harbour"), "main a");
+    assert!(
+        links.contains(&"Sea Cloud".to_owned()),
+        "{links:?}"
+    );
+    assert_eq!(
+        texts(&page(&site, "ship/sea-cloud"), "main h1"),
+        ["Sea Cloud"]
+    );
+    assert!(
+        !specification.contains("Sea Cloud"),
+        "{specification}"
+    );
     // The declaration of another vocabulary's term says nothing about it.
     assert!(!data.contains("definition"), "{data}");
     Ok(())

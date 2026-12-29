@@ -861,6 +861,7 @@ impl AnnotatedTermDocumentor {
             queries: query_sections,
             diagram,
             extra: self.arrangement.body.clone(),
+            referrers: self.arrangement.referrers.clone(),
             examples: Part::new(example_blocks, exemplified),
         }
         .compose(self.room, stated, unread);

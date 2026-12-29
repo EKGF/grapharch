@@ -430,8 +430,9 @@ ontology's source files alone, then retained in the website, so its term
 fragments never replace the website's own. It documents the classes and
 properties that the ontology defines: those that are `rdfs:isDefinedBy` it,
 and those that name no ontology and whose IRI is the ontology's followed by
-`#` or `/` and a name. The file's other subjects, such as its individuals and
-annotation properties, follow on the ontology's page, after its Overview. A
+`#` or `/` and a name. The file's other subjects, such as its annotation
+properties, follow on the ontology's page, after its Overview. That page also
+lists the file's individuals, each of which has a page of its own. A
 term of a well-known or imported vocabulary that the file only declares is on
 neither. The specification takes its metadata from the ontology:
 

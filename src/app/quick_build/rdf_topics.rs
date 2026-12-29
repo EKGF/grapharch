@@ -15,6 +15,7 @@ use {
     grapharch_core::{
         dataset::Dataset,
         stable_route::TermAnchors,
+        subject_limit::SubjectLimit,
         writer::GraphWriter,
     },
     grapharch_documentors_things::ThingPages,
@@ -86,7 +87,10 @@ impl Topics<'_> {
                 source
                     .instances
                     .iter()
-                    .filter(|instance| !self.things.has(instance))
+                    .filter(|instance| {
+                        !self.things.has(instance) &&
+                            !self.things.crowded_out(instance)
+                    })
                     .map(|subject| Entry { subject, instance: true }),
             );
         while let Some(entry) = entries.next() {
@@ -123,6 +127,16 @@ impl Topics<'_> {
                 );
                 break;
             }
+        }
+        // They would take the room of the subjects of later files.
+        let mut crowded = source
+            .instances
+            .iter()
+            .filter(|instance| self.things.crowded_out(instance))
+            .cloned()
+            .peekable();
+        if crowded.peek().is_some() {
+            page.leave_out(SubjectLimit::Website, crowded);
         }
         let pages = PageWriter {
             writer:   self.writer,

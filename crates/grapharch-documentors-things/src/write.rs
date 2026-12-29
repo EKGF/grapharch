@@ -1,27 +1,22 @@
 //! Writing the pages of things.
 use {
     super::{
-        instance::Instance,
         plan::{ClassPage, ThingPage, ThingPages},
-        referrers::Referrers,
-        text_room::{LEAST, TextRoom},
+        text_room::Room,
+        write_texts::ThingTexts,
     },
     anyhow::Result,
     grapharch_core::{
         GeneratedMarkdown,
         dataset::{Dataset, Stage, identity},
-        limits::{PAGE_CONTENT_BYTES, THING_ADDRESSES},
+        limits::THING_ADDRESSES,
         namespace::{RDF_TYPE, term},
         site_issue::SiteIssue,
         stable_route::IriSlug,
         thing_limit::ThingLimit,
-        view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
-    grapharch_documentors_vocabulary::{
-        AnnotatedTermDocumentor,
-        skos::Decoration,
-    },
+    grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
         collections::{BTreeMap, HashSet},
@@ -30,7 +25,7 @@ use {
 };
 
 pub(crate) const PROCESSOR: &str = "urn:grapharch:thing-pages-documentor";
-const LANGUAGE: &str = "en";
+pub(crate) const LANGUAGE: &str = "en";
 /// Where the pages are among others with the same parent, as the pages of
 /// files are.
 const ORDER: u32 = 500;
@@ -56,35 +51,33 @@ pub struct Output<'a> {
     /// Whether the project only uses a resource, and need not describe it.
     pub foreign:  &'a (dyn Fn(&NamedNode) -> bool + Send + Sync),
     pub markdown: &'a dyn GeneratedMarkdown,
-    /// The bytes of Markdown that the pages of files leave for the rest of
-    /// the website.
-    pub room:     usize,
+    /// What the pages of files leave for the rest of the website.
+    pub room:     Room,
 }
 
 /// What was written so far.
+#[derive(Default)]
 struct Progress {
-    text:      TextRoom,
     /// The addresses made of IRIs, in lower case.
     // bounded: THING_ADDRESSES.
     addresses: HashSet<String>,
-    shortened: usize,
     /// The things with an IRI that has no address.
     unnamed:   usize,
 }
 
 impl Output<'_> {
-    /// Write every page, and return the limits that were reached.
-    pub async fn write(&self, pages: &ThingPages) -> Result<Vec<ThingLimit>> {
-        let mut limits: Vec<_> = pages.limit().cloned().into_iter().collect(); // bounded: the kinds of limit.
+    /// Write every page, which show `texts`, and return the limits that were
+    /// reached; the one of the texts is known later.
+    pub async fn write(
+        &self,
+        pages: &ThingPages,
+        texts: &ThingTexts,
+    ) -> Result<Vec<ThingLimit>> {
+        let mut limits = pages.limits();
         if pages.is_empty() {
             return Ok(limits);
         }
-        let mut progress = Progress {
-            text:      TextRoom::new(self.room, pages.shown().count()),
-            addresses: HashSet::new(),
-            shortened: 0,
-            unnamed:   0,
-        };
+        let mut progress = Progress::default();
         let mut stream = self
             .writer
             .begin_stage(
@@ -95,16 +88,14 @@ impl Output<'_> {
                 Stage::Document,
             )
             .await?;
-        if let Err(error) =
-            self.contribute(&mut stream, pages, &mut progress).await
+        if let Err(error) = self
+            .contribute(&mut stream, pages, texts, &mut progress)
+            .await
         {
             stream.abort().await?;
             return Err(error);
         }
         stream.complete().await?;
-        if progress.shortened > 0 {
-            limits.push(ThingLimit::Text { shortened: progress.shortened });
-        }
         if progress.unnamed > 0 {
             limits.push(ThingLimit::Addresses { things: progress.unnamed });
         }
@@ -147,16 +138,14 @@ impl Output<'_> {
         &self,
         stream: &mut ContributionStream,
         pages: &ThingPages,
+        texts: &ThingTexts,
         progress: &mut Progress,
     ) -> Result<()> {
         self.lists(stream, pages).await?;
-        let view =
-            RevisionView::new(self.dataset.clone(), self.snapshot.clone());
+        let website_only = texts.bytes() > PRINTED;
         for thing in pages.shown() {
-            self.thing(stream, pages, thing, &view, progress).await?;
-        }
-        if progress.text.taken > PRINTED {
-            for thing in pages.shown() {
+            self.thing(stream, pages, thing, progress).await?;
+            if website_only {
                 stream
                     .write(fact(
                         &self.page_of(thing),
@@ -183,14 +172,12 @@ impl Output<'_> {
         ])
     }
 
-    /// Write the page of one thing: what all files state about it, and then
-    /// what they state about it under its other names.
+    /// Write the page of one thing, with the places of its texts.
     async fn thing(
         &self,
         stream: &mut ContributionStream,
         pages: &ThingPages,
         thing: &ThingPage,
-        view: &RevisionView,
         progress: &mut Progress,
     ) -> Result<()> {
         let page = self.page_of(thing);
@@ -206,46 +193,12 @@ impl Output<'_> {
                 ))
                 .await?;
         }
-        let referrers = Referrers::read(view, &thing.thing).await?;
-        let sections = 1 + thing.thing.others.len();
-        let room = progress
-            .text
-            .next()
-            .min(PAGE_CONTENT_BYTES / 4 * 3 / sections)
-            .max(LEAST);
-        let mut shortened = false;
-        for (order, instance) in std::iter::once(&thing.thing.main)
-            .chain(&thing.thing.others)
-            .enumerate()
-        {
-            let mut body = String::new();
-            if order == 0 {
-                body.push_str(&Self::names(thing));
-            }
-            body.push_str(&instance.described_in());
-            if order == 0 {
-                body.push_str(&referrers.markdown(
-                    pages,
-                    self.prefixes,
-                    self.known,
-                    "##",
-                ));
-            }
-            // A section is about another name of the thing.
-            let unlabelled = if order == 0 {
-                thing.title.clone()
-            } else {
-                AnnotatedTermDocumentor::compacted(self.prefixes, &instance.iri)
-            };
-            let documentor = self
-                .documentor(instance, room, order, body)?
-                .with_names(pages.names().clone())
-                .with_unlabelled_name(unlabelled);
-            let topic = documentor.topic().await?;
-            shortened |= topic.shortened();
-            progress.text.taken += topic.size().stored;
-            let fragment = documentor.fragment_id();
-            topic.write(self.writer).await?;
+        for (order, instance) in thing.thing.instances().enumerate() {
+            let fragment = AnnotatedTermDocumentor::fragment_identity(
+                self.project,
+                &instance.iri,
+                LANGUAGE,
+            );
             self.place(stream, &page, &instance.iri, &fragment, order)
                 .await?;
             if order == 0 {
@@ -257,47 +210,7 @@ impl Output<'_> {
                 }
             }
         }
-        progress.text.pages -= 1;
-        progress.shortened += usize::from(shortened);
         Ok(())
-    }
-
-    /// The documentor of the topic at `order` on a page, which ends with
-    /// `body`.
-    fn documentor(
-        &self,
-        instance: &Instance,
-        room: usize,
-        order: usize,
-        body: String,
-    ) -> Result<AnnotatedTermDocumentor> {
-        let documentor = AnnotatedTermDocumentor::new(
-            self.dataset.clone(),
-            self.snapshot.clone(),
-            self.project.as_str(),
-            instance.iri.clone(),
-            LANGUAGE,
-            self.prefixes.clone(),
-            self.known.clone(),
-        )?
-        .with_source_annotations()
-        .with_label_heading()
-        .with_room(room)
-        .with_arrangement(Decoration {
-            // The first heading is the title of the page.
-            depth: Some(u32::from(order > 0)),
-            body,
-            ..Decoration::default()
-        });
-        let documentor = match instance.files.first() {
-            Some(file) => documentor.with_source_file(file),
-            None => documentor,
-        };
-        Ok(if (self.foreign)(&instance.iri) {
-            documentor.with_foreign_term()
-        } else {
-            documentor
-        })
     }
 
     fn page_facts(
@@ -378,23 +291,6 @@ impl Output<'_> {
         }
         progress.unnamed += usize::from(!complete);
         addresses
-    }
-
-    /// The other IRIs that name the thing.
-    fn names(thing: &ThingPage) -> String {
-        let names: Vec<String> = thing
-            .thing
-            .names
-            .iter()
-            .map(|name| format!("- `{}`\n", name.as_str()))
-            .collect(); // bounded: THING_NAMES.
-        if names.is_empty() {
-            return String::new();
-        }
-        format!(
-            "\n\n**Other names of this thing:**\n\n{}",
-            names.concat()
-        )
     }
 }
 

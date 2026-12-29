@@ -259,7 +259,7 @@ impl Catalog {
             ensure!(
                 bytes as u64 <=
                     grapharch_core::family_limits::PUBLICATION_CONTENT_BYTES,
-                "website exceeds 128 MiB content budget"
+                "website exceeds 192 MiB content budget"
             );
             if current.as_ref().is_some_and(|id| id != &owner) {
                 let previous = current.take().unwrap();

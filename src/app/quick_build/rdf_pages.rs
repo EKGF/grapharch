@@ -17,6 +17,7 @@ use {
         rdf_page::PageHome,
         rdf_page_limits::RdfPageLimits,
         rdf_sources::{RdfSource, RdfSources},
+        rdf_thing_texts::WrittenThings,
         rdf_things::RdfThings,
         reference_limits::ReferenceLimits,
     },
@@ -40,7 +41,7 @@ use {
         file_homes::{FileHomes, Placement},
         file_labels::FileLabels,
     },
-    grapharch_documentors_things::{Output, ThingPages},
+    grapharch_documentors_things::{Output, Room, ThingPages, ThingTexts},
     oxrdf::{Literal, NamedNode},
     std::{
         collections::{BTreeMap, BTreeSet, HashSet},
@@ -75,6 +76,16 @@ struct Context<'a> {
     provenance:     ProvenanceDecisions,
     /// The pages of the instances that have one.
     things:         ThingPages,
+}
+
+/// The pages of the files as they are written.
+struct Files {
+    models:     ModelIndexes,
+    // bounded: one per ontology page, within the model index budget.
+    ontologies: Vec<OntologyHome>,
+    // bounded: one per collected RDF file.
+    written:    Vec<WrittenPage>,
+    limits:     RdfPageLimits,
 }
 
 /// The pages one build wrote for its RDF files.
@@ -241,7 +252,7 @@ pub(super) async fn rdf_pages(
     // Links between reference pages lead only to subjects a page here
     // documents: not to terms other collectors contributed, nor to those a
     // specification documents instead.
-    let mut page_limits = RdfPageLimits::new(limits.capacity, sources.iter());
+    let page_limits = RdfPageLimits::new(limits.capacity, sources.iter());
     let things = RdfThings {
         dataset,
         project,
@@ -258,7 +269,7 @@ pub(super) async fn rdf_pages(
         &GeneratedNames::new(&specifications, &declared),
     )
     .await?;
-    let context = Context {
+    let mut context = Context {
         dataset,
         writer,
         project,
@@ -277,19 +288,25 @@ pub(super) async fn rdf_pages(
         provenance,
         things,
     };
-    let mut models = ModelIndexes::default();
-    // bounded: one per ontology page, within the model index budget.
-    let mut ontologies = Vec::new();
-    // bounded: one per collected RDF file.
-    let mut written = Vec::new();
-    for source in sources.iter().filter(|source| source.has_page()) {
-        let (ontology, page) =
-            context.write(source, &mut models, &mut page_limits).await?;
-        ontologies.extend(ontology);
-        written.push(page);
+    let again = page_limits.again();
+    let mut files = context.files(&sources, page_limits).await?;
+    let stated = dataset.snapshot_collected_for(project.as_str()).await?;
+    let mut things = std::mem::take(&mut context.things);
+    let room = files.limits.left();
+    let (texts, crowded) = context.texts(&mut things, &stated, room).await?;
+    context.things = things;
+    if crowded {
+        // The pages of the files count the things that lost theirs.
+        files = context.files(&sources, again).await?;
     }
+    let Files {
+        models,
+        mut ontologies,
+        written,
+        limits: page_limits,
+    } = files;
     models.write(writer, project).await?;
-    let things = context.things(page_limits.left()).await?;
+    let things = context.things(&texts, &stated, room).await?;
     // Each issue is reported against the page of the file it is about.
     let issues = context
         .routes
@@ -317,6 +334,14 @@ pub(super) async fn rdf_pages(
     )
     .await?;
     let notes = context.membership.attach(&mut ontologies, &written);
+    let page_limits = page_limits.with_things(WrittenThings {
+        pages: context.things,
+        texts,
+        stated,
+        prefixes: context.prefixes,
+        known: context.known,
+        foreign: context.foreign,
+    });
     Ok(RdfPages {
         ontologies,
         documented: sources.iter().any(RdfSource::has_subjects),
@@ -371,25 +396,55 @@ async fn report(
 }
 
 impl Context<'_> {
-    /// Write the pages of things, for which the pages of files leave `room`
-    /// bytes of Markdown, and return the limits they reached.
-    async fn things(&self, room: usize) -> Result<Vec<(SiteIssue, NamedNode)>> {
-        let stated = self
-            .dataset
-            .snapshot_collected_for(self.project.as_str())
-            .await?;
-        let output = Output {
-            dataset: self.dataset,
-            writer: self.writer,
-            project: self.project,
-            snapshot: &stated,
-            prefixes: &self.prefixes,
-            known: &self.known,
-            foreign: &|iri: &NamedNode| self.foreign.contains(iri),
-            markdown: &GeneratedMarkdownFiles,
-            room,
+    /// Write the page of each file with subjects within `limits`.
+    async fn files(
+        &self,
+        sources: &[RdfSource],
+        limits: RdfPageLimits,
+    ) -> Result<Files> {
+        let mut files = Files {
+            models: ModelIndexes::default(),
+            ontologies: Vec::new(),
+            written: Vec::new(),
+            limits,
         };
-        let limits = output.write(&self.things).await?;
+        for source in sources.iter().filter(|source| source.has_page()) {
+            let (ontology, page) = self
+                .write(source, &mut files.models, &mut files.limits)
+                .await?;
+            files.ontologies.extend(ontology);
+            files.written.push(page);
+        }
+        Ok(files)
+    }
+
+    /// Write the texts about `things`, for which the pages of files leave
+    /// `room`. Returns whether some things lost their page for want of it.
+    async fn texts(
+        &self,
+        things: &mut ThingPages,
+        stated: &NamedNode,
+        room: Room,
+    ) -> Result<(ThingTexts, bool)> {
+        let foreign = |iri: &NamedNode| self.foreign.contains(iri);
+        let output = self.output(stated, room, &foreign);
+        let mut texts = output.texts(things).await?;
+        let crowded = output.crowd_out(things, &mut texts).await?;
+        output.fit(things, &mut texts).await?;
+        Ok((texts, crowded))
+    }
+
+    /// Write the pages of things, which show `texts`, and return the limits
+    /// they reached.
+    async fn things(
+        &self,
+        texts: &ThingTexts,
+        stated: &NamedNode,
+        room: Room,
+    ) -> Result<Vec<(SiteIssue, NamedNode)>> {
+        let foreign = |iri: &NamedNode| self.foreign.contains(iri);
+        let output = self.output(stated, room, &foreign);
+        let limits = output.write(&self.things, texts).await?;
         Ok(limits
             .into_iter()
             .map(|limit| {
@@ -400,6 +455,26 @@ impl Context<'_> {
             })
             .chain(output.unlabelled(&self.things))
             .collect())
+    }
+
+    /// What writes the things.
+    fn output<'b>(
+        &'b self,
+        stated: &'b NamedNode,
+        room: Room,
+        foreign: &'b (dyn Fn(&NamedNode) -> bool + Send + Sync),
+    ) -> Output<'b> {
+        Output {
+            dataset: self.dataset,
+            writer: self.writer,
+            project: self.project,
+            snapshot: stated,
+            prefixes: &self.prefixes,
+            known: &self.known,
+            foreign,
+            markdown: &GeneratedMarkdownFiles,
+            room,
+        }
     }
 
     /// Whether `relative` belongs to a vendored ontology the site links

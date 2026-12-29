@@ -330,7 +330,9 @@ impl SiteIssue {
             Self::CompetingProjects { .. } |
             Self::OmittedSubjects { .. } |
             Self::LimitedThings(
-                ThingLimit::Pages { .. } | ThingLimit::Text { .. },
+                ThingLimit::Pages { .. } |
+                ThingLimit::Crowded { .. } |
+                ThingLimit::Text { .. },
             ) |
             Self::OmittedPages { .. } |
             Self::ClaimedPageAddress { .. } |

@@ -364,6 +364,8 @@ Control-K or Command-K. Search covers titles and retained page text, with links
 and matching excerpts. It runs entirely in the browser from a generated local
 `search-index.json`; no service or framework is required. Hidden pages, assets,
 redirects, pages marked `noindex`, and generated publication reports are omitted.
+Of a class diagram, search has the names that it shows, not the data behind the
+drawing.
 
 The index is generated from the pinned publication graph and remains usable
 when the original Markdown and RDF files are unavailable. The renderer streams

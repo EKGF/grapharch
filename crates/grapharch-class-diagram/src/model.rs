@@ -175,6 +175,17 @@ impl Diagram {
             .chain(self.context.nodes())
     }
 
+    /// The names of the classes, properties and values in the diagram, which
+    /// may repeat. Anonymous expressions have none.
+    pub fn names(&self) -> impl Iterator<Item = String> {
+        self.nodes()
+            .filter(|node| {
+                !node.kind.is_expression() &&
+                    node.kind != NodeKind::OwlRestriction
+            })
+            .map(Node::type_label)
+    }
+
     pub fn nodes_mut(&mut self) -> impl Iterator<Item = &mut Node> {
         std::iter::once(&mut self.focus)
             .chain(self.edges.iter_mut().flat_map(|e| [&mut e.from, &mut e.to]))

@@ -85,8 +85,15 @@ impl Thing {
     }
 
     /// The instances that state something, the main one first.
-    fn instances(&self) -> impl Iterator<Item = &Instance> {
+    pub(crate) fn instances(&self) -> impl Iterator<Item = &Instance> {
         std::iter::once(&self.main).chain(&self.others)
+    }
+
+    /// The instance at `order`.
+    pub(crate) fn instance(&self, order: usize) -> &Instance {
+        self.instances()
+            .nth(order)
+            .expect("the thing has the instance")
     }
 
     /// The label that any of its instances has, the main one first.

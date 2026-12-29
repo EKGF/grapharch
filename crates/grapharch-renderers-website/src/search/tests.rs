@@ -49,6 +49,7 @@ async fn index(copies: usize, text: usize) -> Result<(TempDir, Vec<String>)> {
                     title: (*title).to_owned(),
                     route: format!("page-{copy}-{number}/"),
                     text:  format!("{text} copy{copy}"),
+                    names: None,
                 })
                 .await?;
         }
@@ -117,6 +118,82 @@ async fn the_texts_of_a_large_website_are_in_several_files() -> Result<()> {
     Ok(())
 }
 
+/// The index of three quays and `ships` ships, in which `capacity` bytes fit,
+/// and the codes and texts of its issues.
+async fn fleet(
+    ships: usize,
+    capacity: usize,
+) -> Result<(String, Vec<(String, String)>)> {
+    let stage = TempDir::create(std::env::temp_dir()).await?;
+    let mut index = Index::new(stage.path(), &PublicationCapacity {
+        search_bytes: capacity,
+        search_text_bytes: 0,
+        ..PublicationCapacity::default()
+    });
+    for quay in 0..3 {
+        index
+            .record(Record {
+                title: format!("Quay {quay}"),
+                route: format!("quay-{quay}/"),
+                text:  format!("deep{quay} water{quay}"),
+                names: None,
+            })
+            .await?;
+    }
+    for ship in 0..ships {
+        index
+            .record(Record {
+                title: format!("Ship {ship}"),
+                route: format!("ship/s{ship}/"),
+                text:  format!("cargo{ship}{}", "x".repeat(200)),
+                names: Some(format!("Vessel urn:ship:s{ship}")),
+            })
+            .await?;
+    }
+    let issues = index
+        .finish(&mut Vec::new())
+        .await?
+        .into_iter()
+        .map(|issue| (issue.code, issue.message))
+        .collect();
+    let text =
+        async_fs_io::read_string_bounded(stage.path().join(FILE), 1 << 20)
+            .await?;
+    assert!(
+        text.len() <= capacity,
+        "{} > {capacity}",
+        text.len()
+    );
+    Ok((text, issues))
+}
+
+#[tokio::test]
+async fn texts_about_things_give_room_first() -> Result<()> {
+    let (index, issues) = fleet(5, 4096).await?;
+    assert!(issues.is_empty() && index.contains("cargo4"));
+    // The texts do not fit, but what names each ship does; or only its title.
+    for (ships, named) in [(18, false), (30, true)] {
+        let (index, issues) = fleet(ships, 4096).await?;
+        let [(code, message)] = &issues[..] else {
+            anyhow::bail!("one issue: {issues:?}")
+        };
+        assert_eq!(code, "search-things-over-budget");
+        assert_eq!(
+            message.contains("by name only"),
+            named,
+            "{message}"
+        );
+        assert!(index.contains("deep2") && index.contains("water2"));
+        assert!(!index.contains(&format!("cargo{}", ships - 1)));
+        assert!(index.contains(&format!("\"Ship {}\"", ships - 1)));
+        assert_eq!(
+            index.contains(&format!("urn:ship:s{}", ships - 1)),
+            !named
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn table_subject_metadata_is_searchable_without_json_syntax()
 -> anyhow::Result<()> {
@@ -128,7 +205,7 @@ fn table_subject_metadata_is_searchable_without_json_syntax()
         "{}| RDF predicate | Value |\n| --- | --- |\n| rdfs:label | Party |\n",
         subject.markdown()?
     );
-    let text = super::text(&source)?;
+    let text = super::visible_text::VisibleText::of(&source)?;
     assert!(
         text.contains("ex:Party") && text.contains("https://example.org/Party")
     );

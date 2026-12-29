@@ -22,7 +22,7 @@ use {
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
     std::{
-        collections::{BTreeMap, HashMap},
+        collections::{BTreeMap, HashMap, HashSet},
         sync::Arc,
     },
 };
@@ -69,20 +69,26 @@ pub(crate) struct ClassPage {
 #[derive(Default)]
 pub struct ThingPages {
     // bounded: WEBSITE_MAX_PAGES pages, and the things without one.
-    pub(crate) things:  Vec<ThingPage>,
+    pub(crate) things:       Vec<ThingPage>,
     // bounded: the classes of the things.
-    pub(crate) classes: Vec<ClassPage>,
+    pub(crate) classes:      Vec<ClassPage>,
     /// The names that several classes have.
     // bounded: the classes of the things.
     pub(crate) clashes: Vec<Clash>,
     /// The thing with a page that each IRI names.
     // bounded: the named typed subjects of the RDF files.
-    places: HashMap<NamedNode, usize>,
+    pub(crate) places: HashMap<NamedNode, usize>,
     /// The title of the thing that each IRI names, whether or not there is
     /// room for its page, and the names of the classes of things.
     // bounded: as `places`.
     names: Arc<HashMap<NamedNode, String>>,
-    limit:              Option<ThingLimit>,
+    limit:                   Option<ThingLimit>,
+    /// The classes that lost their pages for want of text.
+    // bounded: as `classes`.
+    pub(crate) crowded: Vec<LimitedClass>,
+    /// The IRIs of their things.
+    // bounded: as `places`.
+    pub(crate) crowded_iris: HashSet<NamedNode>,
 }
 
 impl ThingPages {
@@ -249,12 +255,7 @@ impl ThingPages {
             .classes
             .iter()
             .filter(|class| !class.shown)
-            .map(|class| {
-                LimitedClass {
-                    iri:    class.class.iri.clone(),
-                    things: class.class.own.len(),
-                }
-            })
+            .map(ClassPage::limited)
             .collect(); // bounded: the classes.
         (!classes.is_empty()).then_some(ThingLimit::Pages {
             room,

@@ -18,6 +18,7 @@ const EXAMPLES: &str = "the examples";
 const QUERIES: &str = "the SPARQL queries";
 const DIAGRAM: &str = "the diagrams";
 const RELATED: &str = "the related terms";
+const REFERRERS: &str = "the references to it";
 const DETAILS: &str = "the table details";
 const IDENTIFIER: &str = "the full identifiers";
 
@@ -106,6 +107,8 @@ pub(crate) struct TermBody {
     pub(crate) queries:    String,
     pub(crate) diagram:    String,
     pub(crate) extra:      String,
+    /// What refers to the subject: other subjects state it.
+    pub(crate) referrers:  String,
     pub(crate) examples:   Part,
 }
 
@@ -179,6 +182,11 @@ impl TermBody {
             }
             kept
         });
+        // What others state has the room that the subject's own facts leave.
+        if !room.take(self.referrers.len()) {
+            left_out.sections.push(REFERRERS);
+            self.referrers.clear();
+        }
         // A shortened heading alone omits the rest of a label, which the
         // label's own row shows.
         if left_out.is_empty() {
@@ -220,6 +228,7 @@ impl TermBody {
             &self.queries,
             &self.diagram,
             &self.extra,
+            &self.referrers,
             &self.examples.text,
         ] {
             text.push_str(part);
@@ -265,6 +274,7 @@ mod tests {
             queries: String::new(),
             diagram: String::new(),
             extra: String::new(),
+            referrers: String::new(),
             examples: Part::default(),
         }
     }
@@ -329,6 +339,29 @@ mod tests {
             assert!(text.contains(&format!("**{section} are not shown:**")));
             assert!(text.contains("| a | b |"));
         }
+    }
+
+    #[test]
+    fn own_facts_come_before_what_refers_to_the_subject() {
+        let shown = |facts: usize| {
+            let rows = (0..facts).map(|fact| row(format!("| f | {fact:04} |")));
+            let mut berth = body("A berth.".into(), rows.collect());
+            berth.referrers = "r".repeat(1000);
+            berth.compose(2048, facts + 1, 0)
+        };
+        let (text, omitted) = shown(10);
+        assert!(
+            omitted.is_none() && text.contains("rrr"),
+            "{text}"
+        );
+        let (text, omitted) = shown(80);
+        assert!(text.contains("| f | 0079 |") && !text.contains("rrr"));
+        assert!(text.contains("**the references to it are not shown:**"));
+        assert_eq!(omitted.expect("it is reported").omitted, 0);
+        let (text, omitted) = shown(200);
+        assert!(text.len() <= 2048 && !text.contains("rrr"));
+        assert!(text.contains(" facts and the references to it are not shown"));
+        assert!(omitted.is_some_and(|omitted| omitted.omitted > 50));
     }
 
     #[test]

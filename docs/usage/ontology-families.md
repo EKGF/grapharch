@@ -455,7 +455,7 @@ Large-family budgets are finite and coordinated across the pipeline:
 | --- | ---: |
 | Family resources, including ontology identities | 32,768 |
 | Publication entries | 131,072 |
-| Combined fragment content | 128 MiB |
+| Combined fragment content | 192 MiB |
 | Link/reference index entries | 262,144 |
 | Specification anchors | 524,288 |
 | Specification links | 2,097,152 |

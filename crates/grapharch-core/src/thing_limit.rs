@@ -23,6 +23,12 @@ pub enum ThingLimit {
         // bounded: the classes of the RDF files.
         classes: Vec<LimitedClass>,
     },
+    /// The things of `classes` have no pages, because the website has no room
+    /// for even a short text about each thing.
+    Crowded {
+        // bounded: the classes of the RDF files.
+        classes: Vec<LimitedClass>,
+    },
     /// The pages of `shortened` things show only a part of their facts,
     /// because all pages of a website together hold only so much text.
     Text { shortened: usize },
@@ -34,7 +40,7 @@ impl ThingLimit {
     /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Pages { .. } => "things-without-pages",
+            Self::Pages { .. } | Self::Crowded { .. } => "things-without-pages",
             Self::Text { .. } => "thing-pages-shortened",
             Self::Addresses { .. } => "thing-addresses-left-out",
         }
@@ -42,7 +48,7 @@ impl ThingLimit {
 
     pub(crate) fn suggestion(&self) -> &'static str {
         match self {
-            Self::Pages { .. } | Self::Text { .. } => {
+            Self::Pages { .. } | Self::Crowded { .. } | Self::Text { .. } => {
                 "Leave out the pages of things, or of a class of them, that \
                  need none with ga:omitOutput, or publish parts of the \
                  repository as websites of their own"
@@ -91,6 +97,16 @@ impl fmt::Display for ThingLimit {
                      have none: {}. The pages of their files document as many \
                      of them as fit, and another issue for each file that has \
                      too many counts the others",
+                    Self::named(classes)
+                )
+            },
+            Self::Crowded { classes } => {
+                write!(
+                    formatter,
+                    "the pages of the website together hold as much text as \
+                     one website may, even with a short text about each \
+                     thing; the things of these classes have no pages: {}. \
+                     The page of each file counts those it describes",
                     Self::named(classes)
                 )
             },
