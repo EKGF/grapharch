@@ -12,13 +12,13 @@ use {
     anyhow::Result,
     grapharch_core::{
         dataset::{Dataset, Stage},
+        ontology::DefinedTerms,
         site_issue::{IssueRecorder, SiteIssue},
         stable_route::PdfRoute,
-        view::RevisionView,
         writer::GraphWriter,
     },
     grapharch_known_vocabularies::Registry,
-    oxrdf::{NamedNode, Term},
+    oxrdf::NamedNode,
 };
 
 const PROCESSOR: &str = "urn:grapharch:pdf-groups";
@@ -171,34 +171,15 @@ impl SitePdfs {
 /// The classes and properties `home`'s files define for its ontology,
 /// which estimates the size of its PDF.
 async fn defined_terms(home: &OntologyHome) -> Result<usize> {
-    let mut total = count(&home.view, &home.ontology).await?;
+    let mut total = DefinedTerms::read(&home.view, &home.ontology)
+        .await?
+        .iter()
+        .count();
     for member in home.members.iter().filter(|member| !member.declares) {
-        total += count(&member.view, &home.ontology).await?;
+        total += DefinedTerms::read(&member.view, &home.ontology)
+            .await?
+            .iter()
+            .count();
     }
     Ok(total)
-}
-
-async fn count(view: &RevisionView, ontology: &NamedNode) -> Result<usize> {
-    let mut rows = view
-        .dataset()
-        .select(format!(
-            "SELECT (COUNT(DISTINCT ?subject) AS ?n) WHERE {{ VALUES ?kind {{ \
-             <http://www.w3.org/2002/07/owl#Class> \
-             <http://www.w3.org/2002/07/owl#ObjectProperty> \
-             <http://www.w3.org/2002/07/owl#DatatypeProperty> }} {} \
-             FILTER(isIRI(?subject)) }}",
-            view.pattern(
-                &format!(
-                    "?subject a ?kind ; \
-                     <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> \
-                     {ontology}"
-                ),
-                0
-            )
-        ))
-        .await?;
-    match rows.next().await?.as_ref().map(|row| &row["n"]) {
-        Some(Term::Literal(n)) => Ok(n.value().parse()?),
-        _ => Ok(0),
-    }
 }

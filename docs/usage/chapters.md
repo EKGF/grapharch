@@ -339,8 +339,12 @@ Overview links it as **Read the specification**. No header link or second
 build is needed. The specification is built in its own graph from the
 ontology's source files alone, then retained in the website, so its term
 fragments never replace the website's own. It documents the classes and
-properties that are `rdfs:isDefinedBy` the ontology and takes its metadata
-from the ontology:
+properties that the ontology defines: those that are `rdfs:isDefinedBy` it,
+and those that name no ontology and whose IRI is the ontology's followed by
+`#` or `/` and a name. The file's other subjects, such as its individuals and
+annotation properties, follow on the ontology's page, after its Overview. A
+term of a well-known or imported vocabulary that the file only declares is on
+neither. The specification takes its metadata from the ontology:
 
 | Specification metadata | From |
 | --- | --- |
@@ -384,9 +388,8 @@ specification, at the route of the file that declares it.
 - The specification documents the terms of all member files.
 - A member file keeps its own page, beneath the ontology's at
   `/data/ontologies/<ontology>/<file>/`, which starts with
-  **Part of** followed by the ontology's title and is not a separate sidebar entry. Its terms are
-  documented in the specification, not on that page, when a configured
-  target builds the specification.
+  **Part of** followed by the ontology's title and is not a separate sidebar
+  entry. The terms that the specification documents are not repeated there.
 - A file that declares its own ontology stays that ontology's entry; terms
   it marks `rdfs:isDefinedBy` another declared ontology contribute to that
   ontology's counts.

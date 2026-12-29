@@ -50,6 +50,7 @@ mod mkdocs_material_tolerance;
 mod mkdocs_showcase;
 mod ontology_copies;
 mod ontology_dependencies;
+mod ontology_terms;
 mod owl_class_diagrams;
 mod owl_collector;
 mod person_collectors;

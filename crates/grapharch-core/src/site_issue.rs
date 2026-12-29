@@ -413,8 +413,7 @@ impl SiteIssue {
                  out with ga:excludeSourcePath or ga:excludeSourcePattern"
             },
             Self::UnlistedTerms { .. } => {
-                "Split the file, so that the address of each term on its \
-                 file's page keeps leading to the term"
+                "Link to such a term on its own page, not on its file's page"
             },
             Self::UnlinkedSubjects { .. } => {
                 "Leave files whose subjects need no pages out with \
