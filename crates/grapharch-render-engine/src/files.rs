@@ -590,7 +590,7 @@ mod tests {
 
 #[cfg(test)]
 mod recovery_tests {
-    use super::*;
+    use {super::*, crate::artifact_budget};
 
     #[tokio::test]
     async fn interrupted_promotion_restores_the_previous_generation()
@@ -682,14 +682,20 @@ mod recovery_tests {
     #[tokio::test]
     async fn paginated_ownership_accepts_thousands_of_pages_but_rejects_unowned_files()
     -> Result<()> {
-        // Exercise the full derived website inventory, including both authored
-        // assets and retained gallery artifacts; three files below are fixed.
-        for (renderer, pages) in [
-            ("specification-pages", 4200),
-            (
-                "website",
-                super::super::artifact_budget::MAX_ARTIFACTS - 3,
-            ),
+        // The website lists as many files as it may own. Only thousands of
+        // them are on disk: writing them all takes minutes on Windows, and the
+        // walk only looks at the entries it finds.
+        const WRITTEN: usize = 4200;
+        const {
+            // Each file of the largest website can have its own directory.
+            assert!(
+                artifact_budget::FILESYSTEM_ENTRIES >=
+                    2 * artifact_budget::MAX_ARTIFACTS
+            );
+        }
+        for (renderer, listed) in [
+            ("specification-pages", WRITTEN + 3),
+            ("website", artifact_budget::MAX_ARTIFACTS),
         ] {
             let directory =
                 async_fs_io::TempDir::create(std::env::temp_dir()).await?;
@@ -702,15 +708,15 @@ mod recovery_tests {
                     "search-index.json".into(),
                     "navigation.json".into(),
                 ];
-                for i in 0..pages {
+                for i in files.len()..listed {
                     files.push(format!("page-{i}/index.html"));
                 }
-                for file in &files {
+                for file in files.iter().take(WRITTEN + 3) {
                     let path = root.join(file);
                     filesystem.ensure_dir(path.parent().unwrap())?;
                     filesystem.write_bytes(path, b"")?;
                 }
-                let manifest = PublicationManifest {
+                let mut manifest = PublicationManifest {
                     version: 1,
                     project: "urn:project".into(),
                     target: "urn:target".into(),
@@ -746,6 +752,15 @@ mod recovery_tests {
                         .read_string_bounded(root.join("notes.txt"), 1024)?,
                     "keep this file"
                 );
+                if renderer == "website" {
+                    manifest.files.push("one-more/index.html".into());
+                    assert!(
+                        verify(filesystem, &root, &manifest, &[])
+                            .unwrap_err()
+                            .to_string()
+                            .contains("exceeds budget")
+                    );
+                }
                 Ok::<_, anyhow::Error>(())
             })
             .await?;
