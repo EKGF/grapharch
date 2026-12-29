@@ -8,9 +8,12 @@ use {
         registry::{KnownVocabulary, Registry},
         term_digest::TermDigests,
     },
-    anyhow::{Context, Result, bail, ensure},
+    anyhow::{Result, bail, ensure},
     grapharch_rdf_io::rdf::{Head, RdfSyntax, SourceSyntax},
-    std::{fmt::Write, path::Path},
+    std::{
+        fmt::{self, Write},
+        path::Path,
+    },
 };
 
 /// The largest official distribution retrieved.
@@ -18,14 +21,48 @@ const MAX_DISTRIBUTION_BYTES: usize = 64 * 1024 * 1024;
 const ACCEPT: &str = "text/turtle, application/rdf+xml;q=0.9, \
                       application/n-triples;q=0.8, application/ld+json;q=0.5";
 
-/// Regenerate `digests` from the distributions `descriptions` lists.
-pub async fn refresh(descriptions: &Path, digests: &Path) -> Result<()> {
-    let registry = Registry::parse(
-        &async_fs_io::read_string_bounded(descriptions, MAX_DISTRIBUTION_BYTES)
-            .await?,
-        "",
-    )
-    .await?;
+/// The distributions a refresh found different from what was recorded.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Refreshed {
+    /// What could not be read, with the reason; its recorded hash stays.
+    pub unavailable: Vec<String>, // bounded: the registry's distributions.
+    /// What has another hash than recorded, or had none.
+    pub changed:     Vec<String>, // bounded: as above.
+}
+
+impl Refreshed {
+    /// Whether everything was read and is as recorded.
+    pub fn is_unchanged(&self) -> bool {
+        self.unavailable.is_empty() && self.changed.is_empty()
+    }
+}
+
+impl fmt::Display for Refreshed {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (title, entries) in [
+            ("Not available", &self.unavailable),
+            ("Changed", &self.changed),
+        ] {
+            if !entries.is_empty() {
+                writeln!(out, "{title}:")?;
+            }
+            for entry in entries {
+                writeln!(out, "  {entry}")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Regenerate `digests` from the distributions `descriptions` lists. One
+/// that is not available keeps its recorded hash, and the others are read.
+pub async fn refresh(descriptions: &Path, digests: &Path) -> Result<Refreshed> {
+    let read =
+        |path| async_fs_io::read_string_bounded(path, MAX_DISTRIBUTION_BYTES);
+    let registry =
+        Registry::parse(&read(descriptions).await?, &read(digests).await?)
+            .await?;
+    let mut refreshed = Refreshed::default();
     let client = reqwest::Client::builder()
         .user_agent("GraphArch known-vocabulary refresh")
         .build()?;
@@ -41,10 +78,26 @@ pub async fn refresh(descriptions: &Path, digests: &Path) -> Result<()> {
         for version in &vocabulary.versions {
             for distribution in &version.distributions {
                 let url = distribution.retrieved.as_str();
-                let (hash, terms) = retrieve(&client, url, vocabulary)
+                let (hash, terms) = match retrieve(&client, url, vocabulary)
                     .await
-                    .with_context(|| format!("refreshing {url}"))?;
-                eprintln!("{hash} {url}");
+                {
+                    Ok((hash, terms)) => {
+                        eprintln!("{hash} {url}");
+                        if distribution.hash.as_ref() != Some(&hash) ||
+                            distribution.terms != terms
+                        {
+                            refreshed.changed.push(url.to_owned());
+                        }
+                        (hash, terms)
+                    },
+                    Err(error) => {
+                        refreshed.unavailable.push(format!("{url}: {error:#}"));
+                        let Some(hash) = distribution.hash.clone() else {
+                            continue
+                        };
+                        (hash, distribution.terms.clone())
+                    },
+                };
                 writeln!(
                     out,
                     "{} ga:canonicalHash \"{hash}\" ;\n    ga:termDigests \
@@ -55,8 +108,8 @@ pub async fn refresh(descriptions: &Path, digests: &Path) -> Result<()> {
             }
         }
     }
-    async_fs_io::write_bytes(digests, (out).as_ref()).await?;
-    Ok(())
+    async_fs_io::write_bytes(digests, out.as_ref()).await?;
+    Ok(refreshed)
 }
 
 async fn retrieve(
@@ -119,3 +172,7 @@ async fn retrieve(
     ensure!(!triples.is_empty(), "{url} has no statements");
     Ok((evidence.hash, evidence.terms))
 }
+
+#[cfg(test)]
+#[path = "refresh_tests.rs"]
+mod tests;

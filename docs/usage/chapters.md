@@ -567,8 +567,9 @@ A discovered ontology without an English description, such as `dct:abstract`,
 `ontology-without-description` warning.
 
 Maintainers refresh the hashes with `.scripts/refresh-known-vocabularies.sh`,
-which retrieves every listed distribution and regenerates
-`known-vocabulary-digests.ttl`. Builds never use the network for this.
+which retrieves every listed distribution, regenerates
+`known-vocabulary-digests.ttl`, and lists what changed or is no longer
+available. Builds never use the network for this.
 
 ## Configured websites
 
