@@ -2,14 +2,13 @@
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Published gallery transport. Publication hints are owned by the upstream RDF.
-# ga:gitRef is an exact commit or a moving reference such as HEAD; the KG
-# records the commit each build resolves.
-# This commit is the last one that names the pages of its website target with
-# ga:contentSource, which the showcase build still needs.
+# The published gallery shows the newest commit of ga:gitRef, or ga:gitCommit
+# when that one cannot be built. Changes of GraphArch are verified with
+# ga:gitCommit only, which changes by hand when something newer is to be tested.
 <urn:grapharch:showcase:ekgf> a ga:Showcase ;
     ga:gitRepository "https://github.com/EKGF/ekg-ontologies.git" ;
-    ga:gitRef "29047c7605197692185faf99ba53c9f2f7305569" .
+    ga:gitRef "HEAD" ;
+    ga:gitCommit "7016e0aeedd94497fb8eecb85047da542af62634" .
 
 # Provenance of the offline acceptance corpus in sources/, copied from a working
 # tree based on this revision; it is not described as identical to it.

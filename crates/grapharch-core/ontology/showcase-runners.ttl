@@ -22,6 +22,10 @@ ga:RepositoryShowcaseRunner a ga:ShowcaseRunner ;
     rdfs:label "Repository showcase"@en ;
     dct:description "Publishes selected paths of a pinned Git repository with the zero-configuration defaults: Markdown pages, images and RDF, without executing repository files."@en .
 
+ga:RepositoryBuildShowcaseRunner a ga:ShowcaseRunner ;
+    rdfs:label "Repository build showcase"@en ;
+    dct:description "Builds a whole Git repository like grapharch build does in a clone of it, with the repository's own settings, without executing repository files."@en .
+
 ga:OntologyFamilyShowcaseRunner a ga:ShowcaseRunner ;
     rdfs:label "Ontology family showcase"@en ;
     dct:description "Collects a registered family of RDF ontologies from a remote repository or explicit documents."@en .

@@ -68,6 +68,15 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     let text = definitions::set_property(
         &tokio::fs::read_to_string(&registry).await?,
         ekgf_case,
+        "https://ekgf.org/ontology/grapharch#showcaseRunner",
+        definitions::iri(
+            "https://ekgf.org/ontology/grapharch#OntologyFamilyShowcaseRunner",
+        )?,
+    )
+    .await?;
+    let text = definitions::set_property(
+        &text,
+        ekgf_case,
         "https://ekgf.org/ontology/grapharch#previewPath",
         definitions::literal("specification/index.html"),
     )

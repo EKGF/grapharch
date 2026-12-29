@@ -106,7 +106,8 @@ async fn authored_and_retained_publication_assets_share_a_restored_website()
 #[tokio::test]
 async fn website_asset_inventory_still_has_a_hard_aggregate_bound() -> Result<()>
 {
-    let source = fixture(512 + 256 + 1).await?;
+    let source =
+        fixture(grapharch_core::family_limits::WEBSITE_ASSETS + 1).await?;
     let error = website::collect(
         source.path(),
         &source.path().join("project.ttl"),

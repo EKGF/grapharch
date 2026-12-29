@@ -16,6 +16,7 @@ pub mod revision_build;
 pub mod serve;
 pub(crate) mod showcase_configuration;
 pub mod showcases;
+pub(crate) mod showcases_build;
 pub(crate) mod showcases_mkdocs;
 pub(crate) mod showcases_repository;
 pub(crate) mod showcases_revision;

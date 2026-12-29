@@ -2,7 +2,7 @@
 //! --group showcases` runs it in the documentation workflow.
 use {
     anyhow::{Context, Result},
-    grapharch::app::showcases,
+    grapharch::app::showcases::{self, ShowcaseVersion},
     grapharch_core::{dataset::Dataset, network::Network},
     std::path::Path,
 };
@@ -11,15 +11,12 @@ use {
 /// nest deeply, as in the `grapharch` program.
 const BUILD_STACK_BYTES: usize = 16 * 1024 * 1024;
 
-/// Where the workflow finds the report, the graphs and the artifacts.
-const OUTPUT: &str = "output/showcase-verification";
-
-#[test]
-#[ignore = "live acceptance of every showcase; requires network"]
-fn every_live_showcase_builds() -> Result<()> {
+/// Build the showcases of GraphArch at `version`, and write their report, the
+/// graphs and the artifacts to `output`, where the workflow finds them.
+fn verify_live(version: ShowcaseVersion, output: &'static str) -> Result<()> {
     std::thread::Builder::new()
         .stack_size(BUILD_STACK_BYTES)
-        .spawn(|| {
+        .spawn(move || {
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()?
@@ -30,7 +27,8 @@ fn every_live_showcase_builds() -> Result<()> {
                         Dataset::memory()?.with_network(Network::online()),
                         Path::new("examples"),
                         "urn:grapharch:docs",
-                        Path::new(OUTPUT),
+                        Path::new(output),
+                        version,
                     )
                     .await?;
                     for case in &report.cases {
@@ -40,12 +38,34 @@ fn every_live_showcase_builds() -> Result<()> {
                             if case.succeeded { "passed" } else { "failed" }
                         );
                     }
+                    anyhow::ensure!(
+                        !report.cases.is_empty(),
+                        "no showcase was verified"
+                    );
                     report.ensure_success()
                 })
         })?
         .join()
         .ok()
         .context("the build of the showcases panicked")?
+}
+
+/// Every change is verified with fixed commits, so a failure is a fault of
+/// GraphArch.
+#[test]
+#[ignore = "live acceptance of every showcase; requires network"]
+fn every_live_showcase_builds() -> Result<()> {
+    verify_live(
+        ShowcaseVersion::Fixed,
+        "output/showcase-verification",
+    )
+}
+
+/// Every night: a repository that a showcase follows may have changed.
+#[test]
+#[ignore = "live check of other repositories; requires network"]
+fn every_followed_showcase_builds_at_its_newest_commit() -> Result<()> {
+    verify_live(ShowcaseVersion::Newest, "output/newest-showcases")
 }
 
 #[tokio::test]
@@ -67,6 +87,7 @@ async fn a_failed_showcase_keeps_the_report_and_the_other_showcases()
         root.path(),
         "urn:gallery:project",
         output.path(),
+        ShowcaseVersion::Fixed,
     )
     .await?;
     assert!(

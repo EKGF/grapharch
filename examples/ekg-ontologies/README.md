@@ -3,29 +3,15 @@
 ## Published repository showcase
 
 The published gallery uses [`showcase.ttl`](showcase.ttl), which selects
-`https://github.com/EKGF/ekg-ontologies.git` with `ga:gitRepository`. Its
-`ga:gitRef` is `HEAD`: the gallery follows the default branch. With `HEAD`, every build fetches the repository's latest default
-branch into a reusable bare Git cache, then collects the resolved commit. It
-does not read the copied `sources/` corpus.
+`https://github.com/EKGF/ekg-ontologies.git` with `ga:gitRepository`. It builds a
+clone of that repository like `grapharch build` does, with the settings in the
+repository's own `.grapharch/`. It does not read the copied `sources/` corpus, and
+no upstream files are copied into GraphArch.
 
-The observed commit, repository URL, authors and committers are recorded in the
-downloadable documentation KG. A moving branch therefore produces a publication
-pinned to the concrete commit seen by that build. Use a full commit ID instead
-of `HEAD` in the same `ref` field when a showcase needs a reproducible historical
-revision. An unavailable repository or revision fails the build; cached or
-copied content is never silently substituted.
-
-The configuration declares only the repository and revision selector. Project,
-publication target, authority, title and destination are discovered from the
-upstream RDF. Hints may live in `publication/grapharch.ttl` or within ontology
-files; there must be one unambiguous declared project and target. An explicit
-`source.config` RDF path can select publication hints when a repository contains
-multiple projects. No upstream files are copied into GraphArch.
-
-The same pipeline works with another ontology repository. Its collectors generate
-a family reference, PDF and cross-ontology links. Missing English labels and
-definitions become explicit KG diagnostics. No source descriptions are invented,
-imports fetched, or SHACL validation or OWL reasoning implied.
+The gallery shows the newest commit of `ga:gitRef`, the default branch. When that
+cannot be built, it shows `ga:gitCommit`, and the quality issues say so. Changes of
+GraphArch are verified with `ga:gitCommit` only. The commit, the repository URL, the
+authors and the committers are recorded in the downloadable documentation KG.
 
 The local `project.ttl` belongs to the older offline acceptance fixture below;
 it is not the live gallery's publication configuration.

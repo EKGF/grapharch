@@ -27,20 +27,22 @@ use {
 };
 
 pub use super::{
-    gallery::{GalleryReport, ShowcaseReport},
+    gallery::{GalleryReport, ShowcaseReport, ShowcaseVersion},
     showcases_mkdocs::build as mkdocs,
     showcases_repository::build as repository,
 };
 
-/// Run every declared live showcase and retain structured diagnostics and KG
+/// Run every declared live showcase, at the `version` of the repositories that
+/// they follow, and retain structured diagnostics and KG
 /// evidence.
 pub async fn verify_gallery(
     dataset: Dataset,
     root: &Path,
     project: &str,
     output: &Path,
+    version: ShowcaseVersion,
 ) -> Result<GalleryReport> {
-    super::gallery::verify(dataset, root, project, output).await
+    super::gallery::verify(dataset, root, project, output, version).await
 }
 
 /// The GraphArch settings of an ontology-family showcase.

@@ -31,7 +31,11 @@ pub const RETAINED_ASSET_BYTES: u64 = 512 * 1024 * 1024;
 // A website combines two independently bounded producers. Retained showcase
 // output files do not consume the authored-image allowance.
 pub const AUTHORED_ASSETS: usize = 256;
-pub const GALLERY_ARTIFACTS: usize = 512;
+pub const GALLERY_ARTIFACTS: usize = 4096;
+// One showcase takes at most half of each budget of the gallery, so a
+// repository that grows leaves room for the others.
+pub const SHOWCASE_ARTIFACTS: usize = GALLERY_ARTIFACTS / 2;
+pub const SHOWCASE_BYTES: u64 = RETAINED_ASSET_BYTES / 2;
 pub const WEBSITE_ASSETS: usize = AUTHORED_ASSETS + GALLERY_ARTIFACTS;
 pub const REFERENCE_INDEX_BYTES: usize = 64 * 1024 * 1024;
 pub const SOURCE_TYPE_ASSERTIONS: usize = 262_144;

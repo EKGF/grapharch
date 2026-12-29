@@ -111,6 +111,9 @@ pub struct BuildOptions {
     /// The showcases a preview keeps between its builds.
     #[arg(skip)]
     pub(crate) gallery:    crate::app::gallery::GalleryMemory,
+    /// The network access of the build that this one is a part of.
+    #[arg(skip)]
+    pub(crate) network:    Option<Network>,
 }
 
 impl BuildOptions {
@@ -120,6 +123,9 @@ impl BuildOptions {
     /// The network access of one build: what it learns about hosts, such as
     /// a used up rate limit, is forgotten by the next.
     pub fn network(&self) -> Network {
+        if let Some(network) = &self.network {
+            return network.clone();
+        }
         let network = if self.offline {
             Network::offline()
         } else {

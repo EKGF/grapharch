@@ -16,9 +16,10 @@ async fn published_family_showcase_follows_the_remote_repository_instead_of_corp
         oxigraph::sparql::SparqlEvaluator::new()
             .parse_query(
                 "PREFIX ga: <https://ekgf.org/ontology/grapharch#> SELECT \
-                 ?repository ?reference WHERE { <urn:grapharch:showcase:ekgf> \
-                 a ga:Showcase ; ga:gitRepository ?repository ; ga:gitRef \
-                 ?reference }",
+                 ?repository ?reference ?commit WHERE { \
+                 <urn:grapharch:showcase:ekgf> a ga:Showcase ; \
+                 ga:gitRepository ?repository ; ga:gitRef ?reference ; \
+                 ga:gitCommit ?commit }",
             )?
             .on_store(&store)
             .execute()?
@@ -37,11 +38,13 @@ async fn published_family_showcase_follows_the_remote_repository_instead_of_corp
         text("repository"),
         "https://github.com/EKGF/ekg-ontologies.git"
     );
-    // The last commit that names the pages of its website target with
-    // ga:contentSource, which the build of a showcase needs.
-    assert_eq!(
-        text("reference"),
-        "29047c7605197692185faf99ba53c9f2f7305569"
+    assert_eq!(text("reference"), "HEAD");
+    // Changes of GraphArch are verified with a commit that does not move.
+    assert!(
+        text("commit").len() == 40 &&
+            text("commit")
+                .chars()
+                .all(|digit| digit.is_ascii_hexdigit())
     );
     assert!(
         include_str!("../../examples/showcases.ttl")
