@@ -118,8 +118,16 @@ Every page of the website, of a specification and of a PDF then shows:
 > example.org/spec/Tides, published by Harbour Standards Group (HSG).
 
 On the page of an ontology, the link leads to the official version of that file:
-the `dct:source` that the ontology states. Without one, or with several, it leads
-to the official work. The build stops when the title, the publisher or the maker
+its `dct:source`. State it in the project's own definitions, so that the copy
+stays as its publisher wrote it:
+
+```turtle
+<https://www.example.org/spec/Tides/Berths/>
+    dct:source <https://www.example.org/spec/Tides/1/Berths.ttl> .
+```
+
+Without such a statement, the `dct:source` in the file itself counts. Without
+one, or with several, the link leads to the official work. The build stops when the title, the publisher or the maker
 is missing, because the banner would then say less than readers need.
 
 ## Where hints count

@@ -47,7 +47,7 @@ impl VendoredListing {
     pub fn markdown(&self, note: &str, mode: VendoredOntologies) -> String {
         let mut text = format!("**External** · {note}");
         if let Some(license) = &self.license {
-            text.push_str(&format!(" Licence: <{license}>."));
+            text.push_str(&format!(" Licence: <{}>.", license.as_str()));
         }
         if mode.publishes() {
             text.push_str(
@@ -56,8 +56,9 @@ impl VendoredListing {
             );
             if let Some(spec) = &self.specification {
                 text.push_str(&format!(
-                    " Its [official specification](<{spec}>) remains the \
-                     authoritative source."
+                    " Its [official specification](<{}>) remains the \
+                     authoritative source.",
+                    spec.as_str()
                 ));
             }
             return text;
@@ -66,8 +67,9 @@ impl VendoredListing {
             Some(spec) => {
                 text.push_str(&format!(
                     "\n\nThis is a copy of an external vocabulary; read its \
-                     [official specification](<{spec}>). GraphArch publishes \
-                     no specification of its own for it."
+                     [official specification](<{}>). GraphArch publishes no \
+                     specification of its own for it.",
+                    spec.as_str()
                 ))
             },
             None => {

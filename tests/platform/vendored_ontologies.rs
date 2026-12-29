@@ -161,6 +161,11 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
         main.contains("Identical to SKOS 2009-08-18"),
         "{main}"
     );
+    assert!(
+        main.contains("read its official specification."),
+        "a link shows its text only: {main}"
+    );
+    assert!(!main.contains("Licence: <"), "{main}");
     let links: Vec<String> = skos
         .select(&scraper::Selector::parse("main a").unwrap())
         .filter_map(|a| a.value().attr("href").map(str::to_owned))

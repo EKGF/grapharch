@@ -3,12 +3,17 @@
 use {
     super::catalog::Catalog,
     anyhow::Result,
-    grapharch_core::view::RevisionView,
+    grapharch_core::{dataset::Dataset, view::RevisionView},
     grapharch_render_engine::{model::Plan, unofficial_copy::UnofficialCopy},
     oxrdf::{NamedNode, Term},
     std::collections::HashMap,
     url::Url,
 };
+
+const ONTOLOGY: &str = "http://www.w3.org/2002/07/owl#Ontology";
+const SOURCE: &str = "http://purl.org/dc/terms/source";
+/// The most sources of one ontology that are compared.
+const MAX_SOURCES: usize = 64;
 
 /// The copy that a website publishes, if it is one.
 pub(super) struct CopyBanner(Option<PublishedCopy>);
@@ -45,9 +50,11 @@ impl CopyBanner {
         Ok(Self(Some(PublishedCopy { of, files })))
     }
 
-    /// The one web address that the ontology collected by `collector` states
-    /// as its `dct:source`. With several, none of them is known to be the
-    /// official version of the file.
+    /// The official version of the file that `collector` read: the one web
+    /// address that the project states elsewhere as the `dct:source` of the
+    /// file's ontology, or else the one that the file states. An unchanged
+    /// copy states what its publisher wrote, so the project's own statement
+    /// comes first. Of several addresses, none is known to be the right one.
     async fn official_file(
         plan: &Plan,
         collector: &NamedNode,
@@ -62,24 +69,48 @@ impl CopyBanner {
                 )
                 .await?,
         );
+        let ontology =
+            file.contribution_pattern(&format!("?ontology a <{ONTOLOGY}>"), 0);
+        let source = format!("?ontology <{SOURCE}> ?source");
+        let stated = Self::sources(
+            dataset,
+            &format!(
+                "{ontology} {}",
+                file.contribution_pattern(&source, 1)
+            ),
+        )
+        .await?;
+        let mut elsewhere = Self::sources(
+            dataset,
+            &format!("{ontology} {}", plan.source.pattern(&source, 1)),
+        )
+        .await?;
+        elsewhere.retain(|source| !stated.contains(source));
+        let sources = if elsewhere.is_empty() {
+            stated
+        } else {
+            elsewhere
+        };
+        Ok(match sources.as_slice() {
+            [source] => Self::web_address(source),
+            _ => None,
+        })
+    }
+
+    /// The distinct sources that `pattern` finds, as far as it matters
+    /// whether there is one.
+    async fn sources(dataset: &Dataset, pattern: &str) -> Result<Vec<Term>> {
         let mut rows = dataset
             .select(format!(
-                "SELECT DISTINCT ?source WHERE {{ {} {} }} LIMIT 2",
-                file.contribution_pattern(
-                    "?ontology a <http://www.w3.org/2002/07/owl#Ontology>",
-                    0
-                ),
-                file.contribution_pattern(
-                    "?ontology <http://purl.org/dc/terms/source> ?source",
-                    1
-                )
+                "SELECT DISTINCT ?source WHERE {{ {pattern} }} LIMIT \
+                 {MAX_SOURCES}"
             ))
             .await?;
-        let first = rows.next().await?.map(|row| row["source"].clone());
-        if rows.next().await?.is_some() {
-            return Ok(None);
+        let mut sources = Vec::new(); // bounded: MAX_SOURCES.
+        while let Some(row) = rows.next().await? {
+            sources.push(row["source"].clone());
         }
-        Ok(first.as_ref().and_then(Self::web_address))
+        Ok(sources)
     }
 
     /// Ontologies state an address as an IRI or as text.
