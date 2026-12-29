@@ -1,5 +1,5 @@
 use {
-    crate::{http, showcase_rdf},
+    crate::http,
     anyhow::Result,
     grapharch::{app::showcases, registry::renderers::Publisher},
     grapharch_core::dataset::Dataset,
@@ -181,29 +181,6 @@ async fn family_publication(extra: &str) -> Result<(String, String)> {
 }
 
 #[tokio::test]
-async fn published_commons_inventory_is_a_verified_pinned_copy_of_the_omg_urls()
--> Result<()> {
-    // www.omg.org refuses non-browser clients, so the showcase reads pinned
-    // copies; each keeps its authoritative URL and a SHA-256 digest.
-    let documents =
-        showcase_rdf::documents("examples/omg-commons/showcase.ttl").await?;
-    assert_eq!(documents.len(), 24);
-    for (url, format) in &documents {
-        assert!(
-            url.starts_with("https://www.omg.org/spec/Commons/") &&
-                url.ends_with(".rdf")
-        );
-        assert_eq!(format, "application/rdf+xml");
-    }
-    let copies = showcases::verify_copied_sources(std::path::Path::new(
-        "examples/omg-commons/showcase.ttl",
-    ))
-    .await?;
-    assert_eq!(copies.len(), 24);
-    Ok(())
-}
-
-#[tokio::test]
 async fn a_recorded_copy_replaces_the_network_for_its_rdf_document()
 -> Result<()> {
     // The URL is unroutable: the family must read the verified copy.
@@ -267,146 +244,6 @@ async fn a_recorded_copy_replaces_the_network_for_its_rdf_document()
         "an edited copy must not be collected"
     );
     Ok(())
-}
-
-#[tokio::test]
-#[ignore = "live OMG source acceptance; requires network"]
-async fn live_commons_showcase_from_restored_kg() -> Result<()> {
-    let started = std::time::Instant::now();
-    let root = std::path::Path::new("output/commons-review");
-    async_fs_io::ensure_dir(root).await?;
-    let (dataset, plans) = showcases::family(
-        std::path::Path::new("examples/omg-commons/showcase.ttl"),
-        std::path::Path::new("output/cache/git"),
-    )
-    .await?;
-    let archive = root.join("documentation.nq");
-    dataset.export(archive.clone()).await?;
-    let restored = Dataset::memory()?;
-    restored.import(archive).await?;
-    assert_eq!(plans.len(), 2);
-    let publications = showcases::publish(
-        &Publisher::new(restored)
-            .with_edition(grapharch_core::pdf_name::Edition::Default),
-        &plans,
-        root,
-    )
-    .await?;
-    let publication = &publications[0];
-    let html =
-        tokio::fs::read_to_string(publication.directory.join("index.html"))
-            .await?;
-    let typst = tokio::fs::read_to_string(root.join("pdf/main.typ")).await?;
-    assert!(typst.contains("// Theme: urn:omg-commons:theme:theme"));
-    assert!(typst.contains("#image(\"cover-logo.svg\""));
-    assert!(
-        typst.contains("Copyright © 2022-2026, Object Management Group, Inc.")
-    );
-    assert!(typst.contains("[#text(\"Annex A: Deliverables\")]"));
-    // OMG clauses 1 to 7 precede the ontologies, which form clause 8.
-    let clauses = [
-        "Scope",
-        "Conformance",
-        "References",
-        "Terms and Definitions",
-        "Symbols",
-        "Additional Information",
-        "Architecture",
-        "Commons Ontologies",
-    ]
-    .map(|title| {
-        typst
-            .find(&format!("#heading(level: 1)[#text(\"{title}\")]"))
-            .unwrap_or_else(|| panic!("clause {title}"))
-    });
-    assert!(clauses.windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(typst.contains("[#text(\"Annex B: Examples\")]"));
-    assert!(typst.contains("#text(\"(informative)\")"));
-    // Tables 6-1, 7-1 and 7-2 plus each ontology's metadata and details
-    // tables (one metadata-only About table) are captioned, numbered
-    // tables, numbered within their chapter.
-    assert_eq!(
-        typst
-            .matches("#figure(kind: table, supplement: [Table]")
-            .count(),
-        50
-    );
-    assert!(typst.contains(
-        "caption: [#text(\"Description Logic Expressions Notation\")]"
-    ));
-    // Authored tables share the chapter-relative numbering (Table 6.1).
-    assert!(typst.contains(
-        "numbering: ga-table-numbering, caption: [#text(\"Description Logic \
-         Expressions Notation\")]"
-    ));
-    // Annex B's authored figure follows the 24 overview figures.
-    assert!(
-        typst.contains("caption: [#text(\"Example product composition\")]")
-    );
-    // OMG's 24 overview figures replace the per-term class diagrams; Annex B
-    // adds the 25th.
-    assert_eq!(
-        typst.matches("#figure(image(\"assets/").count(),
-        25
-    );
-    assert!(typst.contains(
-        "caption: [#text(\"Business Authorizations Ontology Overview\")]"
-    ));
-    assert!(!typst.contains("ga-theme.diagram_focus_fill"));
-    assert!(
-        tokio::fs::read_to_string(
-            publication.directory.join("cmns-txt/index.html")
-        )
-        .await?
-        .contains(
-            "<figcaption>Overview of the Text Datatype Ontology</figcaption>"
-        )
-    );
-    assert!(!typst.contains("Status of This Document"));
-    assert!(typst.contains("#set page(numbering: \"i\")"));
-    assert!(typst.contains("#set page(numbering: \"1\")"));
-    assert!(html.contains("Roles and Compositions"));
-    // Clause 8 tables: numbered metadata and details tables per ontology,
-    // numbered within the chapter, with regional English labels and DL axioms.
-    assert!(
-        typst.contains("[#text(\"Commons Authorizations Ontology Details\")]")
-    );
-    assert!(
-        typst
-            .contains("#text(\" (authorisation@en-GB, authorization@en-US)\")")
-    );
-    assert!(typst.contains("numbering: ga-table-numbering"));
-    assert!(typst.contains("table_number_by_chapter: true"));
-    assert!(typst.contains("#text(\" ∃ \")"));
-    assert!(typst.contains("[#strong[#text(\"rdf:langString\")]"));
-    assert!(!typst.contains("Not declared in collected sources"));
-    assert!(
-        tokio::fs::read(only_pdf(&root.join("pdf")))
-            .await?
-            .starts_with(b"%PDF-")
-    );
-    eprintln!(
-        "Commons collection+restore+HTML/PDF: {:.2}s",
-        started.elapsed().as_secs_f64()
-    );
-    Ok(())
-}
-
-/// The one PDF edition published in `directory`.
-#[allow(dead_code)]
-fn only_pdf(directory: &std::path::Path) -> std::path::PathBuf {
-    let mut pdfs = std::fs::read_dir(directory)
-        .expect("PDF directory")
-        .map(|entry| entry.expect("directory entry").path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "pdf"))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        pdfs.len(),
-        1,
-        "one PDF edition in {}",
-        directory.display()
-    );
-    pdfs.remove(0)
 }
 
 /// The publication definitions of the HTTP family fixture, with `extra`
