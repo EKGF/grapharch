@@ -46,14 +46,16 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     .await?;
     async_fs_io::write_bytes(
         source.path().join("index.md"),
-        ("---\ntitle: Diagrams\npermalink: /\n---\n# Diagrams\n\n<figure \
-          markdown>\n<object data=\"out/model.svg#darkable\" \
-          type=\"image/svg+xml\" width=\"240\">The maturity \
-          model</object>\n</figure>\n\n![Lifecycle](out/life.svg#darkable)\n\\
-          \
-          n![Only dark](out/single.svg#only-dark)\n\n![No \
-          pair](out/single.svg#darkable)\n")
-            .as_ref(),
+        concat!(
+            "---\ntitle: Diagrams\npermalink: /\n---\n# Diagrams\n\n<figure \
+             markdown>\n<object data=\"out/model.svg#darkable\" \
+             type=\"image/svg+xml\" width=\"240\">The maturity \
+             model</object>\n</figure>\n",
+            "\n![Lifecycle](out/life.svg#darkable)\n",
+            "\n![Only dark](out/single.svg#only-dark)\n\n![No \
+             pair](out/single.svg#darkable)\n"
+        )
+        .as_ref(),
     )
     .await?;
     async_fs_io::write_bytes(
