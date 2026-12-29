@@ -15,8 +15,10 @@ use {
     grapharch_core::{
         dataset::Dataset,
         stable_route::TermAnchors,
+        subject_limit::SubjectLimit,
         writer::GraphWriter,
     },
+    grapharch_documentors_things::ThingPages,
     grapharch_documentors_vocabulary::{
         AnnotatedTermDocumentor,
         skos::Decoration,
@@ -42,6 +44,8 @@ pub(super) struct Topics<'a> {
     pub(super) prefixes:       &'a Arc<BTreeMap<String, String>>,
     pub(super) class_diagrams: &'a ClassDiagrams,
     pub(super) home:           &'a PageHome,
+    /// The instances with a page of their own.
+    pub(super) things:         &'a ThingPages,
 }
 
 /// One subject and how its topic is arranged on the page.
@@ -65,7 +69,15 @@ impl Topics<'_> {
         let mut page = RdfPage::new(
             source.relative.clone(),
             self.home.clone(),
-            source.instances.len(),
+            source.instances.len() +
+                source
+                    .repeated
+                    .iter()
+                    .filter(|instance| self.things.has(instance))
+                    .count(),
+        )
+        .with_things(
+            self.things.list(source.all_instances(), source.directory()),
         );
         let mut entries = source
             .terms
@@ -75,6 +87,10 @@ impl Topics<'_> {
                 source
                     .instances
                     .iter()
+                    .filter(|instance| {
+                        !self.things.has(instance) &&
+                            !self.things.crowded_out(instance)
+                    })
                     .map(|subject| Entry { subject, instance: true }),
             );
         while let Some(entry) = entries.next() {
@@ -111,6 +127,16 @@ impl Topics<'_> {
                 );
                 break;
             }
+        }
+        // They would take the room of the subjects of later files.
+        let mut crowded = source
+            .instances
+            .iter()
+            .filter(|instance| self.things.crowded_out(instance))
+            .cloned()
+            .peekable();
+        if crowded.peek().is_some() {
+            page.leave_out(SubjectLimit::Website, crowded);
         }
         let pages = PageWriter {
             writer:   self.writer,
@@ -152,6 +178,7 @@ impl Topics<'_> {
         .with_class_diagrams(self.class_diagrams.clone())
         .with_source_annotations()
         .with_label_heading()
+        .with_names(self.things.names().clone())
         .with_term_anchor(Self::anchor(anchors, subject));
         let documentor = if self.foreign.contains(subject) {
             documentor.with_foreign_term()

@@ -69,6 +69,7 @@ mod specification_controls;
 mod specification_headings;
 mod specification_page_routes;
 mod term_tables;
+mod thing_pages;
 mod website_asset_budget;
 mod website_breadcrumbs;
 mod website_catalog_queries;

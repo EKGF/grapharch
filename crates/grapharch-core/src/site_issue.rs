@@ -8,6 +8,7 @@ use {
         diagnostics::{Diagnostic, Severity},
         quality_result::QualityResult,
         subject_limit::SubjectLimit,
+        thing_limit::ThingLimit,
         writer::GraphWriter,
     },
     anyhow::Result,
@@ -128,6 +129,8 @@ pub enum SiteIssue {
         limit:   SubjectLimit,
         shown:   usize,
         omitted: usize,
+        /// The file's subjects with a page of their own.
+        listed:  usize,
     },
     /// The list on a file's page has no room for all of its terms, which are
     /// on the pages beneath it.
@@ -135,6 +138,14 @@ pub enum SiteIssue {
     /// Links do not lead to some subjects of the RDF files: `linked` is as
     /// many as a website's link index holds.
     UnlinkedSubjects { linked: usize, unlinked: usize },
+    /// The pages of things reached a limit of the website.
+    LimitedThings(ThingLimit),
+    /// Things of one class have no label, such as `example`.
+    UnlabelledThings {
+        class:   NamedNode,
+        things:  usize,
+        example: NamedNode,
+    },
     /// A website has no room for some pages, `first` and those after it.
     OmittedPages {
         published: usize,
@@ -290,6 +301,8 @@ impl SiteIssue {
             Self::OmittedSubjects { limit, .. } => limit.code(),
             Self::UnlistedTerms { .. } => "rdf-terms-not-listed",
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
+            Self::LimitedThings(limit) => limit.code(),
+            Self::UnlabelledThings { .. } => "missing-source-label",
             Self::OmittedPages { .. } => "website-too-many-pages",
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
@@ -316,11 +329,18 @@ impl SiteIssue {
             Self::UnreadableHints { .. } |
             Self::CompetingProjects { .. } |
             Self::OmittedSubjects { .. } |
+            Self::LimitedThings(
+                ThingLimit::Pages { .. } |
+                ThingLimit::Crowded { .. } |
+                ThingLimit::Text { .. },
+            ) |
             Self::OmittedPages { .. } |
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
             Self::UnlinkedSubjects { .. } => Severity::Error,
-            Self::UnknownSiteAddress { .. } => Severity::Info,
+            Self::UnlabelledThings { .. } | Self::UnknownSiteAddress { .. } => {
+                Severity::Info
+            },
             _ => Severity::Warning,
         }
     }
@@ -355,6 +375,8 @@ impl SiteIssue {
             Self::MisplacedWebsiteAddress { .. } |
             Self::MissingSiteTitle { .. } |
             Self::UnlinkedSubjects { .. } |
+            Self::LimitedThings(_) |
+            Self::UnlabelledThings { .. } |
             Self::OmittedPages { .. } |
             Self::GroupedPdfFailed { .. } |
             Self::UnknownSiteAddress { .. } => None,
@@ -430,16 +452,17 @@ impl SiteIssue {
                 "Let the file's terms name one defining ontology, or declare \
                  the file's own owl:Ontology"
             },
-            Self::OmittedSubjects { .. } => {
-                "Split the file into files that each fit one page, or leave it \
-                 out with ga:excludeSourcePath or ga:excludeSourcePattern"
-            },
+            Self::OmittedSubjects { limit, .. } => limit.suggestion(),
             Self::UnlistedTerms { .. } => {
                 "Link to such a term on its own page, not on its file's page"
             },
             Self::UnlinkedSubjects { .. } => {
                 "Leave files whose subjects need no pages out with \
                  ga:excludeSourcePath or ga:excludeSourcePattern"
+            },
+            Self::LimitedThings(limit) => limit.suggestion(),
+            Self::UnlabelledThings { .. } => {
+                "Give each of them an rdfs:label or skos:prefLabel"
             },
             Self::OmittedPages { .. } => {
                 "Leave pages out with a .grapharchignore file, \
@@ -574,12 +597,24 @@ impl fmt::Display for SiteIssue {
                     "the {property} in {file} is not used: {reason}"
                 )
             },
-            Self::OmittedSubjects { file, limit, shown, omitted } => {
+            Self::OmittedSubjects {
+                file,
+                limit,
+                shown,
+                omitted,
+                listed,
+                ..
+            } => {
+                write!(formatter, "{file} has {} subjects; ", {
+                    shown + omitted + listed
+                })?;
+                if *listed > 0 {
+                    write!(formatter, "{listed} have pages of their own, ")?;
+                }
                 write!(
                     formatter,
-                    "{file} has {} subjects; {shown} are documented and \
-                     {omitted} are not, because {limit}",
-                    shown + omitted
+                    "{shown} are documented and {omitted} are not, because \
+                     {limit}"
                 )
             },
             Self::UnlistedTerms { file, listed, unlisted } => {
@@ -591,6 +626,19 @@ impl fmt::Display for SiteIssue {
                     listed + unlisted
                 )
             },
+            Self::UnlabelledThings { class, things, example } => {
+                write!(
+                    formatter,
+                    "{things} {} no English or language-neutral label, such \
+                     as {example}; an identifier or the last part of the IRI \
+                     names each",
+                    if *things == 1 {
+                        format!("thing of the class {class} has")
+                    } else {
+                        format!("things of the class {class} have")
+                    }
+                )
+            },
             Self::UnlinkedSubjects { linked, unlinked } => {
                 write!(
                     formatter,
@@ -600,6 +648,7 @@ impl fmt::Display for SiteIssue {
                     linked + unlinked
                 )
             },
+            Self::LimitedThings(limit) => write!(formatter, "{limit}"),
             Self::OmittedPages { published, omitted, first } => {
                 write!(
                     formatter,

@@ -77,6 +77,12 @@ ga:DataElementsSection a ga:Section ;
     ga:sectionOrder 20 ;
     ga:sectionPageClass ga:DataElementPage .
 
+ga:ThingsSection a ga:Section ;
+    rdfs:label "Things"@en ;
+    dct:description "Everything the RDF files describe that is not a term of a vocabulary, by class, with a page for each."@en ;
+    ga:sectionOf ga:DataChapter ;
+    ga:sectionOrder 15 .
+
 ga:DatasetsSection a ga:Section ;
     rdfs:label "Datasets"@en ;
     dct:description "Data files of the repository as DCAT distributions, with size, date and schema preview."@en ;

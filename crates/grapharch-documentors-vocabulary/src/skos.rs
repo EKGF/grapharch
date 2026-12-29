@@ -16,9 +16,12 @@ const SKOS: &str = "http://www.w3.org/2004/02/skos/core#";
 
 #[derive(Clone, Default)]
 pub struct Decoration {
-    pub depth:    Option<u32>,
-    pub body:     String,
-    pub warnings: Vec<(String, String)>,
+    pub depth:     Option<u32>,
+    pub body:      String,
+    /// What refers to the subject. It gives room before the subject's own
+    /// facts do.
+    pub referrers: String,
+    pub warnings:  Vec<(String, String)>,
 }
 
 impl Decoration {

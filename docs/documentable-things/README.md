@@ -18,6 +18,7 @@ of those things appear in a publication.
 |---|---|
 | [Markdown pages and guides](authored-documentation.md) | Guides, explanations, reusable sections, and illustrated narratives |
 | [Ontologies and RDF resources](ontologies.md) | OWL ontologies; OWL/RDFS classes, datatypes, properties, and named individuals; supplied labels, definitions, and relationships |
+| [Other things in RDF files](../usage/chapters.md#a-page-for-every-thing) | Instances of any other class, such as berths or contracts, each on a page of its own with what all files state about it |
 | [Ontology families and modules](ontology-families.md) | Explicitly registered families and members, plus declared modules and their membership |
 | [SHACL shapes](shacl-shapes.md) | Named node and property shapes, with their retained constraints and nested RDF expressions |
 | [SKOS taxonomies](../usage/skos-taxonomies.md) | Concept schemes, concepts, collections, and ordered collections, with source hierarchy, labels, notes, and mappings |

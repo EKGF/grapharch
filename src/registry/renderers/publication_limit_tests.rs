@@ -69,17 +69,98 @@ impl Site {
                 source.join(".grapharch/project.ttl"),
                 b"@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n\
                   <urn:example:overlay> a ga:SiteOverlay ; \
+                  ga:omitOutput ga:ThingPages ; \
                   ga:disableRenderer ga:TypstRenderer .\n",
             )
             .await?;
         }
+        Ok(Self::publish(root, source, capacity, policy).await)
+    }
+
+    async fn publish(
+        root: tempfile::TempDir,
+        source: std::path::PathBuf,
+        capacity: PublicationCapacity,
+        policy: BuildPolicy,
+    ) -> Self {
         let request = BuildRequest {
             source,
             output: Some(root.path().join("output")),
             options: BuildOptions { capacity, ..BuildOptions::offline() },
         };
         let result = Box::pin(request.build(policy)).await;
-        Ok(Self { root, result })
+        Self { root, result }
+    }
+
+    /// A website within `capacity` with a guide of about `guide` bytes, a
+    /// vocabulary of 20 kinds, 2 quays and 40 ships. About each ship there
+    /// are 14 KiB to say.
+    async fn harbour(
+        capacity: PublicationCapacity,
+        guide: usize,
+    ) -> Result<Self> {
+        const PREFIXES: &str =
+            "@prefix v: <https://harbour.example/v#> .\n@prefix ga: \
+             <https://ekgf.org/ontology/grapharch#> .\n@prefix rdfs: \
+             <http://www.w3.org/2000/01/rdf-schema#> .\n";
+        let mut ships = String::from(PREFIXES);
+        for ship in 0..40 {
+            ships.push_str(&format!(
+                "v:s{ship} a v:Ship ; rdfs:label \"Ship {ship}\" ; \
+                 rdfs:comment \"A quiet ship.\""
+            ));
+            for day in 0..100 {
+                ships.push_str(&format!(
+                    " ;\n  v:log \"Day {day}: {}\"",
+                    "calm water. ".repeat(8)
+                ));
+            }
+            ships.push_str(" .\n");
+        }
+        let mut vocabulary = String::from(PREFIXES);
+        for kind in 0..20 {
+            vocabulary.push_str(&format!(
+                "v:Kind{kind} a rdfs:Class ; rdfs:label \"Kind {kind}\" ; \
+                 rdfs:comment \"One kind of ship.\" .\n"
+            ));
+        }
+        let quays = "v:q0 a v:Quay ; rdfs:label \"Quay 0\" .\nv:q1 a v:Quay ; \
+                     rdfs:label \"Quay 1\" .\n";
+        let words = "Mind the step.\n\n".repeat(guide / 16);
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        async_fs_io::ensure_dir(source.join(".grapharch")).await?;
+        for (path, text) in [
+            (
+                "index.md",
+                "# Harbour\n\nQuiet water.\n".to_owned(),
+            ),
+            ("guide.md", format!("# Guide\n\n{words}")),
+            ("ships.ttl", ships),
+            ("quays.ttl", format!("{PREFIXES}{quays}")),
+            ("vocabulary.ttl", vocabulary),
+            // This file only repeats a ship.
+            (
+                "voyage.ttl",
+                format!("{PREFIXES}v:s0 a v:Ship .\n"),
+            ),
+            (
+                ".grapharch/project.ttl",
+                format!(
+                    "{PREFIXES}<urn:example:overlay> a ga:SiteOverlay ; \
+                     ga:disableRenderer ga:TypstRenderer .\n"
+                ),
+            ),
+        ] {
+            async_fs_io::write_bytes(source.join(path), text.as_bytes())
+                .await?;
+        }
+        let site =
+            Self::publish(root, source, capacity, BuildPolicy::Lenient).await;
+        if let Err(error) = &site.result {
+            anyhow::bail!("{error:#}");
+        }
+        Ok(site)
     }
 
     async fn page(&self, route: &str) -> Result<String> {
@@ -164,6 +245,117 @@ async fn a_site_beyond_its_text_counts_what_it_leaves_out() -> Result<()> {
 }
 
 #[tokio::test]
+async fn things_beyond_the_pages_of_a_site_stay_with_their_files() -> Result<()>
+{
+    let capacity = PublicationCapacity {
+        thing_pages: 10,
+        ..PublicationCapacity::default()
+    };
+    let site = reports(capacity, "things-without-pages", 1, true).await?;
+    let report = site.page("quality-issues.html").await?;
+    assert!(
+        report.contains("https://example.org/v#Berth"),
+        "the class without pages is named"
+    );
+    let first = site.page("data/datasets/berths-0.ttl/index.html").await?;
+    assert!(first.contains("Berth 0-19") && first.contains("A quiet berth."));
+    assert!(site.page("berth/b0-0/index.html").await.is_err());
+    // With room for all, each berth has a page.
+    let whole =
+        Site::build(3, PublicationCapacity::default(), STRICT, true).await?;
+    assert!(whole.result.is_ok(), "{:?}", whole.result);
+    assert!(
+        whole
+            .page("berth/b0-0/index.html")
+            .await?
+            .contains("A quiet berth.")
+    );
+    Ok(())
+}
+
+/// The page of the vocabulary shows each of its 20 kinds.
+async fn shows_the_vocabulary(site: &Site) -> Result<()> {
+    let page = site
+        .page("data/ontologies/vocabulary.ttl/index.html")
+        .await?;
+    for kind in 0..20 {
+        assert!(
+            page.contains(&format!("Kind {kind}")),
+            "{kind}: {page}"
+        );
+    }
+    assert!(!page.contains("not shown"), "{page}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn texts_about_things_give_room_before_files_do() -> Result<()> {
+    // The guide is larger than what is kept for the rest of the website.
+    for guide in [0, 160 * 1024] {
+        let capacity = PublicationCapacity {
+            content_bytes: 448 * 1024,
+            ..PublicationCapacity::default()
+        };
+        let site = Site::harbour(capacity, guide).await?;
+        shows_the_vocabulary(&site).await?;
+        assert_eq!(
+            site.issues("thing-pages-shortened").await?,
+            1,
+            "{guide}"
+        );
+        for code in ["rdf-pages-too-large", "things-without-pages"] {
+            assert_eq!(site.issues(code).await?, 0, "{code} {guide}");
+        }
+        // The first ships stay whole until the guide needs their room.
+        for (ship, whole) in [(0, guide == 0), (39, false)] {
+            let page = site.page(&format!("ship/s{ship}/index.html")).await?;
+            assert!(page.contains("A quiet ship."), "{page}");
+            assert_eq!(page.contains("not shown"), !whole, "{page}");
+        }
+        let voyage = site.page("data/datasets/voyage.ttl/index.html").await?;
+        assert!(
+            voyage.contains("Things in this source"),
+            "{voyage}"
+        );
+        let quay = site.page("quay/q0/index.html").await?;
+        assert!(!quay.contains("not shown"), "{quay}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn things_lose_their_page_before_files_lose_a_subject() -> Result<()> {
+    // Even the shortest text about each ship is more than the things may
+    // take together.
+    let capacity = PublicationCapacity {
+        content_bytes: 64 * 1024,
+        ..PublicationCapacity::default()
+    };
+    let site = Site::harbour(capacity, 0).await?;
+    shows_the_vocabulary(&site).await?;
+    assert_eq!(site.issues("things-without-pages").await?, 1);
+    let report = site.page("quality-issues.html").await?;
+    assert!(report.contains("https://harbour.example/v#Ship"));
+    assert!(site.page("ship/s0/index.html").await.is_err());
+    assert!(site.page("quay/q0/index.html").await?.contains("Quay 0"));
+    // Only the file of the ships counts what it does not show.
+    assert_eq!(site.issues("rdf-pages-too-large").await?, 1);
+    let ships = site.page("data/datasets/ships.ttl/index.html").await?;
+    assert!(
+        ships.contains("40 subjects are not shown"),
+        "{ships}"
+    );
+    // The page of a file that repeats a ship no longer links to its page.
+    let voyage = site.page("data/datasets/voyage.ttl/index.html").await?;
+    assert!(
+        voyage.contains("ships.ttl") &&
+            !voyage.contains("Things in this source"),
+        "{voyage}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn subjects_beyond_the_link_index_are_reported() -> Result<()> {
     let capacity =
         PublicationCapacity { links: 45, ..PublicationCapacity::default() };
@@ -183,6 +375,31 @@ async fn a_full_search_index_is_in_the_report() -> Result<()> {
     let index = site.page("search-index.json").await?;
     assert!(index.len() <= 3 * 1024);
     assert!(index.contains("berths-2.ttl"));
+    Ok(())
+}
+
+/// All other pages take about 5 KiB of the index, and the ships 13 KiB.
+#[tokio::test]
+async fn search_gives_up_the_texts_of_things_first() -> Result<()> {
+    let capacity = PublicationCapacity {
+        search_bytes: 16 * 1024,
+        ..PublicationCapacity::default()
+    };
+    let site = Site::harbour(capacity, 0).await?;
+    assert_eq!(site.issues("search-things-over-budget").await?, 1);
+    for code in ["search-text-over-budget", "search-pages-over-budget"] {
+        assert_eq!(site.issues(code).await?, 0, "{code}");
+    }
+    let index = site.page("search-index.json").await?;
+    for ship in 0..40 {
+        assert!(
+            index.contains(&format!("\"Ship {ship}\"")),
+            "{ship}"
+        );
+        let name = format!("https://harbour.example/v#s{ship}");
+        assert!(index.contains(&name), "{name}");
+    }
+    assert!(index.contains("https://harbour.example/v#kind19"));
     Ok(())
 }
 

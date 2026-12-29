@@ -47,9 +47,7 @@ impl RemoteImageUse {
         ) {
             catalog.issues.report(issue)?;
         }
-        catalog
-            .recorder
-            .record(&page.source, value, &classification)?;
+        catalog.record_reference(page, value, &classification)?;
         Ok(match classification.kind {
             ReferenceKind::RemoteImage(RemoteImageState::Allowed) => {
                 Self::Linked(

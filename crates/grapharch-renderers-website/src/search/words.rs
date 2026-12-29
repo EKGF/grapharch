@@ -16,8 +16,14 @@ use {
 /// The part of the index kept for the titles of pages whose words no longer
 /// fit: one quarter.
 const TITLES: usize = 4;
+/// The part of the index that also the classes and identifiers of things
+/// leave to titles: one eighth.
+const THING_TITLES: usize = 8;
 /// Stable diagnostic code of pages that search finds by title only.
 const OVER_BUDGET: &str = "search-text-over-budget";
+/// Stable diagnostic code of things that search finds by name, class and
+/// identifiers only.
+const THINGS: &str = "search-things-over-budget";
 /// Stable diagnostic code of pages that search does not find.
 const LEFT_OUT: &str = "search-pages-over-budget";
 
@@ -82,6 +88,10 @@ pub(super) struct Words {
     texts:      Texts,
     /// Pages whose words no longer fit.
     title_only: usize,
+    /// Things whose words no longer fit.
+    things:     usize,
+    /// Those of them whose class and identifiers do not fit either.
+    named:      usize,
     /// Pages that are not in the index.
     left_out:   usize,
 }
@@ -103,6 +113,8 @@ impl Words {
             words: BTreeMap::new(),
             texts: Texts::new(stage),
             title_only: 0,
+            things: 0,
+            named: 0,
             left_out: 0,
         }
     }
@@ -117,8 +129,14 @@ impl Words {
         self.bytes += bytes;
         let number = self.pages.len();
         self.pages.push(page);
-        let text = if self.add(number, &record.text)? {
+        let room = self.capacity - self.capacity / TITLES;
+        let text = if self.add(number, &record.text, room)? {
             record.text
+        } else if let Some(names) = record.names {
+            let room = self.capacity - self.capacity / THING_TITLES;
+            self.things += 1;
+            self.named += usize::from(!self.add(number, &names, room)?);
+            names
         } else {
             self.title_only += 1;
             String::new()
@@ -126,8 +144,9 @@ impl Words {
         self.texts.add(number, text).await
     }
 
-    /// Add the words of the page `number`, if they fit.
-    fn add(&mut self, number: usize, text: &str) -> Result<bool> {
+    /// Add the words of the page `number`, if the index then has at most
+    /// `room` bytes.
+    fn add(&mut self, number: usize, text: &str, room: usize) -> Result<bool> {
         let text = text.to_lowercase();
         let words: BTreeSet<&str> = text.split_whitespace().collect(); // bounded: one page.
         let mut bytes = 0;
@@ -141,7 +160,7 @@ impl Words {
                 },
             };
         }
-        if self.bytes + bytes > self.capacity - self.capacity / TITLES {
+        if self.bytes + bytes > room {
             return Ok(false);
         }
         self.bytes += bytes;
@@ -215,6 +234,33 @@ impl Words {
                  ga:excludeSourcePattern",
             )
         });
-        left_out.into_iter().chain(title_only).collect()
+        left_out
+            .into_iter()
+            .chain(title_only)
+            .chain(self.short_things())
+            .collect()
+    }
+
+    /// The things of which the index has no text. Their pages are complete,
+    /// and search finds them by what a reader most likely looks for.
+    fn short_things(&self) -> Option<Diagnostic> {
+        let named = match self.named {
+            0 => String::new(),
+            named => format!(", and {named} of them by name only"),
+        };
+        (self.things > 0).then(|| {
+            Diagnostic::new(
+                Severity::Info,
+                THINGS,
+                format!(
+                    "search finds {} things by name, class and identifiers, \
+                     not by the rest of their text{named}, because the search \
+                     index holds at most {} MiB",
+                    self.things,
+                    self.capacity / (1024 * 1024),
+                ),
+                "website",
+            )
+        })
     }
 }

@@ -71,14 +71,17 @@ async fn code_and_data_show_all_four_chapters_in_order() -> Result<()> {
     // The data element catalogue is itself a data file, so Datasets comes
     // first, in catalogue order.
     let rows = overview(&data);
-    assert_eq!(rows.len(), 2, "{rows:?}");
-    assert_eq!(
-        (rows[0].0.as_str(), rows[0].1.as_str()),
-        ("Datasets", "1")
-    );
-    assert_eq!(rows[1].0, "Data Elements");
-    assert_eq!(rows[1].1, "1");
-    assert!(rows[1].2.ends_with("data/elements/"), "{rows:?}");
+    let counts: Vec<_> = rows
+        .iter()
+        .map(|row| (row.0.as_str(), row.1.as_str()))
+        .collect();
+    // The term and the column of the element are things of their own.
+    assert_eq!(counts, [
+        ("Datasets", "1"),
+        ("Things", "2"),
+        ("Data Elements", "1")
+    ]);
+    assert!(rows[2].2.ends_with("data/elements/"), "{rows:?}");
     let elements = page(&site, "data/elements");
     assert_eq!(current_tab(&elements), ["Data"]);
     let data_sidebar = sidebar(&elements);
@@ -187,7 +190,7 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     let elements = page(&chapters.site(), "data/elements");
     assert_eq!(
         texts(&elements, ".repository-sidebar .sidebar-heading"),
-        ["Datasets", "Data Elements"]
+        ["Datasets", "Things", "Data Elements"]
     );
     let modules = page(&chapters.site(), "code/modules");
     assert_eq!(

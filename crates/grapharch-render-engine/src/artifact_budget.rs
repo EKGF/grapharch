@@ -4,7 +4,9 @@
 pub const PAGES: usize = grapharch_core::WEBSITE_MAX_PAGES;
 pub const ASSETS: usize = grapharch_core::family_limits::WEBSITE_ASSETS;
 pub const PROJECTIONS: usize = 256;
-pub const ALIASES: usize = 2048;
+/// The former addresses that authors state, and those made of the IRIs of
+/// things.
+pub const ALIASES: usize = 2048 + grapharch_core::limits::THING_ADDRESSES;
 // Three base files; four bundled font and licence files with the embedded
 // brand mark and favicon; two crawler indexes; three reports (quality,
 // provenance, diagrams) and one quality report per declared chapter; one

@@ -74,6 +74,19 @@ pub enum ReferenceKind {
 }
 
 impl ReferenceKind {
+    /// Whether the reference leads somewhere else as it is written, and
+    /// nobody has to look at it.
+    pub fn only_leads_on(&self) -> bool {
+        matches!(
+            self,
+            Self::Page |
+                Self::Anchor |
+                Self::SiblingSite |
+                Self::SiblingTerm |
+                Self::External
+        )
+    }
+
     /// The kind's local name in the GraphArch vocabulary.
     pub(crate) fn term(&self) -> &'static str {
         match self {

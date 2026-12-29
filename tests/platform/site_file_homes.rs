@@ -160,7 +160,8 @@ async fn each_file_has_one_home_in_one_section() -> Result<()> {
 fn outline(html: &Html) -> Vec<String> { texts(html, ".page-outline a") }
 
 #[tokio::test]
-async fn reference_subjects_render_once_and_instances_collapse() -> Result<()> {
+async fn reference_subjects_render_once_and_instances_have_pages() -> Result<()>
+{
     let built = build("file-homes").await?;
     let site = built.site();
     let tariffs = page(&site, "data/datasets/src/rules/tariffs.ttl");
@@ -170,18 +171,17 @@ async fn reference_subjects_render_once_and_instances_collapse() -> Result<()> {
         "Distribution"
     ]);
     let main = texts(&tariffs, "main").join(" ");
-    let iri = "urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01";
-    assert_eq!(main.matches(iri).count(), 1, "{main}");
-    assert!(
-        texts(&tariffs, "main h3, main h4")
-            .iter()
-            .any(|h| h == "Day rate")
-    );
+    // The page lists its instances; each has a page of its own.
+    assert_eq!(main.matches("Day rate").count(), 1, "{main}");
     let unlabelled = "urn:uuid:5d1e8b30-0002-4f2a-8c11-9a8b7c6d5e02";
+    assert_eq!(main.matches(unlabelled).count(), 1, "{main}");
+    let rate = page(&site, "tariff/day-rate");
+    assert_eq!(texts(&rate, "main h1"), ["Day rate"]);
+    let iri = "urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01";
     assert_eq!(
-        main.matches(unlabelled).count(),
-        2,
-        "heading and one chip"
+        texts(&rate, "main").join(" ").matches(iri).count(),
+        1,
+        "one chip"
     );
     // A class-only vocabulary is an ontology, titled after its file.
     let profile = page(&site, "data/ontologies/src/api/profile.ttl");

@@ -52,6 +52,7 @@ grapharch-yaml = { path = "crates/grapharch-yaml", version = "=0.3.78" }
 grapharch-rdf-io = { path = "crates/grapharch-rdf-io", version = "=0.3.78" }
 grapharch-class-diagram = { path = "crates/grapharch-class-diagram", version = "=0.3.78" }
 grapharch-known-vocabularies = { path = "crates/grapharch-known-vocabularies", version = "=0.3.78" }
+grapharch-documentors-things = { path = "crates/grapharch-documentors-things", version = "=0.3.78" }
 
 async-fs-io = "0.2.22"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
@@ -181,6 +182,7 @@ grapharch-documentors-inventory.workspace = true
 grapharch-documentors-maturity.workspace = true
 grapharch-documentors-metadata.workspace = true
 grapharch-documentors-pages.workspace = true
+grapharch-documentors-things.workspace = true
 grapharch-documentors-use-cases.workspace = true
 grapharch-documentors-vocabulary.workspace = true
 grapharch-planner.workspace = true

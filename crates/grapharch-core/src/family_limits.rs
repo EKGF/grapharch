@@ -8,7 +8,14 @@ pub const DISCOVERED_SOURCES: u64 = 65_536;
 /// page is at least one, so a repository has many more of them than files.
 /// Memory and time follow the fragments there are, not this number.
 pub const PUBLICATION_ENTRIES: u64 = 131_072;
-pub const PUBLICATION_CONTENT_BYTES: u64 = 128 * 1024 * 1024;
+/// Most Markdown of all pages of one publication, in bytes.
+///
+/// Two conditions decide it, for the largest public ontology that GraphArch
+/// is measured with, FIBO, whose website holds as much text as this allows or
+/// nearly so. Building it takes less than 3 GiB of memory, because a build
+/// must also run on a small machine. The website takes less than 1 GB,
+/// because that is the most GitHub Pages publishes.
+pub const PUBLICATION_CONTENT_BYTES: u64 = 192 * 1024 * 1024;
 pub const LINK_INDEX_ENTRIES: usize = 262_144;
 pub const SPECIFICATION_PAGES: usize = 8192;
 pub const PUBLICATION_FILES: usize = SPECIFICATION_PAGES * 5 + 260;

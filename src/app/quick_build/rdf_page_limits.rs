@@ -1,7 +1,7 @@
 //! What the pages of the RDF files leave out because a page, or the whole
 //! website, can hold no more: each page counts what it omits, each omission
 //! is one quality issue, and links to an omitted subject lead to the page
-//! that counts it.
+//! that counts it. Things with pages of their own give room first.
 //!
 //! The pages are written before the rest of the website, whose size is not
 //! known then. So each page first takes the subjects that fit when it is
@@ -11,8 +11,10 @@ use {
     super::{
         page_measure::PageMeasures,
         rdf_page::{RdfPage, ShownSubject},
+        rdf_page_fit::PageFit,
         rdf_page_writer::PageWriter,
         rdf_sources::RdfSource,
+        rdf_thing_texts::WrittenThings,
     },
     anyhow::Result,
     grapharch_core::{
@@ -23,12 +25,13 @@ use {
         subject_limit::SubjectLimit,
         writer::GraphWriter,
     },
+    grapharch_documentors_things::Room,
     oxrdf::NamedNode,
     std::{collections::HashSet, sync::Arc},
 };
 
 /// The RDF pages of one website and the room they share.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct RdfPageLimits {
     capacity: PublicationCapacity,
     /// The stored size of the subjects shown on all pages.
@@ -41,6 +44,8 @@ pub(crate) struct RdfPageLimits {
     linked:   Arc<HashSet<NamedNode>>,
     /// The subjects no link leads to.
     unlinked: usize,
+    /// The things with pages of their own.
+    things:   Option<WrittenThings>,
 }
 
 impl RdfPageLimits {
@@ -80,6 +85,30 @@ impl RdfPageLimits {
 
     /// The subjects links lead to.
     pub(super) fn linked(&self) -> &Arc<HashSet<NamedNode>> { &self.linked }
+
+    /// The same limits, of pages that are written again.
+    pub(super) fn again(&self) -> Self {
+        Self {
+            capacity: self.capacity,
+            linked: self.linked.clone(),
+            unlinked: self.unlinked,
+            ..Self::default()
+        }
+    }
+
+    /// Settle the texts about `things` as well.
+    pub(super) fn with_things(mut self, things: WrittenThings) -> Self {
+        self.things = (things.bytes() > 0).then_some(things);
+        self
+    }
+
+    /// What the pages written so far leave for the rest of the website.
+    pub(super) fn left(&self) -> Room {
+        Room {
+            bytes:   self.capacity.content_bytes.saturating_sub(self.bytes),
+            entries: self.capacity.entries.saturating_sub(self.entries),
+        }
+    }
 
     /// Show `subject` on `page`, or name the limit that has no room for it.
     pub(super) fn admit(
@@ -121,20 +150,20 @@ impl RdfPageLimits {
     /// Keep `page`, which is written.
     pub(super) fn keep(&mut self, page: RdfPage) { self.pages.push(page); }
 
-    /// Leave out the last subjects of each page, and of the last pages, that
-    /// have no room beside the rest of the website, and report every page
-    /// that leaves subjects out. Everything the website shows must have been
-    /// written.
+    /// Shorten the texts about things, and then leave out the last subjects
+    /// of each page, and of the last pages, that have no room beside the rest
+    /// of the website, and report what is left out. Everything the website
+    /// shows must have been written.
     pub(crate) async fn settle(
         &mut self,
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
     ) -> Result<()> {
-        if self.pages.is_empty() {
+        if self.pages.is_empty() && self.things.is_none() {
             return Ok(());
         }
-        let measures =
+        let mut measures =
             PageMeasures::read(dataset, project, &self.pages).await?;
         let snapshot = dataset
             .snapshot_document_input_for(project.as_str())
@@ -145,7 +174,17 @@ impl RdfPageLimits {
             snapshot: &snapshot,
             linked: &self.linked,
         };
-        for (page, removed) in Self::fit(
+        let fit = PageFit::arrange(&mut self.pages, &measures, &self.linked);
+        if let Some(things) = &mut self.things {
+            let excess = PageFit::bytes(&self.pages, &measures)
+                .saturating_sub(self.capacity.content_bytes);
+            if excess > 0 {
+                let before = things.bytes();
+                things.shorten(dataset, writer, project, excess).await?;
+                measures.bytes -= before.saturating_sub(things.bytes());
+            }
+        }
+        for (page, removed) in fit.cut(
             &mut self.pages,
             &measures,
             self.capacity,
@@ -156,7 +195,7 @@ impl RdfPageLimits {
             }
             pages.write(&self.pages[page]).await?;
         }
-        // bounded: two per collected RDF file, and one for the website.
+        // bounded: two per collected RDF file, and two for the website.
         let mut issues: Vec<_> = self
             .pages
             .iter()
@@ -175,6 +214,10 @@ impl RdfPageLimits {
                 project.clone(),
             ));
         }
+        if let Some(limit) = self.things.as_ref().and_then(WrittenThings::limit)
+        {
+            issues.push((SiteIssue::LimitedThings(limit), project.clone()));
+        }
         SiteIssue::record(
             IssueRecorder::RdfPageLimits,
             &issues,
@@ -184,54 +227,6 @@ impl RdfPageLimits {
         )
         .await
     }
-
-    /// Leave out what has no room, and return the index of each changed page
-    /// with the subjects it no longer shows.
-    fn fit(
-        pages: &mut [RdfPage],
-        measures: &PageMeasures,
-        capacity: PublicationCapacity,
-        linked: &HashSet<NamedNode>,
-    ) -> Vec<(usize, Vec<NamedNode>)> {
-        // bounded: one per page, with the page's subjects.
-        let mut removed: Vec<Vec<NamedNode>> = vec![Vec::new(); pages.len()];
-        let mut changed = vec![false; pages.len()]; // bounded: one per page.
-        for ((page, removed), changed) in
-            pages.iter_mut().zip(&mut removed).zip(&mut changed)
-        {
-            let before = page.parts().clone();
-            removed
-                .extend(page.arrange(measures.page(&page.home.page), linked));
-            *changed = page.parts().is_divided() || *page.parts() != before;
-        }
-        let mut bytes = measures.bytes +
-            pages.iter().map(|page| page.size().stored).sum::<usize>();
-        let mut entries = measures.entries +
-            pages.iter().map(RdfPage::entries).sum::<usize>();
-        for (page, removed) in pages.iter_mut().zip(&mut removed).rev() {
-            let kept = page.subjects();
-            while bytes > capacity.content_bytes || entries > capacity.entries {
-                let before = (page.size().stored, page.entries());
-                let Some(subject) = page.leave_out_last(SubjectLimit::Website)
-                else {
-                    break;
-                };
-                removed.push(subject);
-                bytes = bytes - before.0 + page.size().stored;
-                entries = entries - before.1 + page.entries();
-            }
-            if page.subjects() < kept {
-                removed.extend(
-                    page.arrange(measures.page(&page.home.page), linked),
-                );
-            }
-        }
-        removed
-            .into_iter()
-            .enumerate()
-            .filter(|(page, removed)| changed[*page] || !removed.is_empty())
-            .collect()
-    }
 }
 
 #[cfg(test)]
@@ -240,6 +235,7 @@ mod tests {
         super::{
             NamedNode,
             PAGE_SUBJECTS,
+            PageFit,
             PageMeasures,
             PublicationCapacity,
             RdfPage,
@@ -268,7 +264,12 @@ mod tests {
         measures: &PageMeasures,
         capacity: PublicationCapacity,
     ) -> Vec<(usize, Vec<NamedNode>)> {
-        RdfPageLimits::fit(pages, measures, capacity, &HashSet::new())
+        PageFit::arrange(pages, measures, &HashSet::new()).cut(
+            pages,
+            measures,
+            capacity,
+            &HashSet::new(),
+        )
     }
 
     fn page(name: &str, subjects: usize) -> RdfPage {
@@ -307,6 +308,8 @@ mod tests {
         let mut next = page("b", 2);
         assert_eq!(limits.exhausted(&next, true), None);
         limits.capacity.content_bytes = limits.bytes + 1;
+        assert_eq!(limits.left().bytes, 1);
+        assert_eq!(limits.again().left().bytes, limits.bytes + 1);
         assert_eq!(
             limits.admit(&mut next, subject(5000, 2)),
             Err(SubjectLimit::Website)

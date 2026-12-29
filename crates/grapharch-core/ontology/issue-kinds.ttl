@@ -464,6 +464,24 @@ ga:RdfPagesTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "rdf-pages-too-large" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ThingsWithoutPages a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Things without pages"@en ;
+    rdfs:comment "A website has no room for a page for every thing its RDF files describe. The pages of their files document the things of the largest classes that fit, and count the others."@en ;
+    skos:notation "things-without-pages" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ThingPagesShortened a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Pages of things shortened"@en ;
+    rdfs:comment "The pages of a website together hold as much text as one website may. Some pages of things show only a part of their facts."@en ;
+    skos:notation "thing-pages-shortened" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ThingAddressesLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Addresses of things left out"@en ;
+    rdfs:comment "The IRIs of some things have no address that leads to their page, because the address would be too long or the website has too many."@en ;
+    skos:notation "thing-addresses-left-out" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RdfCyclicValue a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Anonymous value that contains itself"@en ;
     rdfs:comment "Following the blank nodes of a value leads back to the value. It is shown once, with a mark where it would repeat."@en ;
@@ -684,6 +702,12 @@ ga:SearchTextOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Search index full"@en ;
     rdfs:comment "The search index has a limited size. The text of the pages that do not fit is not searchable; search finds them by title."@en ;
     skos:notation "search-text-over-budget" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:SearchThingsOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Text of things not searched"@en ;
+    rdfs:comment "The search index has a limited size, and the pages of things give room first. Search finds these things by name, class and identifiers, but not by the rest of their text."@en ;
+    skos:notation "search-things-over-budget" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:ShowcaseBuildFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -1188,6 +1212,10 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:ReferenceSubjectsOmitted ,
         ga:ReferencesNotRecorded ,
         ga:SearchPagesOverBudget ,
+        ga:SearchThingsOverBudget ,
+        ga:ThingAddressesLeftOut ,
+        ga:ThingPagesShortened ,
+        ga:ThingsWithoutPages ,
         ga:TooManySourceFiles ,
         ga:ProjectPagesNotInHeader ,
         ga:WebsiteTooManyPages ,

@@ -1699,8 +1699,8 @@ ga:rowSubject a owl:ObjectProperty ;
 ga:omittedSubject a owl:ObjectProperty ;
     rdfs:label "Omitted subject"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies a resource that the publication does not document because its page is full, on the fragment that counts such resources; links to the resource resolve to that fragment."@en ;
-    dct:description "Identifies a resource that the publication does not document because its page is full, on the fragment that counts such resources; links to the resource resolve to that fragment."@en ;
+    skos:definition "Identifies a resource that has no fragment of its own, on the fragment that stands for it: the one that counts what a full page leaves out, or the one that documents the thing of which the resource is another name. Links to the resource resolve to that fragment."@en ;
+    dct:description "Identifies a resource that has no fragment of its own, on the fragment that stands for it: the one that counts what a full page leaves out, or the one that documents the thing of which the resource is another name. Links to the resource resolve to that fragment."@en ;
     rdfs:domain ga:Fragment ;
     rdfs:range rdfs:Resource .
 

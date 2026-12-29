@@ -111,7 +111,7 @@ impl PageWriter<'_> {
             }
             let metadata = header
                 .metadata
-                .head(plan, &header.title, page, stage, files)
+                .head(plan, catalog, &header.title, page, stage, files)
                 .await?;
             self.write_document(
                 page,

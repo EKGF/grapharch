@@ -159,15 +159,19 @@ or subject and the limit; the rest of the file and of the site is published.
 | `rdf-file-too-large` | An RDF or OWL file has at most 8 MiB | A data file's page keeps its metadata and counts its statements, classes and predicates; none of its subjects are documented |
 | `rdf-page-too-many-subjects` | A page documents at most 1,024 subjects. The terms of a file follow on as many pages as they need; its instances have one page | Every term, the first instances, and the exact number of the others |
 | `rdf-page-too-large` | A page holds at most 1 MiB of Markdown | Every term, the instances that fit, and the exact number of the others |
-| `rdf-pages-too-large` | All pages of one site together hold at most 128 MiB of Markdown in 131,072 parts, of which each subject is one | Every other page, and the subjects of the files that come first in path order; every later file's page counts the subjects it leaves out |
+| `rdf-pages-too-large` | All pages of one site together hold at most 192 MiB of Markdown in 131,072 parts, of which each subject is one. The pages of things give room first | Every other page, and the subjects of the files that come first in path order; every later file's page counts the subjects it leaves out |
 | `rdf-subjects-not-linked` | Links lead to at most 196,608 subjects of RDF files | Every page; other subjects are named by their IRI, without a link |
 | `rdf-terms-not-listed` (a `warning`) | The list of terms on the page of a large file holds at most 8,192 terms and less than 1 MiB of Markdown | Every term, on the pages beneath the file's page; only the addresses of the unlisted terms on the file's page do not lead on |
-| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts, with blank nodes nested at most 24 deep, and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
+| `things-without-pages` | A website has at most 34,816 pages, of which those of authors, code and use cases have their room first; and the pages of things have room for 2 KiB of Markdown each, or all of it when it is less | The pages of the things of all other classes. The classes with the most things have none: the issue names them with their numbers of things. Their files' pages document the things that fit, and an `rdf-page-too-large` or `rdf-page-too-many-subjects` issue for each other file gives the exact number of those that do not. When it is Markdown that has no room, the pages of the files only count these things |
+| `thing-pages-shortened` | The pages of all things together hold at most three quarters of the Markdown that the pages of RDF files leave, and less when the rest of the website needs more: 144 MiB on a website whose files need little | Every page, with labels, types and definitions first, and the number of the facts left out |
+| `thing-addresses-left-out` (a `warning`) | At most 65,536 addresses beneath `/iri/`, each of at most 200 bytes | Every page at its own address; links within the website still lead there |
+| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts, with blank nodes nested at most 24 deep, and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms. The page of a thing shows the thing's own facts first, and what refers to it in the room that is left |
 | `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
 | `references-not-recorded` (a `warning`) | `references.nq` records at most 262,144 references of a website | Every page and every link; the other links have no record, and a broken one is still reported |
 | `search-pages-over-budget` | The search index holds at most 32 MiB | Every page; search finds only those whose title fits. The issue says how many it does not find |
 | `too-many-source-files` | Discovery selects at most 16,384 source files, or the number `--max-sources` or `ga:maxDiscoveredSources` gives | The files that define the website, the files of the root folder, and the others that come first in path order; the issue counts the files left out and names the directories with most of them |
 | `website-too-many-pages` | A website has at most 16,384 authored pages and 34,816 pages in all | The pages of the root folder, and the others that come first in path order; the issue names the first page left out and counts them all |
+| `search-things-over-budget` (an `info`) | The search index holds at most 32 MiB; the pages of things give room first | Every page; search finds these things by name, class and identifiers, and does not find the rest of their text |
 | `search-text-over-budget` | The search index holds at most 32 MiB | Every page; search finds the pages whose text does not fit by their title only |
 
 When the terms of a file, such as an ontology with thousands of classes, do not
@@ -178,7 +182,9 @@ file's page, such as `#term:Berth`: a new term can move others to the next page,
 and that address still leads to them.
 
 A link to a subject that is not shown leads to the section of its file's page
-that counts the subjects left out. To document every instance, split the file. To
+that counts the subjects left out. The limits of one page leave out only things
+without [a page of their own](chapters.md#a-page-for-every-thing): those that
+`ga:omitOutput` leaves out, or that the website has no room for. To
 leave a file out, use `ga:excludeSourcePath` or `ga:excludeSourcePattern` on the
 [site overlay](site-overlays.md).
 
