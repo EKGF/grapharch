@@ -42,6 +42,7 @@ use {
         writer::GraphWriter,
     },
     grapharch_documentor_support::generated_topic::GeneratedTopics,
+    grapharch_render_engine::unofficial_copy::UnofficialCopy,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{collections::BTreeSet, sync::Arc},
 };
@@ -260,11 +261,13 @@ pub(super) async fn publish(
         return Err(error);
     }
     stream.complete().await?;
+    let copy = UnofficialCopy::of(&view, project).await?;
+    let copy = copy.as_ref();
     let term_targets = Arc::new(term_targets(ontologies).await?);
     // Grouped PDFs are rendered first: a member's specification links its
     // group's PDF only once the group has one.
     let mut pdfs = SitePdfs::decide(ontologies, site).await?;
-    pdfs.render(project.as_str(), writer, ontologies, site)
+    pdfs.render(project.as_str(), writer, ontologies, site, copy)
         .await?;
     pdfs.record(dataset, writer, project).await?;
     for (index, home) in ontologies.iter().enumerate() {
@@ -273,6 +276,7 @@ pub(super) async fn publish(
                 home,
                 metadata,
                 site,
+                copy,
                 term_targets: &term_targets,
                 group_pdf: pdfs.group_route(index),
                 network: dataset.network(),
@@ -420,6 +424,8 @@ struct DiscoveredSpecification<'a> {
     home:         &'a OntologyHome,
     metadata:     &'a SpecificationMetadata,
     site:         HostSite<'a>,
+    /// The work that the website is an unofficial copy of.
+    copy:         Option<&'a UnofficialCopy>,
     term_targets: &'a Arc<NamespaceTargets>,
     /// The grouped PDF that covers the ontology, instead of one of its own.
     group_pdf:    Option<PdfRoute>,
@@ -660,6 +666,10 @@ impl DiscoveredSpecification<'_> {
         for renderer in self.site.disabled.renderers() {
             facts.push((&profile, term("disableRenderer"), renderer.into()));
         }
+        let copy = self
+            .copy
+            .map(|copy| copy.statements(project))
+            .unwrap_or_default();
         Ok(facts
             .into_iter()
             .map(|(subject, predicate, object)| {
@@ -670,6 +680,7 @@ impl DiscoveredSpecification<'_> {
                     GraphName::DefaultGraph,
                 )
             })
+            .chain(copy)
             .collect())
     }
 }

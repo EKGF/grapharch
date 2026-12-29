@@ -37,11 +37,12 @@ impl OntologySummary {
     pub(super) async fn read(home: &OntologyHome) -> Result<Self> {
         let view = &home.view;
         let iri = &home.ontology;
-        let mut descriptions =
-            literals(view, iri, &format!("{DCT}description")).await?;
-        if descriptions.is_empty() {
-            descriptions =
-                literals(view, iri, &format!("{RDFS}comment")).await?;
+        let mut descriptions = Vec::new(); // bounded: MAX_VALUES.
+        for property in grapharch_core::ONTOLOGY_DESCRIPTIONS {
+            descriptions = literals(view, iri, property).await?;
+            if descriptions.iter().any(|value| !value.trim().is_empty()) {
+                break;
+            }
         }
         Ok(Self {
             descriptions,

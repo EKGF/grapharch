@@ -199,6 +199,62 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
     Ok(())
 }
 
+/// Ontologies such as those of the OMG do not say of each term which
+/// ontology defines it: the addresses of the terms show it.
+#[tokio::test]
+async fn ontologies_whose_terms_name_no_definer_are_a_family_of_specifications()
+-> Result<()> {
+    let (root, source) = prepare("ontologies")?;
+    std::fs::remove_dir_all(source.join("ontology"))?;
+    std::fs::create_dir(source.join("ontology"))?;
+    for (name, title, term) in
+        [("cranes", "Cranes", "Crane"), ("quays", "Quays", "Quay")]
+    {
+        std::fs::write(
+            source.join(format!("ontology/{name}.ttl")),
+            format!(
+                "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix \
+                 rdfs: <http://www.w3.org/2000/01/rdf-schema#> \
+                 .\n<https://example.test/{name}/> a owl:Ontology ; \
+                 rdfs:label \"{title}\"@en ; \
+                 <http://purl.org/dc/terms/abstract> \"About \
+                 {title}.\"@en .\n<https://example.test/{name}/{term}> a \
+                 owl:Class ; rdfs:label \"{term}\"@en .\n"
+            ),
+        )?;
+    }
+    git(&source, &["init", "--quiet"])?;
+    git(&source, &["add", "."])?;
+    git(&source, &[
+        "commit",
+        "--quiet",
+        "-m",
+        "Add models",
+    ])?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    let tabs = texts(
+        &page(&site, "data/ontologies"),
+        "header .repository-tabs a, header .primary-navigation a",
+    );
+    assert!(tabs.iter().any(|tab| tab == "Specs"), "{tabs:?}");
+    let cards = texts(&page(&site, "spec"), "main").join(" ");
+    for card in ["Cranes", "Quays", "About Cranes.", "About Quays."] {
+        assert!(cards.contains(card), "{card}: {cards}");
+    }
+    for (name, term) in [("cranes", "Crane"), ("quays", "Quay")] {
+        let specification =
+            texts(&page(&site, &format!("spec/{name}")), "main");
+        let text = specification.join(" ");
+        assert!(text.contains(term), "{name}");
+        assert!(
+            !text.contains("declares no English"),
+            "{name}: {text}"
+        );
+    }
+    Ok(())
+}
+
 /// Windows gives the main thread 1 MiB of stack; the build, including its
 /// nested specification builds, must run in a debug build within that.
 #[cfg(unix)]
