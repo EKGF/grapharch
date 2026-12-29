@@ -28,8 +28,8 @@ def definitions(slug, theme):
     ga:scope <urn:theme:scope> ; ga:profile <urn:theme:profile> ;
     ga:renderer ga:WebsiteRenderer ; ga:destination "site" ;
     ga:publisher <urn:theme:publisher> ; ga:documentType ga:OverviewDocument ;
-    ga:slug "{slug}" .
-<urn:theme:profile> a ga:Profile ; ga:theme ga:{theme} ; ga:pairedPdf true .
+    ga:slug "{slug}" ; ga:pairedPdf true .
+<urn:theme:profile> a ga:Profile ; ga:theme ga:{theme} .
 <urn:theme:publisher> a artgov:Authority ; ga:slug "example" ;
     <http://www.w3.org/2000/01/rdf-schema#label> "Example publisher" .
 '''
