@@ -32,6 +32,10 @@ use {
 /// downloads.
 const FORMAT_SKIPPED: &str = "ontology-format-skipped";
 
+/// Stable diagnostic code of the properties that an ontology's downloads
+/// declare as annotation properties, only because of the way it uses them.
+const PROPERTY_GUESSED: &str = "undeclared-property-read-as-annotation";
+
 /// Stable diagnostic code of the ontology pages beyond the website's
 /// download allowance, which publish no downloads.
 const OVER_BUDGET: &str = "ontology-downloads-over-budget";
@@ -190,6 +194,28 @@ impl OntologyDownloads {
                     Severity::Warning,
                     FORMAT_SKIPPED,
                     format!("{} is not published as {omissions}", page.source),
+                    &page.source,
+                )
+                .at(SourceLocation::file(&page.source)),
+            )?;
+        }
+        let guessed = downloads.guessed_declarations();
+        if !guessed.is_empty() {
+            let names = guessed
+                .iter()
+                .map(|property| format!("<{property}>"))
+                .collect::<Vec<_>>();
+            catalog.issues.report(
+                Diagnostic::new(
+                    Severity::Info,
+                    PROPERTY_GUESSED,
+                    format!(
+                        "{} describes its terms with {} without declaring \
+                         what they are, so its OWL 2 formats declare them as \
+                         annotation properties",
+                        page.source,
+                        names.join(", ")
+                    ),
                     &page.source,
                 )
                 .at(SourceLocation::file(&page.source)),

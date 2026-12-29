@@ -800,6 +800,12 @@ ga:UndeclaredOntology a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "undeclared-ontology" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UndeclaredPropertyReadAsAnnotation a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Undeclared property read as an annotation"@en ;
+    rdfs:comment "An ontology describes its terms with a property that nothing declares. Its downloads in the OWL 2 formats declare the property as an annotation property."@en ;
+    skos:notation "undeclared-property-read-as-annotation" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UnknownGrapharchTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Unknown GraphArch term"@en ;
     rdfs:comment "A source uses a term in the GraphArch namespace that this release does not declare. The statements that use it are left out."@en ;
@@ -1056,7 +1062,8 @@ ga:TermDescriptions a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:SkosHierarchyCycle ,
         ga:SkosHierarchyDepth ,
         ga:TooManyDefiningOntologies ,
-        ga:UndeclaredOntology ;
+        ga:UndeclaredOntology ,
+        ga:UndeclaredPropertyReadAsAnnotation ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;

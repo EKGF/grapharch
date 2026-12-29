@@ -42,14 +42,17 @@ statement by statement. The OWL 2 syntaxes meet RDF through
   declarations of every ontology on the website typing the entities a file
   only uses.
 - OWL 2 types a property by its declaration. An RDF original that annotates
-  itself or its terms with a property of a well-known vocabulary, such as
-  `dct:license`, `skos:definition` or `sh:declare`, without declaring it, has
-  that property declared as an `owl:AnnotationProperty` in its OWL 2 formats.
-  The page names the added declarations; the original and the RDF formats
-  don't change. A property the original uses as an object or data property is
-  left alone. So is a Dublin Core or SHACL property used only on individuals,
-  because their vocabularies don't say that it annotates, and the use could
-  also be an assertion about the individuals.
+  itself or its terms with a property that nothing declares, such as
+  `dct:license` or one of its own, has that property declared as an
+  `owl:AnnotationProperty` in its OWL 2 formats. The page names the added
+  declarations; the original and the RDF formats don't change. A property that
+  any ontology of the website uses as an object or data property is left alone,
+  for example one in a restriction or a key. So is a property used only on individuals, because
+  the use could also be an assertion about them, unless a well-known vocabulary
+  such as SKOS declares it as an annotation property.
+- Without the help of a well-known vocabulary this is a guess, which OWL 2
+  itself doesn't make. The quality report then names the property. To settle
+  it, declare the property in the ontology.
 - The locations an OWL/JSON original states for its imports are kept in the other
   OWL/JSON form, as written. A relative location is not adjusted to the
   published address. The other formats state only the import IRI.
@@ -65,4 +68,10 @@ files are rebuilt from a restored graph without the source tree.
 | `ontology-downloads-over-budget` | The website has more than 512 ontology pages; the pages beyond the first 512 publish no downloads. |
 | `ontology-original-not-retained` | The original was not retained as UTF-8 text, so nothing is published beside the page. |
 
-All three issues are warnings. The page is always published.
+The next one is for information:
+
+| Code | When |
+| --- | --- |
+| `undeclared-property-read-as-annotation` | The original describes its terms with properties that neither it, another ontology of the website nor a well-known vocabulary declares. The OWL 2 formats declare them as annotation properties. The issue names them. |
+
+The first three issues are warnings. The page is always published.
