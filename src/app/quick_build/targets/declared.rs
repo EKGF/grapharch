@@ -1,7 +1,7 @@
 //! The targets a definitions file declares, with the facts that decide where
 //! and how each is published.
 use {
-    super::super::edition::StatedEdition,
+    super::{super::edition::StatedEdition, misplaced::MisplacedSettings},
     anyhow::{Result, bail, ensure},
     grapharch_collectors_git::checkouts::Checkouts,
     grapharch_collectors_rdf::RdfFile,
@@ -188,6 +188,7 @@ impl DeclaredTargets {
             !targets.is_empty(),
             "{first} must declare a ga:Project with a ga:target"
         );
+        MisplacedSettings::of(&view, &targets).await?.refuse()?;
         // Definitions with targets declare one project.
         let edition =
             StatedEdition::required(&view, &targets[0].project).await?;

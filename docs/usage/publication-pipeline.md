@@ -41,6 +41,13 @@ rejected with the term, the source file and the GraphArch version: the
 definitions either need a newer GraphArch release or contain a mistake. Mentions
 of such IRIs in collected content are not checked.
 
+In a project that declares its own targets, a setting must also be on the right
+resource. `ga:theme`, for example, is a setting of a profile, and
+`ga:footerText` is one of a target. The build stops when the project, a target
+or a profile has a setting that GraphArch doesn't read there. It names every such
+setting, with its file and the place where it belongs. The `rdfs:domain` of a
+property in the GraphArch ontology says which resources it is for.
+
 ## Collect
 
 A separate collector reads each kind of source; see
