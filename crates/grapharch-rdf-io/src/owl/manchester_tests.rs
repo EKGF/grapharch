@@ -105,3 +105,45 @@ async fn a_property_without_a_declaration_is_an_error() {
     // `:moors` is first used on the line of `EquivalentTo:`.
     assert!(message.contains("line 7"), "{message}");
 }
+
+#[tokio::test]
+async fn each_form_outside_the_grammar_comes_with_its_event_and_line() {
+    let document = format!(
+        "{HEADER}{PROPERTIES}Class: :Ship\n    HasKey: :moors, \
+         :length\nClass: :moors some :Ship\n    SubClassOf: :Ship\n"
+    );
+    let bounds =
+        OwlReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap());
+    let syntax = OwlSyntax::Manchester;
+    let declared =
+        DeclaredProperties::read(document.as_bytes(), syntax, bounds)
+            .await
+            .unwrap();
+    let mut reader = OwlReader::new(
+        document.as_bytes(),
+        syntax,
+        "file:///harbour",
+        bounds,
+        declared,
+    )
+    .unwrap();
+    let mut found = Vec::new();
+    while let Some(event) = reader.next_event().await.unwrap() {
+        for deviation in reader.take_deviations() {
+            assert!(matches!(event, OwlEvent::Axiom(_)), "{event:?}");
+            found.push((
+                deviation.construct,
+                deviation.position.line().get(),
+                deviation.subject.map(|entity| entity.iri().to_string()),
+            ));
+        }
+    }
+    assert_eq!(found, [
+        (
+            GrammarDeviation::KeyCommas,
+            7,
+            Some("https://example.org/harbour#Ship".to_owned())
+        ),
+        (GrammarDeviation::ClassExpressionFrame, 8, None),
+    ]);
+}

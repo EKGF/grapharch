@@ -222,6 +222,9 @@ impl Collector for OwlFile {
         let mut contribution =
             RdfContribution::new(&self.input, &revision, self.content)?;
         while let Some(event) = reader.next_event().await? {
+            for deviation in reader.take_deviations() {
+                issues.deviation(stream, &deviation).await?;
+            }
             if let OwlEvent::Import(import) = &event {
                 issues.import(stream, import).await?;
             }

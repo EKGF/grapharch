@@ -8,6 +8,7 @@ use {
     },
     crate::rdf::OwlSyntax,
     iri_rfc3987::Iri,
+    owl_manchester_codec::Deviation,
     std::num::NonZeroUsize,
     tokio::io::AsyncRead,
 };
@@ -43,9 +44,11 @@ enum Codec<R> {
 
 /// Reads one OWL 2 document as [`OwlEvent`]s.
 pub struct OwlReader<R> {
-    codec:  Codec<R>,
-    syntax: OwlSyntax,
-    ended:  bool,
+    codec:      Codec<R>,
+    syntax:     OwlSyntax,
+    ended:      bool,
+    // bounded: the forms of the last event.
+    deviations: Vec<Deviation>,
 }
 
 impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
@@ -97,11 +100,22 @@ impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
                 )))
             },
         };
-        Ok(Self { codec, syntax, ended: false })
+        Ok(Self {
+            codec,
+            syntax,
+            ended: false,
+            deviations: Vec::new(),
+        })
     }
 
     /// The syntax the document is read as.
     pub fn syntax(&self) -> OwlSyntax { self.syntax }
+
+    /// Where the last event used a form that is not in the W3C grammar of its
+    /// syntax, but that the OWL API writes in Manchester Syntax.
+    pub fn take_deviations(&mut self) -> Vec<Deviation> {
+        std::mem::take(&mut self.deviations)
+    }
 
     /// The next event, or `None` once the whole document was accepted. A
     /// failure is terminal.
@@ -130,7 +144,11 @@ impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
                     },
                 }
             },
-            Codec::Manchester(reader) => reader.next_event().await?,
+            Codec::Manchester(reader) => {
+                let event = reader.next_event().await?;
+                self.deviations = reader.deviations();
+                event
+            },
             Codec::OwlXml(reader) => {
                 match reader.next_event().await {
                     Ok(event) => event.map(OwlEvent::owl_xml),
