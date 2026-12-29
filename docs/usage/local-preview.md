@@ -104,4 +104,4 @@ address of the running preview. Choose another directory with `--output` to run
 both.
 
 The server accepts connections from your own computer only. It is a preview,
-not a way to host the website; see [static hosting](static-hosting.md).
+not a way to host the website; see [GitHub Actions](github-actions.md).

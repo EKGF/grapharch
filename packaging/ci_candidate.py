@@ -63,7 +63,7 @@ def seal(record):
     return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def record(root, revision, messages, destination, native, archive=None):
+def record(root, revision, messages, destination, archive=None):
     entries = {}
     for message in messages:
         if message.get('reason') != 'compiler-artifact' or not message.get('executable'):
@@ -72,16 +72,14 @@ def record(root, revision, messages, destination, native, archive=None):
         role = None
         if target['kind'] == ['bin'] and not profile['test'] and Path(target.get('src_path', root / 'src/main.rs')).resolve() == (root / 'src/main.rs').resolve():
             role = 'engine'
-        if target['name'] == 'sparql' and target['kind'] == ['test']:
-            role = 'native-store'
         if role:
             if role in entries:
                 raise ValueError('duplicate candidate compiler artifact')
             entries[role] = artifact(root, message['executable'])
             entries[role]['compiler_profile'] = profile
             entries[role]['resolved_features'] = message['features']
-    if 'engine' not in entries or native and 'native-store' not in entries:
-        raise ValueError('candidate build did not produce the required executables')
+    if 'engine' not in entries:
+        raise ValueError('candidate build did not produce the engine')
     description = identity(root, revision)
     for entry in entries.values():
         verify_machine(Path(entry['path']), release_platform(description['target']))
@@ -114,7 +112,7 @@ def load(root, revision, manifest, fingerprint=None):
 
 def verify(root, revision, manifest, role, fingerprint=None):
     result = load(root, revision, manifest, fingerprint)
-    if role not in ('engine', 'native-store') or role not in result['artifacts']:
+    if role != 'engine' or role not in result['artifacts']:
         raise ValueError('requested candidate executable was not built')
     expected = result['artifacts'][role]
     actual = artifact(root, expected['path'])
@@ -145,8 +143,7 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
     verify(root, revision, manifest, 'engine', fingerprint)
     filters = {'docs': DOC_FILTER, 'remaining': f'not({DOC_FILTER})' if split_docs else 'all()',
                'showcases': 'binary(=documentation) & test(/^live_showcases::/)',
-               'protocol': 'binary(=sparql) & test(/^sparql_endpoints::/)',
-               'native': 'binary(=sparql) & test(=persistent_family::native_rdf4j_family_publishes_from_restored_pinned_kg)'}
+               'sparql': 'binary(=sparql)'}
     if group not in filters:
         raise ValueError('unknown candidate test partition')
     command = ['cargo-nextest', 'nextest', 'run',
@@ -158,24 +155,22 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
                '--retries', '0' if group == 'showcases' else '2', '-E', filters[group]]
     if partition is not None:
         command += ['--partition', partition]
-    if group == 'native':
-        verify(root, revision, manifest, 'native-store', fingerprint)
-    if group in ('native', 'showcases'):
+    if group == 'showcases':
         command += ['--run-ignored', 'only']
     subprocess.run(command, cwd=root, check=True, env=environment)
     verify(root, revision, manifest, 'engine', fingerprint)
 
 
-def test_arguments(suite, native=True):
+def test_arguments(suite, sparql=True):
     if suite not in ('full', 'docs', 'sparql'):
         raise ValueError('unknown candidate test suite')
     if suite == 'full':
         return []
-    names = ('sparql',) if suite == 'sparql' else DOC_PROGRAMS + (('sparql',) if native else ())
+    names = ('sparql',) if suite == 'sparql' else DOC_PROGRAMS + (('sparql',) if sparql else ())
     return [argument for name in names for argument in ('--test', name)]
 
 
-def build(root, revision, suite, manifest, native, docs=False):
+def build(root, revision, suite, manifest, sparql, docs=False):
     if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GITHUB_SHA') == revision:
         if prepared_context(revision) != BuildContext.current(revision):
             raise ValueError('candidate compiler requires its actual verified CI build context')
@@ -184,7 +179,7 @@ def build(root, revision, suite, manifest, native, docs=False):
         raise ValueError('CI archives require the in-checkout Cargo target directory')
     if os.environ.get('CARGO_BUILD_BUILD_DIR') not in (None, '', str(root / 'target')):
         raise ValueError('CI archives require an in-checkout Cargo build directory')
-    arguments = test_arguments(suite, native)
+    arguments = test_arguments(suite, sparql)
     manifest.parent.mkdir(parents=True, exist_ok=True)
     archive = manifest.parent / 'candidate-tests.tar.zst'
     # The test executables share most of their code; long-distance matching
@@ -231,7 +226,7 @@ def build(root, revision, suite, manifest, native, docs=False):
         subprocess.run(['cargo', 'test', '--locked', '--all-features', '--doc'], cwd=root, check=True)
     if not 0 < archive.stat().st_size <= 8 * 1024**3:
         raise ValueError('candidate archive exceeds size budget')
-    result = record(root, revision, messages, manifest, native, archive)
+    result = record(root, revision, messages, manifest, archive)
     print('Candidate fingerprint: ' + result['fingerprint'], flush=True)
     if 'GITHUB_OUTPUT' in os.environ:
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
@@ -250,10 +245,10 @@ def main():
     parser.add_argument('--manifest', type=Path, default=Path('output/ci-engine.json'))
     parser.add_argument('--revision', required=True)
     parser.add_argument('--fingerprint')
-    parser.add_argument('--group', choices=('docs', 'showcases', 'remaining', 'protocol', 'native'), default='remaining')
+    parser.add_argument('--group', choices=('docs', 'showcases', 'remaining', 'sparql'), default='remaining')
     parser.add_argument('--partition', help='one nextest hash shard, such as hash:1/3')
     parser.add_argument('--split-docs', choices=('true', 'false'), default='false')
-    parser.add_argument('--native', choices=('true', 'false'), default='true')
+    parser.add_argument('--sparql', choices=('true', 'false'), default='true')
     # Split the engine's arguments explicitly; never interpret them as shell code.
     before, after = sys.argv[1:], []
     if '--' in before:
@@ -264,7 +259,7 @@ def main():
         parser.error('only run accepts executable arguments')
     root = Path(__file__).resolve().parents[1]
     if args.operation == 'build':
-        build(root, args.revision, args.suite, args.manifest, args.native == 'true', args.split_docs == 'true')
+        build(root, args.revision, args.suite, args.manifest, args.sparql == 'true', args.split_docs == 'true')
     elif args.operation == 'extract':
         if not args.fingerprint:
             parser.error('artifact consumers require the producer fingerprint')

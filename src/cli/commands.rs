@@ -36,7 +36,8 @@ pub enum Commands {
         #[command(subcommand)]
         command: super::book_worker::BookWorkerCommand,
     },
-    /// Build from explicit publication definitions.
+    /// Commands for maintainers of GraphArch.
+    #[command(hide = true)]
     Publication {
         #[command(subcommand)]
         command: Box<super::publication::PublicationCommand>,

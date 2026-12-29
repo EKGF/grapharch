@@ -1,10 +1,6 @@
 //! Publication definitions pinned at one exact controlling Git revision. A
 //! designated content branch never supplies GraphArch definitions.
-use {
-    super::*,
-    gix::bstr::ByteSlice,
-    sha2::{Digest, Sha256},
-};
+use {super::*, gix::bstr::ByteSlice};
 
 /// Provenance processor of the controlling definitions revision. It differs
 /// from content provenance, so one origin observed at two commits keeps both
@@ -17,7 +13,6 @@ pub const DEFINITIONS_PROVENANCE: &str =
 pub struct CommittedDefinitions {
     blob:       PinnedGitBlob,
     provenance: Arc<dyn Collector>,
-    sha256:     String,
 }
 
 impl CommittedDefinitions {
@@ -75,9 +70,7 @@ impl CommittedDefinitions {
     ) -> Result<Self> {
         let revision = Arc::new(revision);
         let blob = PinnedGitBlob::at(root, revision.clone(), relative).await?;
-        let sha256 =
-            hex::encode(Sha256::digest(blob.bytes(MAX_RDF_BYTES).await?));
-        Ok(Self { blob, provenance: revision, sha256 })
+        Ok(Self { blob, provenance: revision })
     }
 
     /// The pinned definitions blob.
@@ -97,12 +90,6 @@ impl CommittedDefinitions {
 
     /// Exact controlling commit.
     pub fn commit(&self) -> &str { self.blob.commit() }
-
-    /// Git blob identity of the committed definitions.
-    pub fn blob_id(&self) -> String { self.blob.blob_id() }
-
-    /// SHA-256 digest of the committed definitions bytes.
-    pub fn sha256(&self) -> &str { &self.sha256 }
 }
 
 fn verify(

@@ -89,7 +89,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { version = "1", features = ["full"] }
 dotenvage = "0.8.75"
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "blocking", "rustls-tls-native-roots"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls-native-roots"] }
 url = { version = "2.5.4", features = ["serde"] }
 percent-encoding = "2.3.1"
 roxmltree = "0.21.2"
@@ -204,9 +204,7 @@ anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tokio.workspace = true
-reqwest.workspace = true
 url.workspace = true
-tokio-util.workspace = true
 futures.workspace = true
 async-trait.workspace = true
 gix.workspace = true
@@ -220,7 +218,6 @@ const_format.workspace = true
 clap.workspace = true
 clap-verbosity-flag.workspace = true
 jiff.workspace = true
-regex.workspace = true
 pulldown-cmark.workspace = true
 html5ever.workspace = true
 rmcp.workspace = true
@@ -235,8 +232,11 @@ disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
 dotenvage.workspace = true
+reqwest.workspace = true
+tokio-util.workspace = true
 grapharch-core = { workspace = true, features = ["select-counter", "query-work"] }
 roxmltree.workspace = true
+regex.workspace = true
 base64.workspace = true
 image.workspace = true
 scraper.workspace = true

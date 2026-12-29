@@ -112,14 +112,6 @@ pub async fn prepare(
     Ok(destination)
 }
 
-/// Whether a file called `name` is the lock or the request of a publication.
-/// They coordinate the builds of one output folder and are never published.
-pub fn is_coordination(name: &str) -> bool {
-    name.strip_prefix(".grapharch-").is_some_and(|name| {
-        name.ends_with(".lock") || name.ends_with(".request.yaml")
-    })
-}
-
 fn paths(destination: &Path) -> Result<(PathBuf, PathBuf)> {
     let name = destination
         .file_name()

@@ -81,7 +81,6 @@ pub enum FamilySource<'a> {
         reference: &'a str,
         cache:     &'a Path,
     },
-    Sparql(&'a [SparqlFamilyCollector]),
     RdfUrls(&'a [RdfUrlFamilyCollector]),
 }
 /// One explicitly selected native RDF document published over HTTP(S).
@@ -93,12 +92,6 @@ pub struct RdfUrlFamilyCollector {
     /// A verified local copy read instead of fetching `url`.
     #[serde(skip)]
     pub copy:       Option<std::path::PathBuf>,
-}
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SparqlFamilyCollector {
-    pub collector: String,
-    pub source:    grapharch_collectors_rdf::SparqlSourceConfig,
 }
 
 pub async fn collect(
@@ -247,9 +240,9 @@ pub async fn collect_discovered_from(
                  identities"
             )
         },
-        FamilySource::Sparql(_) | FamilySource::RdfUrls(_) => {
+        FamilySource::RdfUrls(_) => {
             anyhow::bail!(
-                "SPARQL sources require explicit publication definitions"
+                "RDF URL sources require explicit publication definitions"
             )
         },
     }
@@ -370,24 +363,6 @@ async fn collect_from_optional(
                         Some(copy) => document.with_copy(copy.clone()),
                         None => document,
                     }));
-                }
-                inputs
-            },
-            FamilySource::Sparql(configs) => {
-                ensure!(
-                    !configs.is_empty() && configs.len() <= 4096,
-                    "family SPARQL sources require between 1 and 4096 \
-                     collectors"
-                );
-                let mut inputs: Vec<Arc<dyn Collector>> = Vec::new();
-                for config in configs {
-                    inputs.push(Arc::new(
-                        grapharch_collectors_rdf::SparqlEndpointSource::new(
-                            project,
-                            &config.collector,
-                            config.source.clone(),
-                        )?,
-                    ));
                 }
                 inputs
             },

@@ -58,6 +58,5 @@ Use one collector for each query. Requests have explicit
 size and time limits; the response content type identifies the RDF serialization.
 Separate queries do not promise one atomic source-endpoint snapshot.
 
-The adapter is `SparqlEndpointSource`. For authenticated requests, protocol graph
-parameters, several concurrent family sources, and the separate writable-KG
-contract, see [SPARQL endpoints](../usage/sparql-endpoints.md).
+The adapter is `SparqlEndpointSource`. For logins and what happens when an
+endpoint fails, see [SPARQL endpoints](../usage/sparql-endpoints.md).

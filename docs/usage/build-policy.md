@@ -105,7 +105,7 @@ in every mode. A lenient build still publishes the other targets; a strict or
 fail-fast build stops at the target that failed.
 
 `--strict` and `--fail-fast` are global and exclusive. They apply to
-`grapharch build` and to the `publication` commands that publish.
+`grapharch build` and `grapharch serve`.
 
 ## What happens to the previous output
 

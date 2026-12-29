@@ -30,10 +30,10 @@ binary. The website's build identity and provenance identify its generator.
 | Websites and specifications | Static navigation, search, cross-references, tables, code highlighting, figures, front matter, appendices, references, and shared branding are supported. Ontology families have an overview and individual ontology specifications. |
 | PDF publication | Embedded Typst produces PDF documents from retained publication content, including vector diagrams. HTML and PDF can share a publication plan. |
 | Existing documentation | [MkDocs import](../usage/mkdocs.md) translates supported configuration, navigation, Markdown, and assets into GraphArch publications without running MkDocs. |
-| Multiple publications | [Publication families](../usage/publication-families.md), [version listings](../usage/publication-versions.md), and [static hosting packages](../usage/static-hosting.md) support related outputs on a shared static host. |
-| Exact-revision builds | `publication build-revision` publishes one exact content commit with definitions from a verified controlling commit, so a published branch carries no GraphArch configuration. Content cannot assert publication definitions. See [exact-revision builds](../usage/publication-pipeline.md#exact-revision-builds). |
+| Multiple publications | [Publication families](../usage/publication-families.md) and [version listings](../usage/publication-versions.md) support related outputs on a shared static host. |
+| Exact-revision builds | A website can publish [versions](../usage/chapters.md#versions) of a specification from exact commits, with the definitions of the current commit, so a published branch carries no GraphArch configuration. Content cannot assert publication definitions. See [exact-revision builds](../usage/publication-pipeline.md#exact-revision-builds). |
 | Documentation graph | Embedded stores support contribution ownership, immutable snapshots, atomic promotion, queries, and export/import. Retained sources and artifacts allow rendering after original sources are removed. |
-| Remote sources and storage | SPARQL endpoints can supply source RDF. A writable remote documentation KG requires RDF4J HTTP transactions with verified serializable isolation; query/update-only endpoints are not sufficient. See [SPARQL endpoints](../usage/sparql-endpoints.md). |
+| Remote sources | SPARQL endpoints can supply source RDF. See [SPARQL endpoints](../usage/sparql-endpoints.md). |
 | Quality and diagnostics | Content and source errors become typed quality issues with a location and suggested fix; the site, PDFs and quality-issues report are always produced. `--strict` fails after publishing and `--fail-fast` stops at the first issue. Source conflicts retain competing values and provenance. See [Build policy](../usage/build-policy.md) and [Quality review](../usage/quality-review.md). |
 | Distribution and CI | Release binaries and the GitHub Action support automated publication. GraphArch's own CI generates and deploys this website to GitHub Pages. See [GitHub Actions](../usage/github-actions.md). |
 
@@ -54,9 +54,9 @@ A failed or incomplete run is not a verified publication.
 Regression coverage includes contribution isolation and failure handling,
 immutable revisions, source-deleted export/restore rendering, documentation
 links and artifact ownership, RDF interpretation, and HTML/PDF generation.
-SPARQL integration exercises family publication and export/restore against an
-RDF4J NativeStore repository. Browser checks cover navigation, keyboard access,
-and responsive layouts; diagram and PDF changes also receive visual review.
+SPARQL tests cover logins, limits and failures of an endpoint. Browser checks
+cover navigation, keyboard access, and responsive layouts; diagram and PDF
+changes also receive visual review.
 These checks do not establish unlimited scale or complete standards coverage.
 
 ## Known limits and ongoing work

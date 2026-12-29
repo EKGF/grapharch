@@ -48,4 +48,4 @@ working example of this separation.
 The [architecture](../other/architecture/README.md),
 [design goals](../design-goals/README.md), and
 [implementation status](../other/status.md) describe current behavior and work
-that remains, including external stores and incremental editor previews.
+that remains, including incremental editor previews.

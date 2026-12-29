@@ -13,9 +13,6 @@ pub(super) const TARGETS: usize = 16;
 pub enum TargetSelection {
     /// Every target the hinted project registers, in IRI order.
     All,
-    /// The project's only registered target. Several registered targets are
-    /// an error that asks for an explicit selection.
-    Single,
     /// Explicitly selected registered targets, in the given order.
     Targets(Vec<NamedNode>),
 }

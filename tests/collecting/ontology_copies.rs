@@ -3,7 +3,8 @@
 //! GraphArch's own terms never counts.
 use {
     crate::family_repository,
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
+    grapharch::app::website,
     grapharch_core::ontology::{FILES, IRI},
     regex::Regex,
     std::{
@@ -64,18 +65,24 @@ impl Harbour {
         Ok((output, result))
     }
 
-    /// Publish the website that `site.ttl` defines.
-    async fn publish(&self, output: &str) -> Result<std::process::Output> {
-        Ok(Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["publication", "build-site", "--source"])
-            .arg(&self.source)
-            .arg("--definitions")
-            .arg(self.source.join("site.ttl"))
-            .args(["--project", "urn:harbour"])
-            .args(["--target", "urn:harbour:site", "--output-root"])
-            .arg(self.root.path().join(output))
-            .output()
-            .await?)
+    /// Why the website that `site.ttl` defines cannot be built with its
+    /// specification.
+    async fn specification_failure(&self) -> Result<String> {
+        let built = website::collect(
+            &self.source,
+            &self.source.join("site.ttl"),
+            "urn:harbour",
+            "urn:harbour:site",
+            2,
+        )
+        .await;
+        let error = built.err().context("the website was built")?;
+        let message = format!("{error:#}");
+        ensure!(
+            message.contains("build the specification <urn:harbour:spec>"),
+            "{message}"
+        );
+        Ok(message)
     }
 
     /// The pages of the built website, without the identities of the build.
@@ -248,20 +255,13 @@ async fn a_copy_named_as_an_ontology_source_is_a_missing_file() -> Result<()> {
          ga:ontologySource \"ontology/publication.ttl\" ; ga:destination \
          \"spec\" .",
     )?;
-    let missing = harbour.publish("missing").await?;
+    harbour.specification_failure().await?;
     let copy = FILES
         .into_iter()
         .find(|file| file.name() == "publication.ttl")
         .expect("the ontology declares itself");
     harbour.write("ontology/publication.ttl", copy.text())?;
-    let copied = harbour.publish("copied").await?;
-    let message = String::from_utf8_lossy(&copied.stderr);
-    assert_eq!(
-        missing.status.code(),
-        copied.status.code(),
-        "{}\n{message}",
-        String::from_utf8_lossy(&missing.stderr)
-    );
+    let message = harbour.specification_failure().await?;
     assert!(
         message.contains("a copy of GraphArch's own ontology"),
         "{message}"

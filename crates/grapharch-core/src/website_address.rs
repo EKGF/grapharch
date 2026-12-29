@@ -1,8 +1,8 @@
 //! The public address of a website: where a build of it is published.
 //!
 //! `ga:publicationUrl` states it on the website target or on the project.
-//! An address given with the build (`--site-url` or `--publication-url`)
-//! takes precedence for that build, without changing what the project states.
+//! An address given with the build (`--site-url`) takes precedence for that
+//! build, without changing what the project states.
 //! The addresses are metadata: canonical links, Open Graph and the sitemap.
 use {
     crate::{

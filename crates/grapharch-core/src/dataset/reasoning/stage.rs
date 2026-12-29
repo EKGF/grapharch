@@ -57,7 +57,7 @@ impl Dataset {
         let before = self.settled.writes();
         self.reason(project).await?;
         // A run that wrote inference is confirmed by the next one.
-        if self.is_exclusive() && self.settled.writes() == before {
+        if self.settled.writes() == before {
             self.settled.reasoned(project, before);
         }
         clock.lap("reason");

@@ -80,9 +80,11 @@ ex:vocabulary-all ga:negotiatedPath "ontology" ;
     ga:negotiatedHtml ex:specification .
 ```
 
-A [hosting platform with routing](../usage/static-hosting.md#rdf-files-and-content-negotiation)
-then serves the RDF file whose media type the request's `Accept` header names,
-and the HTML otherwise. A negotiated target publishes each media type once.
+GraphArch records the path, the HTML target and the media type of each file in
+the documentation graph. A host with routing can then serve the RDF file whose
+media type the request's `Accept` header names, and the HTML otherwise. GraphArch
+does not configure the host. GitHub Pages cannot route by request header. A
+negotiated target publishes each media type once.
 
 ## Failure cases
 

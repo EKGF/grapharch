@@ -9,20 +9,18 @@ grapharch:
 
 # Read a repository without copying it into your documentation project
 
-An ontology-family build can read an existing local checkout or a selected
-revision of a remote Git repository. Source content remains in its owning
-repository; generated publications go into the chosen output directory.
+GraphArch reads a local checkout of a Git repository. Source content remains in
+its owning repository; generated publications go into the chosen output directory.
 
-## Local checkout or remote revision
+## The working tree and exact revisions
 
-- **Local checkout:** read the existing working tree, including uncommitted
-  changes, without changing it.
-- **Remote repository:** select a branch, tag, or commit, resolve it once, and
-  collect files from that exact revision.
-
-Remote builds use a reusable cache and incremental fetching. `--git-cache`
-selects a persistent cache location when needed. A failed fetch or missing ref
-is an error; a cached older revision is not silently substituted.
+- **Working tree:** `grapharch build` reads the files as they are, including
+  uncommitted changes, without changing them. For a remote repository, clone it
+  first and check out the branch, tag or commit you want.
+- **Exact revisions:** a website can also publish
+  [versions](../../../usage/chapters.md#versions) of a specification from branches,
+  tags, commits and pull requests. GraphArch resolves each of them once and reads
+  its files from that exact commit.
 
 Independent RDF files are collected separately. Repository-owned publication
 hints can identify the family, its publisher, and the requested output, avoiding

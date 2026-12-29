@@ -20,12 +20,10 @@ run concurrently and feed the same publication. The result, response format,
 source revision, and applicable limits are checked before replacing the last
 successful contribution. Authentication can use environment-supplied credentials.
 
-## Separate the source from the documentation store
+## What an endpoint can't do
 
-An endpoint that supplies RDF is not automatically suitable for storing the
-GraphArch KG. Source collection works with ordinary SPARQL endpoints returning
-supported RDF. A writable documentation store currently requires a compatible
-RDF4J transaction protocol with verified serializable isolation.
+GraphArch only reads from an endpoint. It works with ordinary SPARQL endpoints
+that return supported RDF.
 
 No source query executes embedded instructions from returned RDF, and ontology
 imports are not fetched automatically. Independent requests identify observed

@@ -1,10 +1,8 @@
-//! The mock RDF4J endpoint's lifecycle and test controls.
+//! The mock endpoint's lifecycle and test controls.
 use {
     super::{http::serve, state::State},
     anyhow::Result,
-    oxigraph::store::Store,
     std::{
-        collections::HashMap,
         net::{SocketAddr, TcpListener, TcpStream},
         sync::{
             Arc,
@@ -22,17 +20,17 @@ pub struct Server {
     handle:   Option<thread::JoinHandle<()>>,
 }
 impl Server {
-    pub fn new(serializable: bool) -> Result<Self> {
+    pub fn new() -> Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
         let base = format!("http://{address}");
         let state = Arc::new(Mutex::new(State {
- store: Store::new()?, generation: 0, next: 0,
- transactions: HashMap::new(), serializable, source_status: 200,
- source: "<urn:ontology> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .".into(),
- bad_location: false, lose_commit: false, source_delay: 0, authenticated: false,
- connections: 0, requests: 0, writes: 0,
-}));
+            source_status: 200,
+            source:        "<urn:ontology> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .".into(),
+            source_delay:  0,
+            authenticated: false,
+            writes:        0,
+        }));
         let stop = Arc::new(AtomicBool::new(false));
         let running = stop.clone();
         let shared = state.clone();
@@ -82,34 +80,8 @@ impl Server {
         self.state.lock().unwrap().authenticated
     }
 
-    pub fn lose_commit(&self) { self.state.lock().unwrap().lose_commit = true; }
-
-    pub fn bad_location(&self) {
-        self.state.lock().unwrap().bad_location = true;
-    }
-
-    /// Connections accepted and requests answered so far; a client that
-    /// reuses connections keeps the first far below the second.
-    pub fn traffic(&self) -> (usize, usize) {
-        let state = self.state.lock().unwrap();
-        (state.connections, state.requests)
-    }
-
     /// Writes of responses to sockets so far.
     pub fn write_count(&self) -> usize { self.state.lock().unwrap().writes }
-
-    pub fn transaction_count(&self) -> usize {
-        self.state.lock().unwrap().transactions.len()
-    }
-
-    pub fn config(&self) -> grapharch_core::dataset::SparqlStoreConfig {
-        grapharch_yaml::from_str(&format!(
-            "query_endpoint: {}/repositories/test\ntransactions_endpoint: \
-             {}/repositories/test/transactions\nhttp:\n  timeout_seconds: 5\n",
-            self.base, self.base
-        ))
-        .unwrap()
-    }
 }
 impl Drop for Server {
     fn drop(&mut self) {

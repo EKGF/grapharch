@@ -1,7 +1,6 @@
 //! Collect the targets that share one collection, with the pipeline their
-//! renderer needs: the website pipeline of `publication build-site`, the
-//! ontology-family pipeline of `publication build-family`, or the project's
-//! configured collectors alone for RDF targets.
+//! renderer needs: the website pipeline, the ontology-family pipeline, or the
+//! project's configured collectors alone for RDF targets.
 use {
     super::declared::DeclaredTarget,
     crate::{

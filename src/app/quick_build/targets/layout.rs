@@ -1,8 +1,7 @@
 //! Where each declared target belongs in the output. A target is published at
-//! its `ga:destination` beneath the output root, as every `publication`
-//! command does; a specification generated from an ontology file is published
-//! at its `ga:destination` beneath the website of its project, as
-//! `publication build-site` does.
+//! its `ga:destination` beneath the output root; a specification generated from
+//! an ontology file is published at its `ga:destination` beneath the website of
+//! its project.
 use {
     super::declared::{DeclaredTarget, DeclaredTargets},
     anyhow::{Result, ensure},

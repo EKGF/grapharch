@@ -11,7 +11,7 @@ from workspace_manifest import bump_lockfile, bump_manifest, manifest_version, m
 REQUIRED_JOBS = {
     'scope', 'Compile the Linux candidate once',
     'Linux source tests (1/3)', 'Linux source tests (2/3)', 'Linux source tests (3/3)',
-    'Real SPARQL NativeStore', 'Verify showcases and publish documentation',
+    'Verify showcases and publish documentation',
     'Platform tests (windows-latest)', 'Platform tests (macos-latest)',
     'pages-deploy',
 }

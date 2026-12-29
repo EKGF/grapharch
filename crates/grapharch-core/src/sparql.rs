@@ -1,12 +1,9 @@
-//! Shared HTTP policy for explicitly configured SPARQL sources and stores.
+//! Shared HTTP policy for explicitly configured SPARQL sources.
 use {
     anyhow::{Context, Result, ensure},
     reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue},
     serde::Deserialize,
-    std::{
-        io::{self, Read},
-        time::Duration,
-    },
+    std::{io, time::Duration},
 };
 
 #[derive(Clone, Deserialize)]
@@ -86,14 +83,6 @@ impl HttpPolicy {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(self.timeout_seconds)))
     }
-
-    pub(crate) fn blocking(&self) -> Result<reqwest::blocking::Client> {
-        Ok(reqwest::blocking::Client::builder()
-            .default_headers(self.headers()?)
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(self.timeout_seconds))
-            .build()?)
-    }
 }
 fn secret(name: &str) -> Result<String> {
     ensure!(
@@ -130,28 +119,6 @@ pub fn endpoint(value: &str) -> Result<url::Url> {
     );
     Ok(url)
 }
-pub(crate) struct LimitedRead<R> {
-    inner:     R,
-    remaining: u64,
-}
-impl<R> LimitedRead<R> {
-    pub fn new(inner: R, limit: u64) -> Self {
-        Self { inner, remaining: limit }
-    }
-}
-impl<R: Read> Read for LimitedRead<R> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let limit = buffer.len().min(self.remaining.saturating_add(1) as usize);
-        let n = self.inner.read(&mut buffer[..limit])?;
-        if n as u64 > self.remaining {
-            return Err(io::Error::other(
-                "SPARQL response exceeds configured byte limit",
-            ));
-        }
-        self.remaining -= n as u64;
-        Ok(n)
-    }
-}
 /// Converts a transport failure into an I/O error that names every cause.
 ///
 /// `reqwest` reports connect failures, timeouts and dropped connections all as
@@ -170,39 +137,6 @@ pub fn http_error(error: reqwest::Error) -> io::Error {
         message.push_str(" (timed out)");
     }
     io::Error::other(message)
-}
-/// Upper bound on the body bytes read and discarded to return a connection to
-/// the client's pool; a larger remainder closes the connection instead.
-const DRAIN_LIMIT: u64 = 64 * 1024;
-/// Reads what remains of a response body to its end, so `reqwest` returns the
-/// connection to its pool instead of closing it.
-///
-/// A response dropped with unread body bytes closes its connection; on a
-/// long publication every such close leaves a TIME_WAIT socket behind, and on
-/// Windows those exhaust the dynamic port range (`os error 10048`).
-pub(crate) trait Drain: Read + Sized {
-    /// Discards the remaining body, at most [`DRAIN_LIMIT`] bytes.
-    fn drain(&mut self) -> io::Result<()> {
-        io::copy(
-            &mut self.by_ref().take(DRAIN_LIMIT),
-            &mut io::sink(),
-        )
-        .map(|_| ())
-    }
-}
-impl Drain for reqwest::blocking::Response {}
-impl<R: Read> Drain for LimitedRead<R> {}
-/// A response whose body carries nothing the caller reads.
-pub(crate) trait Settle {
-    /// Discards the body, then reports the status like [`status`].
-    fn settle(self) -> io::Result<()>;
-}
-impl Settle for reqwest::blocking::Response {
-    fn settle(mut self) -> io::Result<()> {
-        let drained = self.drain();
-        status(self.status())?;
-        drained
-    }
 }
 pub fn status(status: reqwest::StatusCode) -> io::Result<()> {
     if status.is_success() {

@@ -243,14 +243,10 @@ the new publication contract. Markdown processing and HTML generation remain
 incomplete in that prototype. New graph-backed publication definitions live in
 the workspace crates; implementation status is recorded on the [status page](../status.md).
 
-Embedded Oxigraph and external RDF4J transactions implement the same stage
-interfaces. External KG connections must demonstrate SERIALIZABLE isolation
-using a predicate-range/phantom conflict probe; standard SPARQL Query/Update
-endpoints alone are rejected as writable KG backends. Generic endpoints remain
-supported collection sources through specialized CONSTRUCT/DESCRIBE collectors.
-See [SPARQL endpoints](../../usage/sparql-endpoints.md) for configuration and
-protocol limits. Backend support requires consistency and failure contract tests,
-not merely successful query execution.
+The KG of a build is an embedded Oxigraph store, in memory or on disk. A SPARQL
+endpoint is a collection source: specialized CONSTRUCT/DESCRIBE collectors read
+it, and nothing is written to it. See
+[SPARQL endpoints](../../usage/sparql-endpoints.md) for configuration.
 
 A persistent family build records a bounded ownership manifest using PROV and
 Dublin Core terms. Discovery registers a pending document-stage contribution

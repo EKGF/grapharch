@@ -34,7 +34,6 @@ mod cli_command_layout;
 mod collected_images;
 mod companion_pdf;
 mod declared_targets;
-mod hosting_package;
 mod pdf_structure;
 mod python_repository_reference;
 mod quick_build;

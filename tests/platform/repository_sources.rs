@@ -1,27 +1,3 @@
-#[tokio::test]
-async fn family_cli_supports_local_and_github_repository_sources()
--> anyhow::Result<()> {
-    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "build-family", "--help"])
-        .output()
-        .await?;
-    assert!(output.status.success());
-    let help = String::from_utf8(output.stdout)?;
-    assert!(
-        help.contains("--local-repository"),
-        "local repo must be a first-class source"
-    );
-    assert!(
-        help.contains("--github"),
-        "GitHub repo must be a first-class source"
-    );
-    assert!(
-        help.contains("--git-ref"),
-        "remote builds must select a revision"
-    );
-    Ok(())
-}
-
 fn git(path: &std::path::Path, args: &[&str]) -> anyhow::Result<String> {
     let output = std::process::Command::new("git")
         .arg("-C")

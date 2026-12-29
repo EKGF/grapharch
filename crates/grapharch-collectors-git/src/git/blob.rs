@@ -105,9 +105,6 @@ impl PinnedGitBlob {
 
     pub fn commit(&self) -> &str { &self.revision.commit }
 
-    /// Git object identity of this blob.
-    pub fn blob_id(&self) -> String { self.blob.to_string() }
-
     /// Repository-relative path of this blob.
     pub fn path(&self) -> &str { &self.relative }
 

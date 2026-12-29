@@ -77,36 +77,14 @@ pub struct CollectedWebsite {
 /// Build a website plan from a bounded documentation tree and RDF definitions.
 /// Hidden and underscore-prefixed directories are excluded from discovery.
 /// Supported sources are Markdown pages, SVG/PNG/JPEG images, and `.ttl`/`.txt`
-/// downloads plus CNAME. The Code and Repository chapters are read from Git
-/// and package manifests only, without asking the forge API.
+/// downloads plus CNAME. The Code and Repository chapters are read from Git,
+/// package manifests and the forge API.
 pub async fn collect(
     source: &Path,
     definitions: &Path,
     project: &str,
     target: &str,
     concurrency: usize,
-) -> Result<CollectedWebsite> {
-    collect_from_forge(
-        source,
-        definitions,
-        project,
-        target,
-        concurrency,
-        false,
-    )
-    .await
-}
-
-/// [`collect`], asking the forge API for repository facts. An `offline`
-/// build makes no network request at all: it uses what earlier builds kept
-/// and reports what is missing.
-pub async fn collect_from_forge(
-    source: &Path,
-    definitions: &Path,
-    project: &str,
-    target: &str,
-    concurrency: usize,
-    offline: bool,
 ) -> Result<CollectedWebsite> {
     collect_with_access(
         source,
@@ -116,11 +94,7 @@ pub async fn collect_from_forge(
         concurrency,
         &grapharch_collectors_image::default_http_image_factory,
         WebsiteBuildOptions {
-            network:      if offline {
-                Network::offline()
-            } else {
-                Network::online()
-            },
+            network:      Network::online(),
             forge:        ForgeAccess::Allowed,
             address:      SiteAddress::Unneeded,
             max_prefixes: None,
