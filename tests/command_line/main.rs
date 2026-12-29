@@ -86,6 +86,7 @@ mod site_slug_collisions;
 mod site_stable_routes;
 mod smallest_repositories;
 mod source_heading_anchors;
+mod source_line_breaks;
 mod source_prefix_limit;
 mod stable_ids;
 mod standard_theme_overlay;

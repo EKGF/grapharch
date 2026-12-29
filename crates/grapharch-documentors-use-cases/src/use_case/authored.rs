@@ -175,10 +175,10 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
             let mut body = format!(
                 "\n\n## Use-case relationships\n\n![Use-case neighborhood for \
                  {}]({asset} \
-                 \"grapharch:interactive-svg;page-lead\")\n\n{summary}\n\\
-                 nSolid lines show ownership; dashed lines show reuse. The \
-                 current use case is boxed.\n\n**Ownership parent:** ",
-                escape(&node.label)
+                 \"grapharch:interactive-svg;page-lead\")\n\n{summary}{}",
+                escape(&node.label),
+                "\n\nSolid lines show ownership; dashed lines show reuse. The \
+                 current use case is boxed.\n\n**Ownership parent:** "
             );
             if let Some(parent) = &node.parent {
                 body.push_str(&mention(tree, parent));

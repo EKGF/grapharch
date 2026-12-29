@@ -306,8 +306,8 @@ pub async fn begin_book(
     let copy = copy.as_ref().map(UnofficialCopy::typst).unwrap_or_default();
     let toc_title = quote(&theme.text("tocTitle").unwrap_or_default());
     let front = format!(
-        "\n{conformance}{front_numbering}{copy}{cover}#pagebreak()\\
-         n{notices}{}",
+        "\n{conformance}{front_numbering}{copy}{cover}#pagebreak(){}{}",
+        format_args!("\n{notices}"),
         concat!(
             "#[\n",
             "#show heading: set text(font: ga-theme.toc_title_font, ",
