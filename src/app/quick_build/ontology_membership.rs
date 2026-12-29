@@ -69,6 +69,7 @@ impl PageNote {
 /// The declaring file of an ontology.
 #[derive(Clone, Debug)]
 pub(super) struct Declaration {
+    pub(super) ontology: NamedNode,
     pub(super) relative: String,
     pub(super) page:     NamedNode,
 }
@@ -125,6 +126,7 @@ impl OntologyMembership {
                     continue;
                 }
                 membership.declared.insert(root.clone(), Declaration {
+                    ontology: root.clone(),
                     relative: source.relative.clone(),
                     page:     source.page(project),
                 });

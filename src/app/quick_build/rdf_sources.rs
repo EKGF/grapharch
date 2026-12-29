@@ -4,17 +4,19 @@
 use {
     super::{
         discover::Inventory,
+        foreign_terms::ForeignTerms,
         rdf_models::ModelKind,
         subject_bound::SubjectBound,
     },
     anyhow::Result,
     grapharch_core::{
         dataset::{Dataset, identity},
+        ontology::DefinedTerms,
         source_file::SourceFile,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
-    std::collections::{BTreeMap, BTreeSet},
+    std::collections::{BTreeMap, BTreeSet, HashSet},
 };
 
 /// Namespaces whose classes make a subject a vocabulary term, not an
@@ -38,6 +40,9 @@ pub(super) struct RdfSource {
     pub(super) terms:     Vec<NamedNode>,
     /// Instances of other classes first documented by this file.
     pub(super) instances: Vec<NamedNode>,
+    /// The subjects that the page leaves to another document, such as the
+    /// ontology's specification.
+    pub(super) elsewhere: Vec<NamedNode>,
     /// Files that already document this file's other subjects.
     pub(super) aliases:   BTreeSet<String>,
     pub(super) model:     Option<(ModelKind, Option<NamedNode>)>,
@@ -92,6 +97,7 @@ impl RdfSource {
                 view,
                 terms: Vec::new(),
                 instances: Vec::new(),
+                elsewhere: Vec::new(),
                 aliases: BTreeSet::new(),
                 model: None,
                 home_page: false,
@@ -162,15 +168,48 @@ impl RdfSource {
         Ok(subjects)
     }
 
-    /// The subjects the file documents, in the order of its page.
+    /// Leave every subject to another document.
+    pub(super) fn leave_all(&mut self) {
+        self.elsewhere.append(&mut self.terms);
+        self.elsewhere.append(&mut self.instances);
+    }
+
+    /// Leave to `ontology`'s generated specification what it documents: the
+    /// ontology, and the classes and properties it defines. The page keeps
+    /// the other subjects, except the terms of other vocabularies, which
+    /// their own documents define.
+    pub(super) async fn leave_to_specification(
+        &mut self,
+        ontology: &NamedNode,
+        foreign: &ForeignTerms,
+    ) -> Result<()> {
+        let defined = DefinedTerms::read(&self.view, ontology).await?;
+        // bounded: the file's own terms.
+        let defined: HashSet<_> = defined.iter().collect();
+        let (elsewhere, kept) = std::mem::take(&mut self.terms)
+            .into_iter()
+            .partition(|term| {
+                term == ontology ||
+                    defined.contains(term) ||
+                    foreign.contains(term)
+            });
+        self.elsewhere = elsewhere;
+        self.terms = kept;
+        Ok(())
+    }
+
+    /// The subjects the file's page documents, in its order.
     pub(super) fn documented(&self) -> impl Iterator<Item = &NamedNode> {
         self.terms.iter().chain(&self.instances)
     }
 
-    /// Whether the file documents subjects of its own.
-    pub(super) fn has_subjects(&self) -> bool {
-        !self.terms.is_empty() || !self.instances.is_empty()
+    /// How many subjects of its own the file has, here or elsewhere.
+    pub(super) fn subject_count(&self) -> usize {
+        self.terms.len() + self.instances.len() + self.elsewhere.len()
     }
+
+    /// Whether the file has subjects of its own.
+    pub(super) fn has_subjects(&self) -> bool { self.subject_count() > 0 }
 
     /// Whether the file has a page: subjects of its own, or a list of the
     /// files that document them.

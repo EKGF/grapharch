@@ -14,7 +14,7 @@ use {
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,
-        ontology,
+        ontology::{self, DefinedTerms},
         pdf_name::Edition,
         source_file::SourceRoot,
         view::RevisionView,
@@ -315,27 +315,22 @@ impl SpecificationBuild<'_> {
         let mut groups = Vec::new();
         let mut known = HashSet::new(); // bounded: coordinated resource and identity-byte budgets.
         let mut identity_bytes = 0usize;
-        for (kind, title) in [
-            ("Class", "Classes"),
-            ("ObjectProperty", "Object properties"),
-            ("DatatypeProperty", "Datatype properties"),
+        let defined = DefinedTerms::read(&source_view, ontology).await?;
+        for (kind, title, terms) in [
+            ("Class", "Classes", defined.classes),
+            (
+                "ObjectProperty",
+                "Object properties",
+                defined.object_properties,
+            ),
+            (
+                "DatatypeProperty",
+                "Datatype properties",
+                defined.datatype_properties,
+            ),
         ] {
-            let pattern = source_view.pattern(&format!("?subject a <http://www.w3.org/2002/07/owl#{kind}> ; <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> {ontology}"), 0);
-            let mut rows = dataset
-                .select(format!(
-                    "SELECT DISTINCT ?subject WHERE {{ {pattern} \
-                     FILTER(isIRI(?subject)) }} ORDER BY ?subject"
-                ))
-                .await?;
-            let mut terms = Vec::new();
-            while let Some(row) = rows.next().await? {
-                let Term::NamedNode(subject) = &row["subject"] else {
-                    anyhow::bail!("ontology terms require named identities")
-                };
-                ensure!(
-                    known.insert(subject.clone()),
-                    "ontology term has multiple incompatible kinds"
-                );
+            for subject in &terms {
+                known.insert(subject.clone());
                 identity_bytes += subject.as_str().len();
                 ensure!(
                     known.len() <= grapharch_core::family_limits::FAMILY_RESOURCES &&
@@ -344,7 +339,6 @@ impl SpecificationBuild<'_> {
                     "ontology specification exceeds coordinated resource or \
                      identity-byte budget"
                 );
-                terms.push(subject.clone());
             }
             groups.push((kind, title, terms));
         }
