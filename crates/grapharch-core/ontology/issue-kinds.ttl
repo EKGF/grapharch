@@ -728,6 +728,12 @@ ga:ShowcaseBuildFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "showcase-build-failed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ShowcaseNewestFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Newest version of a showcase failed"@en ;
+    rdfs:comment "The newest commit of the repository of a showcase could not be built, so the showcase shows its fixed commit."@en ;
+    skos:notation "showcase-newest-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:ShowcaseUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Showcase unavailable"@en ;
     rdfs:comment "An offline build has no copy of the sources of a showcase, so it is not shown."@en ;
@@ -1213,6 +1219,7 @@ ga:Publishing a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:PdfTooLarge ,
         ga:PublicationFailed ,
         ga:ShowcaseBuildFailed ,
+        ga:ShowcaseNewestFailed ,
         ga:ShowcaseUnavailable ,
         ga:UndecidedOrder ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

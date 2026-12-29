@@ -93,6 +93,15 @@ class CandidateWorkflows(unittest.TestCase):
         self.assertIn('\'["1/1"]\'', linux)
         self.assertIn('--partition "hash:${{ matrix.shard }}"', linux)
 
+    def test_the_newest_commits_of_showcases_are_checked_nightly_and_block_nothing(self):
+        workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
+        block = job_block(workflow, 'newest-showcases')
+        self.assertIn("if: github.event_name == 'schedule' &&", block)
+        self.assertIn('--group newest-showcases', block)
+        self.assertEqual(workflow.count('--group newest-showcases'), 1)
+        for needed in re.findall(r'\n    needs: (.*)', workflow):
+            self.assertNotIn('newest-showcases', needed)
+
     def test_docs_schedule_cannot_cancel_full_candidate_checks(self):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
         self.assertIn("inputs.scope || 'candidate'", workflow.split('jobs:', 1)[0])

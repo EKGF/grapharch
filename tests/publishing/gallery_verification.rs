@@ -154,6 +154,7 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
         &root.path().join("examples"),
         "urn:grapharch:docs",
         output.path(),
+        showcases::ShowcaseVersion::Fixed,
     )
     .await?;
     assert!(!report.succeeded);
@@ -227,7 +228,8 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
             Dataset::memory()?,
             &root.path().join("examples"),
             "urn:grapharch:docs",
-            output.path()
+            output.path(),
+            showcases::ShowcaseVersion::Fixed
         )
         .await
         .is_err(),
@@ -259,6 +261,7 @@ async fn collected_case_kg_survives_a_later_verification_failure() -> Result<()>
         &root.path().join("examples"),
         "urn:grapharch:docs",
         output.path(),
+        showcases::ShowcaseVersion::Fixed,
     )
     .await?;
     assert!(!report.succeeded);
@@ -333,6 +336,7 @@ ex:edition-links a ga:MetadataRow ; ga:order 3 ; ga:field "custom" ;
         &root.path().join("examples"),
         "urn:grapharch:docs",
         output.path(),
+        showcases::ShowcaseVersion::Fixed,
     )
     .await?;
     assert!(!report.succeeded);
@@ -392,6 +396,7 @@ ex:downloads a ga:MetadataRow ; ga:order 3 ; ga:field "custom" ;
         &root.path().join("examples"),
         "urn:grapharch:docs",
         output.path(),
+        showcases::ShowcaseVersion::Fixed,
     )
     .await?;
     let error = report.cases[0].error.as_deref().unwrap_or_default();

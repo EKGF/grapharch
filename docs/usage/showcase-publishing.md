@@ -21,6 +21,23 @@ expected-error examples are checked against their expected diagnostics.
 See [Examples and showcases](examples.md) for runnable commands, fixture
 coverage, and the limits of each demonstration.
 
+## Showcases that follow a repository
+
+A repository-build showcase can follow a branch of another repository with
+`ga:gitRef`. That repository changes without GraphArch, so the showcase also has
+a fixed commit, `ga:gitCommit`:
+
+- Pull requests, `main` and releases verify only the fixed commit. A failure there
+  is a fault of GraphArch, and blocks.
+- Publishing the documentation tries the newest commit first. When that cannot be
+  built, the showcase shows the fixed commit, and the quality issues of the site get
+  the warning `showcase-newest-failed` with the repository, the commit and the
+  reason. The documentation is published all the same.
+- The nightly documentation run also builds the newest commit on its own, and turns
+  red when that fails. It blocks nothing.
+
+The fixed commit changes only by hand, to test something newer.
+
 ## Describing a showcase
 
 The source registry, `examples/showcases.ttl`, owns each example's title,

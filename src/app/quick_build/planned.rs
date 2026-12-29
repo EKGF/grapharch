@@ -30,6 +30,7 @@ use {
         view::RevisionView,
     },
     grapharch_renderers_website::check_later_links,
+    oxrdf::NamedNode,
     std::path::{Path, PathBuf},
 };
 
@@ -402,8 +403,10 @@ impl BuildRequest {
             .await?;
         // Everything is written now.
         specification_issues.extend(check_later_links(&mut publication).await?);
+        let name = Self::title(&dataset, &publication).await?;
         Ok(PublishedTarget::inferred(
             publication,
+            name,
             specification_issues,
             hints.names(),
             specifications
@@ -442,6 +445,21 @@ impl BuildRequest {
         .await
     }
 
+    /// The title of the target of `publication`.
+    async fn title(
+        dataset: &Dataset,
+        publication: &Publication,
+    ) -> Result<String> {
+        grapharch_render_engine::title(
+            &RevisionView::new(
+                dataset.clone(),
+                NamedNode::new(&publication.manifest.input_revision)?,
+            ),
+            &NamedNode::new(&publication.manifest.target)?,
+        )
+        .await
+    }
+
     async fn publish_declared(
         &self,
         build: &TargetBuild,
@@ -469,10 +487,13 @@ impl BuildRequest {
         for (target, plan) in collected.plans {
             match self.render(&publisher, &plan).await {
                 Ok(publication) => {
+                    let name =
+                        Self::title(&collected.dataset, &publication).await?;
                     published.push(PublishedTarget::declared(
                         target,
                         hosted.take().unwrap_or_default(),
                         publication,
+                        name,
                     ));
                 },
                 Err(error)

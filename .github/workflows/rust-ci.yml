@@ -199,6 +199,32 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: output/docs/site
+  newest-showcases:
+    # Other repositories change without GraphArch, so this check turns the
+    # nightly run red but blocks nothing: no job needs it.
+    name: Verify the newest commit of followed showcases
+    needs: [scope, compile]
+    if: github.event_name == 'schedule' && needs.scope.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      GRAPHARCH_CI_FINGERPRINT: ${{ needs.compile.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup-ci-consumer
+        with:
+          revision: ${{ github.sha }}
+          fingerprint: ${{ needs.compile.outputs.fingerprint }}
+      - uses: ./.github/actions/setup-fletcher
+      - name: Verify the newest commit of every followed repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -B packaging/ci_candidate.py test --group newest-showcases
+          --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
   desktop:
     name: Platform tests (${{ matrix.os }})
     needs: scope

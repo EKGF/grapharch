@@ -19,6 +19,8 @@ from distribute import platform as release_platform, verify_machine
 # tests of `repository_sources` run on every platform, and with this suite.
 DOC_PROGRAMS = ('documentation', 'platform')
 DOC_FILTER = 'binary(=documentation) | (binary(=platform) & test(/^repository_sources::/))'
+# Ignored tests that build showcases of other repositories.
+LIVE_GROUPS = ('showcases', 'newest-showcases')
 ENVIRONMENT = ('GRAPHARCH_BUILD_REVISION', 'GRAPHARCH_BUILD_RELEASE_VERSION', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_INCREMENTAL',
                'CARGO_PROFILE_DEV_DEBUG', 'CARGO_PROFILE_TEST_DEBUG', 'RUSTC_WRAPPER', 'CARGO_TARGET_DIR', 'CARGO_BUILD_BUILD_DIR', 'RUSTC', 'RUSTC_WORKSPACE_WRAPPER')
 MAX_BINARY = 512 * 1024 * 1024
@@ -142,7 +144,9 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
         raise ValueError('candidate test partition must be hash:<shard>/<count>')
     verify(root, revision, manifest, 'engine', fingerprint)
     filters = {'docs': DOC_FILTER, 'remaining': f'not({DOC_FILTER})' if split_docs else 'all()',
-               'showcases': 'binary(=documentation) & test(/^live_showcases::/)',
+               'showcases': 'binary(=documentation) & test(=live_showcases::every_live_showcase_builds)',
+               'newest-showcases': 'binary(=documentation) & '
+                                   'test(=live_showcases::every_followed_showcase_builds_at_its_newest_commit)',
                'sparql': 'binary(=sparql)'}
     if group not in filters:
         raise ValueError('unknown candidate test partition')
@@ -152,10 +156,10 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
                '--no-fail-fast', '--no-tests', 'fail', '--test-threads', '2',
                # A test failing on a slow runner is retried and reported flaky.
                # The live showcases write their report to a new directory, once.
-               '--retries', '0' if group == 'showcases' else '2', '-E', filters[group]]
+               '--retries', '0' if group in LIVE_GROUPS else '2', '-E', filters[group]]
     if partition is not None:
         command += ['--partition', partition]
-    if group == 'showcases':
+    if group in LIVE_GROUPS:
         command += ['--run-ignored', 'only']
     subprocess.run(command, cwd=root, check=True, env=environment)
     verify(root, revision, manifest, 'engine', fingerprint)
@@ -245,7 +249,7 @@ def main():
     parser.add_argument('--manifest', type=Path, default=Path('output/ci-engine.json'))
     parser.add_argument('--revision', required=True)
     parser.add_argument('--fingerprint')
-    parser.add_argument('--group', choices=('docs', 'showcases', 'remaining', 'sparql'), default='remaining')
+    parser.add_argument('--group', choices=('docs', *LIVE_GROUPS, 'remaining', 'sparql'), default='remaining')
     parser.add_argument('--partition', help='one nextest hash shard, such as hash:1/3')
     parser.add_argument('--split-docs', choices=('true', 'false'), default='false')
     parser.add_argument('--sparql', choices=('true', 'false'), default='true')

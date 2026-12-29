@@ -1,34 +1,32 @@
 //! Build declared showcase fixtures and collect their published artifacts into
 //! the documentation KG. Expected-error fixtures are explicit catalog entries.
+pub(in crate::app) use case::PublishedCase;
 pub(crate) use kept::GalleryMemory;
+pub use versions::ShowcaseVersion;
 use {
-    super::{showcase_configuration::ShowcaseConfiguration, showcases},
-    crate::registry::renderers::Publisher,
-    anyhow::{Context, Result, ensure},
-    grapharch_collectors_asset::published_artifact::PublishedArtifactFile,
+    super::showcase_configuration::ShowcaseConfiguration,
+    anyhow::{Result, ensure},
+    case::{CaseBuild, GRAPH},
     grapharch_collectors_git::checkouts::Checkouts,
-    grapharch_collectors_people::person::PERSON_SERVICE_UNAVAILABLE,
-    grapharch_collectors_rdf::{RdfFile, unavailable::REMOTE_RDF_UNAVAILABLE},
-    grapharch_collectors_repository::repository_publications::REPOSITORY_PUBLICATIONS_UNAVAILABLE,
+    grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
-        build_policy::BuildPolicy,
         collect_all,
         dataset::Dataset,
         definitions::{objects, text},
+        diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity},
         namespace::{RDF_TYPE, term},
         network::{Network, NetworkError},
         publication_url::PublicationUrl,
         source_file::SourceRoot,
-        view::RevisionView,
         writer::GraphWriter,
     },
     oxigraph::store::Store,
-    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    oxrdf::{GraphName, NamedNode, Quad, Term},
     runner::ShowcaseRunner,
     std::{
-        collections::{BTreeSet, HashMap},
+        collections::BTreeSet,
         path::{Component, Path},
         sync::Arc,
     },
@@ -50,8 +48,8 @@ struct Case {
 
 /// The directory of a verification that holds the artifacts of its showcases.
 const ARTIFACTS: &str = "artifacts";
-/// The documentation graph beside the artifacts of one showcase.
-const GRAPH: &str = "documentation.nq";
+/// What adds the artifacts and the issues of the showcases to the graph.
+const BINDINGS: &str = "urn:grapharch:gallery-bindings";
 /// The documentation graph of a verification.
 const VERIFICATION: &str = "verification.nq";
 
@@ -74,9 +72,53 @@ pub struct ShowcaseReport {
     /// which is no failure of the showcase.
     #[serde(skip)]
     pub(crate) offline:  bool,
+    /// Why it shows its fixed commit instead of the newest one.
+    #[serde(skip)]
+    pub(crate) outdated: Option<String>,
     /// Its documentation graph, relative to the report.
     pub dataset_archive: Option<std::path::PathBuf>,
 }
+impl ShowcaseReport {
+    /// Why the showcase is left out.
+    fn failure(&self) -> Option<Diagnostic> {
+        let error = self.error.as_ref()?;
+        let failure = |code, message| {
+            Diagnostic::new(Severity::Error, code, message, self.id.clone())
+        };
+        Some(
+            if self.offline {
+                failure(
+                    "showcase-unavailable",
+                    format!(
+                        "showcase {} is left out: no earlier build kept its \
+                         sources ({error})",
+                        self.source
+                    ),
+                )
+                .suggest("Build once without --offline to keep the sources")
+            } else {
+                failure("showcase-build-failed", error.clone())
+            },
+        )
+    }
+
+    /// Why the showcase does not show the newest commit.
+    fn outdated(&self) -> Option<Diagnostic> {
+        self.outdated.as_ref().map(|reason| {
+            Diagnostic::new(
+                Severity::Warning,
+                "showcase-newest-failed",
+                reason.clone(),
+                self.id.clone(),
+            )
+            .suggest(
+                "Repair the repository or GraphArch; the next build tries the \
+                 newest commit again",
+            )
+        })
+    }
+}
+
 impl GalleryReport {
     fn of(cases: &[ShowcaseReport]) -> Self {
         Self {
@@ -131,6 +173,7 @@ pub async fn verify(
     root: &Path,
     project: &str,
     output: &Path,
+    version: ShowcaseVersion,
 ) -> Result<GalleryReport> {
     async_fs_io::ensure_dir(output).await?;
     let output = async_fs_io::canonicalize(output).await?;
@@ -150,14 +193,20 @@ pub async fn verify(
     ));
     let result = async {
         let gallery = Gallery::read(&root, &dataset, &writer, project).await?;
-        let showcases = Showcases::build(
-            gallery.cases,
-            &root,
-            &stage,
+        let build = CaseBuild {
+            root: &root,
+            stage: &stage,
             project,
-            dataset.network(),
-        )
-        .await;
+            // A showcase can be another project, whose definitions its owner
+            // wrote: it gets none of this build's logins.
+            network: &dataset.network().without_logins(),
+        };
+        let cases = if version == ShowcaseVersion::Newest {
+            build.followed(gallery.cases).await?
+        } else {
+            gallery.cases
+        };
+        let showcases = Showcases::build(cases, &build, version).await;
         showcases
             .contribute(&dataset, &writer, project, &gallery.observed)
             .await?;
@@ -233,24 +282,37 @@ impl Showcases {
         network: &Network,
     ) -> Result<Self> {
         let stage = tempfile::tempdir()?;
-        let built =
-            Self::build(cases, root, stage.path(), project, network).await;
+        let built = Self::build(
+            cases,
+            &CaseBuild {
+                root,
+                stage: stage.path(),
+                project,
+                network: &network.without_logins(),
+            },
+            ShowcaseVersion::NewestOrFixed,
+        )
+        .await;
         Ok(Self { _stage: Some(stage), ..built })
     }
 
-    /// Build every showcase beneath `stage_root`. One that fails is
-    /// reported, and the others are still built.
+    /// Build every showcase. One that fails is reported, and the others are
+    /// still built.
     async fn build(
         cases: Vec<Case>,
-        root: &Path,
-        stage_root: &Path,
-        project: &str,
-        network: &Network,
+        build: &CaseBuild<'_>,
+        version: ShowcaseVersion,
     ) -> Self {
-        // A showcase can be another project, whose definitions its owner
-        // wrote: it gets none of this build's logins.
-        let network = &network.without_logins();
+        let (root, stage_root) = (build.root, build.stage);
         let names = SourceRoot::enclosing(root).await;
+        // Paths of this machine say nothing to a reader.
+        let shorten = |message: &str| {
+            let message = SourceRoot::at(stage_root).relative(message);
+            match &names {
+                Ok(names) => names.relative(&message),
+                Err(_) => message,
+            }
+        };
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
         let mut metadata = Vec::new();
         let mut total_bytes = 0u64;
@@ -263,13 +325,7 @@ impl Showcases {
                     let id = case.id.as_str().to_owned();
                     let source = case.source.clone();
                     let key = case.key.clone();
-                    (
-                        id,
-                        source,
-                        key,
-                        build_case(case, root, stage_root, project, network)
-                            .await,
-                    )
+                    (id, source, key, build.case(&case, version).await)
                 }
             })
             .buffer_unordered(2);
@@ -280,6 +336,7 @@ impl Showcases {
                 succeeded: false,
                 error: None,
                 offline: false,
+                outdated: None,
                 dataset_archive: stage_root
                     .join(&key)
                     .join(GRAPH)
@@ -300,17 +357,15 @@ impl Showcases {
                         work.extend(built.work);
                         metadata.extend(built.metadata);
                         report.succeeded = true;
+                        report.outdated = built
+                            .newest_failed
+                            .map(|failed| shorten(failed.message()));
                     }
                 },
                 Err(error) => {
                     report.offline = NetworkError::is_offline(&error) ||
                         error.is::<SourcesNotKept>();
-                    let error = SourceRoot::at(stage_root)
-                        .relative(&format!("{error:#}"));
-                    report.error = Some(match &names {
-                        Ok(names) => names.relative(&error),
-                        Err(_) => error,
-                    });
+                    report.error = Some(shorten(&format!("{error:#}")));
                 },
             }
             reports.push(report);
@@ -338,40 +393,21 @@ impl Showcases {
     ) -> Result<()> {
         let started = std::time::Instant::now();
         for report in &self.reports {
-            if let Some(error) = &report.error {
-                let diagnostic = if report.offline {
-                    Diagnostic::new(
-                        Severity::Error,
-                        "showcase-unavailable",
-                        format!(
-                            "showcase {} is left out: no earlier build kept \
-                             its sources ({error})",
-                            report.source
-                        ),
-                        report.id.clone(),
-                    )
-                    .suggest("Build once without --offline to keep the sources")
-                } else {
-                    Diagnostic::new(
-                        Severity::Error,
-                        "showcase-build-failed",
-                        error.clone(),
-                        report.id.clone(),
-                    )
-                };
-                grapharch_core::diagnostics::record(
-                    dataset,
-                    &grapharch_core::diagnostics::SourceContext {
-                        project,
-                        processor: &report.id,
-                        source: &report.source,
-                        stage: "showcase-verification",
-                        input_revision: Some(observed),
-                    },
-                    diagnostic,
-                )
-                .await?;
-            }
+            let Some(diagnostic) = report.failure() else {
+                continue;
+            };
+            grapharch_core::diagnostics::record(
+                dataset,
+                &grapharch_core::diagnostics::SourceContext {
+                    project,
+                    processor: &report.id,
+                    source: &report.source,
+                    stage: "showcase-verification",
+                    input_revision: Some(observed),
+                },
+                diagnostic,
+            )
+            .await?;
         }
         validate_artifact_count(self.work.len())?;
         collect_all(self.work.iter().cloned(), writer, 4).await?;
@@ -383,13 +419,29 @@ impl Showcases {
         let mut stream = writer
             .begin(
                 project,
-                "urn:grapharch:gallery-bindings",
-                "urn:grapharch:gallery-bindings",
+                BINDINGS,
+                BINDINGS,
                 &format!("gallery-bindings-v2:{snapshot}"),
             )
             .await?;
         for quad in &self.metadata {
             stream.write(quad.clone()).await?;
+        }
+        // The issue report of the website lists these.
+        for report in &self.reports {
+            if let Some(outdated) = report.outdated() {
+                Observer {
+                    project,
+                    processor: BINDINGS,
+                    source: &report.source,
+                }
+                .contribute(
+                    &mut stream,
+                    &NamedNode::new(&report.id)?,
+                    outdated,
+                )
+                .await?;
+            }
         }
         for report in self.reports.iter().filter(|report| report.offline) {
             stream
@@ -417,309 +469,6 @@ impl std::fmt::Display for SourcesNotKept {
 
 impl std::error::Error for SourcesNotKept {}
 
-struct BuiltCase {
-    work:     Vec<Arc<dyn Collector>>,
-    metadata: Vec<Quad>,
-    bytes:    u64,
-}
-
-async fn build_case(
-    case: Case,
-    root: &Path,
-    stage: &Path,
-    project: &str,
-    network: &Network,
-) -> Result<BuiltCase> {
-    let mut work: Vec<Arc<dyn Collector>> = Vec::new();
-    let mut metadata = Vec::new();
-    let mut total_bytes = 0u64;
-    let case_started = std::time::Instant::now();
-    let source = async_fs_io::canonicalize(root.join(&case.source)).await?;
-    ensure!(
-        source.starts_with(root),
-        "showcase source escapes its declared root"
-    );
-    let cache = root
-        .parent()
-        .ok_or_else(|| {
-            anyhow::anyhow!("showcase root requires a project directory")
-        })?
-        .join("output/cache/git");
-    let (child, plans) = match case.runner {
-        ShowcaseRunner::Authored => showcases::authored(&source).await?,
-        ShowcaseRunner::RevisionBuild => {
-            super::showcases_revision::build(
-                &configuration(&case, &source).await?,
-                &cache,
-                network,
-                case.publication.clone().ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "revision-build showcase {} has no publication URL",
-                        case.id
-                    )
-                })?,
-            )
-            .await?
-        },
-        ShowcaseRunner::Mkdocs => {
-            super::showcases_mkdocs::configured(
-                &configuration(&case, &source).await?,
-                &cache,
-                network,
-            )
-            .await?
-        },
-        ShowcaseRunner::Repository => {
-            super::showcases_repository::configured(
-                &configuration(&case, &source).await?,
-                &cache,
-                network,
-            )
-            .await?
-        },
-        ShowcaseRunner::OntologyFamily => {
-            showcases::family_configured(
-                &configuration(&case, &source).await?,
-                &cache,
-                network,
-            )
-            .await?
-        },
-        ShowcaseRunner::Skos => {
-            super::showcases_semantic::skos(&source, network).await?
-        },
-        ShowcaseRunner::UseCases => showcases::use_cases(&source).await?,
-        ShowcaseRunner::MixedSources => showcases::mixed(&source).await?,
-        ShowcaseRunner::Specification => {
-            showcases::specification(&source).await?
-        },
-        ShowcaseRunner::W3cSpecification => showcases::w3c(&source).await?,
-    };
-    // Every showcase renders through its issues; its error-severity issues
-    // must then be exactly its declared ga:expectedDiagnostic codes.
-    let policy = BuildPolicy::Lenient;
-    let output = stage.join(&case.key);
-    async_fs_io::ensure_dir(&output).await?;
-    let output = async_fs_io::canonicalize(output).await?;
-    let publications = showcases::publish(
-        &Publisher::new(child.clone())
-            .with_edition(grapharch_core::pdf_name::Edition::Default)
-            .with_policy(policy),
-        &plans,
-        &output,
-    )
-    .await;
-    // Archive the observed KG after the publication attempt, including any
-    // diagnostics.
-    let archive = output.join("documentation.nq");
-    let temporary = output.join("documentation.nq.partial");
-    let archived = async {
-        child.export(temporary.clone()).await?;
-        async_fs_io::rename(&temporary, &archive).await?;
-        Ok::<_, anyhow::Error>(())
-    }
-    .await;
-    let publications = match (publications, archived) {
-        (Err(error), Err(archive_error)) => {
-            anyhow::bail!(
-                "{error:#}; could not archive diagnostics: {archive_error:#}"
-            )
-        },
-        (Err(error), Ok(())) => return Err(error),
-        (Ok(_), Err(error)) => return Err(error),
-        (Ok(publications), Ok(())) => publications,
-    };
-    let actual: Vec<_> = publications
-        .iter()
-        .flat_map(|publication| {
-            publication
-                .manifest
-                .diagnostics
-                .iter()
-                .filter(|d| matches!(d.severity, Severity::Error))
-                .cloned()
-        })
-        .collect();
-    if network.is_offline() &&
-        let Some(missing) = actual.iter().find(|issue| {
-            [
-                REMOTE_RDF_UNAVAILABLE,
-                PERSON_SERVICE_UNAVAILABLE,
-                REPOSITORY_PUBLICATIONS_UNAVAILABLE,
-            ]
-            .contains(&issue.code.as_str())
-        })
-    {
-        return Err(SourcesNotKept(missing.message.clone()).into());
-    }
-    let codes: BTreeSet<_> =
-        actual.iter().map(|error| error.code.clone()).collect();
-    ensure!(
-        codes == case.expected && actual.len() == case.expected.len(),
-        "showcase {} produced unexpected diagnostics: expected {:?}, observed \
-         {:?} ({} diagnostics)",
-        case.id,
-        case.expected,
-        codes,
-        actual.len()
-    );
-    let prefix = format!("showcases/artifacts/{}/", case.key);
-    let snapshot = child.snapshot().await?;
-    let mut artifacts = HashMap::new();
-    let mut output_order = 0u32;
-    // bounded: one named PDF edition per publication of this case.
-    let mut pdfs = std::collections::HashSet::new();
-    for mut publication in publications {
-        let target = NamedNode::new(&publication.manifest.target)?;
-        let view = RevisionView::new(
-            child.clone(),
-            NamedNode::new(&publication.manifest.input_revision)?,
-        );
-        let title = grapharch_render_engine::title(&view, &target).await?;
-        let mut graph = None;
-        if let Some(placement) =
-            super::graph_placement::GraphPlacement::of(&view, &target).await?
-        {
-            graph = Some(placement.adopt(&mut publication, &archive).await?);
-        }
-        let files = publication.manifest.files.clone();
-        let pdf_name = publication.manifest.pdf.clone();
-        for name in files {
-            let file = publication.directory.join(&name);
-            let relative = file
-                .strip_prefix(&output)?
-                .to_str()
-                .ok_or_else(|| anyhow::anyhow!("non-UTF-8 showcase path"))?
-                .replace('\\', "/");
-            let route = format!("{prefix}{relative}");
-            let asset = if graph.as_ref() == Some(&name) {
-                PublishedArtifactFile::graph(
-                    project,
-                    file.clone(),
-                    route,
-                    snapshot.clone(),
-                )?
-            } else {
-                PublishedArtifactFile::new(project, file.clone(), route)?
-            };
-            total_bytes += async_fs_io::metadata(&file).await?.len();
-            ensure!(
-                total_bytes <=
-                    grapharch_core::family_limits::RETAINED_ASSET_BYTES,
-                "showcase artifacts exceed 512 MiB budget"
-            );
-            let is_pdf = pdf_name.as_deref() == Some(name.as_str());
-            if is_pdf {
-                pdfs.insert(relative.clone());
-            }
-            artifacts.insert(relative, asset.id());
-            if name == "index.html" || is_pdf {
-                metadata.push(quad(&case.id, "outputArtifact", asset.id()));
-                metadata.push(quad(
-                    &asset.id(),
-                    "order",
-                    Literal::from(output_order),
-                ));
-                output_order += 1;
-                metadata.push(Quad::new(
-                    asset.id(),
-                    NamedNode::new_unchecked("http://purl.org/dc/terms/title"),
-                    Literal::new_simple_literal(format!(
-                        "{title} ({})",
-                        if name.ends_with("pdf") { "PDF" } else { "HTML" }
-                    )),
-                    GraphName::DefaultGraph,
-                ));
-            }
-            work.push(Arc::new(asset));
-        }
-    }
-    links::PublishedOutput::new(
-        output.clone(),
-        artifacts
-            .keys()
-            .cloned()
-            .chain(["documentation.nq".to_owned()])
-            .collect(),
-    )
-    .verify_links()
-    .await
-    .with_context(|| format!("showcase {} publishes broken links", case.id))?;
-    let preview = artifact_selection(
-        &artifacts,
-        case.preview.as_deref(),
-        |path| {
-            Path::new(path)
-                .file_name()
-                .is_some_and(|name| name == "index.html")
-        },
-        "index.html",
-        &case.id,
-    )?
-    .ok_or_else(|| {
-        anyhow::anyhow!("showcase {} has no HTML preview", case.id)
-    })?;
-    let pdf = artifact_selection(
-        &artifacts,
-        case.pdf.as_deref(),
-        |path| pdfs.contains(path),
-        "PDF edition",
-        &case.id,
-    )?;
-    if let Some(pdf) = pdf {
-        metadata.push(quad(&case.id, "pdfArtifact", pdf.clone()));
-    }
-    metadata.extend([
-        quad(&case.id, "previewArtifact", preview.clone()),
-        quad(
-            &case.id,
-            "issueCount",
-            Literal::from(actual.len() as i64),
-        ),
-    ]);
-    let archive = output.join("documentation.nq");
-    total_bytes += async_fs_io::metadata(&archive).await?.len();
-    ensure!(
-        total_bytes <= grapharch_core::family_limits::RETAINED_ASSET_BYTES,
-        "showcase artifacts exceed 512 MiB budget"
-    );
-    let archive = PublishedArtifactFile::graph(
-        project,
-        archive,
-        format!("{prefix}documentation.nq"),
-        snapshot,
-    )?;
-    metadata.push(quad(&case.id, "datasetArtifact", archive.id()));
-    work.push(Arc::new(archive));
-    tracing::debug!(case = %case.id, elapsed_ms = case_started.elapsed().as_millis(), "showcase built");
-
-    Ok(BuiltCase { work, metadata, bytes: total_bytes })
-}
-
-fn artifact_selection<'a>(
-    artifacts: &'a HashMap<String, NamedNode>,
-    selected: Option<&str>,
-    candidate: impl Fn(&str) -> bool,
-    filename: &str,
-    case: &NamedNode,
-) -> Result<Option<&'a NamedNode>> {
-    if let Some(path) = selected {
-        return artifacts.get(path).map(Some).ok_or_else(|| {
-            anyhow::anyhow!("showcase {case} has no selected artifact {path}")
-        });
-    }
-    let mut choices = artifacts.iter().filter(|(path, _)| candidate(path));
-    let Some((_, asset)) = choices.next() else {
-        return Ok(None);
-    };
-    ensure!(
-        choices.next().is_none(),
-        "showcase {case} requires explicit selection among multiple \
-         {filename} artifacts"
-    );
-    Ok(Some(asset))
-}
-
 fn optional_text(
     store: &Store,
     subject: &NamedNode,
@@ -736,15 +485,6 @@ fn optional_text(
         Some(Term::Literal(value)) => Ok(Some(value.value().to_owned())),
         _ => anyhow::bail!("showcase {field} must be a literal"),
     }
-}
-
-fn quad(subject: &NamedNode, field: &str, object: impl Into<Term>) -> Quad {
-    Quad::new(
-        subject.clone(),
-        term(field),
-        object,
-        GraphName::DefaultGraph,
-    )
 }
 
 async fn read(bytes: &[u8], project: &NamedNode) -> Result<Vec<Case>> {
@@ -882,8 +622,8 @@ fn artifacts_url(
 }
 
 fn validate_artifact_count(count: usize) -> Result<()> {
-    // Bounded: at most 16 registered cases can retain up to 512 aggregate
-    // outputs, including ontology library pages and multiple PDF editions.
+    // Bounded: at most 16 registered cases, whose websites have a file for
+    // each page.
     // The independent 512 MiB retained-byte budget also remains enforced.
     ensure!(
         count <= grapharch_core::family_limits::GALLERY_ARTIFACTS,
@@ -908,12 +648,16 @@ fn runner(store: &Store, id: &NamedNode) -> Result<ShowcaseRunner> {
     ShowcaseRunner::from_node(&runner)
 }
 
+#[path = "gallery_case.rs"]
+mod case;
 #[path = "gallery_kept.rs"]
 mod kept;
 #[path = "gallery_links.rs"]
 mod links;
 #[path = "gallery_runner.rs"]
 mod runner;
+#[path = "gallery_versions.rs"]
+mod versions;
 
 #[cfg(test)]
 #[path = "gallery_tests.rs"]

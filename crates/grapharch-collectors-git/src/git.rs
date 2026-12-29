@@ -36,11 +36,13 @@ mod definitions;
 mod documentation;
 mod fetched;
 mod origin;
+mod remote_revision;
 pub use {
     definitions::{CommittedDefinitions, DEFINITIONS_PROVENANCE},
     documentation::{documentation_source, remote_documentation},
     origin::RepositoryOrigin,
     reference::{current_commit, referenced_commit},
+    remote_revision::RemoteRevision,
 };
 pub mod hints;
 mod provenance;

@@ -11,6 +11,7 @@ pub(super) enum ShowcaseRunner {
     RevisionBuild,
     Mkdocs,
     Repository,
+    RepositoryBuild,
     OntologyFamily,
     Skos,
     UseCases,
@@ -33,6 +34,9 @@ impl ShowcaseRunner {
             },
             "https://ekgf.org/ontology/grapharch#RepositoryShowcaseRunner" => {
                 Ok(Self::Repository)
+            },
+            "https://ekgf.org/ontology/grapharch#RepositoryBuildShowcaseRunner" => {
+                Ok(Self::RepositoryBuild)
             },
             "https://ekgf.org/ontology/grapharch#OntologyFamilyShowcaseRunner" => {
                 Ok(Self::OntologyFamily)
@@ -87,7 +91,7 @@ mod tests {
                 count += 1;
             }
         }
-        assert_eq!(count, 10);
+        assert_eq!(count, 11);
     }
 
     #[test]

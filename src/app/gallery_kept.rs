@@ -4,7 +4,7 @@
 //! around the gallery leave all of them as they are.
 use {
     super::{Case, Showcases},
-    anyhow::Result,
+    anyhow::{Result, bail},
     grapharch_collectors_repository::RepositoryState,
     grapharch_core::source_walk::SourceFingerprint,
     std::{
@@ -15,14 +15,25 @@ use {
     tokio::sync::{Mutex, OwnedMutexGuard},
 };
 
-/// The showcases of the newest build of a preview. Any other build keeps
-/// none.
+/// What a build does with the showcases of its site.
 #[derive(Clone, Default)]
-pub(crate) struct GalleryMemory(Option<Arc<Mutex<Option<Kept>>>>);
+pub(crate) enum GalleryMemory {
+    /// Build them, and keep none.
+    #[default]
+    None,
+    /// Keep those of the newest build of a preview.
+    Preview(Arc<Mutex<Option<Kept>>>),
+    /// The build is itself a showcase. A repository that shows itself would
+    /// never be ready.
+    Refused,
+}
 
 impl GalleryMemory {
     /// Keep the showcases until one of their sources changes.
-    pub(crate) fn preview() -> Self { Self(Some(Arc::default())) }
+    pub(crate) fn preview() -> Self { Self::Preview(Arc::default()) }
+
+    /// Build no showcases within a showcase.
+    pub(crate) fn refused() -> Self { Self::Refused }
 
     /// Begin a build of the gallery at `root`. Its state is read before any
     /// of its files, so an edit during the build is seen by the next one.
@@ -31,9 +42,12 @@ impl GalleryMemory {
         root: &'a Path,
         project: &'a str,
     ) -> Result<GalleryBuild<'a>> {
-        let memory = match &self.0 {
-            None => None,
-            Some(slot) => {
+        let memory = match self {
+            Self::Refused => {
+                bail!("a showcase cannot show showcases of its own")
+            },
+            Self::None => None,
+            Self::Preview(slot) => {
                 Some((
                     slot.clone().lock_owned().await,
                     GalleryState::read(root, project).await?,
@@ -46,19 +60,17 @@ impl GalleryMemory {
 
 impl fmt::Debug for GalleryMemory {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            if self.0.is_some() {
-                "GalleryMemory(preview)"
-            } else {
-                "GalleryMemory(none)"
-            },
-        )
+        f.write_str(match self {
+            Self::None => "GalleryMemory(none)",
+            Self::Preview(_) => "GalleryMemory(preview)",
+            Self::Refused => "GalleryMemory(refused)",
+        })
     }
 }
 
 /// The showcases of one build, and what they were built from.
 // bounded: one gallery, within its artifact budget, most of it on disk.
-struct Kept {
+pub(crate) struct Kept {
     state:     GalleryState,
     showcases: Arc<Showcases>,
 }

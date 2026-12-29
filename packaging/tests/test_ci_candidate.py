@@ -103,7 +103,7 @@ class CandidateTests(unittest.TestCase):
     def test_the_programs_and_tests_named_by_a_filter_exist(self):
         tests = Path(__file__).resolve().parents[2] / 'tests'
         with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
-            for group in ('docs', 'showcases', 'sparql'):
+            for group in ('docs', 'showcases', 'newest-showcases', 'sparql'):
                 candidate.run_tests(Path('/w'), REVISION, Path('m.json'), group, True, 'f')
                 command = run.call_args.args[0]
                 expression = command[command.index('-E') + 1]
@@ -129,11 +129,17 @@ class CandidateTests(unittest.TestCase):
 
     def test_the_live_showcases_run_once_and_only_in_their_own_group(self):
         with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
-            candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'showcases', False, 'f')
-            command = run.call_args.args[0]
-            self.assertEqual(command[command.index('-E') + 1], 'binary(=documentation) & test(/^live_showcases::/)')
-            self.assertEqual(command[command.index('--run-ignored') + 1], 'only')
-            self.assertEqual(command[command.index('--retries') + 1], '0')
+            expressions = set()
+            for group in ('showcases', 'newest-showcases'):
+                candidate.run_tests(Path('/w'), REVISION, Path('m.json'), group, False, 'f')
+                command = run.call_args.args[0]
+                expressions.add(command[command.index('-E') + 1])
+                self.assertEqual(command[command.index('--run-ignored') + 1], 'only')
+                self.assertEqual(command[command.index('--retries') + 1], '0')
+            self.assertEqual(expressions, {
+                'binary(=documentation) & test(=live_showcases::every_live_showcase_builds)',
+                'binary(=documentation) & '
+                'test(=live_showcases::every_followed_showcase_builds_at_its_newest_commit)'})
             candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'docs', True, 'f')
             self.assertNotIn('--run-ignored', run.call_args.args[0])
         self.assertIn('documentation', candidate.test_arguments('docs'))

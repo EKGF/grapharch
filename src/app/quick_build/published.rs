@@ -30,6 +30,8 @@ pub(super) struct PublishedTarget {
     // bounded: the declared targets.
     hosted: Vec<DeclaredTarget>,
     publication:          Box<Publication>,
+    /// The title of what was published.
+    name:                 String,
     /// Where the build wrote its quality-issues report. A preview moves the
     /// file before it prints the path.
     report:               Option<PathBuf>,
@@ -45,6 +47,7 @@ pub(super) struct PublishedTarget {
 impl PublishedTarget {
     pub(super) fn inferred(
         publication: Box<Publication>,
+        name: String,
         specification_issues: Vec<Diagnostic>,
         hints: Vec<String>,
         revisions: RevisionReport,
@@ -55,6 +58,7 @@ impl PublishedTarget {
             hosted: Vec::new(),
             report: publication.quality_report(),
             publication,
+            name,
             specification_issues,
             revisions,
         }
@@ -64,12 +68,14 @@ impl PublishedTarget {
         target: DeclaredTarget,
         hosted: Vec<DeclaredTarget>,
         publication: Box<Publication>,
+        name: String,
     ) -> Self {
         Self {
             target: Some(target),
             hosted,
             report: publication.quality_report(),
             publication,
+            name,
             specification_issues: Vec::new(),
             hints: Vec::new(),
             revisions: RevisionReport::default(),
@@ -167,6 +173,14 @@ impl BuiltSite {
             .collect()
     }
 
+    /// The publications, each with its title.
+    pub(crate) fn into_publications(self) -> Vec<(String, Publication)> {
+        self.published
+            .into_iter()
+            .map(|published| (published.name, *published.publication))
+            .collect() // bounded: as `published`.
+    }
+
     /// Print the issues as `listing` says, the total with the report path,
     /// and every target that was not built; fail when there is such a target
     /// or the build's policy says so.
@@ -246,6 +260,19 @@ impl BuiltSite {
         for failed in &self.failed {
             eprintln!("error: {}", failed.message());
         }
+        self.ensure_complete()?;
+        listed.ensure_passed(verdict)
+    }
+
+    /// Why each target that was not built failed, if any did.
+    pub(crate) fn failures(&self) -> Option<String> {
+        let failures: Vec<_> =
+            self.failed.iter().map(FailedTarget::message).collect(); // bounded: the declared targets.
+        (!failures.is_empty()).then(|| failures.join("\n"))
+    }
+
+    /// Fail when something that belongs to the build is missing.
+    pub(crate) fn ensure_complete(&self) -> Result<()> {
         if !self.failed.is_empty() {
             bail!(
                 "{} of {} targets could not be built",
@@ -266,6 +293,6 @@ impl BuiltSite {
              the website",
             missing.join(", ")
         );
-        listed.ensure_passed(verdict)
+        Ok(())
     }
 }

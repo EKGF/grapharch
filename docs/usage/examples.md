@@ -78,16 +78,13 @@ authored showcase.
 
 The [ontology-family guide](ontology-families.md) shows how to run the EKGF family
 from a remote repository, a local checkout, or the separate offline acceptance corpus.
-The gallery normally fetches the latest default branch (`ga:gitRef "HEAD"`)
-declared in `examples/ekg-ontologies/showcase.ttl`; its downloadable KG records
-the concrete commit observed by each build. It is pinned to the ekg-ontologies
-commit `29047c7`, the last one whose website target names its pages with
-`ga:contentSource`, until showcases are built with `grapharch build`. The
-repository registers a website built from its declared `ga:contentSource`
-pages, which contains the paginated family reference (`spec/main/`) and the
-Typst PDF edition (`pdf/`). Every target is published; each retains the
-documentation graph where its definitions place it, and links between them name
-the target IRIs.
+The gallery builds the EKGF ontologies from their repository with the same code,
+settings and defaults as `grapharch build` in a clone of it, so its pages are those
+of the repository's own website, with the family reference (`spec/main/`) and its
+PDF edition (`pdf/`). It shows the newest commit of `ga:gitRef`, and its
+downloadable KG records that commit. See
+[Publishing and verifying showcases](showcase-publishing.md#showcases-that-follow-a-repository)
+for what happens when the newest commit cannot be built.
 
 ## Showcase configuration
 
@@ -99,6 +96,7 @@ showcase. Unknown `ga:` settings are errors.
 | Runner | Settings on the `ga:Showcase` |
 | --- | --- |
 | Exact revision | `ga:gitRepository`, `ga:gitCommit`, `ga:definitionsCommit`, `ga:definitionsPath`, `ga:showcaseProject`, and `ga:allTargets true` or `ga:showcaseTargets ( … )` |
+| Repository build | `ga:gitRepository`, `ga:gitCommit`, and optionally the `ga:gitRef` that the published gallery follows, such as `HEAD` |
 | Ontology family over Git | `ga:gitRepository`, `ga:gitRef` (exact commit or moving reference such as `HEAD`), optional `ga:hintsPath` and an ordered `ga:showcaseTargets` selection of hinted targets (every registered target when absent), or local definitions |
 | Ontology family over RDF URLs | `ga:rdfDocument` IRIs, each with `ga:format`, plus local definitions |
 | MkDocs | `ga:gitRepository`, `ga:gitCommit`, `ga:mkdocsConfiguration`, `ga:materializedPath`, `ga:licensePath` |
@@ -119,6 +117,12 @@ images and RDF are discovered. Unselected files, such as agent instructions,
 build scripts or test fixtures, are never read. A selected tree containing
 GraphArch or MkDocs configuration is rejected in favour of the exact-revision
 or MkDocs runner.
+
+A repository-build showcase (`ga:RepositoryBuildShowcaseRunner`) needs only the
+repository and the commits. GraphArch checks the commit out in a temporary
+directory, without executing anything of the repository, and builds it as
+`grapharch build` does in a clone: with the settings in its `.grapharch/`, its
+exclusions and its publication definitions.
 
 ## Adding a showcase
 

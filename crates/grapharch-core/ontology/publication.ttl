@@ -1310,7 +1310,7 @@ ga:gitCommit a owl:DatatypeProperty ;
     dct:description "Pins the exact full lowercase Git commit from which a showcase reads its content."@en ;
     rdfs:domain ga:Showcase ;
     rdfs:range xsd:string ;
-    skos:scopeNote "Branch names, tags and abbreviated identifiers are rejected before any network access."@en .
+    skos:scopeNote "Branch names, tags and abbreviated identifiers are rejected before any network access. A repository-build showcase may also have a ga:gitRef: the published gallery then shows the newest commit of that reference, or this one when the newest cannot be built."@en .
 
 ga:definitionsCommit a owl:DatatypeProperty ;
     rdfs:label "Exact controlling definitions commit"@en ;
