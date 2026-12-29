@@ -3,6 +3,9 @@ name: dependabot-auto-merge
 # commit. main requires no status checks, so enabling auto-merge merged
 # immediately, red or green, and run-completion events may not trigger
 # workflows in this organisation; this job waits for the pull request's own CI.
+# An update that changes the version of one of our own crates is never merged
+# here: a new codec can change published addresses or downloads, so somebody has
+# to look first.
 on: pull_request_target
 
 # actions: read lets the job read the pull request's Rust CI verdict.
@@ -23,8 +26,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      # No checkout: only the pull request's number and head commit are used.
+      # No checkout, and nothing of the pull request is run: its Cargo.lock is
+      # only read as text, and the list of our crates comes from main.
+      - name: Look for our own crates in the update
+        id: own
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -u -o pipefail
+          fail() { printf '::error::%s; not merging #%s\n' "$1" "$NUMBER" >&2; exit 1; }
+          raw() {
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPOSITORY/contents/$1?ref=$2"
+          }
+          # Every package of Cargo.lock as one line, "name version".
+          packages() {
+            awk -F'"' '/^name = /{name=$2} /^version = /&&name{print name, $2; name=""}' | sort -u
+          }
+          raw .github/dependabot.yml "$BASE_SHA" > dependabot.yml || fail 'reading dependabot.yml failed'
+          yq '.updates[] | select(.package-ecosystem == "cargo") | .groups.own-crates.patterns[]' \
+            dependabot.yml > own-patterns || fail 'reading the group own-crates failed'
+          [ -s own-patterns ] || fail 'dependabot.yml names no crates in the group own-crates'
+          # The commit that the update started from, since main may have moved.
+          start=$(gh api "repos/$REPOSITORY/compare/$BASE_SHA...$HEAD_SHA" --jq .merge_base_commit.sha) \
+            || fail 'finding the commit that the update started from failed'
+          raw Cargo.lock "$start" | packages > before || fail 'reading the old Cargo.lock failed'
+          raw Cargo.lock "$HEAD_SHA" | packages > after || fail 'reading the new Cargo.lock failed'
+          { [ -s before ] && [ -s after ]; } || fail 'a Cargo.lock names no packages'
+          comm -3 before after | awk '{print $1}' | sort -u > changed || fail 'comparing Cargo.lock failed'
+          own=''
+          while read -r name; do
+            while read -r pattern; do
+              # Unquoted on purpose: a pattern such as owl-* is matched as one.
+              # shellcheck disable=SC2053
+              if [[ $name == $pattern ]]; then own="$own $name"; break; fi
+            done < own-patterns
+          done < changed
+          if [ -n "$own" ]; then
+            printf '::notice::#%s changes our own crates, so somebody has to merge it:%s\n' "$NUMBER" "$own"
+          fi
+          printf 'crates=%s\n' "${own# }" >> "$GITHUB_OUTPUT" || fail 'writing the outcome failed'
       - name: Merge once Rust CI passed for the head commit
+        if: steps.own.outcome == 'success' && steps.own.outputs.crates == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
