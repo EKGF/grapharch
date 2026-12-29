@@ -162,7 +162,7 @@ profile:
 
 This produces “Library overview”, “Browse this library”, and “in this library”
 consistently in generated content and navigation, including search results and
-PDF headings. The [OMG Commons showcase](https://github.com/EKGF/grapharch/tree/main/examples/omg-commons)
+PDF headings. The [OMG Commons edition](https://github.com/EKGF/omg-commons/tree/main/edition)
 uses this hint. Membership, ontology IRIs, the `artgov:Family` class and publication
 APIs keep their meanings; this is a presentation preference, not a new kind of
 ontology grouping.
@@ -416,7 +416,7 @@ Large-family budgets are finite and coordinated across the pipeline:
 | --- | ---: |
 | Family resources, including ontology identities | 32,768 |
 | Publication entries | 131,072 |
-| Combined fragment content | 128 MiB |
+| Combined fragment content | 192 MiB |
 | Link/reference index entries | 262,144 |
 | Specification anchors | 524,288 |
 | Specification links | 2,097,152 |

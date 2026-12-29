@@ -17,7 +17,9 @@ use {
         dataset::{Dataset, Stage, identity},
         diagnostics::Severity,
         documentor::Documentor,
+        limits::FRAGMENT_BYTES,
         namespace::{RDF_TYPE, term},
+        resource_name::ResourceName,
         stable_route::NamedTermAnchor,
         view::RevisionView,
         writer::GraphWriter,
@@ -25,7 +27,7 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::{
-        collections::{BTreeMap, HashSet},
+        collections::{BTreeMap, HashMap, HashSet},
         sync::Arc,
     },
 };
@@ -46,6 +48,10 @@ pub struct AnnotatedTermDocumentor {
     source_annotations:  bool,
     /// Whether the project is expected to describe the term.
     own_term:            bool,
+    /// The names that links to resources have instead of their IRI.
+    names:               Arc<HashMap<NamedNode, String>>,
+    /// What heads the topic when the resource has no label.
+    unlabelled:          Option<String>,
     family_reference:    bool,
     label_heading:       bool,
     /// An explicit anchor placed under the heading.
@@ -53,6 +59,8 @@ pub struct AnnotatedTermDocumentor {
     arrangement:         super::skos::Decoration,
     ontology_context:    Option<NamedNode>,
     class_diagrams:      grapharch_class_diagram::ClassDiagrams,
+    /// Most Markdown of the topic.
+    room:                usize,
 }
 impl AnnotatedTermDocumentor {
     pub fn processor_identity(project: &str, language: &str) -> NamedNode {
@@ -81,12 +89,15 @@ impl AnnotatedTermDocumentor {
             documented,
             source_annotations: false,
             own_term: true,
+            names: Arc::default(),
+            unlabelled: None,
             family_reference: false,
             label_heading: false,
             term_anchor: None,
             arrangement: super::skos::Decoration::default(),
             ontology_context: None,
             class_diagrams: grapharch_class_diagram::ClassDiagrams::local(),
+            room: FRAGMENT_BYTES,
         })
     }
 
@@ -94,6 +105,14 @@ impl AnnotatedTermDocumentor {
     /// while retaining this term's source-local relationship assertions.
     pub fn with_diagram_metadata(mut self, snapshot: NamedNode) -> Self {
         self.diagram_metadata = snapshot;
+        self
+    }
+
+    /// Shorten the topic to `bytes` of Markdown when many subjects share the
+    /// room of a website. The caller reports what [`TermTopic::shortened`]
+    /// says, once for all of them.
+    pub fn with_room(mut self, bytes: usize) -> Self {
+        self.room = bytes.min(FRAGMENT_BYTES);
         self
     }
 
@@ -126,14 +145,30 @@ impl AnnotatedTermDocumentor {
         self
     }
 
-    /// Head the term with its label, else its compact IRI, and show its IRI
-    /// once beside the predicate table.
+    /// Name the resources that values lead to, by their IRI.
+    pub fn with_names(
+        mut self,
+        names: Arc<HashMap<NamedNode, String>>,
+    ) -> Self {
+        self.names = names;
+        self
+    }
+
+    /// Head the topic with `name` when the resource has no label. The caller
+    /// reports a missing label, once for many resources.
+    pub fn with_unlabelled_name(mut self, name: String) -> Self {
+        self.unlabelled = Some(name);
+        self
+    }
+
     /// Place an explicit anchor, such as `term:Berth`, under the heading.
     pub fn with_term_anchor(mut self, anchor: &str) -> Self {
         self.term_anchor = Some(anchor.to_owned());
         self
     }
 
+    /// Head the term with its label, else its compact IRI, and show its IRI
+    /// once beside the predicate table.
     pub fn with_label_heading(mut self) -> Self {
         self.label_heading = true;
         self
@@ -169,11 +204,7 @@ impl AnnotatedTermDocumentor {
     ) -> String {
         if self.documented.contains(iri) {
             references.insert(iri.clone());
-            format!(
-                "[{}]({})",
-                escape(&self.compact(iri)),
-                iri.as_str()
-            )
+            format!("[{}]({})", escape(&self.named(iri)), iri.as_str())
         } else {
             self.undocumented(iri)
         }
@@ -201,7 +232,10 @@ impl AnnotatedTermDocumentor {
     /// to itself, which the reference classifier may lead to the sibling
     /// website documenting its namespace; any other IRI is code.
     fn undocumented(&self, iri: &NamedNode) -> String {
-        let text = code(&self.compact(iri));
+        let text = match self.names.get(iri) {
+            Some(name) => escape(name),
+            None => code(&self.compact(iri)),
+        };
         if iri.as_str().starts_with("https://") ||
             iri.as_str().starts_with("http://")
         {
@@ -211,18 +245,45 @@ impl AnnotatedTermDocumentor {
         }
     }
 
+    /// The name of `iri`, or else its compact form.
+    fn named(&self, iri: &NamedNode) -> String {
+        self.names
+            .get(iri)
+            .cloned()
+            .unwrap_or_else(|| self.compact(iri))
+    }
+
+    /// What heads the topic, given the labels of the resource.
+    fn heading(&self, labels: &[String]) -> String {
+        if !labels.is_empty() {
+            return labels.join("; ");
+        }
+        self.unlabelled
+            .clone()
+            .unwrap_or_else(|| self.compact(&self.subject))
+    }
+
     pub(crate) fn compact(&self, iri: &NamedNode) -> String {
-        self.prefixed(iri)
+        Self::compacted(&self.prefixes, iri)
+    }
+
+    /// `iri` with the prefix that `prefixes` has for the longest namespace
+    /// it starts with.
+    pub fn compacted(
+        prefixes: &BTreeMap<String, String>,
+        iri: &NamedNode,
+    ) -> String {
+        Self::prefixed(prefixes, iri)
             .map(|(prefix, local)| format!("{prefix}:{local}"))
             .unwrap_or_else(|| iri.as_str().into())
     }
 
     /// The prefix of the longest known namespace of `iri`, and the rest.
     fn prefixed<'a>(
-        &'a self,
+        prefixes: &'a BTreeMap<String, String>,
         iri: &'a NamedNode,
     ) -> Option<(&'a str, &'a str)> {
-        self.prefixes
+        prefixes
             .iter()
             .filter_map(|(namespace, prefix)| {
                 iri.as_str()
@@ -235,7 +296,7 @@ impl AnnotatedTermDocumentor {
 
     /// The readable anchor of the term, which no language changes.
     fn named_anchor(&self) -> Option<NamedTermAnchor> {
-        self.prefixed(&self.subject)
+        Self::prefixed(&self.prefixes, &self.subject)
             .and_then(|(prefix, local)| NamedTermAnchor::new(prefix, local))
     }
 
@@ -494,14 +555,7 @@ impl AnnotatedTermDocumentor {
                 if self.selected(value) {
                     values.push(value.value().to_owned());
                 }
-                if !matches!(
-                    predicate.as_str(),
-                    "http://www.w3.org/2000/01/rdf-schema#label" |
-                        "http://www.w3.org/2004/02/skos/core#prefLabel" |
-                        "http://www.w3.org/ns/shacl#name" |
-                        "http://purl.org/dc/terms/title" |
-                        "http://purl.org/dc/elements/1.1/title"
-                ) {
+                if !ResourceName::is_label(predicate) {
                     continue;
                 }
             }
@@ -633,7 +687,8 @@ impl AnnotatedTermDocumentor {
             self.subject,
             self.language
         );
-        let missing_label = self.own_term && label.is_empty();
+        let missing_label =
+            self.own_term && self.unlabelled.is_none() && label.is_empty();
         let missing_definition =
             self.own_term && markdown.is_none() && definitions.is_empty();
         let defined = if markdown.is_some() {
@@ -669,23 +724,16 @@ impl AnnotatedTermDocumentor {
         let individual = types.iter().any(|(iri, _)| {
             iri.as_str() == "http://www.w3.org/2002/07/owl#NamedIndividual"
         });
-        let heading =
-            if self.family_reference || (self.label_heading && !individual) {
-                if label.is_empty() {
-                    self.compact(&self.subject)
-                } else {
-                    label.join("; ")
-                }
-            } else if individual {
-                let name = if label.is_empty() {
-                    self.compact(&self.subject)
-                } else {
-                    label.join("; ")
-                };
-                format!("Named individual: {name}")
-            } else {
-                self.compact(&self.subject)
-            };
+        let heading = if self.family_reference ||
+            (self.label_heading &&
+                (!individual || self.arrangement.depth == Some(0)))
+        {
+            self.heading(&label)
+        } else if individual {
+            format!("Named individual: {}", self.heading(&label))
+        } else {
+            self.compact(&self.subject)
+        };
         let mut individual_summary = String::new();
         if individual {
             let (roles, classes): (Vec<_>, Vec<_>) =
@@ -813,9 +861,10 @@ impl AnnotatedTermDocumentor {
             queries: query_sections,
             diagram,
             extra: self.arrangement.body.clone(),
+            referrers: self.arrangement.referrers.clone(),
             examples: Part::new(example_blocks, exemplified),
         }
-        .compose(stated, unread);
+        .compose(self.room, stated, unread);
         hash.update([
             u8::from(self.source_annotations),
             u8::from(self.label_heading),
@@ -849,6 +898,12 @@ impl TermTopic<'_> {
 
     /// The heading of the topic, as plain text.
     pub fn heading(&self) -> &str { &self.heading }
+
+    /// Whether the topic leaves something out because it has less room than
+    /// one subject may have.
+    pub fn shortened(&self) -> bool {
+        self.omitted.is_some() && self.documentor.room < FRAGMENT_BYTES
+    }
 
     /// Write the topic as its own contribution.
     pub async fn write(self, writer: &GraphWriter) -> Result<()> {
@@ -967,13 +1022,20 @@ impl TermTopic<'_> {
                 .write(Quad::new(
                     fragment.clone(),
                     term("headingDepth"),
+                    // The heading of a page is as high as one can be.
                     Literal::from(
-                        term_documentor.arrangement.depth.unwrap_or(2u32),
+                        term_documentor
+                            .arrangement
+                            .depth
+                            .unwrap_or(2u32)
+                            .max(1),
                     ),
                     GraphName::DefaultGraph,
                 ))
                 .await?;
         }
+        let shortened =
+            omitted.is_some() && term_documentor.room < FRAGMENT_BYTES;
         for reference in references {
             stream
                 .write(Quad::new(
@@ -1031,7 +1093,7 @@ impl TermTopic<'_> {
                         )
                     },
                 ))
-                .chain(omitted.iter().map(|omitted| {
+                .chain(omitted.iter().filter(|_| !shortened).map(|omitted| {
                     (
                         Severity::Error,
                         true,
@@ -1040,7 +1102,7 @@ impl TermTopic<'_> {
                             "{}: {}, because {}",
                             term_documentor.subject,
                             omitted.sentence(),
-                            OmittedFacts::limits()
+                            OmittedFacts::limits(FRAGMENT_BYTES)
                         ),
                     )
                 }))

@@ -26,6 +26,7 @@ impl Harbour {
             order:            500,
             parent:           parent.map(id),
             parent_title:     None,
+            thing_role:       None,
             headings:         HashSet::new(),
             size:             Default::default(),
         });

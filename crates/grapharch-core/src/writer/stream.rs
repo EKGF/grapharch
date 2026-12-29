@@ -36,6 +36,9 @@ impl ContributionStream {
     ) -> Result<Result<()>> {
         let file = match described {
             Described::File(file) => {
+                if let Some(root) = file.root() {
+                    self.writer.sources.add(root);
+                }
                 if !file.is_built_in() {
                     self.writer.identifier()?;
                 }

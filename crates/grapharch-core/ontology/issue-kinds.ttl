@@ -464,6 +464,24 @@ ga:RdfPagesTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "rdf-pages-too-large" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ThingsWithoutPages a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Things without pages"@en ;
+    rdfs:comment "A website has no room for a page for every thing its RDF files describe. The pages of their files document the things of the largest classes that fit, and count the others."@en ;
+    skos:notation "things-without-pages" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ThingPagesShortened a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Pages of things shortened"@en ;
+    rdfs:comment "The pages of a website together hold as much text as one website may. Some pages of things show only a part of their facts."@en ;
+    skos:notation "thing-pages-shortened" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ThingAddressesLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Addresses of things left out"@en ;
+    rdfs:comment "The IRIs of some things have no address that leads to their page, because the address would be too long or the website has too many."@en ;
+    skos:notation "thing-addresses-left-out" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RdfCyclicValue a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Anonymous value that contains itself"@en ;
     rdfs:comment "Following the blank nodes of a value leads back to the value. It is shown once, with a mark where it would repeat."@en ;
@@ -592,8 +610,14 @@ ga:RepositoryDeliverableSourceInvalid a owl:NamedIndividual , ekg-data-quality:I
 
 ga:RepositoryFamiliesUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Repository families unavailable"@en ;
-    rdfs:comment "The repository states a family, but the repositories of its owner could not be read. The website has no menu of repository families."@en ;
+    rdfs:comment "The repository states a family, but the repositories of its owner could not be read. The website has no menu of repository families, and no default row for its organization above its header."@en ;
     skos:notation "repository-families-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OrganizationUmbrellaUnusable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Umbrella of an organization unusable"@en ;
+    rdfs:comment "The umbrella that the owner of a repository states for its websites is incomplete or has an address that is not absolute. The header has the name of the owner instead."@en ;
+    skos:notation "organization-umbrella-unusable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:RepositoryForgeOffline a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -686,6 +710,12 @@ ga:SearchTextOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "search-text-over-budget" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:SearchThingsOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Text of things not searched"@en ;
+    rdfs:comment "The search index has a limited size, and the pages of things give room first. Search finds these things by name, class and identifiers, but not by the rest of their text."@en ;
+    skos:notation "search-things-over-budget" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:ShowcaseBuildFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Showcase build failed"@en ;
     rdfs:comment "A project of the showcase could not be built, so it is not shown."@en ;
@@ -774,6 +804,12 @@ ga:UndeclaredOntology a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Undeclared ontology"@en ;
     rdfs:comment "Terms of a file say they are defined by an ontology that no collected file declares and that is no well-known vocabulary."@en ;
     skos:notation "undeclared-ontology" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UndeclaredPropertyReadAsAnnotation a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Undeclared property read as an annotation"@en ;
+    rdfs:comment "An ontology describes its terms with a property that nothing declares. Its downloads in the OWL 2 formats declare the property as an annotation property."@en ;
+    skos:notation "undeclared-property-read-as-annotation" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:UnknownGrapharchTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -1032,7 +1068,8 @@ ga:TermDescriptions a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:SkosHierarchyCycle ,
         ga:SkosHierarchyDepth ,
         ga:TooManyDefiningOntologies ,
-        ga:UndeclaredOntology ;
+        ga:UndeclaredOntology ,
+        ga:UndeclaredPropertyReadAsAnnotation ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
@@ -1088,6 +1125,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:CodeSourceUnreadable ,
         ga:LooseCodeLeftOut ,
         ga:AuthorityWithoutName ,
+        ga:OrganizationUmbrellaUnusable ,
         ga:RepositoriesWithoutFamily ,
         ga:RepositoryDeliverableSourceInvalid ,
         ga:RepositoryFamiliesUnavailable ,
@@ -1188,6 +1226,10 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:ReferenceSubjectsOmitted ,
         ga:ReferencesNotRecorded ,
         ga:SearchPagesOverBudget ,
+        ga:SearchThingsOverBudget ,
+        ga:ThingAddressesLeftOut ,
+        ga:ThingPagesShortened ,
+        ga:ThingsWithoutPages ,
         ga:TooManySourceFiles ,
         ga:ProjectPagesNotInHeader ,
         ga:WebsiteTooManyPages ,

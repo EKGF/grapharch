@@ -66,14 +66,21 @@ ga:InferredOutput a owl:NamedIndividual , ga:OutputKind ;
     dct:description "An output that a build publishes because of what it found, without a target that declares it."@en ;
     skos:scopeNote "This kind says why an output is published, not what it is, so an inferred output has it beside its other kind."@en .
 
+ga:ThingPages a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "Pages of things"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The pages that a website has for the things its RDF files describe, one for each."@en ;
+    dct:description "The pages that a website has for the things its RDF files describe, one for each."@en ;
+    skos:scopeNote "These pages are a part of the website that publishes them. A build plans no output of this kind."@en .
+
 ga:omitOutput a owl:ObjectProperty ;
     rdfs:label "Omit output"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Names an output, a kind of output or a target that a build is not to publish."@en ;
-    dct:description "Names an output, a kind of output or a target that a build is not to publish."@en ;
-    skos:scopeNote "This release does not act on this statement yet: a build publishes the output all the same. The subject sets the scope: a project for everything it publishes, a target or an output for what belongs to it. A kind covers only inferred outputs. An output that a target declares is omitted only when the output or the target is named itself."@en ;
+    skos:definition "Names an output, a kind of output, a target, a class or a thing that a build is not to publish."@en ;
+    dct:description "Names an output, a kind of output, a target, a class or a thing that a build is not to publish."@en ;
+    skos:scopeNote "This release acts on this statement only for the pages of things: ga:ThingPages omits all of them, a class those of its instances, and any other thing its own. What such a page would show stays on the page of the file. A build publishes any other output all the same. The subject sets the scope: a project for everything it publishes, a target or an output for what belongs to it. A kind covers only inferred outputs. An output that a target declares is omitted only when the output or the target is named itself."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:Target ga:Output ) ] ;
-    rdfs:range [ a owl:Class ; owl:unionOf ( ga:Output ga:OutputKind ga:Target ) ] .
+    rdfs:range rdfs:Resource .
 
 ga:plannedOutput a owl:ObjectProperty ;
     rdfs:label "Planned output"@en ;

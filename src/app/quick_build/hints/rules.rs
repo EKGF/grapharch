@@ -55,10 +55,11 @@ const OF_A_SPECIFICATION: [&str; 5] = [
 ];
 
 /// Statements that a renderer reads from the project.
-const OF_THE_PROJECT: [&str; 9] = [
+const OF_THE_PROJECT: [&str; 10] = [
     "abbreviationScheme",
     "collector",
     "listedRepository",
+    "omitOutput",
     "publishedSeparately",
     "repository",
     "publisher",
@@ -100,7 +101,7 @@ const OF_THE_TARGET: [&str; 27] = [
 
 /// Statements that add up when several files make them. Of any other
 /// statement, one value counts.
-const ADDITIVE: [&str; 24] = [
+const ADDITIVE: [&str; 25] = [
     "abbreviationScheme",
     "author",
     "authoritativeFor",
@@ -122,6 +123,7 @@ const ADDITIVE: [&str; 24] = [
     "metadataRow",
     "notice",
     "omitChapter",
+    "omitOutput",
     "publishedSeparately",
     "upstreamSpec",
     "vendored",
@@ -132,7 +134,7 @@ const ADDITIVE: [&str; 24] = [
 /// the website or turn a part of it off. None makes a build contact an
 /// address, read outside its source, run a tool or write elsewhere, and a
 /// statement that is not in this list does not count there.
-const DESCRIBING: [&str; 53] = [
+const DESCRIBING: [&str; 54] = [
     "authoritativeFor",
     "brandLogo",
     "breadcrumbs",
@@ -163,6 +165,7 @@ const DESCRIBING: [&str; 53] = [
     "navigation",
     "notice",
     "omitChapter",
+    "omitOutput",
     "outlineInSidebar",
     "pageNeighbors",
     "pdfGranularity",

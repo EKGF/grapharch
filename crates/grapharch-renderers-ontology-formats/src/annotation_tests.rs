@@ -1,4 +1,4 @@
-//! Which well-known annotation properties the OWL 2 formats declare for an
+//! Which annotation properties the OWL 2 formats declare for an
 //! ontology that only uses them.
 use {
     super::*,
@@ -129,10 +129,69 @@ async fn a_property_with_a_logical_use_is_left_alone() {
 }
 
 #[tokio::test]
-async fn a_property_that_is_not_well_known_is_left_alone() {
-    let downloads = published("kite:Kite dct:date \"2026\" .", "").await;
+async fn a_property_that_is_not_well_known_needs_only_annotations() {
+    let downloads = published(
+        "<https://example.org/kite> kite:status \"Draft\" . kite:Kite \
+         kite:weight \"3\" , \"4\" ; dct:creator \"A\" . kite:red kite:weight \
+         \"5\" .",
+        "",
+    )
+    .await;
+    assert_eq!(added(&downloads), ["creator", "status", "weight"]);
+    assert_eq!(downloads.guessed_declarations(), [
+        "https://example.org/kite#status",
+        "https://example.org/kite#weight",
+    ]);
+    assert_eq!(downloads.omissions(), None);
+}
+
+#[tokio::test]
+async fn a_property_that_is_not_well_known_is_left_alone_when_in_doubt() {
+    for doubt in [
+        "kite:red kite:weight \"5\" .",
+        "kite:Kite kite:weight \"3\" . kite:weight rdfs:domain kite:Kite .",
+        "kite:Kite kite:weight \"3\" . kite:weight rdfs:range rdfs:Literal .",
+        "kite:Kite kite:weight \"3\" . kite:weight a owl:FunctionalProperty .",
+        "kite:Kite kite:weight \"3\" ; owl:hasKey ( kite:weight ) .",
+        "kite:Kite kite:weight \"3\" . kite:maker owl:propertyChainAxiom ( \
+         kite:maker kite:weight ) .",
+        "kite:Kite kite:weight \"3\" . [] a owl:AllDisjointProperties ; \
+         owl:members ( kite:maker kite:weight ) .",
+        "kite:Kite kite:weight \"3\" ; rdfs:subClassOf [ a owl:Restriction ; \
+         owl:onProperties ( kite:weight ) ; owl:allValuesFrom rdfs:Literal ] .",
+        "kite:Kite kite:weight \"3\" . kite:weight rdfs:subPropertyOf \
+         kite:maker .",
+    ] {
+        let downloads = published(doubt, "").await;
+        assert_eq!(added(&downloads), Vec::<&str>::new(), "{doubt}");
+        assert!(downloads.guessed_declarations().is_empty());
+        let omissions = downloads.omissions().unwrap();
+        assert!(
+            omissions.contains("kite#weight"),
+            "{doubt}: {omissions}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_logic_of_another_ontology_counts_too() {
+    let downloads = published(
+        "kite:Kite kite:weight \"3\" .",
+        "kite:Heavy a owl:Class ; owl:hasKey ( kite:weight ) .",
+    )
+    .await;
     assert_eq!(added(&downloads), Vec::<&str>::new());
-    assert!(downloads.omissions().is_some());
+}
+
+#[tokio::test]
+async fn a_list_that_is_not_about_properties_decides_nothing() {
+    let downloads = published(
+        "kite:Kite kite:weight \"3\" .",
+        "kite:Kite <http://www.w3.org/ns/shacl#ignoredProperties> ( \
+         kite:weight ) .",
+    )
+    .await;
+    assert_eq!(added(&downloads), ["weight"]);
 }
 
 #[tokio::test]

@@ -281,7 +281,10 @@ async fn malformed_pdf_publisher_is_rejected() -> Result<()> {
         .render(&plans[2], out.path())
         .await;
     let error = result.err().expect("publisher literals must fail");
-    assert!(format!("{error:#}").contains("publisher must be an IRI"));
+    assert!(format!("{error:#}").contains(
+        "which is not an identifier. Write an identifier without quotes, for \
+         example `ga:publisher"
+    ));
     Ok(())
 }
 

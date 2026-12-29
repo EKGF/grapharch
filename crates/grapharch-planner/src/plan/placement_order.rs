@@ -4,7 +4,7 @@
 use {
     super::placed_pages::PlacedPages,
     anyhow::{Context, Result, ensure},
-    grapharch_core::dataset::is_identity,
+    grapharch_core::{Mistake, dataset::is_identity},
     oxrdf::NamedNode,
 };
 
@@ -34,10 +34,24 @@ impl PlacementOrder {
             )
         });
         for pair in placements.windows(2) {
+            let [(first, before), (second, placement)] = pair else {
+                continue;
+            };
             ensure!(
-                pair[0].0 != pair[1].0 || is_identity(&pair[1].1),
-                "profile {profile} has ambiguous placement order {}",
-                pair[0].0
+                first != second || is_identity(placement),
+                Mistake::new(
+                    placement,
+                    format!(
+                        "has the same ga:order as {before}, so nothing \
+                         decides which of them comes first"
+                    ),
+                    format!(
+                        "Give one of them another number, for example \
+                         `ga:order {}`",
+                        second.saturating_add(1)
+                    ),
+                )
+                .at("order")
             );
         }
         let mut next = 0;

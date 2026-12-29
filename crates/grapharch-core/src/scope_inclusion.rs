@@ -2,7 +2,7 @@
 //! definitions. Collectors validate them; the scope-inclusion documentor binds
 //! them.
 use {
-    crate::view::RevisionView,
+    crate::{Mistake, view::RevisionView},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
 };
@@ -18,12 +18,22 @@ pub async fn fragment_scopes(
     fragment: &NamedNode,
 ) -> Result<Vec<NamedNode>> {
     let scopes = scopes(definitions, processor).await?;
-    ensure!(
-        !scopes.is_empty(),
-        "{processor} contributes fragment {fragment} but declares no \
-         ga:includedIn; every fragment-contributing collector use must name \
-         the ga:Scope that publishes it"
-    );
+    if scopes.is_empty() {
+        return definitions
+            .refuse(
+                Mistake::new(
+                    processor,
+                    format!(
+                        "makes the part {fragment} and has no ga:includedIn, \
+                         so no publication would have it"
+                    ),
+                    "Name the ga:Scope that it belongs to, for example \
+                     `ga:includedIn ex:scope`",
+                )
+                .at("fragment"),
+            )
+            .await;
+    }
     Ok(scopes)
 }
 
@@ -43,10 +53,11 @@ pub async fn scopes(
         let Term::NamedNode(scope) = &row["value"] else {
             bail!("{processor} ga:includedIn must identify a ga:Scope")
         };
-        ensure!(
-            definitions.has_type(scope, "Scope").await?,
-            "{processor} ga:includedIn references undefined ga:Scope {scope}"
-        );
+        if !definitions.has_type(scope, "Scope").await? {
+            let mistake =
+                Mistake::undescribed(processor, "includedIn", scope, "Scope");
+            return definitions.refuse(mistake).await;
+        }
         scopes.push(scope.clone());
     }
     scopes.sort();

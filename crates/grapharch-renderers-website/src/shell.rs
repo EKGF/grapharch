@@ -214,10 +214,9 @@ pub(super) fn render(
     let product_controls = if community_row { "" } else { &header_links };
     let primary_navigation =
         header.primary_navigation(page.id, active, prefix, active_chapter);
-    let header_content = if let Some(umbrella) = &header.umbrella {
+    let header_content = if header.theme.umbrella_header() {
         super::umbrella_header::UmbrellaHeader {
             header,
-            umbrella,
             prefix,
             tabs: &primary_navigation,
         }
@@ -265,28 +264,29 @@ pub(super) fn render(
     let explicit_sidebar = chapter_sidebar;
     // The chapter's quality-issues report is the sidebar's last item.
     let quality_item = header.quality_item(page.id, repository_page, prefix);
-    let primary_navigation =
-        if header.theme.documentation_identity() || header.umbrella.is_some() {
-            String::new()
-        } else if header.navigation.sectioned() {
-            format!(
-                "<div class=\"project-identity-row \
-                 documentation-product-row\"\
-                 >{project_brand}{primary_navigation}{product_controls}</div>"
-            )
-        } else if header.navigation.documentation {
-            format!(
-                "<div class=\"project-identity-row \
-                 documentation-product-row\"\
-                 >{}{primary_navigation}{product_controls}</div>",
-                header.with_family_menu(&format!(
-                    "<a class=\"documentation-title\" href=\"{prefix}\">{}</a>",
-                    esc(project_title)
-                ))
-            )
-        } else {
-            primary_navigation
-        };
+    let primary_navigation = if header.theme.documentation_identity() ||
+        header.theme.umbrella_header()
+    {
+        String::new()
+    } else if header.navigation.sectioned() {
+        format!(
+            "<div class=\"project-identity-row \
+             documentation-product-row\"\
+             >{project_brand}{primary_navigation}{product_controls}</div>"
+        )
+    } else if header.navigation.documentation {
+        format!(
+            "<div class=\"project-identity-row \
+             documentation-product-row\"\
+             >{}{primary_navigation}{product_controls}</div>",
+            header.with_family_menu(&format!(
+                "<a class=\"documentation-title\" href=\"{prefix}\">{}</a>",
+                esc(project_title)
+            ))
+        )
+    } else {
+        primary_navigation
+    };
     let integrated_outline =
         if header.chrome.outline_in_sidebar() && !page.hidden.outline() {
             super::integrated_outline::IntegratedOutline::of(page_outline)
@@ -448,7 +448,7 @@ pub(super) fn render(
         } else {
             String::new()
         },
-        header_class = if header.umbrella.is_some() {
+        header_class = if header.theme.umbrella_header() {
             " umbrella-header"
         } else {
             ""

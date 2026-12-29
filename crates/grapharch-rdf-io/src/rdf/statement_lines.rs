@@ -5,18 +5,17 @@ use {
         RdfCodecError,
         RdfSyntax,
         ReadBounds,
-        failed_line::LineByLine,
+        failed_line::LinesRead,
     },
-    oxrdf::{Literal, NamedNode, NamedOrBlankNode, Term},
-    std::sync::atomic::{AtomicUsize, Ordering},
+    oxrdf::{NamedNode, NamedOrBlankNode, Term},
 };
 
-/// A statement with a text, whose line is asked for.
+/// A statement whose line is asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextStatement {
+pub struct WantedStatement {
     pub subject:   NamedNode,
     pub predicate: NamedNode,
-    pub text:      Literal,
+    pub object:    Term,
 }
 
 /// A part of a statement as a document writes it, as far as that is certain:
@@ -78,12 +77,21 @@ impl<'a> Written<'a> {
     }
 }
 
-impl TextStatement {
+impl WantedStatement {
+    /// How a document writes the object, unless that is a blank node.
+    fn object(&self) -> Option<Written<'_>> {
+        match &self.object {
+            Term::Literal(text) => Some(Written::text(text.value())),
+            Term::NamedNode(node) => Some(Written::name(node)),
+            _ => None,
+        }
+    }
+
     /// Where this statement has its object in `block`, a part of a document
     /// that has the whole description of the subject.
     fn place(&self, block: &str) -> Option<usize> {
         const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-        let object = Written::text(self.text.value());
+        let object = self.object()?;
         let after_names = || {
             let subject = Written::name(&self.subject);
             let mut at = subject.find(block, 0)? + subject.text.len();
@@ -98,7 +106,7 @@ impl TextStatement {
 
     /// Where its object is in `document`, if it is there once.
     fn only_place(&self, document: &str) -> Option<usize> {
-        let object = Written::text(self.text.value());
+        let object = self.object()?;
         let at = object.find(document, 0)?;
         object
             .find(document, at + object.text.len())
@@ -118,39 +126,35 @@ impl StatementLines {
         syntax: RdfSyntax,
         base: &str,
         bounds: ReadBounds,
-        wanted: &[TextStatement],
+        wanted: &[WantedStatement],
     ) -> Result<Vec<Option<usize>>, RdfCodecError> {
-        let read = AtomicUsize::new(0);
-        // The lines that the parser read for each statement: it reads the
-        // whole description of a subject, and possibly one line more.
+        let lines = LinesRead::default();
+        // The lines from the end of the description before that of the
+        // subject up to where the parser had each statement.
         let mut found: Vec<Option<(usize, usize)>> = vec![None; wanted.len()]; // bounded: `wanted`.
-        let mut reader = QuadReader::new(
-            LineByLine::new(document, &read),
-            syntax,
-            base,
-            bounds,
-        )?;
+        let mut reader =
+            QuadReader::new(lines.of(document), syntax, base, bounds)?;
+        let mut described = None;
         let mut before = 0;
         let mut reached = 0;
-        while let Some(quad) = reader.next_quad().await? {
-            let now = read.load(Ordering::Relaxed);
-            if now != reached {
-                (before, reached) = (reached, now);
-            }
-            let (NamedOrBlankNode::NamedNode(subject), Term::Literal(text)) =
-                (&quad.subject, &quad.object)
-            else {
+        while let Some(quad) = lines.next_quad(&mut reader).await? {
+            let earlier = std::mem::replace(&mut reached, lines.count());
+            let NamedOrBlankNode::NamedNode(subject) = quad.subject else {
                 continue;
             };
+            if described.as_ref() != Some(&subject) {
+                before = earlier;
+            }
             for (statement, lines) in wanted.iter().zip(&mut found) {
                 if lines.is_none() &&
-                    statement.subject == *subject &&
+                    statement.subject == subject &&
                     statement.predicate == quad.predicate &&
-                    statement.text == *text
+                    statement.object == quad.object
                 {
                     *lines = Some((before, reached));
                 }
             }
+            described = Some(subject);
         }
         drop(reader);
         let Ok(document) = str::from_utf8(document) else {

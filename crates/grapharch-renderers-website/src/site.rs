@@ -145,15 +145,19 @@ pub async fn write(
     let identity =
         site_chrome::SiteIdentity::read(plan, &sources, &catalog.bases).await?;
     identity.assets(stage, &mut files).await?;
-    let umbrella =
-        site_chrome::Umbrella::read(plan, &sources, &catalog.bases).await?;
+    let family_menu = site_chrome::FamilyMenu::read(plan).await?;
+    let umbrella = site_chrome::ParentStrip {
+        plan,
+        sources: &sources,
+        catalog: &catalog,
+        theme,
+        theme_iri: &theme_iri,
+        identity: &identity,
+        family_menu: family_menu.as_ref(),
+    }
+    .read()
+    .await?;
     if let Some(umbrella) = &umbrella {
-        if !theme.umbrella_header() {
-            return Err(site_chrome::UmbrellaError::UnsupportedSkin(
-                theme_iri.clone(),
-            )
-            .into());
-        }
         umbrella.assets(stage, &mut files).await?;
     }
     let software = super::software::Software::read(plan, &catalog).await?;
@@ -247,7 +251,7 @@ pub async fn write(
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
         umbrella,
-        family_menu: site_chrome::FamilyMenu::read(plan).await?,
+        family_menu,
         chapter_issues,
         parts: super::page_parts::PageParts::default(),
     };

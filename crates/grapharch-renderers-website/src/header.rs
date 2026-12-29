@@ -31,7 +31,7 @@ pub(super) struct Header {
     pub(super) software:             Option<super::software::Software>,
     /// The families of repositories beside the project's own.
     pub(super) family_menu:          Option<site_chrome::FamilyMenu>,
-    /// The parent site whose strip tops the two-level header.
+    /// The parent site whose strip tops the header.
     pub(super) umbrella:             Option<site_chrome::Umbrella>,
     /// Quality issues known before any page renders, by chapter; each
     /// chapter's sidebar ends with a link to its report.
@@ -43,7 +43,15 @@ pub(super) struct Header {
 impl Header {
     /// Whether the companion shell has a desktop sidebar width preference.
     pub(super) fn companion_sidebar_resizable(&self) -> bool {
-        self.umbrella.is_some() || self.theme.documentation_identity()
+        self.theme.umbrella_header() || self.theme.documentation_identity()
+    }
+
+    /// The strip above the header, empty for a website without a parent.
+    pub(super) fn strip_html(&self, prefix: &str) -> String {
+        self.umbrella
+            .as_ref()
+            .map(|umbrella| umbrella.strip_html(prefix))
+            .unwrap_or_default()
     }
 
     /// `brand`, which names the website, with the menu of repository families

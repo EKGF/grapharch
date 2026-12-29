@@ -5,6 +5,7 @@ use {
         anonymous_order::{AnonymousOrder, MAX_FACTS},
         dataset::Dataset,
         namespace::RDF_TYPE,
+        resource_name::ResourceName,
         view::RevisionView,
     },
     grapharch_documentor_support::description::{
@@ -14,15 +15,12 @@ use {
     oxrdf::{NamedNode, Term},
 };
 
-/// Predicates that name, type or define a term, kept before all others.
-const NAMING: [&str; 7] = [
+/// Predicates that type or define a term, kept before all others as its
+/// labels are.
+const NAMING: [&str; 3] = [
     RDF_TYPE,
     MARKDOWN,
-    "http://www.w3.org/2000/01/rdf-schema#label",
     "http://www.w3.org/2000/01/rdf-schema#isDefinedBy",
-    "http://www.w3.org/2004/02/skos/core#prefLabel",
-    "http://www.w3.org/ns/shacl#name",
-    "http://purl.org/dc/terms/title",
 ];
 
 /// The facts of one term, in presentation order.
@@ -79,6 +77,7 @@ impl TermFacts {
 
     fn names(predicate: &NamedNode) -> bool {
         NAMING.contains(&predicate.as_str()) ||
+            ResourceName::is_label(predicate) ||
             SOURCE_DESCRIPTIONS.contains(&predicate.as_str())
     }
 }

@@ -22,11 +22,18 @@ pub(super) struct Record {
     pub(super) title: String,
     pub(super) route: String,
     pub(super) text:  String,
+    /// Of the page of a thing, what search finds it by when its text has no
+    /// room: its class and its identifiers.
+    #[serde(skip)]
+    pub(super) names: Option<String>,
 }
 
 impl Record {
     fn bytes(&self) -> usize {
-        self.title.len() + self.route.len() + self.text.len()
+        self.title.len() +
+            self.route.len() +
+            self.text.len() +
+            self.names.as_ref().map_or(0, String::len)
     }
 }
 

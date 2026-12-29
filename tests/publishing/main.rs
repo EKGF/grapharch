@@ -1,7 +1,5 @@
 //! Publications: PDFs, editions, targets, builds and quality reports.
 
-#[path = "../support/commons_acceptance/mod.rs"]
-mod commons_acceptance_support;
 #[path = "../support/definitions.rs"]
 mod definitions;
 #[path = "../support/dprod_header.rs"]
@@ -12,8 +10,6 @@ mod family_repository;
 mod frontmatter;
 #[path = "../support/http.rs"]
 mod http;
-#[path = "../support/pdf_pages/mod.rs"]
-mod pdf_pages;
 #[path = "../support/revision_fixture.rs"]
 mod revision_fixture;
 #[path = "../support/showcase_rdf.rs"]
@@ -26,8 +22,6 @@ mod assembly;
 mod asset_selection_profile;
 mod asset_selection_scale;
 mod build_policy;
-mod commons_acceptance;
-mod commons_showcase;
 mod dataset_lifecycle;
 mod dataset_scale;
 mod documentable_things_navigation;
@@ -36,6 +30,7 @@ mod dprod_editions;
 mod family_builds;
 mod family_data_mistakes;
 mod family_pdf_edition;
+mod family_showcase;
 mod family_undelivered_source;
 mod fibo_showcase;
 mod gallery_verification;

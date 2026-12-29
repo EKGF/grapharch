@@ -84,8 +84,9 @@ impl ExternalRedirects {
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<()> {
+        let mut free = super::redirects::FreeFiles::beside(files);
         for (route, redirect) in self.0 {
-            let file = super::redirects::free_file(&route, files)?;
+            let file = free.take(&route)?;
             let html = super::redirects::page_html(
                 redirect.url.as_str(),
                 redirect.url.host_str().unwrap_or(redirect.url.as_str()),

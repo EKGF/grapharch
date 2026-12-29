@@ -50,6 +50,7 @@ pub mod markdown_outline;
 pub mod mdx;
 pub mod measure;
 pub mod mermaid;
+mod mistake;
 pub mod namespace;
 pub mod native_html;
 pub mod network;
@@ -71,13 +72,16 @@ pub mod reference;
 pub mod remote_image;
 pub mod repository;
 pub mod resolved_plan;
+pub mod resource_name;
 pub mod rfc3339;
 pub mod rustdoc;
 pub mod scope_inclusion;
+mod setting;
 pub mod site_issue;
 pub mod source_discovery;
 pub mod source_file;
 pub mod source_format;
+mod source_lines;
 pub mod source_link;
 pub mod source_walk;
 pub mod sparql;
@@ -94,6 +98,7 @@ pub mod target_links;
 pub mod temporal;
 pub mod theme;
 pub mod theme_builtin;
+pub mod thing_limit;
 pub mod unresolved_image;
 pub mod use_cases;
 pub mod validated_revision;
@@ -126,8 +131,8 @@ pub use {
         OTHER_MAX_PAGES,
         WEBSITE_MAX_PAGES,
     },
+    mistake::Mistake,
     scope_inclusion::{fragment_scopes, scopes},
-    validation::validate,
     vocabulary::{
         ADR_INDEX_CLASS,
         ADR_RECORD_CLASS,

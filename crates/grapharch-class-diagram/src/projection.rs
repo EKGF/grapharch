@@ -68,6 +68,17 @@ impl Projection {
         })
     }
 
+    /// The diagram of the retained `text`, for a reader that needs no
+    /// drawing.
+    pub fn diagram(text: &str) -> Result<Diagram> {
+        /// The other fields of a projection are skipped.
+        #[derive(Deserialize)]
+        struct Retained {
+            diagram: Diagram,
+        }
+        Ok(serde_json::from_str::<Retained>(text)?.diagram)
+    }
+
     pub fn parse(text: &str) -> Result<Self> {
         ensure!(
             text.len() <= 512 * 1024,

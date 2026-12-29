@@ -36,6 +36,7 @@
 .header-drawer-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .header-drawer-toggle:hover{background:var(--soft)}
 html body:has(>.umbrella-header) .page-outline{top:93px;max-height:calc(100dvh - 111px)}
+html body:has(>.umbrella-header):not(:has(.umbrella-bar)) .page-outline{top:59px;max-height:calc(100dvh - 77px)}
 @media(max-width:1150px){.site-bar .header-grid{gap:28px}.site-bar-navigation{gap:22px}.umbrella-header .primary-navigation>ul{gap:20px}.project-links{padding-left:22px}}
 /* Narrow screens: one drawer holds the sections, then the parent strip. */
 @media(max-width:1024px){

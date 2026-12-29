@@ -163,6 +163,11 @@ impl OntologySource<'_> {
                     output.refuse(SkipReason::NotOwlMappable(refusals.clone()));
                 }
             }
+            downloads.guessed = added
+                .iter()
+                .filter(|property| !declarations.is_known_annotation(property))
+                .cloned()
+                .collect();
             downloads.declared.append(&mut added);
         }
         for output in outputs {

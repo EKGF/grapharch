@@ -18,11 +18,12 @@ use {
 const PREFIXES: &str =
     "@prefix ex: <https://example.org/v#> .\n@prefix rdfs: \
      <http://www.w3.org/2000/01/rdf-schema#> .\n";
-/// No PDFs and diagrams: these tests are about the website.
+/// No PDFs and diagrams: these tests are about the website, and about the
+/// pages of files, which document what has no page of its own.
 const OVERLAY: &str = "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
                        .\n<urn:example:overlay> a ga:SiteOverlay ;\n    \
-                       ga:disableRenderer ga:OwlClassDiagramRenderer, \
-                       ga:TypstRenderer .\n";
+                       ga:omitOutput ga:ThingPages ;\n    ga:disableRenderer \
+                       ga:OwlClassDiagramRenderer, ga:TypstRenderer .\n";
 const MIB: usize = 1024 * 1024;
 
 struct Built {
@@ -263,7 +264,23 @@ async fn a_page_stops_before_its_byte_limit() -> Result<()> {
         text.contains(&format!("{} subjects are not shown", 900 - shown)),
         "{shown}"
     );
-    Built::fails_strictly(&files, "rdf-page-too-large").await
+    assert!(
+        built.issues("rdf-page-too-large")[0].contains("ga:omitOutput"),
+        "the advice fits a file that must stay as it is"
+    );
+    Built::fails_strictly(&files, "rdf-page-too-large").await?;
+
+    // With a page for each berth nothing is left out.
+    let overlay = OVERLAY.replace("ga:omitOutput ga:ThingPages ;", "");
+    let built = Built::configured(&files, &overlay, &["--strict"]).await?;
+    assert!(built.success, "{}", built.stderr);
+    for berth in [0, 899] {
+        let page = page(&built.site(), &format!("berth/b{berth:05}"));
+        assert!(texts(&page, "main").join(" ").contains("A long quay."));
+    }
+    let html = page(&built.site(), "data/datasets/berths.ttl");
+    assert_eq!(texts(&html, "main li a").len(), 900);
+    Ok(())
 }
 
 /// The model that a class diagram is drawn from is stored with the page, and
@@ -908,5 +925,50 @@ async fn an_error_is_listed_before_any_number_of_review_findings() -> Result<()>
         "quality-issues-not-listed",
         "data/datasets/berths.ttl",
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_large_ontology_lists_its_terms_and_its_things() -> Result<()> {
+    let mut ontology =
+        format!("{PREFIXES}@prefix owl: <http://www.w3.org/2002/07/owl#> .\n");
+    for class in 0..1100 {
+        writeln!(
+            ontology,
+            "ex:C{class:04} a owl:Class ; rdfs:label \"Class {class:04}\" ; \
+             rdfs:comment \"A class.\" ."
+        )?;
+    }
+    for berth in ["North", "South"] {
+        writeln!(
+            ontology,
+            "ex:{berth}Quay a ex:C0000 ; rdfs:label \"{berth} quay\" ; \
+             rdfs:comment \"A quiet berth.\" ."
+        )?;
+    }
+    let overlay = OVERLAY.replace("ga:omitOutput ga:ThingPages ;", "");
+    let built =
+        Built::configured(&[("harbour.ttl", ontology)], &overlay, &[]).await?;
+    assert!(built.success, "{}", built.stderr);
+    let home = std::fs::read_dir(built.site().join("data/ontologies"))?
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.join("terms-2/index.html").exists())
+        .expect("the terms are on two pages");
+    assert!(!home.join("instances").exists());
+    let html = std::fs::read_to_string(home.join("index.html"))?;
+    let home = Html::parse_document(&html);
+    let headings = texts(&home, "main h2");
+    let place = |name: &str| {
+        headings
+            .iter()
+            .position(|heading| heading == name)
+            .unwrap_or_else(|| panic!("{name}: {headings:?}"))
+    };
+    assert!(place("1100 terms") < place("2 instances"));
+    let links = texts(&home, "main li a");
+    for name in ["Class 0000", "Class 1099", "North quay", "South quay"] {
+        assert!(links.iter().any(|link| link == name), "{name}");
+    }
+    assert!(!html.contains("A quiet berth."));
     Ok(())
 }

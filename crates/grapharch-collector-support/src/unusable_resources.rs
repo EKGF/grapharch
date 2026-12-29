@@ -47,13 +47,7 @@ impl UnusableResources {
         self.0
             .entry((subject.clone(), class))
             .or_insert_with(|| {
-                Unusable {
-                    types:  BTreeSet::new(),
-                    reason: reason
-                        .strip_prefix(&format!("{subject} "))
-                        .unwrap_or(reason)
-                        .to_owned(),
-                }
+                Unusable { types: BTreeSet::new(), reason: reason.to_owned() }
             })
             .types
             .insert(stated.clone());

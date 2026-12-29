@@ -53,7 +53,7 @@ A profile needs only the theme IRI to choose a bundled design:
 | `ga:EkgfTheme` — EKGF | EKGF community presentation. |
 
 An explicit theme always wins. Without one, the retained `ga:repository` URL
-identifies the GitHub owner. The theme catalogue maps `ekgf` to EKGF documentation
+identifies the GitHub owner. The theme catalogue maps `ekgf` to EKGF
 and `legra-ai` to Repository. Other owners, repositories without a recognized
 owner mapping, and publications without a repository use Repository.
 
@@ -509,6 +509,11 @@ or nothing. Links in Markdown descriptions held in RDF (`markdownDescription`) a
 too, with the described subject as their source. Each decision is published as a `ga:Reference` in the site's
 `references.nq`, and a zero-configuration build adds them to `documentation.nq`
 for backlink and broken-link queries.
+
+The links of [the pages of things](chapters.md#a-page-for-every-thing) repeat the
+statements of RDF files that the website publishes as they are. A record for each
+would make `references.nq` most of a website with thousands of things, so only the
+links of these pages that need attention have one, such as a broken link.
 
 A relative link to a repository file that is not a page goes to the file on the
 forge at the collected commit, `<repository>/blob/<commit>/<path>`

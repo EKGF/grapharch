@@ -4,7 +4,7 @@
 # Where the gallery deploys showcase artifacts; an exact-revision showcase is
 # published beneath it at its slug, whatever its own definitions say.
 <urn:grapharch:docs> ga:showcaseArtifactsUrl <https://ekgf.org/grapharch/showcases/artifacts/> .
-<urn:grapharch:docs> ga:showcase ex:authored, ex:mixed, ex:specification, ex:dprod, ex:rdf12, ex:ekgf, ex:skos, ex:use-cases, ex:commons, ex:code-highlighting, ex:mkdocs-bootswatch, ex:fibo-be, ex:dotenvage, ex:dr-ts-versioning .
+<urn:grapharch:docs> ga:showcase ex:authored, ex:mixed, ex:specification, ex:dprod, ex:rdf12, ex:ekgf, ex:skos, ex:use-cases, ex:code-highlighting, ex:mkdocs-bootswatch, ex:fibo-be, ex:dotenvage, ex:dr-ts-versioning .
 ex:authored a ga:Showcase ; ga:slug "authored" ; dct:title "One graph, three publications" ;
     dct:description "Shared fragments arranged as specification HTML, reader HTML, and a review PDF." ;
     ga:order 1 ; ga:showcaseRunner ga:AuthoredShowcaseRunner ; ga:source "showcase/project.ttl" ;
@@ -41,11 +41,6 @@ ex:use-cases a ga:Showcase;ga:slug "use-cases";dct:title "EKGF use-case trees";
  ga:order 8;ga:showcaseRunner ga:UseCasesShowcaseRunner;ga:source "use-cases";
  ga:previewPath "website/index.html" .
 
-ex:commons a ga:Showcase; ga:slug "commons"; dct:title "OMG Commons Ontology Library";
-    dct:description "The published OMG Commons ontologies are collected directly from their authoritative RDF URLs and become a library overview, an individual specification page per ontology, and a PDF, with native terms and source content digests.";
-    ga:order 9; ga:showcaseRunner ga:OntologyFamilyShowcaseRunner; ga:source "omg-commons/showcase.ttl";
-    ga:previewPath "specification/index.html" .
-
 ex:code-highlighting a ga:Showcase ; ga:slug "code-highlighting" ; dct:title "Multilingual code examples" ;
     dct:description "Python, Bash, JavaScript, TypeScript, JSON, JSON-LD and SPARQL examples share offline syntax colours in the specification and PDF, with source text retained in the documentation graph." ;
     ga:order 10 ; ga:showcaseRunner ga:SpecificationShowcaseRunner ; ga:source "code-highlighting/project.ttl" ;
@@ -61,7 +56,6 @@ ex:rdf12 ga:showcaseInput "HTML" ; ga:showcaseCapability "Cross-references", "So
 ex:ekgf ga:showcaseInput "OWL" ; ga:showcaseCapability "Diagrams", "Cross-references", "Ontology families" ; ga:showcaseUseCase "Ontology reference" ; dct:source <https://github.com/EKGF/ekg-ontologies> ; dct:rights "EKGF ontology contributors. The collected Git revision is recorded in the generated publication." .
 ex:skos ga:showcaseInput "SKOS" ; ga:showcaseCapability "Multilingual labels", "Hierarchies", "Cross-references" ; ga:showcaseUseCase "Taxonomy reference" ; dct:source <https://github.com/EKGF/grapharch/tree/main/examples/skos> ; dct:rights "Authored GraphArch taxonomy example maintained by EKGF. Source and license are available in the repository." .
 ex:use-cases ga:showcaseInput "RDF" ; ga:showcaseCapability "Diagrams", "Hierarchies", "Cross-references" ; ga:showcaseUseCase "Use-case catalog" ; dct:source <https://github.com/EKGF/grapharch/tree/main/examples/use-cases> ; dct:rights "EKGF use-case example. Source provenance is retained with the generated diagrams and publications." .
-ex:commons ga:showcaseInput "OWL", "RDF/XML" ; ga:showcaseCapability "Diagrams", "Ontology families", "Cross-references" ; ga:showcaseUseCase "Ontology reference" ; dct:source <https://www.omg.org/spec/Commons/> ; dct:rights "OMG Commons Ontology Library contributors. Original ontology notices, authoritative source URLs and content digests are retained." .
 ex:code-highlighting ga:showcaseInput "Markdown" ; ga:showcaseCapability "Syntax highlighting" ; ga:showcaseUseCase "Technical documentation" ; dct:source <https://github.com/EKGF/grapharch/tree/main/examples/code-highlighting> ; dct:rights "Authored GraphArch code samples maintained by EKGF. Source and license are available in the repository." .
 
 ex:mkdocs-bootswatch a ga:Showcase ; ga:slug "mkdocs-bootswatch" ;
@@ -84,8 +78,6 @@ ex:fibo-be a ga:Showcase; ga:slug "fibo-be"; dct:title "FIBO Business Entities";
  ga:showcaseUseCase "Ontology reference", "Business vocabulary";
  dct:source <https://github.com/edmcouncil/fibo/tree/33a92cd34285d532c158da97bb42add089f135d3/BE>;
  dct:rights "FIBO Business Entities by EDM Council and its contributors, MIT license. The source ontologies retain their EDM Council and OMG copyright notices. This unofficial GraphArch preview records immutable source URLs and content digests." .
-
-ex:commons dct:abstract "The library collects the published ontologies directly from OMG RDF URLs. Its overview links to a specification for each ontology, with a combined PDF and exported KG. Unlike Git repository examples, source revisions are identified by URL and content digest." .
 
 ex:fibo-be dct:abstract "All 48 RDF/XML documents in the official Business Entities module are collected at an immutable repository revision: legal entities, corporations, ownership, partnerships, trusts and regional reference individuals. The source-owned module hierarchy organizes the HTML pages and combined PDF. Imports outside BE remain explicit external references; the linked source inventory records the exact revision, license and boundaries." .
 

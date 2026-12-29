@@ -16,6 +16,7 @@ use {
         ListingCache,
         Menu,
         OwnRepositories,
+        Owner,
         Statements,
         record::MenuRecord,
         statements::ARTGOV,
@@ -280,9 +281,9 @@ impl RepositoryFamilies {
                     Severity::Info,
                     REPOSITORY_FAMILIES_UNAVAILABLE,
                     format!(
-                        "the website has no menu of repository families, \
-                         because the repositories of {} could not be read: \
-                         {error:#}",
+                        "the website has no menu of repository families and \
+                         no default row for its organization, because the \
+                         repositories of {} could not be read: {error:#}",
                         self.own.owner.namespace()
                     ),
                     self.project.as_str(),
@@ -403,21 +404,23 @@ impl Collector for RepositoryFamilies {
             self.own.owner.host(),
             self.own.owner.namespace()
         );
-        let groups = match Statements::parse(text, &base)
+        let file = match Statements::parse(text, &base)
             .await
             .context("the families file of the owner is not valid Turtle")
         {
-            Ok(file) => Groups::read(&file),
+            Ok(file) => file,
             Err(error) => return self.unavailable(&error, output).await,
         };
+        let groups = Groups::read(&file);
+        let owner = Owner::new(&self.own.owner, listing.profile())
+            .context("the owner has no address")?;
         if let Some(definitions) = &self.definitions {
             listing.define(&self.own, definitions);
         }
         let menu = Menu::new(&listing, &groups, &self.own).await;
         self.unclassified(&menu.unclassified, output).await?;
         self.unnamed(&menu.unnamed, output).await?;
-        let record =
-            MenuRecord::new(&self.project, self.own.owner.namespace(), &menu);
+        let record = MenuRecord::new(&self.project, &owner, &file, &menu);
         let revision = record.revision();
         for quad in record.into_quads() {
             output.write(quad).await?;

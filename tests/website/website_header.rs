@@ -480,6 +480,32 @@ async fn profile_umbrella_replaces_that_of_the_theme() -> Result<()> {
     Ok(())
 }
 
+/// The other themes of the Repository layout have the strip above their own
+/// header.
+#[tokio::test]
+async fn profile_umbrella_tops_the_repository_header() -> Result<()> {
+    let document = publish(&project(
+        "ga:theme ga:RepositoryTheme; ga:umbrella <urn:family>",
+        FAMILY,
+    ))
+    .await??;
+    assert_eq!(
+        texts(
+            &document,
+            "header.repository-header > .umbrella-bar .brand-identity"
+        ),
+        ["Example"]
+    );
+    assert_eq!(
+        texts(
+            &document,
+            ".umbrella-bar + .repository-topbar .repository-wordmark"
+        ),
+        ["Tool"]
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn website_without_umbrella_keeps_the_single_bar_header() -> Result<()> {
     let document =
@@ -521,7 +547,7 @@ async fn invalid_umbrella_is_a_diagnostic_error() -> Result<()> {
         ),
         (
             "unsupported skin",
-            "ga:theme ga:RepositoryTheme; ga:umbrella <urn:family>",
+            "ga:theme ga:EkgfSiteTheme; ga:umbrella <urn:family>",
             FAMILY.to_owned(),
             "has no umbrella header",
         ),

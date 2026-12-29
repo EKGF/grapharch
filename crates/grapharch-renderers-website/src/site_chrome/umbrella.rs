@@ -1,16 +1,17 @@
 //! The parent site that a website belongs to (`ga:Umbrella`): its identity,
 //! links and partner marks, in a strip above the site's own bar. The
 //! profile's `ga:umbrella`, else that of the nearest theme of its lineage,
-//! applies; a website without one keeps the single-bar header. Marks of the
-//! website's own, or of a theme before the one with the umbrella, replace the
-//! partner marks.
+//! applies, and `ga:umbrella ()` says that there is none. Without either the
+//! organization of the website can have a row (see `organization_row`). Marks
+//! of the website's own, or of a theme before the one with the umbrella,
+//! replace the partner marks.
 use {
     super::{
         chrome_sources::ChromeSources,
-        identity::SiteIdentity,
+        identity::{NIL, SiteIdentity},
         umbrella_error::UmbrellaError,
     },
-    crate::{header_links::Links, site_base::SiteBases},
+    crate::{header_links::Links, site_base::SiteBases, site_link::SiteLink},
     anyhow::Result,
     grapharch_render_engine::{markup::html_escape as esc, model::Plan},
     oxrdf::{NamedNode, Term},
@@ -20,21 +21,30 @@ use {
 const TITLE: &str = "http://purl.org/dc/terms/title";
 
 pub(crate) struct Umbrella {
-    title:    String,
-    identity: SiteIdentity,
-    links:    Links,
+    pub(super) title: String,
+    pub(super) brand: Brand,
+    pub(super) links: Links,
+}
+
+/// What a strip shows of the parent.
+pub(super) enum Brand {
+    /// The logo, with the partner marks.
+    Marks(SiteIdentity),
+    /// The name of an organization that states no umbrella.
+    Name(SiteLink),
 }
 
 impl Umbrella {
-    pub async fn read(
+    /// The umbrella that `subject`, the profile or a theme, states.
+    pub(super) async fn stated(
         plan: &Plan,
         sources: &ChromeSources,
+        subject: &NamedNode,
         bases: &SiteBases,
     ) -> Result<Option<Self>> {
-        let Some(subject) = sources.nearest(plan, "umbrella").await? else {
+        let Some(umbrella) = Self::single(plan, subject).await? else {
             return Ok(None);
         };
-        let umbrella = Self::single(plan, subject).await?;
         let marks_of = sources
             .nearest_up_to(plan, "identityMark", subject)
             .await?
@@ -42,8 +52,11 @@ impl Umbrella {
         Self::of(plan, &umbrella, marks_of, bases).await.map(Some)
     }
 
-    /// The only umbrella that `subject` selects.
-    async fn single(plan: &Plan, subject: &NamedNode) -> Result<NamedNode> {
+    /// The only umbrella that `subject` selects, or `None` for an empty list.
+    pub(super) async fn single(
+        plan: &Plan,
+        subject: &NamedNode,
+    ) -> Result<Option<NamedNode>> {
         let mut rows = plan.source.objects(subject, "umbrella").await?;
         let Some(row) = rows.next().await? else {
             return Err(UmbrellaError::NotIdentified.into());
@@ -52,12 +65,13 @@ impl Umbrella {
             return Err(UmbrellaError::Ambiguous(subject.clone()).into());
         }
         match &row["value"] {
-            Term::NamedNode(node) => Ok(node.clone()),
+            Term::NamedNode(node) if node.as_str() == NIL => Ok(None),
+            Term::NamedNode(node) => Ok(Some(node.clone())),
             _ => Err(UmbrellaError::NotIdentified.into()),
         }
     }
 
-    async fn of(
+    pub(super) async fn of(
         plan: &Plan,
         umbrella: &NamedNode,
         marks_of: &NamedNode,
@@ -83,8 +97,11 @@ impl Umbrella {
             .await?
             .ok_or_else(|| missing("ga:brandLogo"))?;
         let links = Links::of(plan, umbrella, bases).await?;
-        Ok(Self { title, identity, links })
+        Ok(Self { title, brand: Brand::Marks(identity), links })
     }
+
+    /// Whether the strip has a logo and partner marks.
+    pub fn has_marks(&self) -> bool { matches!(self.brand, Brand::Marks(_)) }
 
     /// The parent strip carries the shared brand, links and partner marks.
     pub fn strip_html(&self, prefix: &str) -> String {
@@ -98,12 +115,25 @@ impl Umbrella {
                  aria-label=\"{title}\">{links}</nav>"
             )
         };
+        let (brand, marks) = match &self.brand {
+            Brand::Marks(identity) => {
+                (
+                    identity.brand_html(prefix),
+                    identity.marks_html(prefix),
+                )
+            },
+            Brand::Name(link) => {
+                let name = format!(
+                    "<a class=\"umbrella-name\" href=\"{}\">{title}</a>",
+                    esc(&link.href(prefix))
+                );
+                (name, String::new())
+            },
+        };
         format!(
             "<div class=\"umbrella-bar\"><div \
              class=\"header-grid\">{brand}{links}<div \
-             class=\"umbrella-marks\">{marks}</div></div></div>",
-            brand = self.identity.brand_html(prefix),
-            marks = self.identity.marks_html(prefix),
+             class=\"umbrella-marks\">{marks}</div></div></div>"
         )
     }
 
@@ -113,6 +143,9 @@ impl Umbrella {
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<()> {
-        self.identity.assets(stage, files).await
+        match &self.brand {
+            Brand::Marks(identity) => identity.assets(stage, files).await,
+            Brand::Name(_) => Ok(()),
+        }
     }
 }

@@ -8,19 +8,12 @@ use {
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
         namespace::term,
-        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
-    grapharch_rdf_io::{
-        MAX_RDF_BYTES,
-        rdf::{Head, ReadBounds, SourceSyntax, StatementLines, TextStatement},
-    },
+    grapharch_rdf_io::rdf::WantedStatement,
     oxrdf::{Literal, NamedNode, Term},
-    std::{
-        collections::{BTreeMap, BTreeSet},
-        num::NonZeroUsize,
-    },
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 const PROCESSOR: &str = "urn:grapharch:repeated-texts";
@@ -136,9 +129,7 @@ pub(crate) async fn report(
     let snapshot = dataset.snapshot_collected_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let mut repeated = read(&view).await?;
-    if let Some(root) = writer.root() {
-        locate(root, &mut repeated).await?;
-    }
+    locate(dataset, &mut repeated).await?;
     let mut stream = writer
         .begin_stage(
             project,
@@ -243,10 +234,9 @@ async fn read(view: &RevisionView) -> Result<BTreeMap<Texts, Vec<Place>>> {
     Ok(repeated)
 }
 
-/// Find the lines of the texts in their files beneath `root`. A file from
-/// somewhere else, or in a syntax without statements, has none.
+/// Find the lines of the texts in their files.
 async fn locate(
-    root: &SourceRoot,
+    dataset: &Dataset,
     repeated: &mut BTreeMap<Texts, Vec<Place>>,
 ) -> Result<()> {
     let files: BTreeSet<String> = repeated
@@ -255,52 +245,29 @@ async fn locate(
         .map(|place| place.file.clone())
         .collect(); // bounded: MAX_TEXTS.
     for file in files {
-        let path = root.directory().join(&file);
-        let Ok(found) = async_fs_io::metadata(&path).await else {
-            continue;
-        };
-        if !found.is_file() || found.len() > MAX_RDF_BYTES {
-            continue;
-        }
-        let Some(SourceSyntax::Rdf(syntax)) =
-            SourceSyntax::detect(&path, &Head::of_file(&path).await?)
-        else {
-            continue;
-        };
-        let document =
-            async_fs_io::read_bounded(&path, MAX_RDF_BYTES as usize).await?;
         let mut places = Vec::new(); // bounded: MAX_TEXTS.
         let mut wanted = Vec::new(); // bounded: MAX_TEXTS.
         for (texts, stated) in repeated.iter_mut() {
             for place in stated.iter_mut().filter(|place| place.file == file) {
-                wanted.push(TextStatement {
+                let text = if texts.language.is_empty() {
+                    Literal::new_simple_literal(&place.text)
+                } else {
+                    Literal::new_language_tagged_literal(
+                        &place.text,
+                        &texts.language,
+                    )?
+                };
+                wanted.push(WantedStatement {
                     subject:   texts.subject.clone(),
                     predicate: texts.predicate.clone(),
-                    text:      if texts.language.is_empty() {
-                        Literal::new_simple_literal(&place.text)
-                    } else {
-                        Literal::new_language_tagged_literal(
-                            &place.text,
-                            &texts.language,
-                        )?
-                    },
+                    object:    text.into(),
                 });
                 places.push(place);
             }
         }
-        let base = root.file(&path).base()?;
-        let limit = NonZeroUsize::new(document.len().max(1))
-            .expect("at least one byte");
-        let lines = StatementLines::of(
-            &document,
-            syntax,
-            base.as_str(),
-            ReadBounds::for_document(limit),
-            &wanted,
-        )
-        .await?;
+        let lines = dataset.lines_of(&file, &wanted).await?;
         for (place, line) in places.into_iter().zip(lines) {
-            place.line = line.and_then(|line| u32::try_from(line).ok());
+            place.line = line;
         }
     }
     Ok(())

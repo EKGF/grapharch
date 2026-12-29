@@ -13,7 +13,7 @@ use {
 };
 
 const MAX_MARKS: usize = 4;
-const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
+pub(super) const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
 
 pub(crate) struct SiteIdentity {
     brand: Option<BrandMark>,
@@ -103,6 +103,9 @@ impl SiteIdentity {
     pub fn is_empty(&self) -> bool {
         self.brand.is_none() && self.marks.is_empty()
     }
+
+    /// Whether the header names the organization of the website.
+    pub fn has_brand(&self) -> bool { self.brand.is_some() }
 
     /// The organization the header navigation belongs to, for its label.
     pub fn organization(&self) -> Option<&str> {

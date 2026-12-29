@@ -14,6 +14,7 @@ use {
     anyhow::{Result, bail, ensure},
     constraints::{destination, destination_path, integer},
     grapharch_core::{
+        Mistake,
         dataset::{Dataset, Rows, Stage, identity, is_identity},
         namespace::{RDF_TYPE, term},
         resolved_plan::ResolvedPlan,
@@ -275,7 +276,10 @@ impl TargetPlanner {
             ));
         }
         let pages = PlacedPages::read(&selection, target, &numbered).await?;
-        let placements = PlacementOrder::of(&profile, numbered, &pages)?;
+        let placements = match PlacementOrder::of(&profile, numbered, &pages) {
+            Ok(placements) => placements,
+            Err(error) => return Err(view.placed(error).await),
+        };
         for (order, placement) in &placements.into_placements() {
             let order = *order;
             let component = view.node(placement, "component").await?;
@@ -729,19 +733,36 @@ impl TargetPlanner {
                 {
                     continue;
                 }
-                ensure!(
-                    other != destination,
-                    "targets {target} and {peer} share the output destination \
-                     {}",
-                    destination.display()
-                );
-                if other.starts_with(&destination) {
-                    ensure!(
-                        constraints::contains(view, target, peer).await?,
-                        "targets {target} and {peer} have overlapping output \
-                         destinations; explicit composition is required: \
-                         declare {target} ga:containsTarget {peer}"
-                    );
+                if other == destination {
+                    let mistake = Mistake::new(
+                        target,
+                        format!(
+                            "and {peer} share the output destination {}",
+                            destination.display()
+                        ),
+                        "Give each target a ga:destination of its own",
+                    )
+                    .at("destination");
+                    return view.refuse(mistake).await;
+                }
+                if other.starts_with(&destination) &&
+                    !constraints::contains(view, target, peer).await?
+                {
+                    let mistake = Mistake::new(
+                        target,
+                        format!(
+                            "has a ga:destination that the destination {} of \
+                             {peer} is in",
+                            other.display()
+                        ),
+                        format!(
+                            "Give one of them another ga:destination, or \
+                             write `{target} ga:containsTarget {peer}` when \
+                             that is what you want"
+                        ),
+                    )
+                    .at("destination");
+                    return view.refuse(mistake).await;
                 }
             }
         }

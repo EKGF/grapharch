@@ -85,9 +85,15 @@ impl Theme {
         }
     }
 
-    /// Whether the skin renders the two-level header of a `ga:Umbrella`.
+    /// Whether the skin has the two-level header: the strip of a
+    /// `ga:Umbrella`, if the website has one, above the site's own bar.
     pub fn umbrella_header(self) -> bool {
         matches!(self, Self::Ekgf | Self::EkgfProject)
+    }
+
+    /// Whether the skin can show the strip of a `ga:Umbrella` at all.
+    pub fn umbrella_strip(self) -> bool {
+        self.umbrella_header() || self == Self::Repository
     }
 
     pub fn project(self) -> bool { self == Self::EkgfProject }
@@ -113,7 +119,13 @@ impl Theme {
 
     pub fn css(self) -> &'static str {
         match self {
-            Self::Repository => include_str!("project.css"),
+            Self::Repository => {
+                concat!(
+                    include_str!("project.css"),
+                    "\n",
+                    include_str!("umbrella_strip.css")
+                )
+            },
             Self::EkgfSite => {
                 concat!(
                     include_str!("project.css"),

@@ -1,9 +1,6 @@
 //! The Markdown of one term's topic, composed within the size one fragment
 //! may have: parts and rows that do not fit are left out and counted.
-use grapharch_core::{
-    anonymous_order::{MAX_DEPTH, MAX_FACTS},
-    limits::FRAGMENT_BYTES,
-};
+use grapharch_core::anonymous_order::{MAX_DEPTH, MAX_FACTS};
 
 /// Room kept for the line that counts the facts not shown.
 const NOTE_BYTES: usize = 512;
@@ -21,6 +18,7 @@ const EXAMPLES: &str = "the examples";
 const QUERIES: &str = "the SPARQL queries";
 const DIAGRAM: &str = "the diagrams";
 const RELATED: &str = "the related terms";
+const REFERRERS: &str = "the references to it";
 const DETAILS: &str = "the table details";
 const IDENTIFIER: &str = "the full identifiers";
 
@@ -81,11 +79,12 @@ impl OmittedFacts {
 
     fn is_empty(&self) -> bool { self.omitted == 0 && self.sections.is_empty() }
 
-    pub(crate) fn limits() -> String {
+    /// Why a topic with `room` leaves something out.
+    pub(crate) fn limits(room: usize) -> String {
         format!(
             "one subject shows at most {MAX_FACTS} facts, nested at most \
              {MAX_DEPTH} deep, and {} KiB of text",
-            FRAGMENT_BYTES / 1024
+            room / 1024
         )
     }
 }
@@ -108,18 +107,21 @@ pub(crate) struct TermBody {
     pub(crate) queries:    String,
     pub(crate) diagram:    String,
     pub(crate) extra:      String,
+    /// What refers to the subject: other subjects state it.
+    pub(crate) referrers:  String,
     pub(crate) examples:   Part,
 }
 
 impl TermBody {
-    /// The topic's Markdown. `unread` facts of the `stated` ones never
-    /// reached a part or row.
+    /// The topic's Markdown, in at most `room` bytes. `unread` facts of the
+    /// `stated` ones never reached a part or row.
     pub(crate) fn compose(
         mut self,
+        room: usize,
         stated: usize,
         unread: usize,
     ) -> (String, Option<OmittedFacts>) {
-        if unread == 0 && self.bytes() <= FRAGMENT_BYTES {
+        if unread == 0 && self.bytes() <= room {
             return (self.markdown(""), None);
         }
         let mut left_out =
@@ -129,11 +131,12 @@ impl TermBody {
                 self.heading.chars().take(HEADING_CHARS).collect::<String>() +
                     "…";
         }
-        if self.subject.len() > FRAGMENT_BYTES / 2 {
+        if self.subject.len() > room / 2 {
             self.subject.clear();
             left_out.sections.push(IDENTIFIER);
         }
-        let mut room = Room(FRAGMENT_BYTES - NOTE_BYTES);
+        let limit = room;
+        let mut room = Room(room.saturating_sub(NOTE_BYTES));
         room.take(
             self.marks.len() +
                 self.heading.len() +
@@ -179,6 +182,11 @@ impl TermBody {
             }
             kept
         });
+        // What others state has the room that the subject's own facts leave.
+        if !room.take(self.referrers.len()) {
+            left_out.sections.push(REFERRERS);
+            self.referrers.clear();
+        }
         // A shortened heading alone omits the rest of a label, which the
         // label's own row shows.
         if left_out.is_empty() {
@@ -187,7 +195,7 @@ impl TermBody {
         let note = format!(
             "\n**{}:** {}.\n",
             left_out.sentence(),
-            OmittedFacts::limits()
+            OmittedFacts::limits(limit)
         );
         (self.markdown(&note), Some(left_out))
     }
@@ -195,7 +203,7 @@ impl TermBody {
     fn bytes(&self) -> usize { self.markdown("").len() }
 
     fn markdown(&self, note: &str) -> String {
-        // bounded: checked against FRAGMENT_BYTES by the caller.
+        // bounded: checked against the room by the caller.
         let mut text = format!(
             "{} {}\n\n{}{}\n\n{}{}\n\n{}\n\n{}",
             self.marks,
@@ -220,6 +228,7 @@ impl TermBody {
             &self.queries,
             &self.diagram,
             &self.extra,
+            &self.referrers,
             &self.examples.text,
         ] {
             text.push_str(part);
@@ -246,7 +255,10 @@ impl Room {
 
 #[cfg(test)]
 mod tests {
-    use super::{FRAGMENT_BYTES, OmittedFacts, Part, Row, TermBody};
+    use {
+        super::{OmittedFacts, Part, Row, TermBody},
+        grapharch_core::limits::FRAGMENT_BYTES,
+    };
 
     fn body(definition: String, rows: Vec<Row>) -> TermBody {
         TermBody {
@@ -262,6 +274,7 @@ mod tests {
             queries: String::new(),
             diagram: String::new(),
             extra: String::new(),
+            referrers: String::new(),
             examples: Part::default(),
         }
     }
@@ -272,8 +285,8 @@ mod tests {
 
     #[test]
     fn a_topic_that_fits_is_unchanged() {
-        let (text, omitted) =
-            body("A berth.".into(), vec![row("| a | b |")]).compose(2, 0);
+        let (text, omitted) = body("A berth.".into(), vec![row("| a | b |")])
+            .compose(FRAGMENT_BYTES, 2, 0);
         assert_eq!(omitted, None);
         assert_eq!(
             text,
@@ -292,7 +305,7 @@ mod tests {
         ];
         let mut large = body("y".repeat(FRAGMENT_BYTES), rows);
         large.queries = "z".repeat(FRAGMENT_BYTES);
-        let (text, omitted) = large.compose(9, 4);
+        let (text, omitted) = large.compose(FRAGMENT_BYTES, 9, 4);
         assert_eq!(
             omitted,
             Some(OmittedFacts {
@@ -319,12 +332,45 @@ mod tests {
             } else {
                 large.extra = text;
             }
-            let (text, omitted) = large.compose(2, 0);
+            let (text, omitted) = large.compose(FRAGMENT_BYTES, 2, 0);
             let omitted = omitted.expect("the section is reported");
             assert_eq!(omitted.omitted, 0);
             assert_eq!(omitted.sections, [section]);
             assert!(text.contains(&format!("**{section} are not shown:**")));
             assert!(text.contains("| a | b |"));
         }
+    }
+
+    #[test]
+    fn own_facts_come_before_what_refers_to_the_subject() {
+        let shown = |facts: usize| {
+            let rows = (0..facts).map(|fact| row(format!("| f | {fact:04} |")));
+            let mut berth = body("A berth.".into(), rows.collect());
+            berth.referrers = "r".repeat(1000);
+            berth.compose(2048, facts + 1, 0)
+        };
+        let (text, omitted) = shown(10);
+        assert!(
+            omitted.is_none() && text.contains("rrr"),
+            "{text}"
+        );
+        let (text, omitted) = shown(80);
+        assert!(text.contains("| f | 0079 |") && !text.contains("rrr"));
+        assert!(text.contains("**the references to it are not shown:**"));
+        assert_eq!(omitted.expect("it is reported").omitted, 0);
+        let (text, omitted) = shown(200);
+        assert!(text.len() <= 2048 && !text.contains("rrr"));
+        assert!(text.contains(" facts and the references to it are not shown"));
+        assert!(omitted.is_some_and(|omitted| omitted.omitted > 50));
+    }
+
+    #[test]
+    fn less_room_shortens_a_topic_and_says_how_much_it_has() {
+        let rows = (0..200).map(|fact| row(format!("| f | {fact} |")));
+        let (text, omitted) =
+            body("A berth.".into(), rows.collect()).compose(2048, 201, 0);
+        assert!(text.len() <= 2048, "{}", text.len());
+        assert!(text.contains("| f | 0 |") && text.contains("2 KiB of text"));
+        assert!(omitted.is_some_and(|omitted| omitted.omitted > 50));
     }
 }

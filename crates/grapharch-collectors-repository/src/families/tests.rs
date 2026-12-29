@@ -43,7 +43,7 @@ const FAMILIES: &str = r#"
 <urn:m:e> a artgov:Module ; rdfs:label "Nothing" ; artgov:inFamily <urn:f:a> .
 "#;
 
-fn forge(name: &str) -> ForgeRepository {
+pub(super) fn forge(name: &str) -> ForgeRepository {
     ForgeRepository::from_remote(&format!("https://github.com/{name}"))
         .unwrap()
         .unwrap()

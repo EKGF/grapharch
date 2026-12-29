@@ -103,10 +103,11 @@ impl<'a> PartOrder<'a> {
             Some(Term::Literal(title)) => format!("\"{}\" ", title.value()),
             _ => String::new(),
         };
-        let mut message = match self.file(component, "fragment").await? {
-            Some(file) => format!("{file}: "),
-            None => String::new(),
-        };
+        let mut message =
+            match self.view.place_of(component, "fragment").await? {
+                Some(file) => format!("{file}: "),
+                None => String::new(),
+            };
         message.push_str(&format!(
             "nothing decides which part of the ga:Component \
              {title}({component}) comes first:"
@@ -118,7 +119,7 @@ impl<'a> PartOrder<'a> {
                 Some(order) => format!("ga:order {order}"),
                 None => "no ga:order".to_owned(),
             };
-            let file = self.file(part, "body").await?;
+            let file = self.view.place_of(part, "body").await?;
             message.push_str(&format!(
                 "\n  {part}{} has {order}",
                 file.map(|file| format!(" from {file}")).unwrap_or_default()
@@ -142,20 +143,6 @@ impl<'a> PartOrder<'a> {
             },
         );
         Ok(message)
-    }
-
-    /// The file that states `property` of `subject`.
-    async fn file(
-        &self,
-        subject: &NamedNode,
-        property: &str,
-    ) -> Result<Option<String>> {
-        Ok(
-            match self.view.stated_in(subject, property).await? {
-                Some(source) => Some(self.view.location_of(&source).await?),
-                None => None,
-            },
-        )
     }
 
     /// The files of the pages that `part` is on.

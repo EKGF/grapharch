@@ -83,12 +83,6 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     async_fs_io::write_bytes(&registry, (text).as_ref()).await?;
     // Live HTTP corpora use explicit synthetic local transports in this offline
     // gallery test; their dedicated acceptance tests exercise original sources.
-    let commons_repository = family_showcase::configure(
-        &source.path().join("examples/omg-commons"),
-        "urn:omg-commons:family",
-        "https://www.omg.org/spec/Commons/Classifiers/",
-    )
-    .await?;
     let fibo_repository = family_showcase::configure(
         &source.path().join("examples/fibo-be"),
         "urn:fibo-be:family",
@@ -234,7 +228,6 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     built.dataset.export(archive.clone()).await?;
     std::fs::remove_dir_all(source.path())?;
     std::fs::remove_dir_all(repository.path())?;
-    std::fs::remove_dir_all(commons_repository.path())?;
     async_fs_io::remove_dir_all(fibo_repository.path()).await?;
     dprod.close()?;
     async_fs_io::remove_dir_all(mkdocs_repository.path()).await?;
@@ -259,7 +252,7 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     }
     let document = scraper::Html::parse_document(&html);
     let cards = scraper::Selector::parse(".showcase-card").unwrap();
-    assert_eq!(document.select(&cards).count(), 14);
+    assert_eq!(document.select(&cards).count(), 13);
     assert!(!html.contains("Open HTML"));
     assert!(!html.contains("class=\"site-navigation\""));
     assert!(html.contains("gallery-home"));
@@ -283,7 +276,7 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
                     .unwrap()
             )
             .count(),
-        14
+        13
     );
     let mut detail_html = String::new();
     for link in

@@ -1,8 +1,11 @@
-//! Which well-known annotation properties an RDF ontology uses as
-//! annotations without declaring them. OWL 2 types a property by its
-//! declaration, so the OWL 2 formats can only be written with one.
+//! Which properties an RDF ontology uses as annotations without declaring
+//! them. OWL 2 types a property by its declaration, so the OWL 2 formats can
+//! only be written with one.
 use {
-    super::declarations::OntologyDeclarations,
+    super::{
+        declarations::OntologyDeclarations,
+        vocabulary_terms::{OWL, is_reserved},
+    },
     iri_rfc3987::Iri,
     owl_rdf_mapping::{DeclaredKinds, vocabulary::VocabularyTable},
     owl_structural_model::EntityKind,
@@ -11,20 +14,6 @@ use {
 };
 
 const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-const RDF_FIRST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
-const SUB_PROPERTY: &str = "http://www.w3.org/2000/01/rdf-schema#subPropertyOf";
-const OWL: &str = "http://www.w3.org/2002/07/owl#";
-
-/// The local names of the OWL terms that only object and data properties
-/// are related by.
-const LOGICAL: [&str; 6] = [
-    "onProperty",
-    "inverseOf",
-    "equivalentProperty",
-    "propertyDisjointWith",
-    "propertyChainAxiom",
-    "assertionProperty",
-];
 
 /// The classes whose instances carry nothing but annotations.
 const ANNOTATED: [&str; 3] = ["Ontology", "Axiom", "Annotation"];
@@ -46,7 +35,7 @@ impl Node {
     }
 }
 
-/// One use of a well-known annotation property.
+/// One use of a property that no ontology of the site declares.
 struct Use {
     subject: Node,
     /// The value, when it is a blank node: what describes the value of an
@@ -54,22 +43,17 @@ struct Use {
     value:   Option<BlankNodeId>,
 }
 
-/// The statements of one ontology that decide how it uses the well-known
-/// annotation properties.
+/// The statements of one ontology that decide how it uses the properties
+/// that no ontology of the site declares.
 pub(crate) struct AnnotationUse<'a> {
-    site:           &'a OntologyDeclarations,
+    site:      &'a OntologyDeclarations,
     /// What this ontology declares itself.
-    own:            VocabularyTable,
+    own:       VocabularyTable,
     // bounded: the statements of one collected source, which is capped at
     // its byte limit.
-    uses:           BTreeMap<Box<str>, (Iri<String>, Vec<Use>)>,
+    uses:      BTreeMap<Box<str>, (Iri<String>, Vec<Use>)>,
     // bounded: as `uses`.
-    annotated:      HashSet<Node>,
-    /// Properties related as only object and data properties are.
-    // bounded: as `uses`.
-    logical: HashSet<Box<str>>,
-    // bounded: as `uses`.
-    sub_properties: Vec<(Iri<String>, Iri<String>)>,
+    annotated: HashSet<Node>,
 }
 
 impl<'a> AnnotationUse<'a> {
@@ -79,8 +63,6 @@ impl<'a> AnnotationUse<'a> {
             own: VocabularyTable::new(),
             uses: BTreeMap::new(),
             annotated: HashSet::new(),
-            logical: HashSet::new(),
-            sub_properties: Vec::new(),
         }
     }
 
@@ -91,7 +73,7 @@ impl<'a> AnnotationUse<'a> {
             return;
         };
         let predicate = triple.predicate();
-        if self.site.is_known_annotation(predicate) {
+        if self.is_candidate(predicate) {
             let value = match triple.object() {
                 Term::BlankNode(node) => Some(node.clone()),
                 _ => None,
@@ -103,43 +85,22 @@ impl<'a> AnnotationUse<'a> {
                 .push(Use { subject, value });
             return;
         }
-        let Term::Iri(object) = triple.object() else {
-            return
-        };
-        match predicate.as_str() {
-            RDF_TYPE => {
-                if object
-                    .as_str()
-                    .strip_prefix(OWL)
-                    .is_some_and(|class| ANNOTATED.contains(&class))
-                {
-                    self.annotated.insert(subject);
-                }
-            },
-            RDF_FIRST => self.relate(object),
-            SUB_PROPERTY => {
-                if let Subject::Iri(sub) = triple.subject() {
-                    self.sub_properties.push((sub.clone(), object.clone()));
-                }
-            },
-            other => {
-                if other
-                    .strip_prefix(OWL)
-                    .is_some_and(|name| LOGICAL.contains(&name))
-                {
-                    self.relate(object);
-                    if let Subject::Iri(subject) = triple.subject() {
-                        self.relate(subject);
-                    }
-                }
-            },
+        if predicate.as_str() == RDF_TYPE &&
+            let Term::Iri(class) = triple.object() &&
+            class
+                .as_str()
+                .strip_prefix(OWL)
+                .is_some_and(|class| ANNOTATED.contains(&class))
+        {
+            self.annotated.insert(subject);
         }
     }
 
-    fn relate(&mut self, property: &Iri<String>) {
-        if self.site.is_known_annotation(property) {
-            self.logical.insert(property.as_str().into());
-        }
+    /// Whether `property` may need a declaration: no ontology of the site,
+    /// this one included, declares it, and it is not a term of RDF or OWL.
+    fn is_candidate(&self, property: &Iri<String>) -> bool {
+        !is_reserved(property) &&
+            self.site.kinds(property) == DeclaredKinds::empty()
     }
 
     /// Every kind `entity` is declared as, by this ontology or another.
@@ -147,21 +108,20 @@ impl<'a> AnnotationUse<'a> {
         self.own.kinds(entity).union(self.site.kinds(entity))
     }
 
-    /// The well-known annotation properties nothing declares and this
-    /// ontology uses as annotations: of an ontology, an axiom, a class, a
+    /// The properties nothing declares and this ontology uses as
+    /// annotations: of an ontology, an axiom, a class, a
     /// property or a datatype, or of the value of such an annotation. A use
     /// on an individual alone could as well be an assertion about it, so it
     /// decides nothing unless the vocabulary itself declares the property as
-    /// an annotation property. And a property that is also related as an object
-    /// or data property is left alone.
+    /// an annotation property. And a property that any ontology of the site
+    /// uses as an object or data property is left alone.
     pub(crate) fn undeclared(&self) -> Vec<Iri<String>> {
         let candidates = self
             .uses
             .iter()
-            .filter(|(name, (property, _))| {
+            .filter(|(_, (property, _))| {
                 self.kinds(property) == DeclaredKinds::empty() &&
-                    !self.logical.contains(*name) &&
-                    !self.is_sub_property_of_logical(property)
+                    !self.site.is_in_logic(property)
             })
             .map(|(_, (property, uses))| (property, uses))
             .collect::<Vec<_>>();
@@ -219,22 +179,5 @@ impl<'a> AnnotationUse<'a> {
                 DeclaredKinds::empty().with(EntityKind::NamedIndividual),
             ) != DeclaredKinds::empty()
         })
-    }
-
-    fn is_sub_property_of_logical(&self, property: &Iri<String>) -> bool {
-        self.sub_properties
-            .iter()
-            .filter_map(|(sub, sup)| {
-                (sub == property)
-                    .then_some(sup)
-                    .or_else(|| (sup == property).then_some(sub))
-            })
-            .any(|other| {
-                self.kinds(other).intersection(
-                    DeclaredKinds::empty()
-                        .with(EntityKind::ObjectProperty)
-                        .with(EntityKind::DataProperty),
-                ) != DeclaredKinds::empty()
-            })
     }
 }
