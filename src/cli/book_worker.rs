@@ -74,9 +74,15 @@ impl Coordinator {
         let mut parent = tokio::io::stdin();
         tokio::select! {
             result = job => {
-                result?;
-                // The pending read of standard input would keep it alive.
-                std::process::exit(0)
+                // The pending read of standard input would keep this process
+                // alive, also when the job failed.
+                std::process::exit(match result {
+                    Ok(()) => 0,
+                    Err(error) => {
+                        eprintln!("error: {error:#}");
+                        1
+                    },
+                })
             },
             _ = parent.read_u8() => bail!("book coordinator disconnected"),
         }
