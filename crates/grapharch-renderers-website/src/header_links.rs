@@ -40,6 +40,18 @@ impl Links {
         Ok(Self(Self::declared(plan, subject, bases).await?))
     }
 
+    /// Links to `anchors` of the page itself, each with its label.
+    pub fn to_anchors(anchors: &[(String, String)]) -> Self {
+        Self(
+            (0..)
+                .zip(anchors)
+                .map(|(order, (label, anchor))| {
+                    (order, label.clone(), SiteLink::anchor(anchor))
+                })
+                .collect(),
+        )
+    }
+
     /// Whether the header has any link.
     pub fn is_empty(&self) -> bool { self.0.is_empty() }
 

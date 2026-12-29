@@ -1,6 +1,10 @@
 //! The menu as RDF: everything a header shows, in its order.
 use {
-    super::menu::{Entry, Menu, Section},
+    super::{
+        Owner,
+        Statements,
+        menu::{Entry, Menu, Section},
+    },
     grapharch_core::{
         dataset::identity,
         namespace::{RDF_TYPE, term},
@@ -21,7 +25,13 @@ pub(super) struct MenuRecord {
 }
 
 impl MenuRecord {
-    pub(super) fn new(project: &NamedNode, owner: &str, menu: &Menu) -> Self {
+    /// `file` is the families file of `owner`.
+    pub(super) fn new(
+        project: &NamedNode,
+        owner: &Owner,
+        file: &Statements,
+        menu: &Menu,
+    ) -> Self {
         let mut record = Self {
             menu:  identity("family-menu", &[project.as_str()]),
             quads: Vec::new(),
@@ -36,7 +46,18 @@ impl MenuRecord {
             NamedNode::new_unchecked(RDF_TYPE),
             term("FamilyMenu"),
         );
-        record.text(&node, TITLE, owner);
+        record.text(&node, TITLE, &owner.name);
+        record.state(
+            &node,
+            NamedNode::new_unchecked(SUBJECT),
+            owner.account.clone(),
+        );
+        record.state(
+            &node,
+            term("url"),
+            Literal::new_simple_literal(owner.url.as_str()),
+        );
+        record.quads.extend(owner.umbrella(file, &node));
         for (order, family) in menu.families.iter().enumerate() {
             record.section(&node, order, family);
         }
@@ -145,7 +166,7 @@ impl MenuRecord {
             hash.update(b"\n");
         }
         format!(
-            "repository-families-v1:sha256:{}",
+            "repository-families-v2:sha256:{}",
             hex::encode(hash.finalize())
         )
     }

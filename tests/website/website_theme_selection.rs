@@ -215,7 +215,7 @@ async fn configured_repository_theme_uses_the_modern_shell_without_software_fact
 async fn default_theme_follows_known_github_owner_and_explicit_selection_wins()
 -> Result<()> {
     for (owner, explicit, expected) in [
-        ("eKgF", None, "EkgfDocumentationTheme"),
+        ("eKgF", None, "EkgfTheme"),
         ("legra-ai", None, "RepositoryTheme"),
         ("another-org", None, "RepositoryTheme"),
         ("custom-org", None, "ReaderTheme"),

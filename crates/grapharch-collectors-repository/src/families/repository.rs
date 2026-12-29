@@ -1,6 +1,6 @@
 //! The repositories of an owner, reduced to those that a website may name.
 use {
-    super::{super::forge_api::Visibility, Audience},
+    super::{super::forge_api::Visibility, Audience, Profile},
     grapharch_core::repository::forge::ForgeRepository,
     serde::{Deserialize, Serialize},
 };
@@ -82,6 +82,8 @@ impl OwnRepositories {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Listing {
     audience:     Audience,
+    /// The owner of all of them, whose profile is public.
+    profile:      Profile,
     // bounded: `GitHubOwner::MAX_REPOSITORIES`.
     repositories: Vec<Repository>,
 }
@@ -92,8 +94,20 @@ impl Listing {
         audience: Audience,
         own: &OwnRepositories,
     ) -> Self {
-        Self { audience, repositories }.within(audience, own)
+        Self {
+            audience,
+            profile: Profile::default(),
+            repositories,
+        }
+        .within(audience, own)
     }
+
+    pub(super) fn with_profile(mut self, profile: Profile) -> Self {
+        self.profile = profile;
+        self
+    }
+
+    pub(super) fn profile(&self) -> &Profile { &self.profile }
 
     /// This listing for `audience`, which can be wider than its own.
     pub(super) fn within(

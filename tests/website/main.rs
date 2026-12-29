@@ -38,6 +38,7 @@ mod ekgf_product_shell;
 mod ekgf_site_theme;
 mod explicit_anchors;
 mod family_menu;
+mod family_row;
 mod footer_navigation;
 mod footnotes;
 mod image_budget;

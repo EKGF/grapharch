@@ -610,8 +610,14 @@ ga:RepositoryDeliverableSourceInvalid a owl:NamedIndividual , ekg-data-quality:I
 
 ga:RepositoryFamiliesUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Repository families unavailable"@en ;
-    rdfs:comment "The repository states a family, but the repositories of its owner could not be read. The website has no menu of repository families."@en ;
+    rdfs:comment "The repository states a family, but the repositories of its owner could not be read. The website has no menu of repository families, and no default row for its organization above its header."@en ;
     skos:notation "repository-families-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OrganizationUmbrellaUnusable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Umbrella of an organization unusable"@en ;
+    rdfs:comment "The umbrella that the owner of a repository states for its websites is incomplete or has an address that is not absolute. The header has the name of the owner instead."@en ;
+    skos:notation "organization-umbrella-unusable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:RepositoryForgeOffline a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -1112,6 +1118,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:CodeSourceUnreadable ,
         ga:LooseCodeLeftOut ,
         ga:AuthorityWithoutName ,
+        ga:OrganizationUmbrellaUnusable ,
         ga:RepositoriesWithoutFamily ,
         ga:RepositoryDeliverableSourceInvalid ,
         ga:RepositoryFamiliesUnavailable ,

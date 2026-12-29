@@ -38,6 +38,14 @@ impl SiteLink {
         Self { target: route, placement: Placement::Root }
     }
 
+    /// The element `id` of every page.
+    pub fn anchor(id: &str) -> Self {
+        Self {
+            target:    format!("#{id}"),
+            placement: Placement::Fragment,
+        }
+    }
+
     /// Validates an authored target of a link `kind` permitting `schemes`.
     /// An absolute URL beneath one of the website's own `bases` is a page of
     /// this website and renders relative to the linking page. A link to this

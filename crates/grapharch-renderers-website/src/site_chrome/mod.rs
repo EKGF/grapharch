@@ -17,6 +17,7 @@ mod footer_notes;
 mod identity;
 mod mark_image;
 mod options;
+mod organization_row;
 mod screen_rules;
 mod screen_value;
 mod social;
@@ -36,11 +37,11 @@ pub(super) use {
     footer_notes::FooterNotes,
     identity::SiteIdentity,
     options::Options,
+    organization_row::ParentStrip,
     social::SocialLinks,
     status_band::StatusBand,
     theme_tokens::ThemeTokens,
     umbrella::Umbrella,
-    umbrella_error::UmbrellaError,
 };
 
 pub(super) async fn mkdocs_heading_anchors(

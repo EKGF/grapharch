@@ -1,0 +1,26 @@
+/* The strip of the organization above the header of the Repository layout. It
+   scrolls out of sight: the site's own bar stays, at its usual height, so that
+   everything that stays beneath the bar keeps its place. */
+.repository-header{--strip-height:34px}
+.repository-header:has(>.umbrella-bar){top:calc(-1*var(--strip-height))}
+.repository-header .umbrella-bar{background:var(--chrome);border-bottom:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1}
+.umbrella-bar .header-grid{box-sizing:border-box;max-width:var(--frame-max);height:calc(var(--strip-height) - 1px);margin:auto;padding:0 var(--frame-gutter);display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr) auto;align-items:center;gap:0 var(--column-gap)}
+.umbrella-bar a{color:var(--muted);text-decoration:none}
+.umbrella-bar a:hover{color:var(--ink)}
+.umbrella-bar a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.umbrella-bar :is(.umbrella-name,.brand-identity){justify-self:start;max-width:100%;box-sizing:border-box;padding-left:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:700;letter-spacing:-.01em;line-height:1.5;color:var(--ink)}
+.umbrella-bar .brand-identity{display:flex;align-items:center;gap:6px}
+.umbrella-bar .brand-identity img{width:16px;height:16px}
+.umbrella-links{display:flex;align-items:center;gap:20px;min-width:0;overflow-x:auto;scrollbar-width:none;line-height:1.9}
+.umbrella-links::-webkit-scrollbar{display:none}
+.umbrella-links a{flex:none;font-weight:500;white-space:nowrap}
+.umbrella-marks{grid-column:3;display:flex;align-items:center;gap:12px}
+.umbrella-marks .identity-mark{display:block;border:0;padding:0}
+.umbrella-marks .identity-mark img{display:block;width:auto;height:18px}
+@media(max-width:760px){
+.umbrella-bar .header-grid{display:flex;gap:16px}
+.umbrella-bar :is(.umbrella-name,.brand-identity){flex:none;max-width:60%;padding-left:0}
+/* The menu beside the title has the same families. */
+.umbrella-links:has(a[href^="#repository-family-"]),.umbrella-marks{display:none}
+}
+@media print{.umbrella-bar{display:none}}

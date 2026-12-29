@@ -6,6 +6,7 @@ use {
         Audience,
         Listing,
         OwnRepositories,
+        Profile,
         Repository,
     },
     anyhow::{Context, Result, bail, ensure},
@@ -25,10 +26,12 @@ const VISIBILITY: &str = "query($owner:String!,$name:String!\
 /// the answer; [`Listing`] leaves the others out.
 const REPOSITORIES: &str =
     "query($owner:String!,$after:String,$first:Int!,$visibility:\
-     RepositoryVisibility){repositoryOwner(login:$owner){repositories(first:\
-     $first,after:$after,visibility:$visibility,ownerAffiliations:[OWNER],\
-     orderBy:{field:NAME,direction:ASC}){pageInfo{hasNextPage endCursor} \
-     nodes{name description homepageUrl visibility isFork isArchived \
+     RepositoryVisibility){repositoryOwner(login:$owner){login ... on \
+     Organization{name websiteUrl} ... on User{name websiteUrl} \
+     repositories(first:$first,after:$after,visibility:$visibility,\
+     ownerAffiliations:[OWNER],orderBy:{field:NAME,direction:\
+     ASC}){pageInfo{hasNextPage endCursor} nodes{name description homepageUrl \
+     visibility isFork isArchived \
      definitions:object(expression:\"HEAD:.grapharch/grapharch.ttl\"){... on \
      Blob{text isTruncated}} \
      families:object(expression:\"HEAD:.grapharch/families.ttl\"){... on \
@@ -80,8 +83,23 @@ struct Owned {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Owner {
+    login:        Option<String>,
+    name:         Option<String>,
+    website_url:  Option<String>,
     repositories: Page,
+}
+
+impl Owner {
+    fn into_parts(self) -> (Profile, Page) {
+        let profile = Profile {
+            login:   Blob::stated(self.login),
+            name:    Blob::stated(self.name),
+            website: Blob::stated(self.website_url),
+        };
+        (profile, self.repositories)
+    }
 }
 
 #[derive(Deserialize)]
@@ -120,6 +138,12 @@ struct Blob {
 }
 
 impl Blob {
+    /// Text with more than white space.
+    fn stated(text: Option<String>) -> Option<String> {
+        text.map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+    }
+
     /// Part of a file states nothing reliable.
     fn whole(self) -> Option<String> {
         self.text.filter(|_| self.is_truncated != Some(true))
@@ -128,14 +152,10 @@ impl Blob {
 
 impl From<Node> for Repository {
     fn from(node: Node) -> Self {
-        let stated = |text: Option<String>| {
-            text.map(|text| text.trim().to_owned())
-                .filter(|text| !text.is_empty())
-        };
         Self {
             name:        node.name,
-            description: stated(node.description),
-            homepage:    stated(node.homepage_url),
+            description: Blob::stated(node.description),
+            homepage:    Blob::stated(node.homepage_url),
             visibility:  Visibility::parse(
                 &node.visibility.to_ascii_lowercase(),
             ),
@@ -259,11 +279,11 @@ impl<'a> GitHubOwner<'a> {
                     .collect::<Vec<_>>()
                     .join(", ")
             );
-            let page = answer
+            let (profile, page) = answer
                 .data
                 .and_then(|data| data.repository_owner)
                 .context("GitHub does not know the owner")?
-                .repositories;
+                .into_parts();
             repositories.extend(
                 page.nodes
                     .into_iter()
@@ -272,7 +292,8 @@ impl<'a> GitHubOwner<'a> {
                     .map(Repository::from),
             );
             if !page.page_info.has_next_page {
-                return Ok(Listing::new(repositories, audience, self.own));
+                return Ok(Listing::new(repositories, audience, self.own)
+                    .with_profile(profile));
             }
             after = Some(
                 page.page_info

@@ -18,7 +18,8 @@ ga:defaultWebsiteTheme a owl:ObjectProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range ga:Theme .
 
-<https://github.com/ekgf> ga:defaultWebsiteTheme ga:EkgfDocumentationTheme .
+<https://github.com/ekgf> ga:defaultWebsiteTheme ga:EkgfTheme ;
+    ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrella> .
 <https://github.com/legra-ai> ga:defaultWebsiteTheme ga:RepositoryTheme .
 
 ga:RepositoryTheme a ga:Theme ;

@@ -99,7 +99,7 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
         .expect("named website theme");
     assert_eq!(
         selected.value().attr("content"),
-        Some("https://ekgf.org/ontology/grapharch#EkgfDocumentationTheme")
+        Some("https://ekgf.org/ontology/grapharch#EkgfTheme")
     );
     assert!(
         document

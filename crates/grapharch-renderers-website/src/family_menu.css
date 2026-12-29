@@ -32,6 +32,7 @@ html[data-color-scheme="dark"] .family-menu .family-menu-panel{box-shadow:0 12px
 .family-menu a[aria-current] .family-repository-title::after{content:"Current";margin-left:8px;font-size:11px;font-weight:500;color:var(--accent)}
 @media(max-width:760px){
 .family-brand{position:static}
+.family-brand>.repository-wordmark{padding-left:0}
 .family-menu>summary{width:44px;height:44px}
 .family-menu .family-menu-panel{left:12px;right:12px;top:calc(100% + 4px);width:auto;height:auto;max-height:calc(100dvh - 11rem);overflow:auto}
 .family-menu-panel>ul{width:auto;height:auto;overflow:visible;border:0;background:none}

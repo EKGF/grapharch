@@ -3883,23 +3883,24 @@ ga:Umbrella a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The parent site, such as a community or suite, under which the websites of several projects are grouped, with its identity and links."@en ;
     dct:description "The parent site, such as a community or suite, under which the websites of several projects are grouped, with its identity and links."@en ;
-    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges. A website selecting it shows a two-level header: a slim parent strip with the brand, links and badges, above the site's own bar with its title, sections and controls. The repositories beside a website are in its ga:familyMenu. Missing or invalid umbrella data fails the build; nothing is defaulted."@en .
+    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges. A website selecting it shows a two-level header: a slim parent strip with the brand, links and badges, above the site's own bar with its title, sections and controls. The repositories beside a website are in its ga:familyMenu. Missing or invalid umbrella data of a project or theme fails the build. When the umbrella that an organization states for its repositories is invalid, the header has the name of the organization instead."@en .
 
 ga:umbrella a owl:ObjectProperty ;
     rdfs:label "Website umbrella"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Places a website under the umbrella whose parent strip tops its header."@en ;
     dct:description "Places a website under the umbrella whose parent strip tops its header."@en ;
-    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the umbrella once, on a shared theme, so that its projects do not copy it. Without an umbrella the website keeps its single-bar header. The EKGF and EKGF project skins support it; other skins reject it."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
-    rdfs:range ga:Umbrella .
+    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the umbrella once, on a shared theme, so that its projects do not copy it. When neither has one and the repository of the website is in a family, the umbrella of its owner applies, which .grapharch/families.ttl of the owner's .github repository states on the address of the owner; without that, the name of the owner is above the header. An empty list, (), leaves the row out. A ga:Project without targets states it for its website; a project with targets states it on the profile. The EKGF site and EKGF documentation skins have no such row, and reject an umbrella that a profile or theme states."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:project> a ga:Project ; ga:umbrella () ."@en, "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <https://github.com/example> ga:umbrella <urn:example:parent> ."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ga:Umbrella rdf:List ) ] .
 
 ga:FamilyMenu a owl:Class ;
     rdfs:label "Family menu"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The menu of a website that offers the other repositories of the same owner, grouped by family."@en ;
     dct:description "The menu of a website that offers the other repositories of the same owner, grouped by family."@en ;
-    skos:scopeNote "A build records it for a project whose repository is on GitHub and whose owner describes families in .grapharch/families.ttl of its .github repository. Its dct:title is the owner, and its ga:menuPart values are the families. It holds only repositories that the readers of the website may know: a public website names public repositories only."@en .
+    skos:scopeNote "A build records it for a project whose repository is on GitHub and whose owner describes families in .grapharch/families.ttl of its .github repository. Its dct:title is the name of the owner, its dct:subject the owner's page on GitHub, its ga:url the owner's website or else that page, and its ga:menuPart values are the families. Its ga:umbrella is the one that the owner states. It holds only repositories that the readers of the website may know: a public website names public repositories only."@en .
 
 ga:FamilyMenuPart a owl:Class ;
     rdfs:label "Family menu part"@en ;
