@@ -307,7 +307,8 @@ const THEMES: [&str; 6] = [
 ];
 
 #[tokio::test]
-async fn every_theme_has_the_menu_beside_the_title() -> Result<()> {
+async fn every_theme_has_the_menu_in_the_top_row_or_beside_the_title()
+-> Result<()> {
     for theme in THEMES {
         let built = Built::new("PUBLIC", Some(""), "", theme).await?;
         for route in ["index.html", "guide/start/index.html"] {
@@ -323,6 +324,26 @@ async fn every_theme_has_the_menu_beside_the_title() -> Result<()> {
             assert_eq!(
                 texts(&page, ".family-menu .family-repository-title"),
                 ["guide", "crane", "tool"],
+                "{theme} {route}"
+            );
+            // With a row above the header the menu belongs to the name in
+            // it, and the website's own title has none.
+            let row = !["Documentation", "Site"]
+                .iter()
+                .any(|skin| theme.contains(skin));
+            assert_eq!(
+                texts(
+                    &page,
+                    ".umbrella-bar :is(.brand-identity, .umbrella-name) + \
+                     .family-menu > summary"
+                )
+                .len(),
+                usize::from(row),
+                "{theme} {route}"
+            );
+            assert_eq!(
+                texts(&page, ".family-menu > summary").len(),
+                1,
                 "{theme} {route}"
             );
             // The website's own repository is marked, and its family open.

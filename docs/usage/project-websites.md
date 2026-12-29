@@ -132,7 +132,10 @@ link, omits the companion PDF control, titles pages
 ## Repository families
 
 An owner with many repositories, such as a GitHub organization, can group them
-in families. Every website then has a menu beside its title: a list of
+in families. Every website then has a menu beside the name in the row above its
+header, that of its [umbrella](#umbrellas) or
+[organization](#the-row-of-an-organization). A website without such a row has
+the menu beside its title. The menu is a list of
 families, and the repositories of each with their descriptions. The
 repository of the website is marked, and its family is open. On a phone the
 families start closed, with the family of the website marked. There is nothing to configure
@@ -256,8 +259,8 @@ A website's own `ga:identityMark` replaces the parent's badges, and
 umbrella is declared nearer to the website than that theme.
 
 A website under an umbrella has a two-level header. A slim, muted strip shows the
-parent's brand, links and badges. Below it are the project's `dct:title` with
-the menu of repository families, the project
+parent's brand with the menu of repository families, its links and its badges.
+Below it are the project's `dct:title`, the project
 sections and the profile's `ga:headerLink` entries, then search, the colour
 scheme toggle and the repository link. Both rows align with the page content.
 The parent's brand, the site title, the sidebar text and the footer's first
@@ -300,7 +303,7 @@ usable, the build goes on and the quality report says why, as
 Without such an umbrella the row has the name of the organization, linked to
 the website in its GitHub profile or else to its GitHub page. The names of its
 families are beside it; each opens the menu at that family. On a phone only the
-name is there. An offline build has no such row.
+name and the menu are there. An offline build has no such row.
 
 `ga:umbrella ()` on the project or profile leaves the row out, also that of a
 theme. A website has no default row when it is the website of the organization
