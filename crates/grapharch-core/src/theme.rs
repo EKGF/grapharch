@@ -5,6 +5,8 @@
 mod cover;
 mod keyword_style;
 mod lineage;
+#[cfg(test)]
+mod offered_tests;
 mod pdf;
 mod tokens;
 mod values;
