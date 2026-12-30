@@ -413,7 +413,7 @@ async fn the_ekgf_theme_links_to_the_home_page_of_the_catalog() -> Result<()> {
             "a ga:Profile .",
             &format!(
                 "a ga:Profile ; ga:theme ga:EkgfTheme ;
-  ga:siteFooter <{theme}site-footer> ;
+  ga:siteFooter <{theme}documentation-footer> ;
   ga:umbrella <{theme}umbrella> ."
             ),
         ),

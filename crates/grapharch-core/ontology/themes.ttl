@@ -295,6 +295,14 @@ ga:EkgfSiteTheme ga:brandLogo <https://ekgf.org/ontology/grapharch/theme/ekgf#br
 <https://ekgf.org/ontology/grapharch/theme/ekgf#site-initiative> ga:order 2 ;
     dct:description "An initiative of the Enterprise Knowledge Graph Forum (EKGF), a Managed Community of the Object Management Group (OMG)" .
 
+# The footer of the EKGF documentation sites (principles, method, maturity,
+# catalog), which name it on their profile: the EKGF documentation sites and
+# the website's own social links.
+<https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-footer> a ga:SiteFooter ;
+    ga:footerGroup <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-about>, <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-sites>, <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-resources>, <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-connect> ;
+    ga:footerLicense <https://ekgf.org/ontology/grapharch/theme/ekgf#cc-by-sa> ;
+    ga:footerNote <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-initiative> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-connect> dct:title "Connect" ; ga:order 4 ; ga:socialLinks "true"^^xsd:boolean .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-sites> dct:title "Documentation" ; ga:order 2 ;
     ga:footerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-quadrants>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-method>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-catalog>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-dprod> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#cc-by-sa> dct:title "CC BY-SA 4.0" ; ga:url "https://creativecommons.org/licenses/by-sa/4.0/" .

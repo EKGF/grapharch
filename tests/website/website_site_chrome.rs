@@ -201,6 +201,71 @@ fn notes(html: &str) -> Vec<String> {
         .collect()
 }
 
+/// The documentation sites of EKGF name this footer of the catalogue on their
+/// profile, so it must stay when no theme of GraphArch uses it.
+#[tokio::test]
+async fn a_project_can_name_the_footer_of_the_ekgf_documentation_sites()
+-> Result<()> {
+    let (_output, directory) = publish_as(
+        "EkgfTheme",
+        "ga:siteFooter <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-footer>; \
+         ga:socialLink <urn:social> . <urn:social> dct:title \"Harbour\"; \
+         ga:url \"https://harbour.example/\"; ga:iconName \"github\"; \
+         ga:order 1",
+    )
+    .await?;
+    let html = tokio::fs::read_to_string(directory.join("index.html")).await?;
+    let document = scraper::Html::parse_document(&html);
+    let footer = |selector: &str| {
+        select(
+            &document,
+            &format!("footer.site-footer {selector}"),
+        )
+    };
+    assert_eq!(
+        footer(".site-footer-group h2")
+            .iter()
+            .map(text)
+            .collect::<Vec<_>>(),
+        ["About EKGF", "Documentation", "Resources", "Connect"]
+    );
+    assert_eq!(
+        footer("[aria-label=Documentation] a")
+            .iter()
+            .map(text)
+            .collect::<Vec<_>>(),
+        [
+            "The EKG Quadrants",
+            "Method",
+            "Catalog",
+            "Maturity Model",
+            "Principles",
+            "DPROD"
+        ]
+    );
+    assert_eq!(
+        footer("a[href='https://harbour.example/']").len(),
+        1,
+        "the social links are those of the website"
+    );
+    assert_eq!(
+        footer("a[rel=license]")
+            .iter()
+            .filter_map(|link| link.value().attr("href"))
+            .collect::<Vec<_>>(),
+        ["https://creativecommons.org/licenses/by-sa/4.0/"]
+    );
+    let notes = notes(&html);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].starts_with(
+            "An initiative of the Enterprise Knowledge Graph Forum (EKGF)"
+        ),
+        "{notes:?}"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_projects_own_note_ends_the_notes_with_every_theme() -> Result<()> {
     for base in [
