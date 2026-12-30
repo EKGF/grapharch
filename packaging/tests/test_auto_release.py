@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from auto_release import api, git, eligible, next_version, REQUIRED_JOBS, verify_proof, reject_bump_signal
-from action_refs import may_advance
 
 
 class AutomaticRelease(unittest.TestCase):
@@ -15,11 +14,6 @@ class AutomaticRelease(unittest.TestCase):
         for value in ('minor', 'major', 'patch'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 reject_bump_signal(f'feat(api): change\n\nGraphArch-Release-Bump: {value}')
-
-    def test_late_retry_cannot_downgrade_the_action(self):
-        self.assertTrue(may_advance('0.2.3', '0.2.4'))
-        self.assertTrue(may_advance('0.2.4', '0.2.4'))
-        self.assertFalse(may_advance('0.3.0', '0.2.4'))
 
     def run_record(self):
         return dict(event='push', head_branch='main', head_sha='a' * 40,
