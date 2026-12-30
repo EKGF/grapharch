@@ -38,7 +38,7 @@ impl Publisher {
             ticket.clone(),
             self.claim.clone(),
             self.coordination.clone(),
-            plan.targets.nested().to_vec(),
+            self.retained(plan),
         )
         .await?
         {
@@ -236,7 +236,7 @@ impl Publisher {
                 destination.clone(),
                 ticket,
                 self.coordination.clone(),
-                plan.targets.nested().to_vec(),
+                self.retained(plan),
             )
             .await?
             {

@@ -59,6 +59,8 @@ pub struct Publisher {
     pub edition:                  Option<grapharch_core::pdf_name::Edition>,
     /// Whether a PDF target's file replaces those of its other editions.
     pub(super) replaces_editions: bool,
+    /// Whether the outputs of contained targets are part of the website's.
+    pub(super) owns_contained:    bool,
     /// The website bar atop specification pages embedded in a website.
     pub site_bar:                 Option<site_bar::SiteBar>,
     /// Where an embedding website moves the PDF edition, as linked from the
@@ -89,6 +91,7 @@ impl Publisher {
             assets: Arc::new(OnceCell::new()),
             edition: None,
             replaces_editions: false,
+            owns_contained: false,
             site_bar: None,
             pdf_link: None,
             term_targets: None,
@@ -144,6 +147,24 @@ impl Publisher {
     pub(crate) fn replacing_editions(mut self) -> Self {
         self.replaces_editions = true;
         self
+    }
+
+    /// Replace the outputs of the targets that the website contains together
+    /// with the website, because the same build writes them into it again. By
+    /// default each contained target replaces its own output.
+    pub(crate) fn owning_contained(mut self) -> Self {
+        self.owns_contained = true;
+        self
+    }
+
+    /// Where outputs of other publications within that of `plan` stay when
+    /// it is replaced.
+    pub(super) fn retained(&self, plan: &Plan) -> Vec<String> {
+        if self.owns_contained {
+            Vec::new()
+        } else {
+            plan.targets.nested().to_vec() // bounded: the project's targets.
+        }
     }
 
     /// Show `bar` atop every page of a specification edition, which a
