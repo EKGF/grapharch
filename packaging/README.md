@@ -151,9 +151,27 @@ OS/architecture executables still need release builds; each executable feeds
 its standalone archive, Python wheel, and npm platform package. There is one
 publisher pipeline. The `workflow_run` coordinator prepares the native artifacts
 and GitHub release, then dispatches the same workflow with `workflow_dispatch`
-for registry publication. crates.io rejects `workflow_run` publishing tokens;
-the handoff uses a supported event rather than changing or bypassing its claims.
-Build and publication have separate serialized concurrency groups.
+for npm. The handoff uses an event that registries support rather than changing
+or bypassing its claims. Build and publication have separate serialized
+concurrency groups.
+
+PyPI and crates.io get the newest GitHub release once a day, not every release.
+PyPI limits the space of a project, and crates.io accepts about one crate a
+minute. The schedule of `automatic-release.yml` starts the same workflow with
+`registries`; `packaging/daily_registries.py` then chooses the newest GitHub
+release and leaves out a registry that has it completely. The run looks at
+versions, never at the clock, so the last release of a day is published by the
+next run. It has its own concurrency group: no release waits for it. To publish
+an urgent fix at once, start it by hand:
+
+```sh
+gh workflow run automatic-release.yml --ref main --field registries=true
+```
+
+A registry that failed is tried again by the next run, which then publishes the
+version that is the newest by that time. The wheels come from the
+`release-distribution` artifact of the release run, which GitHub keeps for 30
+days.
 
 A retried run keeps the version it reserved, so it could publish after a newer
 one. Each publishing job therefore first runs `packaging/superseded.py` and stops

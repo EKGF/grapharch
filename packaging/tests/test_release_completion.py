@@ -9,7 +9,7 @@ from action_refs import require_complete_publication
 
 class Completion(unittest.TestCase):
     def records(self):
-        names = ['assemble', 'github-release', 'publish-pypi', 'publish-npm', 'publish-crate']
+        names = ['assemble', 'github-release', 'publish-npm']
         return [{'id': index, 'name': 'distribute / ' + name, 'conclusion': 'success'}
                 for index, name in enumerate(names)] + [
                     {'id': 10 + index, 'name': f'distribute / binaries (target{index})', 'conclusion': 'success'}
@@ -60,22 +60,11 @@ class Completion(unittest.TestCase):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/automatic-release.yml').read_text()
         self.assertIn('  publish-pypi:\n', workflow)
-        section = workflow.split('  publish-pypi:\n', 1)[1].split('  action-refs:', 1)[0]
+        section = workflow.split('  publish-pypi:\n', 1)[1].split('  publish-crate:', 1)[0]
         self.assertIn('pypa/gh-action-pypi-publish@release/v1', section)
         self.assertIn('environment: pypi', section)
         self.assertIn('id-token: write', section)
         self.assertNotIn('attestations: false', section)
-        self.assertIn('registries-in-caller: true', workflow)
-        self.assertIn('needs.publish-pypi.result == \'success\'', workflow)
-
-    def test_top_level_pypi_failure_blocks_completion(self):
-        records = self.records()
-        records = [job for job in records if job['name'] != 'distribute / publish-pypi']
-        records.append({'id': 99, 'name': 'publish-pypi', 'conclusion': 'success'})
-        require_complete_publication(records)
-        records[-1]['conclusion'] = 'failure'
-        with self.assertRaises(ValueError):
-            require_complete_publication(records)
 
     def test_npm_provenance_is_created_in_the_top_level_workflow(self):
         root = Path(__file__).parents[2]
@@ -89,20 +78,21 @@ class Completion(unittest.TestCase):
 
     def test_crates_are_published_with_a_token_that_can_create_crates(self):
         root = Path(__file__).parents[2]
-        workflow = (root / '.github/workflows/distribute.yml').read_text()
-        section = re.split(r'\n  [a-z]', workflow.split('\n  publish-crate:\n', 1)[1], maxsplit=1)[0]
-        self.assertIn('environment: crates-io', section)
-        self.assertIn('CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}', section)
-        self.assertNotIn('crates-io-auth-action', section)
-        self.assertNotIn('id-token: write', section)
+        for name in ('distribute.yml', 'automatic-release.yml'):
+            workflow = (root / '.github/workflows' / name).read_text()
+            section = re.split(r'\n  [a-z]', workflow.split('\n  publish-crate:\n', 1)[1], maxsplit=1)[0]
+            self.assertIn('environment: crates-io', section)
+            self.assertIn('CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}', section)
+            self.assertNotIn('crates-io-auth-action', section)
+            self.assertNotIn('id-token: write', section)
 
-    def test_registries_publish_independently_but_action_refs_need_all(self):
+    def test_registries_publish_independently_and_action_refs_wait_for_npm_only(self):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/automatic-release.yml').read_text()
-        for job in ('publish-pypi', 'publish-npm'):
-            section = workflow.split('\n  ' + job + ':\n', 1)[1].split('\n  ', 1)[0]
+        for job in ('publish-pypi', 'publish-crate', 'publish-npm'):
+            section = re.split(r'\n  [a-z]', workflow.split('\n  ' + job + ':\n', 1)[1], maxsplit=1)[0]
             self.assertNotIn('needs.publish-', section)
-        self.assertIn('needs: [reserve, distribute, publish-pypi, publish-npm]', workflow)
+        self.assertIn('needs: [reserve, distribute, publish-npm]', workflow)
 
     def test_top_level_npm_failure_blocks_completion(self):
         records = [job for job in self.records() if job['name'] != 'distribute / publish-npm']

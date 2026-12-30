@@ -31,10 +31,6 @@ on:
         required: false
         type: boolean
         default: false
-      registries-in-caller:
-        description: The caller publishes PyPI and npm itself, because their trusted publishing rejects reusable workflows
-        type: boolean
-        default: false
       publish-packages:
         type: boolean
         default: false
@@ -355,7 +351,7 @@ jobs:
       - id: released
         run: printf 'value=true\n' >> "$GITHUB_OUTPUT" || exit $?
   publish-pypi:
-    if: ${{ inputs.registries-in-caller != true && !cancelled() && needs.metadata.result == 'success' && needs.github-release.result == 'success' && inputs.publish-packages == true }}
+    if: ${{ !cancelled() && needs.metadata.result == 'success' && needs.github-release.result == 'success' && inputs.publish-packages == true }}
     needs: [metadata, github-release]
     runs-on: ubuntu-latest
     environment: pypi
@@ -388,7 +384,7 @@ jobs:
           packages-dir: dist/wheels
           skip-existing: true
   publish-npm:
-    if: ${{ inputs.registries-in-caller != true && !cancelled() && needs.metadata.result == 'success' && needs.github-release.result == 'success' && inputs.publish-packages == true }}
+    if: ${{ !cancelled() && needs.metadata.result == 'success' && needs.github-release.result == 'success' && inputs.publish-packages == true }}
     needs: [metadata, github-release]
     runs-on: ubuntu-latest
     environment: npm
