@@ -53,6 +53,22 @@ async fn every_syntax_with_prefixes_reports_them() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The document is smaller than what its reader counts for the prefixes.
+#[tokio::test]
+async fn a_small_rdf_xml_document_reports_its_prefixes() -> anyhow::Result<()> {
+    let text = r#"<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        xmlns:a="urn:a:" xmlns:b="urn:b:"/>"#;
+    let mut reader =
+        RdfDocument::new(text.as_bytes(), RdfSyntax::RdfXml, BASE).reader()?;
+    while reader.next_quad().await?.is_some() {}
+    assert_eq!(declared(&reader.prefixes()), [
+        ("r", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
+        ("a", "urn:a:"),
+        ("b", "urn:b:"),
+    ]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn prefixes_before_an_error_are_reported() -> anyhow::Result<()> {
     for syntax in [RdfSyntax::Turtle, RdfSyntax::N3] {

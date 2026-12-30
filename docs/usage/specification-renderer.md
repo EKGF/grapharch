@@ -237,6 +237,13 @@ Skipped heading levels and depths beyond HTML h6 fail explicitly. Shared body,
 fragment, and entry budgets also apply to both streaming passes used to write
 the ToC and document body.
 
+The heading of an ontology term in a specification is its prefixed name, such as
+`ekg-artgov:Authority`. The prefix is the one that the ontology prefers, or else
+the one that its source files declare. A prefix that these files declare for
+several namespaces is not used. Without a prefix, the heading is the term's
+label, and without a label its IRI. The entry of the term always shows its whole
+IRI.
+
 The heading of an ontology term has a readable anchor: the prefix of its
 namespace and its local name, joined by a hyphen, such as
 `#ekg-artgov-Authority`. Bytes other than letters, digits, `_` and `-` are

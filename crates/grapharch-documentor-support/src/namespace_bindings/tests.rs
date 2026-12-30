@@ -199,3 +199,57 @@ fn two_declarations_of_one_prefix_withdraw_it() -> anyhow::Result<()> {
     assert!(!bindings.into_map().values().any(|prefix| prefix == "ex"));
     Ok(())
 }
+
+/// The binding of `namespace` after `sources` filled the gaps.
+fn missing<'a>(
+    sources: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
+    namespace: &str,
+) -> Option<String> {
+    NamespaceBindings::well_known()
+        .with_missing_prefixes(&SourcePrefixes::from_declarations(sources))
+        .into_map()
+        .remove(namespace)
+}
+
+#[test]
+fn missing_prefixes_never_rename_a_bound_namespace() {
+    let sources = [
+        ("dcterms", "http://purl.org/dc/terms/", "a.ttl"),
+        ("org", "https://example.org/a#", "a.ttl"),
+        ("ex", "https://example.org/b#", "a.ttl"),
+    ];
+    for (namespace, prefix) in [
+        ("http://purl.org/dc/terms/", Some("dct")),
+        ("http://www.w3.org/ns/org#", Some("org")),
+        ("https://example.org/a#", None),
+        ("https://example.org/b#", Some("ex")),
+    ] {
+        assert_eq!(
+            missing(sources, namespace).as_deref(),
+            prefix,
+            "{namespace}"
+        );
+    }
+}
+
+#[test]
+fn a_missing_prefix_with_two_namespaces_binds_neither() {
+    let sources = [
+        ("ex", "https://example.org/a#", "a.ttl"),
+        ("ex", "https://example.org/b#", "b.ttl"),
+    ];
+    assert_eq!(missing(sources, "https://example.org/a#"), None);
+    assert_eq!(missing(sources, "https://example.org/b#"), None);
+}
+
+#[test]
+fn two_missing_prefixes_of_one_namespace_have_one_winner() {
+    let one = ("one", "https://example.org/a#", "a.ttl");
+    let two = ("two", "https://example.org/a#", "b.ttl");
+    for sources in [[one, two], [two, one]] {
+        assert_eq!(
+            missing(sources, "https://example.org/a#").as_deref(),
+            Some("two")
+        );
+    }
+}

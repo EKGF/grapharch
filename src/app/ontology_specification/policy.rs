@@ -126,7 +126,7 @@ impl SourcePolicy<'_> {
                         )
                     }))
                 } else {
-                    joined(stated.collect()) // bounded: seven properties.
+                    joined(stated.collect()) // bounded: ONTOLOGY_DESCRIPTIONS.
                 })
             },
         }

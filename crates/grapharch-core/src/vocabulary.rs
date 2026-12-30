@@ -7,8 +7,10 @@ pub const MARKDOWN_DESCRIPTION: &str =
 /// Source-owned ontology introductions, from synopsis to supplementary comment.
 /// Cards select the first available annotation; full introductions retain all
 /// distinct selected paragraphs in this same order.
-pub const ONTOLOGY_DESCRIPTIONS: [&str; 7] = [
+pub const ONTOLOGY_DESCRIPTIONS: [&str; 8] = [
     "http://purl.org/dc/terms/abstract",
+    // The abstract of a file in the metadata of older OMG specifications.
+    "http://www.omg.org/techprocess/ab/SpecificationMetadata/fileAbstract",
     "http://purl.org/dc/terms/description",
     "http://purl.org/dc/elements/1.1/description",
     "http://www.w3.org/2004/02/skos/core#definition",

@@ -225,7 +225,8 @@ bookmark, and their text is kept.
 The rich description replaces the plain description in the detailed reference;
 without it, the existing source definitions and comments remain available.
 Ontology cards and full introductions share the same generic annotation mapping:
-`dct:abstract`, `dct:description`, `dc:description`, `skos:definition`,
+`dct:abstract`, `sm:fileAbstract` (the OMG's specification metadata),
+`dct:description`, `dc:description`, `skos:definition`,
 `prov:definition`, `sh:description`, then `rdfs:comment`. Cards use the first
 available summary. Without an explicit rich description, the detailed ontology
 introduction preserves all distinct paragraphs in that order, removing exact

@@ -2,10 +2,11 @@
 //! prefix spellings. These labels never change a resource's canonical IRI.
 //!
 //! Precedence, highest first: an ontology's `vann:preferredNamespacePrefix`,
-//! its `sh:declare` aliases, the Turtle `@prefix` directives of the source
-//! files (read from the files, since a parser keeps none in the graph), and
-//! the well-known vocabularies. A conflict within one level withdraws the
-//! prefix, so its IRIs are shown in full, and is reported as a
+//! its `sh:declare` aliases, the prefixes that the source files declare
+//! (read from the files, since a parser keeps none in the graph), and
+//! the well-known vocabularies. In a specification, the prefixes of the source
+//! files only fill the gaps that the others leave. A conflict within one level
+//! withdraws the prefix, so its IRIs are shown in full, and is reported as a
 //! `PrefixConflict` quality issue (`NamespaceBindings::conflicts`).
 use {
     super::source_prefixes::{PrefixConflicts, SourcePrefixes},
@@ -15,51 +16,8 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 
-/// Prefixes of widely reused vocabularies, applied to every publication.
-/// Source declarations outrank them.
-const WELL_KNOWN: [(&str, &str); 23] = [
-    (
-        "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-        "rdf",
-    ),
-    ("http://www.w3.org/2000/01/rdf-schema#", "rdfs"),
-    ("http://www.w3.org/2002/07/owl#", "owl"),
-    ("http://www.w3.org/2001/XMLSchema#", "xsd"),
-    ("http://www.w3.org/ns/shacl#", "sh"),
-    ("http://www.w3.org/2004/02/skos/core#", "skos"),
-    ("http://purl.org/dc/elements/1.1/", "dc"),
-    ("http://purl.org/dc/terms/", "dct"),
-    ("http://www.w3.org/ns/dcat#", "dcat"),
-    ("http://www.w3.org/ns/prov#", "prov"),
-    ("http://purl.org/vocab/vann/", "vann"),
-    ("http://xmlns.com/foaf/0.1/", "foaf"),
-    ("https://schema.org/", "schema"),
-    ("http://www.w3.org/2006/time#", "time"),
-    ("http://www.w3.org/ns/odrl/2/", "odrl"),
-    ("http://www.w3.org/ns/org#", "org"),
-    ("http://www.w3.org/ns/dx/prof/", "prof"),
-    ("http://www.w3.org/ns/dx/prof/role/", "role"),
-    (
-        "https://www.omg.org/spec/Commons/PartiesAndSituations/",
-        "cmns-pts",
-    ),
-    (
-        "https://www.omg.org/spec/Commons/RolesAndCompositions/",
-        "cmns-rlcmp",
-    ),
-    (
-        "https://www.omg.org/spec/Commons/Organizations/",
-        "cmns-org",
-    ),
-    (
-        "https://www.omg.org/spec/Commons/Classifiers/",
-        "cmns-cls",
-    ),
-    (
-        "https://www.omg.org/spec/Commons/Designators/",
-        "cmns-dsg",
-    ),
-];
+mod well_known;
+use well_known::WELL_KNOWN;
 
 /// Maximum explicit source declarations read for one publication.
 const DECLARATION_BUDGET: usize = 256;
@@ -369,6 +327,30 @@ impl NamespaceBindings {
                     .insert(namespace.to_owned(), prefix.to_owned());
             }
         }
+        self
+    }
+
+    /// Add the source files' prefixes only where nothing is bound yet, so no
+    /// term that has a name already gets another one. A prefix that stands
+    /// for another namespace here is not used, and one that the files bind to
+    /// several namespaces binds nothing. Of several prefixes for one
+    /// namespace, the last by name counts, as in
+    /// [`Self::with_source_prefixes`].
+    pub fn with_missing_prefixes(mut self, sources: &SourcePrefixes) -> Self {
+        // bounded: the source prefix limit.
+        let missing: BTreeMap<_, _> = sources
+            .iter()
+            .filter(|(prefix, namespace)| {
+                !self.conflicts.withdraws(prefix) &&
+                    !self.bindings.contains_key(*namespace) &&
+                    !self.bindings.values().any(|bound| bound == prefix)
+            })
+            .map(|(prefix, namespace)| {
+                (namespace.to_owned(), prefix.to_owned())
+            })
+            .collect();
+        self.bindings.extend(missing);
+        self.conflicts.merge(sources.conflicts());
         self
     }
 

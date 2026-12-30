@@ -481,13 +481,18 @@ impl DiscoveredSpecification<'_> {
             stream.complete().await?;
             // The specification covers the terms of every file of the
             // ontology, not only those of the file that declares it.
-            for file in std::iter::once(&self.home.file).chain(
-                self.home
-                    .members
-                    .iter()
-                    .filter(|member| !member.declares)
-                    .map(|member| &member.file),
-            ) {
+            // bounded: the discovered files of one ontology.
+            let files: Vec<_> = std::iter::once(&self.home.file)
+                .chain(
+                    self.home
+                        .members
+                        .iter()
+                        .filter(|member| !member.declares)
+                        .map(|member| &member.file),
+                )
+                .cloned()
+                .collect();
+            for file in &files {
                 GraphSource::new(project.as_str(), SOURCE, file.clone())
                     .await?
                     .content()
@@ -509,6 +514,7 @@ impl DiscoveredSpecification<'_> {
                     project:      project.as_str(),
                     target:       &target,
                     collector:    &source,
+                    files:        &files,
                     policy:       SourcePolicy::Discovered { status: &status },
                     pdf_link:     Some(self.pdf_href()),
                     pdfs:         self.site.pdfs,

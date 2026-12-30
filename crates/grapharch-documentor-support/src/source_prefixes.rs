@@ -1,4 +1,4 @@
-//! The Turtle `@prefix` directives of a website's RDF source files, as
+//! The prefixes that a website's RDF source files declare, as
 //! display bindings below each ontology's preferred namespace. They are read
 //! from the files themselves: a parser keeps no prefix in the collected
 //! graph. Two files binding one prefix to different namespaces is a
@@ -155,8 +155,9 @@ pub struct SourcePrefixes {
 }
 
 impl SourcePrefixes {
-    /// The prefix directives of `files` (path, relative name); only Turtle,
-    /// TriG and N3 files have them. The default prefix is not a display
+    /// The prefixes that `files` (path, relative name) declare: the
+    /// directives of Turtle, TriG and N3 files, and the namespace
+    /// declarations of RDF/XML files. The default prefix is not a display
     /// prefix and is skipped. A binding counts once towards `limit`, however
     /// many files repeat it.
     pub async fn read<'a>(
@@ -168,7 +169,10 @@ impl SourcePrefixes {
             let Some(syntax) = RdfSyntax::from_path(path).filter(|syntax| {
                 matches!(
                     syntax,
-                    RdfSyntax::Turtle | RdfSyntax::TriG | RdfSyntax::N3
+                    RdfSyntax::Turtle |
+                        RdfSyntax::TriG |
+                        RdfSyntax::N3 |
+                        RdfSyntax::RdfXml
                 )
             }) else {
                 continue;

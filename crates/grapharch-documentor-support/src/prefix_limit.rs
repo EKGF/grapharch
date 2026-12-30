@@ -15,6 +15,9 @@ pub struct PrefixLimit(usize);
 impl PrefixLimit {
     /// Admits FIBO, LCC and OMG Commons together, which declare 623.
     pub const DEFAULT: Self = Self(1024);
+    /// For the files of one ontology, which the limit of the website covers
+    /// already.
+    pub const HIGHEST: Self = Self(Self::MAX);
     /// The highest limit a website may set.
     pub(crate) const MAX: usize = 16_384;
     /// The property of a project or site overlay that sets the limit.
