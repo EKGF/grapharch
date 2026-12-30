@@ -8,6 +8,7 @@ use {
         resolved_plan::ResolvedPlan,
         view::RevisionView,
     },
+    grapharch_known_vocabularies::Registry,
     grapharch_planner::outputs::PairedPdf,
     grapharch_render_engine::{
         collected_images,
@@ -257,7 +258,16 @@ impl Publisher {
             PairedPdf::read(&plan.source, &plan.target, renderer).await?;
         plan.companion_pdf = paired_pdf == PairedPdf::Compiled;
         plan.site_bar = self.site_bar.clone();
-        plan.term_targets = self.term_targets.clone();
+        plan.term_targets = match &self.term_targets {
+            Some(targets) => Some(targets.clone()),
+            // A website decides where its links lead by itself.
+            None if RendererSuite::of(plan.renderer) ==
+                RendererSuite::Website =>
+            {
+                None
+            },
+            None => Some(Registry::official_targets().await?),
+        };
         plan.pdf_link = self.pdf_link.clone();
         if plan.companion_pdf &&
             RendererSuite::of(plan.renderer) != RendererSuite::Website

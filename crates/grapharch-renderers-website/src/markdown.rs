@@ -250,9 +250,14 @@ fn render_content(
         events.insert(insertion, diagram);
     }
     let events = grapharch_renderers_class_diagram::resolve(events, |iri| {
-        resolve_link(iri, page, catalog, record)?.ok_or_else(|| {
-            anyhow::anyhow!("{}: unresolved diagram link {iri}", page.source)
-        })
+        resolve_link(iri, page, catalog, record)?
+            .map(Some)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "{}: unresolved diagram link {iri}",
+                    page.source
+                )
+            })
     })?;
     let mut html = String::new();
     pulldown_cmark::html::push_html(

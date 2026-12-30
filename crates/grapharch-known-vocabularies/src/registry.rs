@@ -17,6 +17,7 @@ use {
         repository::forge::ForgeRepository,
     },
     oxrdf::NamedNode,
+    std::sync::Arc,
 };
 
 /// The registry: the hand-maintained vocabulary descriptions and the
@@ -61,7 +62,8 @@ pub struct KnownVocabulary {
     pub namespaces:             Vec<String>,
     pub prefix:                 String,
     pub(crate) specification:   NamedNode,
-    /// The URL of a term, with `{localName}` for the term's local name.
+    /// The URL of a term, with `{localName}` for the term's local name, and
+    /// `{localNameInLowerCase}` for that name in lower case.
     pub(crate) anchor_template: Option<String>,
     pub(crate) publisher:       String,
     pub(crate) license:         NamedNode,
@@ -218,6 +220,13 @@ impl KnownVersion {
 }
 
 impl Registry {
+    /// The official specification of each known vocabulary.
+    pub async fn official_targets() -> anyhow::Result<Arc<NamespaceTargets>> {
+        let mut targets = NamespaceTargets::default();
+        Self::shipped().await?.add_term_targets(&mut targets)?;
+        Ok(Arc::new(targets))
+    }
+
     /// Map each known vocabulary's namespaces to its official specification,
     /// where no registered website documents them.
     pub fn add_term_targets(

@@ -12,6 +12,7 @@ use {
         documentor::Documentor,
         family_limits::FAMILY_RESOURCES,
         namespace::term,
+        reference::NamespaceTargets,
         scope_inclusion,
         validation::unsigned,
         view::RevisionView,
@@ -28,11 +29,13 @@ const SKOS_CONCEPT: &str = "http://www.w3.org/2004/02/skos/core#Concept";
 /// Generates the term fragments of one configured `ga:DocumentorUse`, using
 /// the source annotations of the collected vocabulary.
 pub struct VocabularyReferenceDocumentor {
-    dataset:     Dataset,
-    definitions: RevisionView,
-    collected:   NamedNode,
-    project:     NamedNode,
-    processor:   NamedNode,
+    dataset:        Dataset,
+    definitions:    RevisionView,
+    collected:      NamedNode,
+    project:        NamedNode,
+    processor:      NamedNode,
+    /// The pages about properties; without them, properties have no link.
+    property_pages: Option<Arc<NamespaceTargets>>,
 }
 
 /// One authored reference section with the terms it documents.
@@ -63,7 +66,14 @@ impl VocabularyReferenceDocumentor {
             collected,
             project: project.clone(),
             processor,
+            property_pages: None,
         })
+    }
+
+    /// Link the names of properties in the tables of the terms to `pages`.
+    pub fn with_property_links(mut self, pages: Arc<NamespaceTargets>) -> Self {
+        self.property_pages = Some(pages);
+        self
     }
 
     async fn sections(&self) -> Result<Vec<Section>> {
@@ -291,6 +301,12 @@ impl VocabularyReferenceDocumentor {
                 .with_ontology_context(ontology.clone())
                 .with_arrangement(skos.decoration(subject, 1))
                 .with_source_annotations();
+                let documentor = match &self.property_pages {
+                    Some(pages) => {
+                        documentor.with_property_links(pages.clone())
+                    },
+                    None => documentor,
+                };
                 documentor.document(writer).await?;
                 let fragment = documentor.fragment_id();
                 let mut quads = vec![

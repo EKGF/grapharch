@@ -1,6 +1,7 @@
 use {
     super::model::Plan,
     anyhow::{Result, bail, ensure},
+    grapharch_core::reference::LinkMedium,
     pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd},
     std::collections::{HashMap, HashSet},
 };
@@ -32,17 +33,19 @@ impl<'a> Markdown<'a> {
         fragment: &oxrdf::NamedNode,
         component_depth: usize,
     ) -> Result<Self> {
-        Self::parse_with_site(
+        Self::read(
             body,
             plan,
             prefix,
             fragment,
             component_depth,
             None,
+            LinkMedium::Page,
         )
         .await
     }
 
+    /// The Markdown of a document apart from its website, such as a PDF.
     pub async fn parse_with_site(
         body: &'a str,
         plan: &Plan,
@@ -50,6 +53,27 @@ impl<'a> Markdown<'a> {
         fragment: &oxrdf::NamedNode,
         component_depth: usize,
         site: Option<&dyn super::site_links::SiteLinks>,
+    ) -> Result<Self> {
+        Self::read(
+            body,
+            plan,
+            prefix,
+            fragment,
+            component_depth,
+            site,
+            LinkMedium::Document,
+        )
+        .await
+    }
+
+    async fn read(
+        body: &'a str,
+        plan: &Plan,
+        prefix: &str,
+        fragment: &oxrdf::NamedNode,
+        component_depth: usize,
+        site: Option<&dyn super::site_links::SiteLinks>,
+        medium: LinkMedium,
     ) -> Result<Self> {
         ensure!(
             body.len() <= 1024 * 1024,
@@ -372,12 +396,18 @@ impl<'a> Markdown<'a> {
                 if let Some(site) = site {
                     let subject = oxrdf::NamedNode::new(iri)?;
                     if let Some(anchor) = plan.content_anchor(&subject) {
-                        return Ok(anchor.to_owned());
+                        return Ok(Some(anchor.to_owned()));
                     }
-                    return site.pdf_link(plan, fragment, iri);
+                    return site.pdf_link(plan, fragment, iri).map(Some);
                 }
-                plan.diagram_link(iri)
+                plan.diagram_link(iri, medium)
             })?;
+        let events = match &plan.term_targets {
+            Some(targets) => {
+                super::term_links::TermLinks { targets, medium }.apply(events)
+            },
+            None => events,
+        };
         Ok(Self {
             events,
             base_level,

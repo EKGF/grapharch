@@ -24,8 +24,10 @@ pub use {
         RemoteImageState,
     },
     namespace_target::{
+        LinkMedium,
         NamespaceTarget,
         NamespaceTargets,
+        TermLink,
         TermNamespace,
         TermPage,
     },

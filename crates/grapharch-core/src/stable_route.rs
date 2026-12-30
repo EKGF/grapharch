@@ -296,7 +296,7 @@ fn split(iri: &str) -> (&str, &str) {
 
 /// The namespace IRI of a term, such as `https://example.org/core/` for
 /// `https://example.org/core/Berth`.
-pub(crate) fn namespace(iri: &str) -> &str { split(iri).0 }
+pub fn namespace(iri: &str) -> &str { split(iri).0 }
 
 /// The anchor of a term on its page, `term:<local name>`: the local name
 /// with bytes outside `[A-Za-z0-9_-]` escaped as `.hh`. The `term:` prefix

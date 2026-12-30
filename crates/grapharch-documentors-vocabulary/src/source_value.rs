@@ -4,7 +4,7 @@
 //! continues with the statements of its broken cell.
 use {
     super::{
-        annotated_term::{AnnotatedTermDocumentor, code},
+        annotated_term::AnnotatedTermDocumentor,
         query_caption::QueryCaption,
         shacl_queries::{Queries, QueryOwner},
         value_defects::ValueDefects,
@@ -151,7 +151,7 @@ impl<'a> SourceValues<'a> {
             };
             statements.push(format!(
                 "{}: {text}",
-                code(&self.term.compact(predicate))
+                self.term.property(predicate)
             ));
         }
         Ok(statements)

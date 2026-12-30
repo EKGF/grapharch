@@ -75,6 +75,17 @@ pub(super) struct WrittenPage {
 }
 
 impl OntologyHome {
+    /// The views of the ontology's files, without those that declare an
+    /// ontology of their own.
+    pub(super) fn views(&self) -> impl Iterator<Item = &RevisionView> {
+        std::iter::once(&self.view).chain(
+            self.members
+                .iter()
+                .filter(|member| !member.declares)
+                .map(|member| &member.view),
+        )
+    }
+
     /// The route of the ontology's specification, `spec/<slug>`, without a
     /// trailing `/`.
     pub(super) fn specification_route(&self) -> String {
