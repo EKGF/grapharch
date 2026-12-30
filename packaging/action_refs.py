@@ -21,17 +21,16 @@ def may_advance(current, target):
 
 def require_complete_publication(jobs):
     latest = latest_jobs(jobs)
-    required = {'distribute / ' + name for name in
-                ('assemble', 'github-release', 'publish-crate')}
-    for channel in ('publish-pypi', 'publish-npm'):
-        required.add(channel if channel in latest else 'distribute / ' + channel)
+    # PyPI and crates.io follow once a day; the Action installs from GitHub.
+    required = {'distribute / assemble', 'distribute / github-release',
+                'publish-npm' if 'publish-npm' in latest else 'distribute / publish-npm'}
     binaries = {name for name in latest if name.startswith('distribute / binaries (')}
     native_ready = (len(binaries) == len(PLATFORMS)
                     and all(latest[name].get('conclusion') == 'success' for name in binaries))
     reused = latest.get('distribute / verify-artifacts', {}).get('conclusion') == 'success'
     if not (native_ready or reused) or any(latest.get(name, {}).get('conclusion') != 'success'
                                          for name in required):
-        raise ValueError('Action references require every native artifact and every publication channel to succeed; skipped is not published')
+        raise ValueError('Action references require every native artifact, the GitHub release and npm to succeed; skipped is not published')
 
 
 def verify_publication_run():

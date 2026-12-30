@@ -14,6 +14,10 @@ GraphArch is a native command-line executable. Choose one installation method
 below; uv is the recommended option. Python packages include the executable
 and need no Python dependencies or Rust compiler.
 
+Every release is on GitHub, npm and Homebrew at once. PyPI (uv, pip and pipx)
+and crates.io (Cargo) get the newest release once a day, so they can be up to a
+day behind and don't have every version.
+
 ## Install with uv
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then:
@@ -149,7 +153,8 @@ grapharch --help
 If the command is not found, check that its installation directory is on your
 `PATH`. For an npm project installation, use `npx grapharch`.
 
-For repeatable builds, pin the same released version in every environment:
+For repeatable builds, pin the same released version in every environment. With
+uv, pip, pipx and Cargo, choose a version that is on PyPI or crates.io:
 `uv tool install grapharch==X.Y.Z`, `uvx grapharch==X.Y.Z --help`,
 `python -m pip install grapharch==X.Y.Z`, `pipx install grapharch==X.Y.Z`,
 `cargo binstall grapharch --version X.Y.Z`,

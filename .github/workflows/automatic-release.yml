@@ -1,16 +1,22 @@
 name: Automatic release
-run-name: ${{ github.event_name == 'workflow_run' && 'Prepare GraphArch release' || (inputs.publish-run != '' && 'Publish verified GraphArch artifacts' || 'Build and publish GraphArch release') }}
+run-name: ${{ github.event_name == 'workflow_run' && 'Prepare GraphArch release' || github.event_name == 'schedule' && 'Start the daily registry publication' || inputs.registries && 'Publish the newest release to PyPI and crates.io' || (inputs.publish-run != '' && 'Publish verified GraphArch artifacts' || 'Build and publish GraphArch release') }}
 on:
   workflow_run:
     workflows: ['Rust CI']
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: '23 4 * * *'
   workflow_dispatch:
     inputs:
+      registries:
+        description: Publish the newest GitHub release to PyPI and crates.io now, without waiting for the daily run
+        type: boolean
+        default: false
       verified-run:
-        description: Successful full main-push Rust CI run to release
-        required: true
+        description: Successful full main-push Rust CI run to release; not used with registries
         type: string
+        default: ''
       publish-run:
         description: Reuse a verified assembled distribution from this release producer run
         type: string
@@ -18,13 +24,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: grapharch-automatic-release-${{ github.event_name == 'workflow_run' && 'build' || 'publish' }}
+  group: grapharch-automatic-release-${{ github.event_name == 'workflow_run' && 'build' || (github.event_name == 'schedule' || inputs.registries) && 'registries' || 'publish' }}
   cancel-in-progress: false
 env:
   PYTHONUTF8: '1'
 jobs:
   reserve:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: (github.event_name == 'workflow_dispatch' && !inputs.registries) || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,8 +65,6 @@ jobs:
     uses: ./.github/workflows/distribute.yml
     with:
       publish: true
-      registries-in-caller: true
-      publish-packages: ${{ github.event_name == 'workflow_dispatch' }}
       artifact-run: ${{ inputs.publish-run }}
       revision: ${{ needs.reserve.outputs.revision }}
       verified-source: ${{ needs.reserve.outputs.source }}
@@ -79,39 +83,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERIFIED_RUN: ${{ needs.reserve.outputs.run }}
         run: gh workflow run automatic-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f "verified-run=$VERIFIED_RUN" -f "publish-run=$GITHUB_RUN_ID"
-  publish-pypi:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.reserve.result == 'success' && (needs.distribute.result == 'success' || needs.distribute.outputs.released == 'true') }}
-    needs: [reserve, distribute]
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.reserve.outputs.revision }}
-      - name: Stop when a newer version supersedes this release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.reserve.outputs.version }}
-        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by release --repository "$GITHUB_REPOSITORY"
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-distribution
-          path: dist
-          run-id: ${{ inputs.publish-run || github.run_id }}
-          github-token: ${{ github.token }}
-      - name: Reject conflicting already-published wheels before resuming
-        run: python3 -B packaging/registry_state.py --output dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/wheels
-          skip-existing: true
   publish-npm:
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.reserve.result == 'success' && (needs.distribute.result == 'success' || needs.distribute.outputs.released == 'true') }}
     needs: [reserve, distribute]
@@ -145,8 +116,8 @@ jobs:
           github-token: ${{ github.token }}
       - run: python packaging/publish_npm.py --output "$GITHUB_WORKSPACE/dist"
   action-refs:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.reserve.result == 'success' && needs.distribute.result == 'success' && needs.publish-pypi.result == 'success' && needs.publish-npm.result == 'success' }}
-    needs: [reserve, distribute, publish-pypi, publish-npm]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.reserve.result == 'success' && needs.distribute.result == 'success' && needs.publish-npm.result == 'success' }}
+    needs: [reserve, distribute, publish-npm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -165,3 +136,104 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.reserve.outputs.version }}
         run: python3 -B "$GITHUB_WORKSPACE/release-automation/packaging/action_refs.py" --version "$RELEASE_VERSION"
+  # The schedule only starts the publication, so that every registry sees the
+  # event under which it has always accepted our releases.
+  start-daily-registries:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run automatic-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f registries=true
+  choose-registries:
+    if: github.event_name == 'workflow_dispatch' && inputs.registries
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.choose.outputs.version }}
+      revision: ${{ steps.choose.outputs.revision }}
+      producer: ${{ steps.choose.outputs.producer }}
+      pypi: ${{ steps.choose.outputs.pypi }}
+      crates: ${{ steps.choose.outputs.crates }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B packaging/daily_registries.py --repository "$GITHUB_REPOSITORY"
+  # PyPI trusts this workflow file only, never one that it calls.
+  publish-pypi:
+    if: needs.choose-registries.outputs.pypi == 'true'
+    needs: choose-registries
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.choose-registries.outputs.revision }}
+      - name: Stop when a newer version supersedes this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.choose-registries.outputs.version }}
+        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by release --repository "$GITHUB_REPOSITORY"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-distribution
+          path: dist
+          run-id: ${{ needs.choose-registries.outputs.producer }}
+          github-token: ${{ github.token }}
+      - name: Verify that the artifacts are those of this release
+        env:
+          RELEASE_REVISION: ${{ needs.choose-registries.outputs.revision }}
+          RELEASE_VERSION: ${{ needs.choose-registries.outputs.version }}
+        run: python3 -B packaging/artifact_proof.py --directory dist --revision "$RELEASE_REVISION" --version "$RELEASE_VERSION"
+      - name: Reject conflicting already-published wheels before resuming
+        run: python3 -B packaging/registry_state.py --output dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/wheels
+          skip-existing: true
+  publish-crate:
+    if: needs.choose-registries.outputs.crates == 'true'
+    needs: choose-registries
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.choose-registries.outputs.revision }}
+          fetch-depth: 0
+      - name: Stop when a newer version supersedes this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.choose-registries.outputs.version }}
+        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by release --repository "$GITHUB_REPOSITORY"
+      - name: Install native dependencies
+        run: python3 -B packaging/install_build_dependencies.py
+      - name: Keep only the pinned Rust toolchain in the cache key
+        run: python3 -B packaging/rust_toolchains.py
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      # Trusted publishing cannot create a crate, and every new workspace crate
+      # needs that, so this environment holds a crates.io token instead.
+      - run: python3 -B packaging/publish_crate.py
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}

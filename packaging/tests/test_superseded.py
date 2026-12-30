@@ -44,6 +44,7 @@ class Superseded(unittest.TestCase):
                 ('distribute.yml', 'publish-npm', 'release', 'packaging/publish_npm.py'),
                 ('distribute.yml', 'publish-crate', 'release', 'packaging/publish_crate.py'),
                 ('automatic-release.yml', 'publish-pypi', 'release', 'pypa/gh-action-pypi-publish'),
+                ('automatic-release.yml', 'publish-crate', 'release', 'packaging/publish_crate.py'),
                 ('automatic-release.yml', 'publish-npm', 'release', 'packaging/publish_npm.py')]
         for workflow, name, by, publication in jobs:
             with self.subTest(workflow=workflow, job=name):

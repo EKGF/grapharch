@@ -22,6 +22,9 @@ python -m pip install grapharch
 grapharch --help
 ```
 
+PyPI gets the newest release once a day; every release is on
+[GitHub](https://github.com/EKGF/grapharch/releases).
+
 Pin a GraphArch version in your dependency configuration for reproducible CI.
 Packages contain the executable; running GraphArch does not require downloading
 an executable from a separate website.
