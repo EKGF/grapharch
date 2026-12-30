@@ -19,6 +19,7 @@ use {
         documentor::Documentor,
         limits::FRAGMENT_BYTES,
         namespace::{RDF_TYPE, term},
+        reference::NamespaceTargets,
         resource_name::ResourceName,
         stable_route::NamedTermAnchor,
         view::RevisionView,
@@ -54,6 +55,8 @@ pub struct AnnotatedTermDocumentor {
     unlabelled:          Option<String>,
     family_reference:    bool,
     label_heading:       bool,
+    /// The pages about properties; without them, properties have no link.
+    pub(crate) pages:    Option<Arc<NamespaceTargets>>,
     /// An explicit anchor placed under the heading.
     term_anchor:         Option<String>,
     arrangement:         super::skos::Decoration,
@@ -93,6 +96,7 @@ impl AnnotatedTermDocumentor {
             unlabelled: None,
             family_reference: false,
             label_heading: false,
+            pages: None,
             term_anchor: None,
             arrangement: super::skos::Decoration::default(),
             ontology_context: None,
@@ -226,6 +230,10 @@ impl AnnotatedTermDocumentor {
             subject.as_str(),
             language,
         ])
+    }
+
+    pub(crate) fn documents(&self, iri: &NamedNode) -> bool {
+        self.documented.contains(iri)
     }
 
     /// A term this publication does not document: an `http(s)` IRI links
@@ -579,10 +587,7 @@ impl AnnotatedTermDocumentor {
                 types.push((iri.clone(), value.clone()));
             }
             facts.push(Row {
-                text: format!(
-                    "| {} | {value} |",
-                    code(&self.compact(predicate))
-                ),
+                text: format!("| {} | {value} |", self.property(predicate)),
                 fact: true,
             });
         }
@@ -593,7 +598,7 @@ impl AnnotatedTermDocumentor {
             facts.push(Row {
                 text: format!(
                     "| {} | Not declared in collected sources. |",
-                    code(&self.compact(&defined_by))
+                    self.property(&defined_by)
                 ),
                 fact: false,
             });
@@ -621,7 +626,7 @@ impl AnnotatedTermDocumentor {
                 facts.push(Row {
                     text: format!(
                         "| {} | {value} |",
-                        code(&self.compact(&defined_by))
+                        self.property(&defined_by)
                     ),
                     fact: true,
                 });

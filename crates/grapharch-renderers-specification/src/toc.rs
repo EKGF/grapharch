@@ -217,7 +217,7 @@ pub(super) async fn markdown<'a>(
     anchor: &str,
 ) -> Result<Option<Markdown<'a>>> {
     if entry.format == "text/markdown" {
-        let mut markdown = Markdown::parse(
+        let markdown = Markdown::parse(
             &entry.body,
             plan,
             anchor,
@@ -225,19 +225,6 @@ pub(super) async fn markdown<'a>(
             entry.depth,
         )
         .await?;
-        if let Some(targets) = &plan.term_targets {
-            for event in &mut markdown.events {
-                if let pulldown_cmark::Event::Start(pulldown_cmark::Tag::Link {
-                    dest_url,
-                    ..
-                }) = event &&
-                    let Ok(url) = url::Url::parse(dest_url) &&
-                    let Some(href) = targets.href(&url)
-                {
-                    *dest_url = href.into();
-                }
-            }
-        }
         Ok(Some(markdown))
     } else {
         Ok(None)

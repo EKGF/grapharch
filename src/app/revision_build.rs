@@ -18,6 +18,7 @@ use {
         ScopeInclusionDocumentor,
     },
     grapharch_documentors_vocabulary::VocabularyReferenceDocumentor,
+    grapharch_known_vocabularies::Registry,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
@@ -183,6 +184,7 @@ impl Build<'_> {
     /// definitions only.
     async fn document(&self, definitions: &RevisionView) -> Result<()> {
         let project = &self.inputs.project;
+        let pages = Registry::official_targets().await?;
         for DocumentorUse { processor, kind } in
             DocumentorUse::configured(definitions, project).await?
         {
@@ -198,6 +200,7 @@ impl Build<'_> {
                 processor.clone(),
             )
             .await?
+            .with_property_links(pages.clone())
             .document(self.writer)
             .await
             .with_context(|| format!("documentor {processor}"))?;

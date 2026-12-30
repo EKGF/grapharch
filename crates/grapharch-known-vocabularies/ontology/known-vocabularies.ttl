@@ -105,7 +105,7 @@ kv:rdf a ga:KnownVocabulary ;
     vann:preferredNamespaceUri "http://www.w3.org/1999/02/22-rdf-syntax-ns#" ;
     vann:preferredNamespacePrefix "rdf" ;
     ga:specificationDocument <https://www.w3.org/TR/rdf-schema/> ;
-    ga:termAnchorTemplate "https://www.w3.org/TR/rdf-schema/#ch_{localName}" ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/rdf-schema/#ch_{localNameInLowerCase}" ;
     dct:publisher kv:w3c ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:rdf-1.1 .
@@ -127,7 +127,7 @@ kv:rdfs a ga:KnownVocabulary ;
     vann:preferredNamespaceUri "http://www.w3.org/2000/01/rdf-schema#" ;
     vann:preferredNamespacePrefix "rdfs" ;
     ga:specificationDocument <https://www.w3.org/TR/rdf-schema/> ;
-    ga:termAnchorTemplate "https://www.w3.org/TR/rdf-schema/#ch_{localName}" ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/rdf-schema/#ch_{localNameInLowerCase}" ;
     dct:publisher kv:w3c ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:rdfs-1.1 .

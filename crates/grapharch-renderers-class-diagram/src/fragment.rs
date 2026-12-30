@@ -8,13 +8,15 @@ use {
     std::collections::HashMap,
 };
 
+/// Lead the names in each class diagram to `link`; a name whose link is
+/// `None` stays text.
 pub fn resolve<'a>(
     events: Vec<Event<'a>>,
-    mut link: impl FnMut(&str) -> Result<String>,
+    mut link: impl FnMut(&str) -> Result<Option<String>>,
 ) -> Result<Vec<Event<'a>>> {
     let mut output = Vec::new(); // bounded: one capped fragment/page.
     let mut input = events.into_iter();
-    let mut links: HashMap<String, String> = HashMap::new(); // bounded: node links within one capped fragment/page.
+    let mut links: HashMap<String, Option<String>> = HashMap::new(); // bounded: node links within one capped fragment/page.
     while let Some(event) = input.next() {
         if !matches!(&event, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) if info.as_ref() == LANGUAGE)
         {
@@ -36,13 +38,15 @@ pub fn resolve<'a>(
                 let destination = match links.get(original) {
                     Some(value) => value.clone(),
                     None => {
-                        let value = svg::page_relative(link(original)?);
+                        let value = link(original)?.map(svg::page_relative);
                         links.insert(original.clone(), value.clone());
                         value
                     },
                 };
-                svg::safe_link(&destination)?;
-                node.link = Some(destination);
+                if let Some(destination) = &destination {
+                    svg::safe_link(destination)?;
+                }
+                node.link = destination;
             }
         }
         output.push(event);

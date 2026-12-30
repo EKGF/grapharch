@@ -355,7 +355,7 @@ pub async fn write(
             }
             markdown.events = grapharch_renderers_class_diagram::resolve(
                 std::mem::take(&mut markdown.events),
-                book_link,
+                |destination| book_link(destination).map(Some),
             )?;
         }
         pdf::entry(

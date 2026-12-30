@@ -25,6 +25,7 @@ use {
     },
     grapharch_documentor_support::namespace_bindings::NamespaceBindings,
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
+    grapharch_known_vocabularies::Registry,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
@@ -881,6 +882,7 @@ async fn build(
     let prefix_issues = prefixes.conflicts().issues();
     let prefixes = Arc::new(prefixes.into_map());
     let known = Arc::new(known);
+    let property_pages = Registry::official_targets().await?;
     // Each distinct family profile among the selected targets receives its
     // own bindings, so a PDF edition can use its own profile.
     let bindings =
@@ -1416,6 +1418,7 @@ async fn build(
                         known.clone(),
                     )?
                     .with_class_diagrams(class_diagrams.clone())
+                    .with_property_links(property_pages.clone())
                     .with_family_reference();
                     data.extend([
                         q(&scope, "include", subject.clone()),
@@ -1516,6 +1519,7 @@ async fn build(
             let dataset = dataset.clone();
             let prefixes = prefixes.clone();
             let known = known.clone();
+            let property_pages = property_pages.clone();
             let class_diagrams = class_diagrams.clone();
             let diagram_metadata = collected_snapshot.clone();
             async move {
@@ -1523,6 +1527,7 @@ async fn build(
                     dataset, snapshot, project, subject, "en", prefixes, known,
                 )?
                 .with_class_diagrams(class_diagrams)
+                .with_property_links(property_pages)
                 .with_diagram_metadata(diagram_metadata)
                 .with_family_reference()
                 .with_arrangement(arrangement);
