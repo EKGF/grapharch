@@ -8,6 +8,7 @@ use {
     grapharch_core::{
         Collector,
         Described,
+        FLETCHER_MAX_DIAGRAMS,
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
@@ -215,7 +216,8 @@ pub async fn collect_requested(
     let mut rows = dataset
         .select(format!(
             "SELECT DISTINCT ?path WHERE {{ {pattern} }} ORDER BY ?path LIMIT \
-             33"
+             {}",
+            FLETCHER_MAX_DIAGRAMS + 1
         ))
         .await?;
     let root = async_fs_io::canonicalize(root).await?;
@@ -224,8 +226,8 @@ pub async fn collect_requested(
     while let Some(row) = rows.next().await? {
         count += 1;
         ensure!(
-            count <= 32,
-            "configured Typst diagram count exceeds 32"
+            count <= FLETCHER_MAX_DIAGRAMS,
+            "configured Typst diagram count exceeds {FLETCHER_MAX_DIAGRAMS}"
         );
         let Term::Literal(path) = &row["path"] else {
             anyhow::bail!("Typst image path must be a literal");

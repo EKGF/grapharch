@@ -93,6 +93,7 @@ vector image draws its text as shapes.
 ```
 
 The source and its local imports may comprise up to 32 UTF-8 files and 128 KiB
-combined. Each diagram must compile to one page. The offline compiler exposes
+combined. Each diagram must compile to one page. A project may have up to 256
+diagrams; a light and a dark version for wide and narrow screens count as four. The offline compiler exposes
 the retained Typst files, the pinned packages, and the configured fonts.
 The output passes the shared [image validation and publication limits](images.md).

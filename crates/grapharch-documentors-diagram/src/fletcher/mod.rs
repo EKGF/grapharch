@@ -6,6 +6,7 @@ use {
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
+        FLETCHER_MAX_DIAGRAMS,
         FLETCHER_MAX_SOURCE as MAX_SOURCE,
         ImageAsset,
         dataset::{Dataset, Stage, identity},
@@ -57,10 +58,11 @@ impl Documentor for FletcherDocumentor<'_> {
         );
         let mut rows = dataset
             .select(format!(
-                "SELECT DISTINCT ?diagram WHERE {{ {pattern} }} LIMIT 33"
+                "SELECT DISTINCT ?diagram WHERE {{ {pattern} }} LIMIT {}",
+                FLETCHER_MAX_DIAGRAMS + 1
             ))
             .await?;
-        let mut targets = BTreeSet::new(); // bounded: 32 configured collectors.
+        let mut targets = BTreeSet::new(); // bounded: FLETCHER_MAX_DIAGRAMS.
         let mut assets = None;
         let processor = identity("fletcher-documentor", &[project]);
         while let Some(row) = rows.next().await? {
@@ -69,7 +71,8 @@ impl Documentor for FletcherDocumentor<'_> {
             };
             let route = view.text(diagram, "route").await?;
             ensure!(
-                targets.len() < 32 && targets.insert(route.clone()),
+                targets.len() < FLETCHER_MAX_DIAGRAMS &&
+                    targets.insert(route.clone()),
                 "Fletcher source budget exceeded or outputs collide"
             );
             let code = view.text(diagram, "body").await?;

@@ -18,6 +18,10 @@ pub const NAVIGATION_ENTRIES: usize = 512;
 pub const COLLECTOR_USES: usize = 256;
 /// Maximum size of one Fletcher diagram source.
 pub const FLETCHER_MAX_SOURCE: usize = 128 * 1024;
+/// Maximum Typst diagrams of one project: as many as a website shows of its
+/// interactive ones. A drawing with a light and a dark version for wide and
+/// narrow screens counts as four.
+pub const FLETCHER_MAX_DIAGRAMS: usize = 256;
 /// Maximum authored pages of one website: as many as discovery selects by
 /// default, so that a repository it accepts has room for its pages.
 pub const AUTHORED_MAX_PAGES: usize =
