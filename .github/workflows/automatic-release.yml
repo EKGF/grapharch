@@ -115,27 +115,6 @@ jobs:
           run-id: ${{ inputs.publish-run || github.run_id }}
           github-token: ${{ github.token }}
       - run: python packaging/publish_npm.py --output "$GITHUB_WORKSPACE/dist"
-  action-refs:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.reserve.result == 'success' && needs.distribute.result == 'success' && needs.publish-npm.result == 'success' }}
-    needs: [reserve, distribute, publish-npm]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.reserve.outputs.revision }}
-          fetch-depth: 0
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: release-automation
-      - name: Upgrade maintained Action references only after every channel succeeds
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.reserve.outputs.version }}
-        run: python3 -B "$GITHUB_WORKSPACE/release-automation/packaging/action_refs.py" --version "$RELEASE_VERSION"
   # The schedule only starts the publication, so that every registry sees the
   # event under which it has always accepted our releases.
   start-daily-registries:

@@ -66,7 +66,7 @@ class DailyRegistries(unittest.TestCase):
     def test_a_release_does_not_wait_for_the_registries(self):
         self.assertIn('!inputs.registries', job('reserve'))
         self.assertIn("inputs.registries) && 'registries'", WORKFLOW)
-        for name in ('reserve', 'distribute', 'dispatch-publication', 'publish-npm', 'action-refs'):
+        for name in ('reserve', 'distribute', 'dispatch-publication', 'publish-npm'):
             self.assertNotIn('choose-registries', job(name))
 
 

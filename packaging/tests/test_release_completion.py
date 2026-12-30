@@ -1,38 +1,10 @@
-"""A successful outer workflow is insufficient when publication jobs were skipped."""
-import sys
+"""How the workflows publish a release to each registry."""
 import re
 from pathlib import Path
 import unittest
-sys.path.insert(0, str(Path(__file__).parents[1]))
-from action_refs import require_complete_publication
 
 
-class Completion(unittest.TestCase):
-    def records(self):
-        names = ['assemble', 'github-release', 'publish-npm']
-        return [{'id': index, 'name': 'distribute / ' + name, 'conclusion': 'success'}
-                for index, name in enumerate(names)] + [
-                    {'id': 10 + index, 'name': f'distribute / binaries (target{index})', 'conclusion': 'success'}
-                    for index in range(5)]
-
-    def test_every_real_publication_stage_must_succeed_before_action_upgrade(self):
-        require_complete_publication(self.records())
-        for state in ['skipped', 'failure', None]:
-            records = self.records()
-            records[0]['conclusion'] = state
-            with self.assertRaises(ValueError):
-                require_complete_publication(records)
-        with self.assertRaises(ValueError):
-            require_complete_publication(self.records()[:-1])
-
-    def test_retry_uses_latest_result_for_each_stage(self):
-        records = self.records()
-        records.append({'id': 100, 'name': 'distribute / publish-npm', 'conclusion': 'failure'})
-        with self.assertRaises(ValueError):
-            require_complete_publication(records)
-        records.append({'id': 101, 'name': 'distribute / publish-npm', 'conclusion': 'success'})
-        require_complete_publication(records)
-
+class Publication(unittest.TestCase):
     def test_intentionally_skipped_source_retest_does_not_skip_publication_descendants(self):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/distribute.yml').read_text()
@@ -42,19 +14,6 @@ class Completion(unittest.TestCase):
             section = re.split(r'\n  [a-z]', workflow.split('\n  ' + job + ':\n', 1)[1], maxsplit=1)[0]
             self.assertIn('!cancelled()', section)
             self.assertIn('needs.' + dependency + ".result == 'success'", section)
-        refs = (root / '.github/workflows/automatic-release.yml').read_text().split('  action-refs:', 1)[1]
-        self.assertIn('actions: read', refs)
-        self.assertIn('GH_TOKEN:', refs)
-
-    def test_verified_artifact_reuse_requires_all_real_publication_stages(self):
-        records = [job for job in self.records() if not job['name'].startswith('distribute / binaries (')]
-        with self.assertRaises(ValueError):
-            require_complete_publication(records)
-        records.append({'id': 100, 'name': 'distribute / verify-artifacts', 'conclusion': 'success'})
-        require_complete_publication(records)
-        records[0]['conclusion'] = 'skipped'
-        with self.assertRaises(ValueError):
-            require_complete_publication(records)
 
     def test_pypi_attestation_is_created_in_the_top_level_workflow(self):
         root = Path(__file__).parents[2]
@@ -69,12 +28,11 @@ class Completion(unittest.TestCase):
     def test_npm_provenance_is_created_in_the_top_level_workflow(self):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/automatic-release.yml').read_text()
-        section = workflow.split('\n  publish-npm:\n', 1)[1].split('\n  action-refs:', 1)[0]
+        section = re.split(r'\n  [a-z]', workflow.split('\n  publish-npm:\n', 1)[1], maxsplit=1)[0]
         self.assertIn('packaging/publish_npm.py', section)
         self.assertIn('environment: npm', section)
         self.assertIn('id-token: write', section)
         self.assertIn("needs.distribute.outputs.released == 'true'", section)
-        self.assertIn("needs.publish-npm.result == 'success'", workflow.split('  action-refs:', 1)[1])
 
     def test_crates_are_published_with_a_token_that_can_create_crates(self):
         root = Path(__file__).parents[2]
@@ -86,18 +44,9 @@ class Completion(unittest.TestCase):
             self.assertNotIn('crates-io-auth-action', section)
             self.assertNotIn('id-token: write', section)
 
-    def test_registries_publish_independently_and_action_refs_wait_for_npm_only(self):
+    def test_registries_publish_independently(self):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/automatic-release.yml').read_text()
         for job in ('publish-pypi', 'publish-crate', 'publish-npm'):
             section = re.split(r'\n  [a-z]', workflow.split('\n  ' + job + ':\n', 1)[1], maxsplit=1)[0]
             self.assertNotIn('needs.publish-', section)
-        self.assertIn('needs: [reserve, distribute, publish-npm]', workflow)
-
-    def test_top_level_npm_failure_blocks_completion(self):
-        records = [job for job in self.records() if job['name'] != 'distribute / publish-npm']
-        records.append({'id': 98, 'name': 'publish-npm', 'conclusion': 'success'})
-        require_complete_publication(records)
-        records[-1]['conclusion'] = 'failure'
-        with self.assertRaises(ValueError):
-            require_complete_publication(records)
