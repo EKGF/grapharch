@@ -736,8 +736,11 @@ impl AnnotatedTermDocumentor {
             self.heading(&label)
         } else if individual {
             format!("Named individual: {}", self.heading(&label))
-        } else {
+        } else if Self::prefixed(&self.prefixes, &self.subject).is_some() {
             self.compact(&self.subject)
+        } else {
+            // Without a prefix, the compact form is the whole IRI.
+            self.heading(&label)
         };
         let mut individual_summary = String::new();
         if individual {

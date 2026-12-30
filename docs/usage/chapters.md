@@ -392,7 +392,8 @@ once above its predicate table. A heading's anchor is its words in lower
 case joined by hyphens, the colon of a compact IRI included: `ga:Project`
 is `#ga-project`. IRIs are compacted with each ontology's
 `vann:preferredNamespacePrefix`, then its `sh:declare` aliases, then the
-`@prefix` directives of the Turtle files, then the well-known vocabularies;
+`@prefix` directives of the Turtle files and the `xmlns:` declarations of the
+RDF/XML files, then the well-known vocabularies;
 one prefix bound to two namespaces at one level fails the build with
 `conflicting-namespace-prefix`. The other subjects, instances of the file's
 or other classes, follow under one **N instances** heading, so the page
@@ -419,8 +420,8 @@ A file homed in Data → Ontologies that declares an `owl:Ontology` is an
 ontology, listed in the sidebar's **Ontologies** group apart from the
 **Datasets**. Its **Overview** shows the ontology's description, class and
 property counts, and a link to its specification. The description comes from
-`dct:abstract`, then `dct:description`, then `skos:definition` and the like,
-then `rdfs:comment`.
+`dct:abstract`, then the OMG's `sm:fileAbstract`, then `dct:description`, then
+`skos:definition` and the like, then `rdfs:comment`.
 
 The same build generates the ontology's specification, the standards-style
 reference of the [specification renderer](specification-renderer.md), at
@@ -440,7 +441,7 @@ neither. The specification takes its metadata from the ontology:
 | Specification metadata | From |
 | --- | --- |
 | title | the ontology's label, as on its page |
-| abstract | the first of `dct:abstract`, `dct:description`, `skos:definition` and `rdfs:comment` that the ontology has |
+| abstract | the first of `dct:abstract`, `sm:fileAbstract`, `dct:description`, `skos:definition` and `rdfs:comment` that the ontology has |
 | further introduction | the others of these, without repetition |
 | status | **Generated preview**, with a statement that GraphArch generated it from the file and that nobody reviewed it |
 | publisher | the website itself, named after the site title |

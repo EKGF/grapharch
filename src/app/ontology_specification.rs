@@ -17,9 +17,13 @@ use {
         ontology::{self, DefinedTerms},
         pdf_name::Edition,
         reference::NamespaceTargets,
-        source_file::SourceRoot,
+        source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::GraphWriter,
+    },
+    grapharch_documentor_support::{
+        prefix_limit::PrefixLimit,
+        source_prefixes::SourcePrefixes,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     grapharch_known_vocabularies::Registry,
@@ -183,8 +187,10 @@ async fn build(
             .and_then(|ontology| ontology.file(path))
             .unwrap_or_else(|| names.file(path))
     });
-    for file in std::iter::once(declaring).chain(members) {
-        RdfFile::new(project, collector.as_str(), file)?
+    // bounded: the discovered files of one ontology.
+    let files: Vec<_> = std::iter::once(declaring).chain(members).collect();
+    for file in &files {
+        RdfFile::new(project, collector.as_str(), file.clone())?
             .as_content()
             .collect(writer)
             .await?;
@@ -204,6 +210,7 @@ async fn build(
         project,
         target,
         collector: &collector,
+        files: &files,
         policy: SourcePolicy::Configured,
         pdf_link: None,
         pdfs,
@@ -237,6 +244,9 @@ pub(crate) struct SpecificationBuild<'a> {
     pub(crate) target:       &'a NamedNode,
     /// The processor that collected the ontology source file.
     pub(crate) collector:    &'a NamedNode,
+    /// The files of the ontology, whose prefixes shorten its terms where the
+    /// ontology itself prefers none.
+    pub(crate) files:        &'a [SourceFile],
     pub(crate) policy:       SourcePolicy<'a>,
     /// Where the embedding website moves the PDF edition, linked from the
     /// edition's pages.
@@ -275,6 +285,7 @@ impl SpecificationBuild<'_> {
             project,
             target,
             collector,
+            files,
             policy,
             pdf_link: _,
             pdfs: _,
@@ -319,6 +330,13 @@ impl SpecificationBuild<'_> {
                 .await?
                 .read_declarations(dataset, &source_view)
                 .await?
+                .with_missing_prefixes(
+                    &SourcePrefixes::read(
+                        files.iter().map(|file| (file.path(), file.name())),
+                        PrefixLimit::HIGHEST,
+                    )
+                    .await?,
+                )
                 .into_map(),
         );
         let mut groups = Vec::new();

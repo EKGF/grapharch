@@ -20,7 +20,8 @@ pub struct ReadBounds {
     pub item_bytes:     NonZeroUsize,
     /// The deepest nesting of markup or RDF structures.
     pub depth:          NonZeroUsize,
-    /// The most prefix bindings a Turtle or TriG document may declare.
+    /// The most prefix bindings a Turtle or TriG document may declare, and
+    /// about the most of an RDF/XML document.
     pub prefixes:       usize,
 }
 
@@ -42,6 +43,15 @@ impl ReadBounds {
             item_bytes,
             ..Self::for_document(NonZeroUsize::MAX)
         }
+    }
+
+    /// The room for the prefixes of a document whose reader counts their
+    /// bytes, bookkeeping included, instead of their number.
+    fn prefix_bytes(&self) -> NonZeroUsize {
+        /// A long namespace and the bookkeeping of its binding.
+        const BINDING: usize = 256;
+        NonZeroUsize::new(self.prefixes.saturating_mul(BINDING))
+            .unwrap_or(NonZeroUsize::MIN)
     }
 }
 
@@ -134,7 +144,8 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                     base_iri,
                     bounds.document_bytes,
                 )
-                .with_max_depth(bounds.depth);
+                .with_max_depth(bounds.depth)
+                .with_declared_prefixes(bounds.prefix_bytes());
                 if let Some(encoding) = encoding {
                     config = config.with_encoding(encoding);
                 }
@@ -182,8 +193,8 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
 
     /// The prefixes the document has declared so far: all of them after its
     /// last statement, and those before the failure after an error. Turtle,
-    /// TriG, N3 and JSON-LD documents declare prefixes; the namespace
-    /// bindings of markup belong to its elements and are not reported.
+    /// TriG, N3, RDF/XML and JSON-LD documents declare prefixes; those of
+    /// RDFa belong to its elements and are not reported.
     pub fn prefixes(&self) -> Prefixes {
         let mut prefixes = Prefixes::default();
         let mut declare = |(label, namespace): (&str, &str)| {
@@ -193,10 +204,15 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
             Codec::Turtle(reader) => reader.prefixes().for_each(&mut declare),
             Codec::JsonLd(reader) => reader.prefixes().for_each(&mut declare),
             Codec::N3(reader) => reader.prefixes().for_each(&mut declare),
-            Codec::Line(_) |
-            Codec::RdfXml(_) |
-            Codec::Html(_) |
-            Codec::Xhtml(_) => {},
+            Codec::RdfXml(reader) => {
+                reader
+                    .declared_prefixes()
+                    .map(|(label, namespace)| {
+                        (label.as_str(), namespace.as_str())
+                    })
+                    .for_each(&mut declare);
+            },
+            Codec::Line(_) | Codec::Html(_) | Codec::Xhtml(_) => {},
         }
         prefixes
     }

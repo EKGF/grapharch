@@ -90,6 +90,7 @@ mod source_heading_anchors;
 mod source_line_breaks;
 mod source_prefix_limit;
 mod specification_links;
+mod specification_names;
 mod stable_ids;
 mod standard_theme_overlay;
 mod stated_parents;
