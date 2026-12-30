@@ -381,7 +381,9 @@ impl BuildRequest {
         .record(&dataset)
         .await?;
         clock.lap("plan");
-        let publisher = self.publisher(&dataset, policy, edition);
+        // The website's manifest lists what its specifications publish.
+        let publisher =
+            self.publisher(&dataset, policy, edition).owning_contained();
         let mut publication = self.render(&publisher, &plan).await?;
         let mut specification_issues = match &specifications {
             None => Vec::new(),

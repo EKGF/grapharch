@@ -24,6 +24,7 @@ mod annotation_gaps;
 mod architecture_diagram;
 mod authored_use_case_mistakes;
 mod authority_configuration;
+mod build_again;
 mod build_edition;
 mod build_graph;
 mod class_diagram_switch;
