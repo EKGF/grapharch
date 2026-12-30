@@ -44,6 +44,7 @@ mod license_pages;
 mod link_lines;
 mod loose_source_files;
 mod mandatory_reasoning;
+mod many_typst_drawings;
 mod mdx_pages;
 mod missing_sources;
 mod mkdocs_material_parity;
