@@ -21,12 +21,10 @@ def job(name):
 class DailyRegistries(unittest.TestCase):
     def missing(self, wheels, crate):
         pypi = None if wheels is None else {'urls': [{}] * wheels}
-        with patch('daily_registries.read_json',
-                   side_effect=lambda url: pypi if 'pypi.org' in url else crate) as read:
-            result = daily_registries.missing('0.3.86')
-        for call in read.call_args_list:
-            self.assertIn('0.3.86', call.args[0])
-        return result
+        answers = {'https://pypi.org/pypi/grapharch/0.3.86/json': pypi,
+                   'https://crates.io/api/v1/crates/grapharch/0.3.86': crate}
+        with patch('daily_registries.read_json', side_effect=answers.__getitem__):
+            return daily_registries.missing('0.3.86')
 
     def test_a_registry_with_the_whole_release_gets_nothing(self):
         self.assertEqual(self.missing(len(PLATFORMS), {}), {'pypi': False, 'crates': False})
