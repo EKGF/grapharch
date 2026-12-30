@@ -227,6 +227,31 @@ whose visibility is **Private**. The workflow stops when that site is public,
 and after each deployment it checks that the site asks for a GitHub login. Only
 people who can read the repository can open the website.
 
+The token of a workflow cannot read other private repositories, so the
+[menu of repository families](project-websites.md#build-the-menu-from-a-checkout)
+needs the families file of the root repository. Store that file in an earlier
+job as an artifact with `.grapharch/families.ttl` in it, and name the artifact:
+
+```yaml
+jobs:
+  families:
+    runs-on: ubuntu-24.04
+    steps:
+      # An action in the private root repository, which uploads the file with
+      # include-hidden-files: true.
+      - uses: example/root/.github/actions/families@main
+  documentation:
+    needs: families
+    uses: EKGF/grapharch/.github/workflows/publish-repository-pages.yml@latest
+    with:
+      deploy: true
+      families-artifact: families
+```
+
+An action in a private repository is usable after its settings allow access from
+repositories in the organization. The file decides which names the website
+shows. Do not use this for a public repository when the file names private ones.
+
 Keep existing site publishers in place and use artifact-only mode when
 adding a separate GraphArch build for documentation coverage.
 

@@ -141,7 +141,7 @@ class FreshnessWorkflowContract(unittest.TestCase):
         self.assertIn("publish: ${{ steps.destination.outputs.publish == 'true' && "
                       "steps.freshness.outputs.current != 'true' }}", workflow)
         gated = re.findall(r"if: .*steps\.freshness\.outputs\.current != 'true'", workflow)
-        self.assertEqual(len(gated), 3)
+        self.assertEqual(len(gated), 4)
 
 
 if __name__ == '__main__':

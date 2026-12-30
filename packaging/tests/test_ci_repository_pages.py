@@ -54,13 +54,48 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIn("grapharch-build.json", workflow)
         self.assertIn('["git", "rev-parse", "--verify", "HEAD"]', workflow)
         build = self.job(workflow, "build")
-        upload_paths = re.findall(r"^\s+path: (.+)$", build, re.MULTILINE)
+        upload_paths = re.findall(r"uses: actions/upload-\S+\n(?:.*\n)*?\s+path: (.+)$", build, re.MULTILINE)
         self.assertEqual(upload_paths, ["${{ runner.temp }}/grapharch-output/site"] * 2)
         self.assertIn('if-no-files-found: error', workflow)
 
     def test_repository_build_uses_default_collector_network_policy(self):
         build = self.job(WORKFLOW.read_text(), "build")
         self.assertNotIn('"--offline"', build)
+
+    def build_command(self, families):
+        """The GraphArch command of a build, with or without a families artifact."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            site = root / "grapharch-output/site"
+            site.mkdir(parents=True)
+            (site / "index.html").touch()
+            environment = {
+                "GITHUB_WORKSPACE": str(root), "RUNNER_TEMP": str(root), "GITHUB_SHA": "a" * 40,
+                "GITHUB_REPOSITORY": "o/r", "GRAPHARCH": "grapharch", "GRAPHARCH_SOURCE": ".",
+                "GRAPHARCH_SITE_URL": "", "GRAPHARCH_VERSION": "1", "GRAPHARCH_REVISION": "b" * 40,
+                "GRAPHARCH_FAMILIES": families,
+            }
+            with mock.patch.dict(os.environ, environment), mock.patch(
+                "subprocess.check_output", return_value="a" * 40,
+            ), mock.patch("subprocess.run") as run:
+                exec(self.program("site"), {"__name__": "__main__"})
+            return run.call_args.args[0]
+
+    def test_a_families_artifact_replaces_the_question_to_the_forge(self):
+        workflow = WORKFLOW.read_text()
+        self.assertRegex(workflow, r'(?m)^      families-artifact:\n(?:        .+\n)*        default: ""$')
+        build = self.job(workflow, "build")
+        download = build.split("- name: Download the repository families\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("inputs.families-artifact != ''", download)
+        self.assertIn("name: ${{ inputs.families-artifact }}", download)
+        self.assertIn("path: ${{ runner.temp }}/grapharch-families", download)
+        self.assertIn(
+            "GRAPHARCH_FAMILIES: ${{ inputs.families-artifact != '' "
+            "&& format('{0}/grapharch-families', runner.temp) || '' }}", build)
+        command = self.build_command("/families")
+        self.assertEqual(command[command.index("--families-checkout") + 1], "/families")
+        self.assertLess(command.index("--families-checkout"), command.index("--"))
+        self.assertNotIn("--families-checkout", self.build_command(""))
 
     def test_public_build_uses_the_configured_pages_url(self):
         build = self.job(WORKFLOW.read_text(), "build")
