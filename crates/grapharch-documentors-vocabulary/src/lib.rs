@@ -3,6 +3,7 @@
 //! documentors.
 
 pub(crate) mod annotated_term;
+mod property_links;
 pub(crate) mod query_caption;
 pub(crate) mod query_display;
 pub(crate) mod resource;

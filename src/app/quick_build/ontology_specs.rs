@@ -17,6 +17,7 @@ use {
         ontology_summary::{OntologySummary, date},
         page_opening::PageOpening,
         pdf_grouping::{PdfPolicy, SitePdfs},
+        term_pages::TermPages,
         unusable_resources::CollectedData,
     },
     crate::app::ontology_specification::{
@@ -31,12 +32,7 @@ use {
         disabled_renderers::DisabledRenderers,
         namespace::{RDF_TYPE, term},
         pdf_name::{Edition, Slug},
-        reference::{
-            NamespaceTarget,
-            NamespaceTargets,
-            TermNamespace,
-            TermPage,
-        },
+        reference::NamespaceTargets,
         stable_route::PdfRoute,
         view::RevisionView,
         writer::GraphWriter,
@@ -263,7 +259,11 @@ pub(super) async fn publish(
     stream.complete().await?;
     let copy = UnofficialCopy::of(&view, project).await?;
     let copy = copy.as_ref();
-    let term_targets = Arc::new(term_targets(ontologies).await?);
+    let term_targets = Arc::new(
+        TermPages { view: &view, project, ontologies }
+            .targets()
+            .await?,
+    );
     // Grouped PDFs are rendered first: a member's specification links its
     // group's PDF only once the group has one.
     let mut pdfs = SitePdfs::decide(ontologies, site).await?;
@@ -390,33 +390,6 @@ pub(super) async fn committed(
         },
         None => None,
     })
-}
-
-/// A republished vocabulary's local specification takes precedence over its
-/// official specification for links across editions of this website.
-async fn term_targets(ontologies: &[OntologyHome]) -> Result<NamespaceTargets> {
-    let registry = grapharch_known_vocabularies::Registry::shipped().await?;
-    let mut targets = NamespaceTargets::default();
-    for home in ontologies {
-        if home.republished.is_none() ||
-            !matches!(home.readiness, Readiness::Ready(_))
-        {
-            continue;
-        }
-        let Some(vocabulary) = registry.by_ontology(&home.ontology) else {
-            continue;
-        };
-        for namespace in &vocabulary.namespaces {
-            targets.add(NamespaceTarget {
-                namespace: TermNamespace::try_new(namespace)?,
-                page:      TermPage::SiblingSpecification(
-                    home.slug.as_str().to_owned(),
-                ),
-            })?;
-        }
-    }
-    registry.add_term_targets(&mut targets)?;
-    Ok(targets)
 }
 
 /// One ontology's specification, built in its own graph.

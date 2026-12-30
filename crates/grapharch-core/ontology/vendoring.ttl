@@ -128,8 +128,8 @@ ga:specificationDocument a owl:ObjectProperty ;
 ga:termAnchorTemplate a owl:DatatypeProperty ;
     rdfs:label "Term anchor template"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Gives the URL of a term in a known vocabulary's specification, with {localName} standing for the term's local name."@en ;
-    dct:description "Gives the URL of a term in a known vocabulary's specification, with {localName} standing for the term's local name."@en ;
+    skos:definition "Gives the URL of a term in a known vocabulary's specification, with {localName} standing for the term's local name, and {localNameInLowerCase} for that name in lower case."@en ;
+    dct:description "Gives the URL of a term in a known vocabulary's specification, with {localName} standing for the term's local name, and {localNameInLowerCase} for that name in lower case."@en ;
     rdfs:domain ga:KnownVocabulary ;
     rdfs:range xsd:string .
 

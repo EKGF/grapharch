@@ -248,6 +248,14 @@ IRI after it. A term in a namespace without a prefix keeps the anchor that
 GraphArch derives from its place in the document. That anchor works for every
 term.
 
+The names of properties in the table of a term, and the names in its class
+diagram, link to a page about them: in this document, else in another
+specification or on another page of the same website, else in the official
+specification of a vocabulary that GraphArch knows. A name without any such
+page is text without a link, because its IRI may lead nowhere. In the PDF, a
+link to another page of the website has the website's public address; when the
+build does not know that address, the name is text there.
+
 The CSS provides a fixed desktop ToC, an inline ToC on narrow screens, visible
 keyboard focus, a skip link, code and table styling, and print rules. It uses
 system fonts and local assets only. This initial implementation does not include

@@ -16,11 +16,13 @@ use {
         namespace::term,
         ontology::{self, DefinedTerms},
         pdf_name::Edition,
+        reference::NamespaceTargets,
         source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
+    grapharch_known_vocabularies::Registry,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     grapharch_preview::Pdfs,
     oxrdf::{Literal, NamedNode, Term},
@@ -86,6 +88,10 @@ pub(crate) async fn collect(
             configured.push((target.clone(), source));
         }
     }
+    if configured.is_empty() {
+        return Ok(());
+    }
+    let term_targets = Registry::official_targets().await?;
     for (target, source) in configured {
         if omitted.contains(&target) {
             continue;
@@ -104,6 +110,7 @@ pub(crate) async fn collect(
                 source: &source,
                 members: others,
                 ontology,
+                term_targets: &term_targets,
             },
             pdfs,
             edition,
@@ -127,10 +134,12 @@ impl fmt::Display for SpecificationFailure {
 
 /// One configured specification target and the files of its ontology.
 struct ConfiguredSource<'a> {
-    target:   &'a NamedNode,
-    source:   &'a OntologySource,
-    members:  &'a [PathBuf],
-    ontology: Option<&'a OwnOntology>,
+    target:       &'a NamedNode,
+    source:       &'a OntologySource,
+    members:      &'a [PathBuf],
+    ontology:     Option<&'a OwnOntology>,
+    /// The official specifications of the known vocabularies.
+    term_targets: &'a Arc<NamespaceTargets>,
 }
 
 async fn build(
@@ -142,7 +151,8 @@ async fn build(
     pdfs: Pdfs,
     edition: &Edition,
 ) -> Result<()> {
-    let ConfiguredSource { target, source, members, ontology } = source;
+    let ConfiguredSource { target, source, members, ontology, term_targets } =
+        source;
     let names = SourceRoot::enclosing(root).await?;
     let declaring = match source {
         OntologySource::File(path) => {
@@ -198,7 +208,7 @@ async fn build(
         pdf_link: None,
         pdfs,
         edition,
-        term_targets: None,
+        term_targets: Some(term_targets),
     }
     .render()
     .await?;
@@ -236,8 +246,7 @@ pub(crate) struct SpecificationBuild<'a> {
     /// The edition that names the PDF, unless the website moves it.
     pub(crate) edition:      &'a Edition,
     /// Term destinations provided by the website that publishes this edition.
-    pub(crate) term_targets:
-        Option<&'a Arc<grapharch_core::reference::NamespaceTargets>>,
+    pub(crate) term_targets: Option<&'a Arc<NamespaceTargets>>,
 }
 
 impl SpecificationBuild<'_> {
@@ -484,6 +493,12 @@ impl SpecificationBuild<'_> {
                     known.clone(),
                 )?
                 .with_class_diagrams(class_diagrams.clone());
+                let documentor = match term_targets {
+                    Some(pages) => {
+                        documentor.with_property_links(pages.clone())
+                    },
+                    None => documentor,
+                };
                 let documentor = if external_set.contains(&subject) ||
                     matches!(policy, SourcePolicy::Discovered { .. })
                 {
@@ -507,7 +522,7 @@ impl SpecificationBuild<'_> {
                         order as u32 * 2 + 1,
                     ));
                 }
-                if term_targets.is_some() {
+                if matches!(policy, SourcePolicy::Discovered { .. }) {
                     let anchor = anchors
                         .get(&subject)
                         .expect("specification term has an anchor");

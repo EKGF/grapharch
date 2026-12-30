@@ -4,6 +4,7 @@ use {
     grapharch_core::{
         dataset::{Dataset, Rows, identity},
         namespace::term,
+        reference::{LinkMedium, TermLink},
         resolved_plan::ResolvedPlan,
         validated_revision::ValidatedRevision,
         view::RevisionView,
@@ -639,13 +640,27 @@ impl Plan {
         Ok(())
     }
 
-    pub fn diagram_link(&self, destination: &str) -> Result<String> {
+    /// Where a name in a class diagram leads in `medium`; `None` when no page
+    /// about it is known. A document that has no map of term pages leads
+    /// to the IRI.
+    pub fn diagram_link(
+        &self,
+        destination: &str,
+        medium: LinkMedium,
+    ) -> Result<Option<String>> {
         let iri = NamedNode::new(destination)?;
         if let Some(anchor) = self.link_index.get(&iri) {
-            return Ok(anchor.clone());
+            return Ok(Some(anchor.clone()));
         }
         grapharch_renderers_class_diagram::validate_external(destination)?;
-        Ok(destination.into())
+        let Some(targets) = &self.term_targets else {
+            return Ok(Some(destination.into()));
+        };
+        let url = url::Url::parse(destination)?;
+        Ok(match targets.link(&url, medium) {
+            Some(TermLink::To(href)) => Some(href),
+            Some(TermLink::Unreachable) | None => None,
+        })
     }
 
     pub fn content_anchor(&self, subject: &NamedNode) -> Option<&str> {
