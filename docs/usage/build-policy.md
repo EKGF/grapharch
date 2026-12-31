@@ -156,7 +156,11 @@ fill the cache.
 
 A file that its collector cannot read, because it is damaged, too large or not
 what its name says, costs only itself. It is left out with a `collection-failed`
-error that names the file and the cause, and everything else is published.
+error that names the file and the cause, and everything else is published. A
+menu that names the page of such a file goes on without it, which a
+`menu-page-left-out` warning reports. A list of the pages takes the place of a
+home page that cannot be read. A menu that names a file that does not
+exist is a mistake in the configuration, which ends the build.
 
 What the publication cannot do without still ends the build in every mode: the
 configuration of the site, publication definitions, the pages of an authored

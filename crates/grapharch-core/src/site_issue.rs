@@ -34,6 +34,8 @@ pub enum IssueRecorder {
     Specifications,
     /// The pages a website has no room for.
     WebsitePages,
+    /// The menus of a website.
+    Navigation,
     /// The grouped ontology PDFs.
     GroupedPdfs,
     /// The public address of an inferred website.
@@ -49,6 +51,7 @@ impl IssueRecorder {
             Self::Hints => "urn:grapharch:site-issues:hints",
             Self::Website => "urn:grapharch:site-issues:website",
             Self::Specifications => "urn:grapharch:site-issues:specifications",
+            Self::Navigation => "urn:grapharch:site-issues:navigation",
             Self::WebsitePages => "urn:grapharch:site-issues:website-pages",
             Self::GroupedPdfs => "urn:grapharch:site-issues:grouped-pdfs",
             Self::SiteAddress => "urn:grapharch:site-issues:site-address",
@@ -160,6 +163,8 @@ pub enum SiteIssue {
         omitted:   usize,
         first:     String,
     },
+    /// A menu names the page of the file `page`, which could not be read.
+    OmittedMenuPage { page: String },
     /// Two files have one website address, and `kept` is published.
     ClaimedPageAddress {
         dropped:   String,
@@ -315,6 +320,7 @@ impl SiteIssue {
             Self::LimitedThings(limit) => limit.code(),
             Self::UnlabelledThings { .. } => "missing-source-label",
             Self::OmittedPages { .. } => "website-too-many-pages",
+            Self::OmittedMenuPage { .. } => "menu-page-left-out",
             Self::ClaimedPageAddress { .. } |
             Self::ReservedPageAddress { .. } |
             Self::ClaimedTabAddress { .. } |
@@ -360,6 +366,7 @@ impl SiteIssue {
     pub fn file(&self) -> Option<&str> {
         match self {
             Self::CollidingDataRoute { second: file, .. } |
+            Self::OmittedMenuPage { page: file } |
             Self::ClaimedPageAddress { dropped: file, .. } |
             Self::ClaimedPageAlias { path: file, .. } |
             Self::MovedPage { kept: file, .. } |
@@ -480,6 +487,9 @@ impl SiteIssue {
                 "Leave pages out with a .grapharchignore file, \
                  ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
                  parts of the repository as websites of their own"
+            },
+            Self::OmittedMenuPage { .. } => {
+                "Correct the file, which has an issue of its own"
             },
             Self::UnusableOrganizationUmbrella { .. } => {
                 "Correct the umbrella in .grapharch/families.ttl of the root \
@@ -672,6 +682,13 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "the website has room for {published} pages; {omitted} \
                      pages are not published, the first of them {first}"
+                )
+            },
+            Self::OmittedMenuPage { page } => {
+                write!(
+                    formatter,
+                    "the menu leaves out {page}, because the file could not \
+                     be read"
                 )
             },
             Self::UnusableOrganizationUmbrella {

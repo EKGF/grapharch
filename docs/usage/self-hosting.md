@@ -259,7 +259,8 @@ For existing content, an entry can use `ga:sourcePath "index.md"` instead of
 `ga:page`: GraphArch resolves the source-relative path to the collected page
 identity before planning. This avoids adding identifiers to every source file.
 A missing page or a combination of source path and explicit destination is an
-error. The resolved identity is retained in the graph.
+error. An entry for a file that is there but
+[cannot be read](build-policy.md#files-that-cannot-be-read) is left out. The resolved identity is retained in the graph.
 
 Set `grapharch.subject: urn:home` in the home Markdown frontmatter to give its
 page that identity. The same page can appear in another tree or twice in the

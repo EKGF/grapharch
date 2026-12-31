@@ -31,6 +31,7 @@ impl Navigations {
         );
         let documentation = layout.is_some();
         let mut trees = BTreeMap::new(); // bounded: three named regions.
+        let mut without_primary = false;
         let mut rows = plan.source.objects(&plan.profile, "navigation").await?;
         while let Some(row) = rows.next().await? {
             ensure!(
@@ -45,32 +46,38 @@ impl Navigations {
                 !trees.contains_key(&region),
                 "duplicate navigation region {region}"
             );
-            trees.insert(
-                region,
-                Tree::read(plan, catalog, id, region).await?,
-            );
+            match Tree::read(plan, catalog, id, region).await? {
+                Some(tree) => {
+                    trees.insert(region, tree);
+                },
+                None => {
+                    without_primary |= region == NavigationRegion::Primary;
+                },
+            }
         }
-        let sections = if layout.as_deref() == Some("sectioned") {
-            ensure!(
-                !trees.contains_key(&NavigationRegion::Sidebar),
-                "sectioned layout derives its sidebar from page ownership; \
-                 omit independent sidebar navigation. Each primary tab owns \
-                 this website's pages, so a tab cannot lead to another \
-                 website; for primary navigation that links sibling websites, \
-                 use ga:layout \"documentation\" with explicit primary and \
-                 sidebar trees"
-            );
-            Some(sections::Sections::read(
-                trees.get(&NavigationRegion::Primary).ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "sectioned layout requires primary navigation"
-                    )
-                })?,
-                catalog,
-            )?)
-        } else {
-            None
-        };
+        // Without the page of any tab there are no sections to show.
+        let sections =
+            if layout.as_deref() == Some("sectioned") && !without_primary {
+                ensure!(
+                    !trees.contains_key(&NavigationRegion::Sidebar),
+                    "sectioned layout derives its sidebar from page \
+                     ownership; omit independent sidebar navigation. Each \
+                     primary tab owns this website's pages, so a tab cannot \
+                     lead to another website; for primary navigation that \
+                     links sibling websites, use ga:layout \"documentation\" \
+                     with explicit primary and sidebar trees"
+                );
+                Some(sections::Sections::read(
+                    trees.get(&NavigationRegion::Primary).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "sectioned layout requires primary navigation"
+                        )
+                    })?,
+                    catalog,
+                )?)
+            } else {
+                None
+            };
         Ok(Self { trees, sections, documentation })
     }
 

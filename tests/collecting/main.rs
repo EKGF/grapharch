@@ -38,6 +38,7 @@ mod diagram_notes;
 mod features_documentation;
 mod fletcher_pipeline;
 mod large_rdf_files;
+mod left_out_pages;
 mod markdown_descriptions;
 mod markdown_image_collection;
 mod markdown_includes;

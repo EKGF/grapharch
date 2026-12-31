@@ -19,14 +19,18 @@ pub(super) struct Tree {
     pub(super) title:    String,
     pub(super) entries:  BTreeMap<String, Entry>,
     pub(super) children: BTreeMap<Option<String>, Vec<String>>,
+    /// Whether entries are missing, because their pages are.
+    pub(super) partial:  bool,
 }
 impl Tree {
+    /// The tree `id`, or nothing when the pages of all its entries are left
+    /// out of the website.
     pub(super) async fn read(
         plan: &Plan,
         catalog: &Catalog,
         id: &NamedNode,
         region: NavigationRegion,
-    ) -> Result<Self> {
+    ) -> Result<Option<Self>> {
         let title = label(plan, id)
             .await?
             .ok_or_else(|| anyhow::anyhow!("navigation requires a title"))?;
@@ -54,6 +58,7 @@ impl Tree {
             };
             entries.insert(id, entry);
         }
+        let partial = !left_out.is_empty();
         copies.sort();
         for copy in copies {
             if entries.iter().any(|(id, entry)| {
@@ -78,6 +83,9 @@ impl Tree {
             Self::remove(&mut entries, &left_out)?;
         }
         if entries.is_empty() {
+            if partial {
+                return Ok(None);
+            }
             return Err(EmptyNavigationRegion {
                 region,
                 navigation: id.clone(),
@@ -122,31 +130,26 @@ impl Tree {
                 "navigation section without a destination requires children"
             );
         }
-        Ok(Self { title, entries, children })
+        Ok(Some(Self { title, entries, children, partial }))
     }
 
     /// Take the entries `left_out` out of the tree. One with other entries
-    /// beneath it stays, without a destination.
+    /// beneath it stays, without a destination. A section whose entries are
+    /// all left out goes with them.
     fn remove(
         entries: &mut BTreeMap<String, Entry>,
         left_out: &BTreeSet<String>,
     ) -> Result<()> {
-        let mut ancestors = BTreeSet::new(); // bounded: the same 512 navigation entries.
-        for (_, entry) in
-            entries.iter().filter(|(id, _)| !left_out.contains(*id))
-        {
-            let mut parent = entry.parent.as_ref();
-            let mut depth = 0;
-            while let Some(id) = parent {
-                depth += 1;
-                ensure!(depth <= 16, "navigation exceeds depth 16");
-                if !ancestors.insert(id.clone()) {
-                    break;
-                }
-                parent =
-                    entries.get(id).and_then(|entry| entry.parent.as_ref());
-            }
-        }
+        let sections = Self::ancestors(entries, |id| left_out.contains(id))?;
+        // bounded: the same 512 navigation entries.
+        let left_out: BTreeSet<String> = sections
+            .into_iter()
+            .filter(|id| {
+                entries.get(id).is_some_and(|entry| entry.href.is_none())
+            })
+            .chain(left_out.iter().cloned())
+            .collect();
+        let ancestors = Self::ancestors(entries, |id| !left_out.contains(id))?;
         entries.retain(|id, entry| {
             if !left_out.contains(id) {
                 return true;
@@ -159,6 +162,28 @@ impl Tree {
             false
         });
         Ok(())
+    }
+
+    /// The entries above those that `chosen` names.
+    fn ancestors(
+        entries: &BTreeMap<String, Entry>,
+        chosen: impl Fn(&str) -> bool,
+    ) -> Result<BTreeSet<String>> {
+        let mut ancestors = BTreeSet::new(); // bounded: the same 512 navigation entries.
+        for (_, entry) in entries.iter().filter(|(id, _)| chosen(id)) {
+            let mut parent = entry.parent.as_ref();
+            let mut depth = 0;
+            while let Some(id) = parent {
+                depth += 1;
+                ensure!(depth <= 16, "navigation exceeds depth 16");
+                if !ancestors.insert(id.clone()) {
+                    break;
+                }
+                parent =
+                    entries.get(id).and_then(|entry| entry.parent.as_ref());
+            }
+        }
+        Ok(ancestors)
     }
 
     // A chapter selects its first authored descendant when it has no
