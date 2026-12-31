@@ -87,7 +87,8 @@ async fn dprod_native_rdf_and_markdown_publish_from_a_restored_graph()
             .any(|file| file.ends_with(".pdf"))
     );
     for publication in &publications {
-        assert!(publication.manifest.diagnostics.is_empty());
+        let issues = &publication.manifest.diagnostics;
+        assert!(issues.is_empty(), "{issues:?}");
     }
     let html = std::fs::read_to_string(
         output.path().join("specification/index.html"),

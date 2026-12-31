@@ -7,6 +7,7 @@ mod facts;
 mod full;
 mod issue;
 mod machine;
+mod nodes;
 mod premises;
 mod resources;
 mod run;

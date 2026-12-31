@@ -236,7 +236,8 @@ impl CaseBuild<'_> {
             ShowcaseRunner::W3cSpecification => showcases::w3c(&source).await?,
         };
         // Every showcase renders through its issues; its error-severity issues
-        // must then be exactly its declared ga:expectedDiagnostic codes.
+        // must then have exactly its declared ga:expectedDiagnostic codes, each
+        // for any number of resources.
         let policy = BuildPolicy::Lenient;
         let publications = showcases::publish(
             &Publisher::new(child.clone())
@@ -332,7 +333,7 @@ impl CaseBuild<'_> {
         let codes: BTreeSet<_> =
             actual.iter().map(|error| error.code.clone()).collect();
         ensure!(
-            codes == case.expected && actual.len() == case.expected.len(),
+            codes == case.expected,
             "showcase {} produced unexpected diagnostics: expected {:?}, \
              observed {:?} ({} diagnostics){}",
             case.id,

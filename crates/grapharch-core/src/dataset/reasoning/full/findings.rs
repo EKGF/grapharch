@@ -10,8 +10,9 @@ use {
     },
     anyhow::Result,
     grapharch_rdf_io::rdf::{TermBridge, WantedStatement},
-    inference_engine::engine::{self, Finding},
+    inference_engine::engine::{self, Finding, FindingKind},
     oxrdf::{GraphName, NamedNode, Quad, Term},
+    rdf_structural_model as model,
     regex::Regex,
     std::collections::{BTreeMap, BTreeSet},
 };
@@ -21,6 +22,9 @@ use {
 const KEPT: usize = 16_384;
 /// The code of the issue that counts the other findings.
 const NOT_KEPT: &str = "inference-findings-not-listed";
+
+/// The start of the names of OWL.
+const OWL: &str = "http://www.w3.org/2002/07/owl#";
 
 /// Most letters of a value that a message repeats.
 const VALUE_LETTERS: usize = 256;
@@ -150,7 +154,22 @@ pub(super) struct Findings {
 }
 
 impl Findings {
+    /// Whether `finding` only tells that the run does not use a statement of
+    /// OWL: an import, which is not loaded, or a term outside OWL 2 RL. That
+    /// is how the run works and no mistake of the source, so only the
+    /// engine's report in the graph has it.
+    fn is_about_unused_owl(finding: &Finding) -> bool {
+        finding.kind == FindingKind::WithoutEffect &&
+            matches!(
+                &finding.value,
+                Some(model::Term::Iri(term)) if term.as_str().starts_with(OWL)
+            )
+    }
+
     pub(super) fn keep(&mut self, finding: &Finding) -> Result<()> {
+        if Self::is_about_unused_owl(finding) {
+            return Ok(());
+        }
         let found = Found::of(finding)?;
         if self.kept.len() < KEPT {
             self.kept.push(found);

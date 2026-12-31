@@ -1,5 +1,6 @@
 //! The statements of the project's RDF sources.
 use {
+    super::super::nodes,
     crate::{
         dataset::{CONTROL, Dataset, identity, is_identity},
         namespace::term,
@@ -45,8 +46,6 @@ impl RdfSource {
         let mut statements = Vec::new();
         while let Some(row) = rows.next().await? {
             let subject: NamedOrBlankNode = match &row["s"] {
-                // GraphArch's own statements about the source.
-                Term::NamedNode(node) if is_identity(node) => continue,
                 Term::NamedNode(node) => node.clone().into(),
                 Term::BlankNode(node) => node.clone().into(),
                 Term::Literal(_) => bail!("a literal cannot be a subject"),
@@ -54,12 +53,19 @@ impl RdfSource {
             let Term::NamedNode(predicate) = &row["p"] else {
                 bail!("a predicate must be an IRI")
             };
-            statements.push(Quad::new(
+            let statement = nodes::as_written(Quad::new(
                 subject,
                 predicate.clone(),
                 row["o"].clone(),
                 GraphName::DefaultGraph,
             ));
+            // GraphArch's own statements about the source.
+            if let NamedOrBlankNode::NamedNode(node) = &statement.subject &&
+                is_identity(node)
+            {
+                continue;
+            }
+            statements.push(statement);
         }
         statements.sort_by_cached_key(ToString::to_string);
         statements.dedup();

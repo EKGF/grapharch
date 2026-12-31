@@ -1,6 +1,6 @@
 //! Stores the facts that the engine infers.
 use {
-    super::resources::Resources,
+    super::{nodes, resources::Resources},
     crate::dataset::{Attempt, MAX_CHUNK_BYTES, MAX_CHUNK_QUADS},
     anyhow::Result,
     grapharch_rdf_io::rdf::TermBridge,
@@ -79,7 +79,7 @@ impl<'a> InferredFacts<'a> {
     }
 
     async fn take(&mut self, fact: &model::Quad) -> Result<()> {
-        let mut quad = TermBridge::labelled_quad(fact)?;
+        let mut quad = nodes::as_stored(TermBridge::labelled_quad(fact)?);
         if self.report.as_ref() != Some(&quad.graph_name) {
             quad.graph_name = self.graph.clone();
         }

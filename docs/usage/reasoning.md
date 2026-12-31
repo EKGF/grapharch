@@ -69,7 +69,9 @@ whether it is a file, a web address, a file in a Git repository or a SPARQL
 endpoint. They are one graph here, because an ontology in one file and the data
 in another belong together. What GraphArch states about Markdown, code and other
 files is not part of it. Nothing is fetched for `owl:imports`: collect an imported
-ontology to have it used.
+ontology to have it used. An import that is not collected, or a term of OWL
+that OWL 2 RL has no rule for, is no quality issue; the validation report in the
+graph has a note about it.
 
 The run applies all rules of OWL 2 RL and checks the data against the SHACL
 shapes among the sources. It has three results:
@@ -96,7 +98,7 @@ website is complete but the sources are not checked. The build says so with an
 | --- | --- | --- |
 | `data-quality:` and a name, such as `data-quality:MemberOfDisjointClasses` | `error` when the data contradicts itself, `warning` when something could not be checked | A resource in two classes that exclude each other |
 | `shacl:` and a name, such as `shacl:MinCountConstraintComponent` | The severity of the shape | A resource without a value that a shape requires. `shacl:DatatypeConstraintComponent` is also the code of an invalid literal, such as `"long"^^xsd:integer`, which is an `error` without any shape |
-| `data-quality:StatementWithoutEffect` | `info` | `owl:imports` of an ontology that is not collected |
+| `data-quality:StatementWithoutEffect` | `warning` when a shape was not used, otherwise `info` | A shape that names a severity that does not exist |
 
 The names are those of the EKGF Data Quality Ontology and of SHACL. A constraint
 component that your own shapes declare has its IRI as its code.

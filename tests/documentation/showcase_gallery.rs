@@ -81,6 +81,15 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
         definitions::literal("specification/index.html"),
     )
     .await?;
+    // The themes of this old corpus follow a lifecycle and do not say which
+    // state they are in. Upstream has completed them.
+    let text = definitions::set_property(
+        &text,
+        ekgf_case,
+        "https://ekgf.org/ontology/grapharch#expectedDiagnostic",
+        definitions::literal("shacl:SPARQLConstraintComponent"),
+    )
+    .await?;
     // The local corpus selects only its specification target, with no
     // separately configured PDF edition at the live production path.
     let text = definitions::remove_property(

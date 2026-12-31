@@ -1,6 +1,6 @@
 use {
     crate::{
-        dataset::{Dataset, Stage},
+        dataset::{Dataset, Stage, identity},
         diagnostics::{Diagnostic, Severity},
         namespace::{shacl, term},
         quality_result::QualityResult,
@@ -8,7 +8,7 @@ use {
     },
     anyhow::Result,
     grapharch_rdf_io::rdf::RdfDocument,
-    oxrdf::{NamedNode, Term},
+    oxrdf::{BlankNode, NamedNode, NamedOrBlankNode, Quad, Term},
 };
 
 const PROJECT: &str = "urn:test:harbour";
@@ -18,6 +18,18 @@ const PREFIXES: &str = "@prefix : <https://example.org/harbour#> . @prefix \
                         @prefix sh: <http://www.w3.org/ns/shacl#> . @prefix \
                         xsd: <http://www.w3.org/2001/XMLSchema#> . @prefix \
                         ga: <https://ekgf.org/ontology/grapharch#> . ";
+
+/// `quad` with the names that a collector gives the blank nodes of `source`.
+fn named(mut quad: Quad, source: &str) -> Quad {
+    let name = |node: &BlankNode| identity("skolem", &[source, node.as_str()]);
+    if let NamedOrBlankNode::BlankNode(node) = &quad.subject {
+        quad.subject = name(node).into();
+    }
+    if let Term::BlankNode(node) = &quad.object {
+        quad.object = name(node).into();
+    }
+    quad
+}
 
 /// Collect `turtle` as the source `name`, as an RDF collector does if
 /// `rdf`, and otherwise as one of another language.
@@ -32,7 +44,10 @@ async fn collect(
         "https://example.org/base",
     )
     .quads()
-    .await?;
+    .await?
+    .into_iter()
+    .map(|quad| named(quad, name))
+    .collect();
     let attempt = dataset
         .begin(PROJECT, "urn:test:collector", name, turtle)
         .await?;
@@ -85,7 +100,10 @@ async fn what_follows_from_several_sources_is_in_the_graph_but_on_no_page()
     collect(
         &dataset,
         "ontology.ttl",
-        ":moors rdfs:domain :Ship ; owl:inverseOf :moorsAt .",
+        "<https://example.org/harbour> a owl:Ontology ; owl:imports \
+         <https://example.org/port> . :moors rdfs:domain :Ship ; \
+         owl:inverseOf :moorsAt . :Ship rdfs:subClassOf [ a \
+         owl:Restriction ; owl:onProperty :moors ; owl:minCardinality 1 ] .",
         true,
     )
     .await?;
@@ -99,6 +117,11 @@ async fn what_follows_from_several_sources_is_in_the_graph_but_on_no_page()
         assert!(!holds(&dataset, Stage::Reason, derived).await?);
     }
     assert!(holds(&dataset, Stage::Infer, "?r a sh:ValidationReport").await?);
+    // The import is not loaded, and no rule uses the restriction. The
+    // report has notes about them, and no issue does.
+    let note = "?r <https://ekgf.org/ontology/data-quality#note> ?import";
+    assert!(holds(&dataset, Stage::Infer, note).await?);
+    assert_eq!(issues(&dataset).await?, []);
     let snapshots = [
         dataset.snapshot_for(PROJECT).await?,
         dataset.snapshot_document_input_for(PROJECT).await?,
@@ -197,6 +220,42 @@ async fn an_issue_about_a_blank_node_is_about_the_resource_that_has_it()
     };
     assert_eq!(issue.reference, "https://example.org/harbour#ada");
     assert!(!issue.message.contains("_:"), "{}", issue.message);
+    Ok(())
+}
+
+#[tokio::test]
+async fn blank_nodes_are_blank_to_the_engine_and_named_in_the_graph()
+-> Result<()> {
+    let dataset = Dataset::memory()?;
+    collect(
+        &dataset,
+        "ontology.ttl",
+        ":Size owl:oneOf ( :small :large ) . :berth rdfs:range :Berth . :S a \
+         sh:NodeShape ; sh:targetClass :Ship ; sh:property [ sh:path :berth ; \
+         sh:nodeKind sh:BlankNode ] .",
+        true,
+    )
+    .await?;
+    collect(
+        &dataset,
+        "data.ttl",
+        ":ada a :Ship ; :berth [ :number 4 ] .",
+        true,
+    )
+    .await?;
+    dataset.infer(PROJECT).await?;
+    assert_eq!(issues(&dataset).await?, []);
+    assert!(holds(&dataset, Stage::Infer, ":small a :Size").await?);
+    // The derived fact is about the node that the source has.
+    let mut rows = dataset
+        .select(
+            "PREFIX : <https://example.org/harbour#> SELECT ?berth WHERE { \
+             GRAPH ?source { :ada :berth ?berth } GRAPH ?derived { ?berth a \
+             :Berth } }"
+                .into(),
+        )
+        .await?;
+    assert!(rows.next().await?.is_some());
     Ok(())
 }
 

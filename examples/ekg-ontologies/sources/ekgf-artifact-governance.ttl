@@ -150,7 +150,7 @@ artgov:autoLoad rdf:type owl:DatatypeProperty ;
     rdfs:comment "When false, a loader does not fetch the families of this authority when their artifacts appear as unresolved owl:imports targets."@en .
 
 artgov:historicalName rdf:type owl:DatatypeProperty ;
-    rdfs:range xsd:string ;
+    rdfs:range rdf:langString ;
     rdfs:label "Historical name"@en ;
     rdfs:comment "A former public name of an authority or organization."@en .
 

@@ -241,6 +241,11 @@ its publication, declares the severity every issue of a code gets:
 wins over the project's. The declared severity applies to every issue of the
 code: in the report, the KG, `--strict` and `--fail-fast`.
 
+The findings of [the full run](reasoning.md#the-full-run) over the RDF sources have codes
+too, such as `shacl:MinCountConstraintComponent`. A contradiction or a broken
+shape is an error, so it fails `--strict`; give its code another level to
+publish anyway.
+
 An empty or whitespace-only literal, such as `rdfs:comment ""@en`, is no text:
 GraphArch reads it as absent, so it counts as a missing label or description.
 
