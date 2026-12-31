@@ -185,7 +185,10 @@ impl<'a> ProjectDocumentors<'a> {
             },
             ProjectDocumentor::DatasetPages => {
                 Box::new(DatasetPagesDocumentor::new(
-                    dataset, pages, project,
+                    dataset,
+                    pages,
+                    project,
+                    omitted.shows(&ChapterIri::use_cases()),
                 ))
             },
             ProjectDocumentor::SpecificationList => {

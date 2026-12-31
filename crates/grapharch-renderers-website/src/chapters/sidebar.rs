@@ -260,6 +260,7 @@ mod tests {
                     index:   parent.is_none(),
                     landing: false,
                     listed:  true,
+                    group:   false,
                 },
                 title:      format!("Page {id}"),
                 route:      format!("{id}/index.html"),

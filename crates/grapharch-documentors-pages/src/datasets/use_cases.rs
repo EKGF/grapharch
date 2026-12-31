@@ -126,13 +126,22 @@ impl UseCaseDataset {
         )
     }
 
-    /// The page body.
-    pub(super) fn page(&self, links: Option<&SourceLinks>) -> Result<String> {
+    /// The page body; it leads back to the Datasets index when there is
+    /// one (`index`).
+    pub(super) fn page(
+        &self,
+        links: Option<&SourceLinks>,
+        index: bool,
+    ) -> Result<String> {
         let mut body = format!(
-            "[Datasets](../index.md)\n\nThe use cases of this repository are \
-             one dataset: {} files, {}, {} RDF statements. Each file is one \
-             distribution.\n\n| File | Format | Size | Statements |\n| --- | \
-             --- | ---: | ---: |\n",
+            "{}The use cases of this repository are one dataset: {} files, \
+             {}, {} RDF statements. Each file is one distribution.\n\n| File \
+             | Format | Size | Statements |\n| --- | --- | ---: | ---: |\n",
+            if index {
+                "[Datasets](../index.md)\n\n"
+            } else {
+                ""
+            },
             self.count,
             markdown::size(self.bytes),
             self.statements
@@ -197,9 +206,9 @@ mod tests {
                 statements: 2,
             }
         };
-        let short = dataset(10).page(None).unwrap();
+        let short = dataset(10).page(None, true).unwrap();
         assert!(!short.contains("not listed"));
-        let long = dataset(400).page(None).unwrap();
+        let long = dataset(400).page(None, true).unwrap();
         assert!(long.len() <= FRAGMENT_BYTES, "{}", long.len());
         let listed = long.matches(".ttl").count();
         assert!(listed > 500, "{listed}");

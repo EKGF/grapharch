@@ -4,6 +4,7 @@ use {
     anyhow::{Result, bail, ensure},
     grapharch_core::{
         dataset::identity,
+        distribution_kind::DistributionKind,
         namespace::term,
         publication_inventory::model::DCAT,
         view::RevisionView,
@@ -30,6 +31,7 @@ pub(super) struct Distribution {
     pub(super) route:      String,
     pub(super) media_type: NamedNode,
     pub(super) format:     String,
+    pub(super) kind:       DistributionKind,
     pub(super) bytes:      u64,
     pub(super) rows:       Option<u64>,
     pub(super) statements: Option<u64>,
@@ -76,10 +78,10 @@ impl Catalog {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?d ?path ?media ?format ?size ?rows ?statements \
-                 ?truncated ?modified WHERE {{ {} {} {} {} {} OPTIONAL {{ {} \
-                 }} OPTIONAL {{ {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} {} }} \
-                 }} ORDER BY ?path",
+                "SELECT ?d ?path ?media ?format ?size ?kind ?rows ?statements \
+                 ?truncated ?modified WHERE {{ {} {} {} {} {} {} OPTIONAL {{ \
+                 {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} {} \
+                 }} }} ORDER BY ?path",
                 p(&format!("{catalog} <{DCAT}distribution> ?d"), 0),
                 p(
                     &format!("?d {} ?path", term("distributionPath")),
@@ -88,6 +90,10 @@ impl Catalog {
                 p(&format!("?d <{DCAT}mediaType> ?media"), 3),
                 p(&format!("?d <{DCT}format> ?format"), 4),
                 p(&format!("?d <{DCAT}byteSize> ?size"), 5),
+                p(
+                    &format!("?d {} ?kind", term("distributionKind")),
+                    11
+                ),
                 p(&format!("?d {} ?rows", term("rowCount")), 6),
                 p(
                     &format!("?d {} ?statements", term("statementCount")),
@@ -119,8 +125,12 @@ impl Catalog {
                 !distributions.contains_key(&path) &&
                     !distributions.values().any(|known| known.iri == iri),
                 "distribution {iri} has more than one path, media type, \
-                 format, size or date"
+                 format, size, kind or date"
             );
+            let kind = named(&row["kind"])?;
+            let Some(kind) = DistributionKind::from_iri(&kind) else {
+                bail!("distribution {iri} has the unknown kind {kind}")
+            };
             ensure!(
                 distributions.len() < MAX_DISTRIBUTIONS,
                 "the repository has more than {MAX_DISTRIBUTIONS} data \
@@ -131,6 +141,7 @@ impl Catalog {
                 path,
                 media_type: named(&row["media"])?,
                 format: text(&row["format"])?,
+                kind,
                 bytes: number(&row["size"])?,
                 rows: row.get("rows").map(number).transpose()?,
                 statements: row.get("statements").map(number).transpose()?,

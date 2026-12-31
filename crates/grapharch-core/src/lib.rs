@@ -21,6 +21,7 @@ pub mod definitions;
 pub mod diagnostic_graph;
 pub mod diagnostics;
 pub mod disabled_renderers;
+pub mod distribution_kind;
 pub mod documentor;
 pub mod documentor_kind;
 pub mod environment_file;

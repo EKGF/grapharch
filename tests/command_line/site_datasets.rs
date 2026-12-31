@@ -145,3 +145,87 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn data_files_are_grouped_by_what_they_are() -> Result<()> {
+    let (root, source) = prepare("datasets")?;
+    for (path, content) in [
+        (
+            "infra/stack.json",
+            r#"{"AWSTemplateFormatVersion":"2010-09-09","Resources":{}}"#,
+        ),
+        (
+            "apis/viewer/cloudformation/params/dev.json",
+            r#"[{"ParameterKey":"Stage","ParameterValue":"dev"}]"#,
+        ),
+        (
+            "apis/viewer/cloudformation/tags/dev.json",
+            r#"{"Team":"harbour"}"#,
+        ),
+        ("releases.json", r#"{"releases":[]}"#),
+    ] {
+        let file = source.join(path);
+        std::fs::create_dir_all(file.parent().expect("a folder"))?;
+        std::fs::write(file, content)?;
+    }
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+
+    // A page for each kind is not an entry: seven files, six with a page
+    // in Datasets.
+    let rows = overview(&page(&site, "data"));
+    assert_eq!(rows[0].0, "Datasets", "{rows:?}");
+    assert_eq!(rows[0].1, "7 (6 with their own page)");
+
+    let index = page(&site, "data/datasets");
+    let navigation = texts(&index, "nav[aria-label=Datasets]").join(" ");
+    for group in ["CloudFormation", "JSON documents", "Tables"] {
+        assert!(
+            navigation.contains(group),
+            "{group}: {navigation}"
+        );
+    }
+    assert!(
+        !navigation.contains("RDF data"),
+        "no RDF file has its page in Datasets: {navigation}"
+    );
+    assert_eq!(texts(&index, "main h2"), [
+        "CloudFormation",
+        "JSON documents",
+        "Tables",
+        "In other sections"
+    ]);
+
+    let stacks = page(&site, "data/dataset-kinds/cloudformation");
+    assert_eq!(current_tab(&stacks), ["Data"]);
+    let files: Vec<_> = table(&stacks)
+        .into_iter()
+        .map(|(cells, _)| cells[0].clone())
+        .collect();
+    assert_eq!(files, [
+        "apis/viewer/cloudformation/params/dev.json",
+        "apis/viewer/cloudformation/tags/dev.json",
+        "infra/stack.json"
+    ]);
+    // Each file's page is beneath the page of its kind.
+    let beneath: Vec<_> = stacks
+        .select(
+            &scraper::Selector::parse(".repository-sidebar a[title]").unwrap(),
+        )
+        .filter_map(|link| link.value().attr("title"))
+        .collect();
+    assert!(
+        beneath.contains(&"infra/stack.json") &&
+            beneath.contains(&"releases.json"),
+        "{beneath:?}"
+    );
+    for (cells, href) in table(&stacks) {
+        assert!(
+            site.join("data/dataset-kinds/cloudformation")
+                .join(&href)
+                .exists(),
+            "{cells:?} links {href}"
+        );
+    }
+    Ok(())
+}

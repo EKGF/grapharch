@@ -134,6 +134,69 @@ ga:ThingClassPage a owl:Class ;
     dct:description "The generated page that lists the things of one class."@en ;
     rdfs:subClassOf ga:Page .
 
+ga:DistributionKind a owl:Class ;
+    rdfs:label "Distribution kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "What a data file is, beyond its format: a recognised purpose such as a CloudFormation stack file, or else the family of its format."@en ;
+    dct:description "What a data file is, beyond its format: a recognised purpose such as a CloudFormation stack file, or else the family of its format."@en .
+
+ga:distributionKind a owl:ObjectProperty ;
+    rdfs:label "Distribution kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the one kind that the data collector recognised a data file to be, from its format, its path and the top-level fields of its preview."@en ;
+    dct:description "Gives the one kind that the data collector recognised a data file to be, from its format, its path and the top-level fields of its preview."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range ga:DistributionKind .
+
+ga:ApiDescriptionKind a ga:DistributionKind ;
+    rdfs:label "API descriptions"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "OpenAPI, Swagger and AsyncAPI descriptions of the interfaces the repository offers or uses."@en ;
+    dct:description "OpenAPI, Swagger and AsyncAPI descriptions of the interfaces the repository offers or uses."@en .
+
+ga:CloudFormationKind a ga:DistributionKind ;
+    rdfs:label "CloudFormation"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "AWS CloudFormation templates, and the parameter and tag files of their stacks."@en ;
+    dct:description "AWS CloudFormation templates, and the parameter and tag files of their stacks."@en .
+
+ga:ConfigurationKind a ga:DistributionKind ;
+    rdfs:label "Configuration"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Settings of the repository's tools and applications."@en ;
+    dct:description "Settings of the repository's tools and applications."@en .
+
+ga:JsonDocumentKind a ga:DistributionKind ;
+    rdfs:label "JSON documents"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "JSON and JSON Lines files of no more specific kind."@en ;
+    dct:description "JSON and JSON Lines files of no more specific kind."@en .
+
+ga:RdfDataKind a ga:DistributionKind ;
+    rdfs:label "RDF data"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Files in an RDF syntax that declare no ontology, taxonomy or shapes of their own."@en ;
+    dct:description "Files in an RDF syntax that declare no ontology, taxonomy or shapes of their own."@en .
+
+ga:TableKind a ga:DistributionKind ;
+    rdfs:label "Tables"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Rows and columns: CSV, TSV, Parquet, spreadsheet, Avro and ORC files."@en ;
+    dct:description "Rows and columns: CSV, TSV, Parquet, spreadsheet, Avro and ORC files."@en .
+
+ga:XmlDocumentKind a ga:DistributionKind ;
+    rdfs:label "XML documents"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "XML files of no more specific kind."@en ;
+    dct:description "XML files of no more specific kind."@en .
+
+ga:SectionGroupPage a owl:Class ;
+    rdfs:label "Section group page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A generated page that groups pages of its section in the sidebar, such as the data files of one kind. It lists entries of the section and is not counted as one."@en ;
+    dct:description "A generated page that groups pages of its section in the sidebar, such as the data files of one kind. It lists entries of the section and is not counted as one."@en ;
+    rdfs:subClassOf ga:Page .
+
 ga:DatasetPage a owl:Class ;
     rdfs:label "Dataset page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
