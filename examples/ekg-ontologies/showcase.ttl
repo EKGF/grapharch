@@ -27,7 +27,7 @@
         [ ga:localPath "sources/ekgf-annotation.ttl" ; ga:sourcePath "ekgf-annotation.ttl" ; ga:contentDigest "1b2b3fada8aee95b9b96cb80f45bd4298907c723b0fcc1802689cec3c38feecb" ],
         [ ga:localPath "sources/ekgf-api.ttl" ; ga:sourcePath "ekgf-api.ttl" ; ga:contentDigest "893add20bac8c55bbe08ea61bc897f7dd04aab1c8fa79d9b11b9918a68a0b2d2" ],
         [ ga:localPath "sources/ekgf-artifact-dependency.ttl" ; ga:sourcePath "ekgf-artifact-dependency.ttl" ; ga:contentDigest "c0e77a45ceafcfe9ee710faccb566711c5211543ead879435d3fa9c6503de8cf" ],
-        [ ga:localPath "sources/ekgf-artifact-governance.ttl" ; ga:sourcePath "ekgf-artifact-governance.ttl" ; ga:contentDigest "7e23bb3634afe0966f1ad789da4620db3979d349bcaa0a661f6812baaea52efb" ],
+        [ ga:localPath "sources/ekgf-artifact-governance.ttl" ; ga:sourcePath "ekgf-artifact-governance.ttl" ; ga:contentDigest "3e4409a49cd3d8485e75f911d86ae3006a31350ebd1c816a92142f4a02425d2b" ],
         [ ga:localPath "sources/ekgf-artifact-publication.ttl" ; ga:sourcePath "ekgf-artifact-publication.ttl" ; ga:contentDigest "4a69984491b735b2da5b72c4d9f44f5711627dd4b6d7ad4e48f6546358ba4109" ],
         [ ga:localPath "sources/ekgf-authorization.ttl" ; ga:sourcePath "ekgf-authorization.ttl" ; ga:contentDigest "035dae9c99dd562a68ce7cb7dc3320c33bd8655e8df804c40fad906b36b1fc95" ],
         [ ga:localPath "sources/ekgf-capability.ttl" ; ga:sourcePath "ekgf-capability.ttl" ; ga:contentDigest "bdd83b177f2682c26b902ec0f5ed4b083925ec41234c1154a764fd4afa66ba61" ],

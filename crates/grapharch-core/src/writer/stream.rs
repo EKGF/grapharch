@@ -28,11 +28,13 @@ impl ContributionStream {
     }
 
     /// Link this contribution to the file that it describes, if it describes
-    /// one. The inner error is about the file, the outer one is about the
-    /// graph or about a writer that cannot identify files.
+    /// one, and record whether it states RDF. The inner error is about the
+    /// file, the outer one is about the graph or about a writer that cannot
+    /// identify files.
     pub(crate) async fn describe(
         &self,
         described: Described,
+        states_rdf: bool,
     ) -> Result<Result<()>> {
         let file = match described {
             Described::File(file) => {
@@ -68,6 +70,7 @@ impl ContributionStream {
             .send(Command::Describe {
                 attempt: self.attempt.clone(),
                 file,
+                states_rdf,
                 _permit: permit,
                 reply,
             })

@@ -810,6 +810,24 @@ ga:describesFile a owl:ObjectProperty ;
     rdfs:range ga:SourceFile ;
     skos:scopeNote "The control graph holds the link, beside the current head. A contribution about a web address or a whole project, and one that a documentor writes, has no such link."@en .
 
+ga:statesRdf a owl:DatatypeProperty ;
+    rdfs:label "States RDF"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies whether a contribution has the statements of an RDF document of the project, as opposed to what GraphArch states about a source in another language."@en ;
+    dct:description "Specifies whether a contribution has the statements of an RDF document of the project, as opposed to what GraphArch states about a source in another language."@en ;
+    rdfs:domain ga:Contribution ;
+    rdfs:range xsd:boolean ;
+    skos:scopeNote "The control graph holds it, beside the current head. Only these contributions are reasoned over and checked."@en .
+
+ga:inference a owl:DatatypeProperty ;
+    rdfs:label "Inference"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies whether a build reasons over all RDF sources of the project and checks them against their SHACL shapes; defaults to true."@en ;
+    dct:description "Specifies whether a build reasons over all RDF sources of the project and checks them against their SHACL shapes; defaults to true."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:Profile ) ] ;
+    rdfs:range xsd:boolean ;
+    skos:scopeNote "With false the knowledge graph lacks what follows from the sources, and the quality report lacks what is wrong with them. To keep one kind of finding from counting, set its severity with ga:issueSeverity."@en .
+
 ga:pending a owl:ObjectProperty ;
     rdfs:label "Pending contribution attempt"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

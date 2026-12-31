@@ -48,6 +48,8 @@ pub const MAX_CHUNK_QUADS: usize = 256;
 pub enum Stage {
     Collect,
     Reason,
+    /// Everything that follows from the RDF sources, which no page reads.
+    Infer,
     Document,
     Plan,
 }
@@ -56,6 +58,7 @@ impl Stage {
         match self {
             Self::Collect => "collect",
             Self::Reason => "reason",
+            Self::Infer => "infer",
             Self::Document => "document",
             Self::Plan => "plan",
         }
@@ -296,11 +299,12 @@ impl Dataset {
             let query = format!(
                 "DELETE {{ GRAPH <{CONTROL}> {{ {owner} ?state ?value }} }} \
                  WHERE {{ GRAPH <{CONTROL}> {{ {owner} ?state ?value VALUES \
-                 ?state {{ {} {} {} {} }} }} }}",
+                 ?state {{ {} {} {} {} {} }} }} }}",
                 term("head"),
                 term("pending"),
                 term("failed"),
-                term("describesFile")
+                term("describesFile"),
+                term("statesRdf")
             );
             store.update(query.as_str())?;
             Ok(())

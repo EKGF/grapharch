@@ -37,7 +37,9 @@ goals.
 
 Each publication job writes a SHACL `sh:ValidationReport` in its own graph, with
 kinds named after the EKGF Data Quality Ontology. See
-[the build policy](../../usage/build-policy.md). That is the right base, with
+[the build policy](../../usage/build-policy.md). A full
+run of inference-engine over all RDF sources adds its findings, see
+[Reasoning](../../usage/reasoning.md#the-full-run). That is the right base, with
 these gaps:
 
 | Gap | Where |

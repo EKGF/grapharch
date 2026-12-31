@@ -122,13 +122,15 @@ impl Attempt {
     }
 
     /// Link the contribution to the file it is made from, if it is made from
-    /// one. This is about the contribution, so it is no part of what the
-    /// contribution states and does not depend on the revision of the file.
+    /// one, and record whether it states RDF. This is about the contribution,
+    /// so it is no part of what the contribution states and does not depend on
+    /// the revision of the file.
     pub(crate) async fn describe(
         &self,
         file: Option<IdentifiedFile>,
+        states_rdf: bool,
     ) -> Result<()> {
-        // bounded: the link, and the type and path of one file.
+        // bounded: the link, the type and path of one file, and the mark.
         let stated: Vec<Quad> = file
             .into_iter()
             .flat_map(|file| {
@@ -148,6 +150,9 @@ impl Attempt {
                     ),
                 ]
             })
+            .chain(states_rdf.then(|| {
+                control(&self.owner, "statesRdf", Literal::from(true))
+            }))
             .collect();
         let attempt = self.clone();
         self.dataset
@@ -156,10 +161,16 @@ impl Attempt {
                     attempt.check_pending(&transaction)?;
                     transaction.restate(
                         NamedNodeRef::new_unchecked(CONTROL),
-                        &[(
-                            attempt.owner.as_ref(),
-                            term("describesFile").as_ref(),
-                        )],
+                        &[
+                            (
+                                attempt.owner.as_ref(),
+                                term("describesFile").as_ref(),
+                            ),
+                            (
+                                attempt.owner.as_ref(),
+                                term("statesRdf").as_ref(),
+                            ),
+                        ],
                         &stated,
                     )
                 })?;

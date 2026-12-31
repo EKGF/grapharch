@@ -12,12 +12,16 @@ const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
 const RDF_LANG_STRING: &str =
     "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
 
+/// The scope of the blank nodes of the dataset itself.
+const DATASET_SCOPE: &str = "urn:grapharch:dataset";
+
 /// How a model blank node is named in the dataset.
 #[derive(Clone, Copy)]
 enum BlankNaming {
     /// By a digest of its scope and label: a document's node.
     Digest,
-    /// By its label: a node of the dataset itself.
+    /// By its label: a node of the dataset itself. One of another scope, such
+    /// as a node that a reasoner made, is named by its digest.
     Label,
 }
 
@@ -27,12 +31,12 @@ impl BlankNaming {
         node: &model::BlankNodeId,
     ) -> Result<BlankNode, RdfCodecError> {
         match self {
-            Self::Digest => Ok(TermBridge::blank(node)),
-            Self::Label => {
+            Self::Label if node.scope().as_str() == DATASET_SCOPE => {
                 BlankNode::new(node.label()).map_err(|_| {
                     RdfCodecError::Unrepresentable("a blank node label")
                 })
             },
+            Self::Digest | Self::Label => Ok(TermBridge::blank(node)),
         }
     }
 }
@@ -53,7 +57,7 @@ impl TermBridge {
     /// gives them back with the same blank nodes.
     pub fn of_dataset() -> Self {
         Self::new(
-            Iri::parse_owned("urn:grapharch:dataset".to_owned())
+            Iri::parse_owned(DATASET_SCOPE.to_owned())
                 .expect("the scope is an IRI"),
         )
     }
@@ -180,6 +184,30 @@ impl TermBridge {
     /// nodes keep their labels.
     pub fn labelled_quad(quad: &model::Quad) -> Result<Quad, RdfCodecError> {
         Self::quad_named(quad, BlankNaming::Label)
+    }
+
+    /// A model triple of the dataset's own statements in `graph`, whose blank
+    /// nodes keep their labels.
+    pub fn labelled_triple(
+        triple: &model::Triple,
+        graph: GraphName,
+    ) -> Result<Quad, RdfCodecError> {
+        Self::triple(triple, graph, BlankNaming::Label)
+    }
+
+    /// A model term of the dataset's own statements, whose blank nodes keep
+    /// their labels.
+    pub fn labelled_term(
+        term: &model::Term,
+    ) -> Result<oxrdf::Term, RdfCodecError> {
+        Self::object(term, BlankNaming::Label)
+    }
+
+    /// A graph of the dataset as a model graph.
+    pub fn model_graph(
+        node: &NamedNode,
+    ) -> Result<model::GraphName, RdfCodecError> {
+        Ok(model::GraphName::Iri(Self::iri(node)?))
     }
 
     fn quad_named(

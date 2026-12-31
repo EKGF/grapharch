@@ -15,7 +15,7 @@ Every GraphArch build runs the same stages over one documentation graph:
 | Stage | What it does |
 | --- | --- |
 | Collect | Reads each source and stores what it states, with where that came from |
-| Reason | Derives [class generalizations](reasoning.md) from the collected statements |
+| Reason | Derives [class generalizations](reasoning.md) from the collected statements. When everything is assembled, a [full run](reasoning.md#the-full-run) derives the rest and checks the RDF sources |
 | Document | Generates descriptions, diagrams and tables for the things in the graph |
 | Assemble | Checks the project's definitions and pins one revision of its content |
 | Plan | Selects and arranges the fragments of each publication target |
@@ -262,5 +262,5 @@ issuance assertion to the source ontology.
 
 ## Reasoning
 
-Every build runs the Reason stage. See [RDFS reasoning](reasoning.md) for its
+Every build runs the Reason stage. See [Reasoning](reasoning.md) for its
 exact two-rule profile, graph selection and finite budgets.

@@ -1,11 +1,11 @@
 //! Stores the facts that the engine infers.
 use {
-    super::resources::Resources,
+    super::{nodes, resources::Resources},
     crate::dataset::{Attempt, MAX_CHUNK_BYTES, MAX_CHUNK_QUADS},
     anyhow::Result,
     grapharch_rdf_io::rdf::TermBridge,
     inference_engine::engine::{Finding, ResultSink},
-    oxrdf::{GraphName, Quad},
+    oxrdf::{GraphName, NamedNode, Quad},
     rdf_structural_model as model,
     std::{fmt, io},
 };
@@ -35,6 +35,8 @@ impl std::error::Error for Refusal {}
 pub(super) struct InferredFacts<'a> {
     attempt:   &'a Attempt,
     graph:     &'a GraphName,
+    /// The graph of the engine's report, which keeps its name.
+    report:    Option<GraphName>,
     resources: &'a Resources,
     // bounded: MAX_CHUNK_QUADS statements of MAX_CHUNK_BYTES together.
     pending:   Vec<Quad>,
@@ -51,11 +53,18 @@ impl<'a> InferredFacts<'a> {
         Self {
             attempt,
             graph,
+            report: None,
             resources,
             pending: Vec::new(),
             bytes: 0,
             found: 0,
         }
+    }
+
+    /// Also store the report that the engine writes in `graph`.
+    pub(super) fn with_report(mut self, graph: &NamedNode) -> Self {
+        self.report = Some(graph.clone().into());
+        self
     }
 
     /// The facts so far.
@@ -70,8 +79,10 @@ impl<'a> InferredFacts<'a> {
     }
 
     async fn take(&mut self, fact: &model::Quad) -> Result<()> {
-        let mut quad = TermBridge::labelled_quad(fact)?;
-        quad.graph_name = self.graph.clone();
+        let mut quad = nodes::as_stored(TermBridge::labelled_quad(fact)?);
+        if self.report.as_ref() != Some(&quad.graph_name) {
+            quad.graph_name = self.graph.clone();
+        }
         let bytes = Attempt::staged_bytes(&quad);
         if self.pending.len() == MAX_CHUNK_QUADS ||
             self.bytes + bytes > MAX_CHUNK_BYTES

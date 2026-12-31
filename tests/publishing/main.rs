@@ -33,6 +33,7 @@ mod family_pdf_edition;
 mod family_showcase;
 mod family_undelivered_source;
 mod fibo_showcase;
+mod full_reasoning;
 mod gallery_verification;
 mod live_dprod;
 mod paired_pdf;

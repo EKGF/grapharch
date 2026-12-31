@@ -25,6 +25,13 @@ Multiple versions of the truth are not automatically RDF errors. The report
 lets a team decide whether a difference is intentional or needs correction.
 Source-aware resource documentation also records missing labels and definitions.
 
+## Find contradictions in your RDF
+
+GraphArch reasons over all RDF and OWL sources together and checks them against
+your SHACL shapes. It reports contradictions, invalid literals and values that
+break a shape, each with its file and line. What follows from the sources is in
+the knowledge graph too. See [the full run](../usage/reasoning.md#the-full-run).
+
 ## Read the findings where they matter
 
 Affected descriptions can display warning callouts. A **Quality issues**

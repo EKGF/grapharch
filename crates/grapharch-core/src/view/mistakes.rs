@@ -165,8 +165,8 @@ impl RevisionView {
         Ok(SourceLocation { file, line })
     }
 
-    /// As [`Self::location_of`], which can itself fail with a mistake.
-    async fn address(&self, origin: &str) -> Result<String> {
+    /// Where the source `origin` is, as a reader knows it.
+    pub(crate) async fn address(&self, origin: &str) -> Result<String> {
         if is_made_up(origin) {
             let mut rows = self
                 .objects_by(

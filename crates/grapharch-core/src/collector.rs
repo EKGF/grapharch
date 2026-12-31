@@ -93,6 +93,10 @@ pub trait Collector: Send + Sync {
     /// What the build loses when this source cannot be read. Documented
     /// content by default, so no single file can cost the rest of the site.
     fn role(&self) -> SourceRole { SourceRole::Content }
+    /// Whether the statements are those of an RDF document of the project, as
+    /// opposed to what GraphArch states about a source in another language.
+    /// Only the first are reasoned over and checked.
+    fn states_rdf(&self) -> bool { false }
     /// What a preview states in place of a [`MissingSource`].
     // bounded: a few fixed statements.
     fn in_place_of_missing(&self) -> Vec<Quad> { Vec::new() }
@@ -128,7 +132,10 @@ async fn attempt<C: Collector + ?Sized>(
             identity.source,
         )
         .await?;
-    let described = match stream.describe(identity.describes).await {
+    let described = match stream
+        .describe(identity.describes, collector.states_rdf())
+        .await
+    {
         Ok(described) => described,
         Err(error) => {
             stream.abort().await?;

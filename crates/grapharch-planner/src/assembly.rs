@@ -26,6 +26,8 @@ impl Assembler {
     /// unchanged.
     pub async fn assemble(&self, project: &str) -> Result<NamedNode> {
         grapharch_core::catalogue::retain(&self.dataset, project).await?;
+        // Boxed: callers' futures must not hold the whole run.
+        Box::pin(self.dataset.infer(project)).await?;
         let snapshot = self.dataset.snapshot_for(project).await?;
         let view = RevisionView::new(self.dataset.clone(), snapshot.clone());
         ensure!(

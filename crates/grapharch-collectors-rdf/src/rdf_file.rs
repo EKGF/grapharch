@@ -190,6 +190,8 @@ impl Collector for RdfFile {
         }
     }
 
+    fn states_rdf(&self) -> bool { !self.input.file.is_built_in() }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let format = self.syntax().await?;
         let oversized = Oversized::of_file(self.input.path()).await?;

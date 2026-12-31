@@ -1301,3 +1301,34 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:UseCasePagesLeftOut ,
         ga:UseCasePartsOnOnePage ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+#################################################################
+#    Reasoning over all RDF sources
+#################################################################
+
+ga:InferenceFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Checking the RDF sources failed"@en ;
+    rdfs:comment "Reasoning over all RDF sources of the project failed. Everything is published, but the sources are not checked and the knowledge graph lacks what follows from them."@en ;
+    skos:notation "inference-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InferenceFindingsNotListed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "More problems in the RDF sources"@en ;
+    rdfs:comment "Checking the RDF sources found more problems than GraphArch reports one by one. The SHACL report in the knowledge graph has all of them."@en ;
+    skos:notation "inference-findings-not-listed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InferenceOutOfResources a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Too little memory for checking the RDF sources"@en ;
+    rdfs:comment "The machine has too little free memory or temporary disk space for reasoning over all RDF sources of the project. Everything is published, but the sources are not checked and the knowledge graph lacks what follows from them."@en ;
+    skos:notation "inference-out-of-resources" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:SourceChecks a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
+    rdfs:label "Checking RDF sources"@en ;
+    rdfs:comment "Reasoning over all RDF sources of a project together, which derives what follows from them and finds what is wrong with them."@en ;
+    skos:member
+        ga:InferenceFailed ,
+        ga:InferenceFindingsNotListed ,
+        ga:InferenceOutOfResources ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

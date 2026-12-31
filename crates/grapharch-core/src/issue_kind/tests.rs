@@ -87,14 +87,40 @@ fn a_kind_is_read_back_from_its_iri() {
         "https://ekgf.org/ontology/grapharch#UseCaseUnknownParent"
     );
     assert_eq!(IssueKind::from_iri(kind.iri()).unwrap(), kind);
-    for foreign in [
-        "https://ekgf.org/ontology/data-quality#SameAndDifferent",
-        "https://ekgf.org/ontology/grapharch#issueCount",
+    assert!(
+        IssueKind::from_iri(&NamedNode::new_unchecked(
+            "https://ekgf.org/ontology/grapharch#issueCount"
+        ))
+        .is_err()
+    );
+}
+
+#[test]
+fn a_kind_of_another_vocabulary_has_a_code_and_a_title() {
+    for (iri, code, title) in [
+        (
+            "https://ekgf.org/ontology/data-quality#MemberOfDisjointClasses",
+            "data-quality:MemberOfDisjointClasses",
+            "Member of classes that exclude each other",
+        ),
+        (
+            "http://www.w3.org/ns/shacl#MinCountConstraintComponent",
+            "shacl:MinCountConstraintComponent",
+            "Min count constraint",
+        ),
+        (
+            "https://example.org/rules#PortHasBerths",
+            "https://example.org/rules#PortHasBerths",
+            "Port has berths",
+        ),
     ] {
-        assert!(
-            IssueKind::from_iri(&NamedNode::new_unchecked(foreign)).is_err()
-        );
+        let kind = IssueKind::from_iri(&NamedNode::new_unchecked(iri)).unwrap();
+        assert_eq!(kind.code(), code);
+        assert_eq!(IssueKind::for_code(code), kind);
+        assert_eq!(kind.foreign_title().as_deref(), Some(title));
     }
+    let own = IssueKind::for_code("reasoning-failed");
+    assert_eq!(own.foreign_title(), None);
 }
 
 #[test]
