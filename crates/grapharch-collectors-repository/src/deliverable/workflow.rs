@@ -4,6 +4,7 @@ use {
     super::{
         image::{ImageReference, dockerfile},
         model::{Evidence, RepositoryPath},
+        workflow_call::{Call, Secrets},
         workflow_run,
     },
     anyhow::{Context, Result},
@@ -14,7 +15,7 @@ use {
 
 /// Environment variables that only a registry upload reads. npm's tokens are
 /// absent: installing private packages needs them too.
-const UPLOAD_TOKENS: &[(&str, Ecosystem)] = &[
+pub(super) const UPLOAD_TOKENS: &[(&str, Ecosystem)] = &[
     ("CARGO_REGISTRY_TOKEN", Ecosystem::Cargo),
     ("MATURIN_PYPI_TOKEN", Ecosystem::PyPI),
     ("UV_PUBLISH_TOKEN", Ecosystem::PyPI),
@@ -31,7 +32,7 @@ pub(super) enum Scalar {
 }
 
 impl Scalar {
-    fn text(&self) -> String {
+    pub(super) fn text(&self) -> String {
         match self {
             Self::Bool(value) => value.to_string(),
             Self::Integer(value) => value.to_string(),
@@ -41,7 +42,7 @@ impl Scalar {
     }
 }
 
-type Inputs = BTreeMap<String, Scalar>; // bounded: one YAML mapping in a size-capped file.
+pub(super) type Inputs = BTreeMap<String, Scalar>; // bounded: one YAML mapping in a size-capped file.
 
 #[derive(Deserialize)]
 struct Step {
@@ -60,9 +61,15 @@ struct Step {
 #[derive(Deserialize)]
 struct Job {
     #[serde(default)]
-    env:   Inputs,
+    env:     Inputs,
     #[serde(default)]
-    steps: Vec<Step>,
+    steps:   Vec<Step>,
+    /// The reusable workflow the job calls instead of running steps.
+    uses:    Option<String>,
+    #[serde(default)]
+    with:    Inputs,
+    #[serde(default)]
+    secrets: Secrets,
 }
 
 #[derive(Deserialize)]
@@ -151,6 +158,18 @@ pub(super) fn observe(
         .with_context(|| format!("parse {}", path.as_str()))?;
     let mut out = Vec::new(); // bounded: steps of one size-capped workflow.
     for (job_id, job) in &workflow.jobs {
+        if let Some(uses) = &job.uses {
+            let call = Call { uses, with: &job.with, secrets: &job.secrets };
+            for (signal, detail) in call.signals() {
+                out.push(Observation {
+                    signal,
+                    evidence: Evidence::new(
+                        path.clone(),
+                        format!("job {job_id}: {detail}"),
+                    ),
+                });
+            }
+        }
         let mut images = BTreeMap::<&str, Vec<String>>::new(); // bounded: steps of one job.
         for (index, step) in job.steps.iter().enumerate() {
             let mut expressions = Expressions { forge, env: BTreeMap::new() };

@@ -9,6 +9,7 @@ mod model;
 mod packages;
 mod record;
 mod workflow;
+mod workflow_call;
 mod workflow_run;
 
 pub(crate) use discover::Deliverables;
