@@ -975,7 +975,8 @@ root README, is the home page; it is found by content, wherever it lives. The
 Markdown pages in its folder are the project's pages: they lead the header in
 `nav_order`, before Documentation, Code, Data, Spec and Repository, and they
 belong to the Project chapter, which has no tab of its own. The home page itself
-is not in the menu, because the site title already leads to it. The header lists
+is not in the menu, because the site title already leads to it. A page with
+`nav_exclude: true` is not in it either, but keeps its address. The header lists
 up to 512 of the others; a `project-pages-not-in-header` warning says when there are
 more. The README moves to `readme/`, which the Documentation tab then opens; a
 repository without a README or other documentation has no such tab. When the selected

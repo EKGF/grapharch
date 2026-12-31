@@ -68,8 +68,8 @@ impl ProjectHome {
     }
 
     /// Place the project pages in the Project chapter, list all but the home
-    /// page in the header in navigation order, and send the Documentation
-    /// tab to the README.
+    /// page and the hidden ones in the header in navigation order, and send
+    /// the Documentation tab to the README.
     pub(super) async fn bind(
         &self,
         dataset: &Dataset,
@@ -134,9 +134,20 @@ impl ProjectHome {
                 )
                 .await?
                 .unwrap_or(u32::MAX);
+            let hidden = view
+                .page_setting(
+                    page,
+                    "navigationHidden",
+                    Some("false"),
+                    grapharch_core::validation::boolean,
+                )
+                .await?
+                .unwrap_or(false);
+            // The site title already leads to the home page.
+            let unlisted = hidden || route.value().is_empty();
             entries.push((
                 order,
-                route.value().is_empty(),
+                unlisted,
                 title.value().to_owned(),
                 page.clone(),
             ));
@@ -160,8 +171,8 @@ impl ProjectHome {
             .await?;
         let authored = declared.next().await?.is_some();
         entries.sort_by(|a, b| (a.0, &a.2).cmp(&(b.0, &b.2)));
-        // The site title already leads to the home page.
-        let listed = entries.iter().filter(|(_, home, ..)| !home).count();
+        let listed =
+            entries.iter().filter(|(_, unlisted, ..)| !unlisted).count();
         let navigation =
             grapharch_core::dataset::identity("project-navigation", &[
                 project.as_str()
@@ -189,13 +200,13 @@ impl ProjectHome {
             ]);
         }
         let mut index = 0;
-        for (_, home, title, page) in &entries {
+        for (_, unlisted, title, page) in &entries {
             facts.push(quad(
                 page,
                 "chapter",
                 ChapterIri::project().as_named_node().clone(),
             ));
-            if authored || *home || index >= NAVIGATION_ENTRIES {
+            if authored || *unlisted || index >= NAVIGATION_ENTRIES {
                 continue;
             }
             index += 1;
