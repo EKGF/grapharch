@@ -413,11 +413,15 @@ async fn a_figure_never_leaves_its_page_out() -> Result<()> {
         source.path().join("index.md"),
         concat!(
             "---\ntitle: Diagrams\npermalink: /\n---\n# Diagrams\n\n",
-            "<figure markdown=\"span\">\n  \
-             ![Lifecycle](life.svg#darkable)\n</figure>\n\n",
-            "<figure class=\"wide\" \
-             markdown>\n![First](single.svg)\n![Second](life.svg)\\
-             n<figcaption>Two *images*</figcaption>\n</figure>\n\nAfter.\n"
+            "<figure markdown=\"span\">\n",
+            "  ![Lifecycle](life.svg#darkable)\n",
+            "</figure>\n\n",
+            "<figure class=\"wide\" markdown>\n",
+            "![First](single.svg)\n",
+            "![Second](life.svg)\n",
+            "<figcaption>Two *images*</figcaption>\n",
+            "</figure>\n\n",
+            "After.\n"
         )
         .as_ref(),
     )

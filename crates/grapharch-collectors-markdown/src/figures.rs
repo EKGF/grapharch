@@ -513,10 +513,16 @@ mod tests {
     #[test]
     fn every_form_of_a_figure_becomes_the_same_blocks() {
         let blocks = |hint: &str| {
-            format!(
-                "<figure markdown>\n\n![A](a.svg)\n\n<figcaption{hint}>\n\\
-                 nThe caption\n\n</figcaption>\n\n</figure>\n\n"
-            )
+            [
+                "<figure markdown>",
+                "![A](a.svg)",
+                &format!("<figcaption{hint}>"),
+                "The caption",
+                "</figcaption>",
+                "</figure>",
+                "",
+            ]
+            .join("\n\n")
         };
         for hint in [
             "",
