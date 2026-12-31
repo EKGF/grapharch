@@ -172,7 +172,7 @@ impl Documentor for DatasetPagesDocumentor<'_> {
             .map(|dataset| {
                 Ok::<_, anyhow::Error>(UseCasePage {
                     dataset: dataset.iri.clone(),
-                    body: dataset.page(links.as_ref())?,
+                    body: dataset.page(links.as_ref(), listed > 0)?,
                     entry,
                 })
             })
