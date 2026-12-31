@@ -3,6 +3,7 @@
 // Several test crates include this module; each uses a subset of it.
 #![allow(dead_code)]
 mod page_parts;
+#[path = "test_ekgids.rs"]
 pub mod test_ekgids;
 
 use {
