@@ -79,7 +79,7 @@ the kind, because themes recur across kinds:
 | RDF Collector Suite | `grapharch-collectors-rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
 | Diagram Collector Suite | `grapharch-collectors-diagram` | PlantUML and Fletcher collectors |
 | Data Collector Suite | `grapharch-collectors-data` | Data files, data schemas, tabular sources, APIs, Python declarations |
-| Asset Collector Suite | `grapharch-collectors-asset` | Text downloads and generated publication artifacts |
+| Asset Collector Suite | `grapharch-collectors-asset` | Text downloads, generated publication artifacts and the original bytes of source files |
 | Repository Collector Suite | `grapharch-collectors-repository` | Repository awareness from Git, the forge and package manifests; repository publications |
 | Git Collector Suite | `grapharch-collectors-git` | Git discovery and provenance, configured Git dependencies, source checkouts, and the HTML preamble read from a pinned blob |
 | People Collector Suite | `grapharch-collectors-people` | ORCID and GitHub contributors |

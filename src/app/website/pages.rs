@@ -157,9 +157,15 @@ impl SitePages<'_> {
         let configured =
             ConfiguredSpecifications::from_view(view.dataset(), view, &project)
                 .await?;
+        // Every file in the directory tree of a use case is kept as it is.
+        let every = SourceWalk::new(self.source, |_| true)
+            .configured(view, &project)
+            .await?
+            .excluding(self.excluded());
         let sources = DataSources::configured(
             self.source,
             paths,
+            every,
             self.skip,
             &configured,
             ontology,

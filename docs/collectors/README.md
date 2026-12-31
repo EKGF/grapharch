@@ -38,6 +38,7 @@ explanations, and diagrams. Renderers present that content as websites or PDFs.
 | [Publication People](people.md) | ORCID iDs in collected sources and GitHub commit authors, through their public APIs | Editors and contributors in specification and PDF headers |
 | [Fletcher Diagrams](fletcher.md) | An authored Typst file using Fletcher | Retained SVG illustrations with editable source and renderer provenance |
 | [Architecture Decision Records](adr.md) | Numbered ADR Markdown files | A dedicated ADRs group under Documentation |
+| [Original File Collector](original-files.md) | Every file in the directory tree of a use case, whatever its kind | The unchanged bytes of each file, with size and SHA-256 digest, for [use case packages](../usage/use-case-trees.md#every-file-is-kept-byte-for-byte) |
 
 [Repository Scanners](repositories.md) discover local files or pinned Git blobs
 and dispatch the matching file collectors. They provide discovery and source

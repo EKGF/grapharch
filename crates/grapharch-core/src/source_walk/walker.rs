@@ -51,6 +51,9 @@ pub struct SourceWalk {
     root:        PathBuf,
     accept:      Box<Accept>,
     skip:        Option<PathBuf>,
+    /// The only directories whose files are found, when there are any.
+    // bounded: as many as the caller names.
+    beneath: Option<Vec<PathBuf>>,
     authored:    SourceExclusions,
     inclusions:  SourceInclusions,
     /// Paths an explicit navigation entry names; they win over defaults.
@@ -68,6 +71,7 @@ impl SourceWalk {
             root:        root.to_owned(),
             accept:      Box::new(accept),
             skip:        None,
+            beneath:     None,
             authored:    SourceExclusions::default(),
             inclusions:  SourceInclusions::default(),
             navigated:   std::collections::BTreeSet::new(),
@@ -79,6 +83,13 @@ impl SourceWalk {
     /// Never descend into `path`, such as the build's own output directory.
     pub fn skipping(mut self, path: PathBuf) -> Self {
         self.skip = Some(path);
+        self
+    }
+
+    /// Find only the files in and beneath `directories`, and enter no other
+    /// directory than these and the ones that lead to them.
+    pub fn beneath(mut self, directories: Vec<PathBuf>) -> Self {
+        self.beneath = Some(directories);
         self
     }
 
@@ -179,6 +190,7 @@ impl SourceWalk {
         let root = self.root.clone();
         let skip = self.skip.clone();
         let authored = self.authored.clone();
+        let beneath = self.beneath.clone();
         let prune_defaults =
             self.inclusions.is_empty() && self.navigated.is_empty();
         let directory_defaults = defaults.clone();
@@ -192,6 +204,16 @@ impl SourceWalk {
             if name.starts_with('_') ||
                 skip.as_deref() == Some(path) ||
                 authored.excludes(path, EntryKind::of(directory))
+            {
+                return false;
+            }
+            // A directory that leads to one of them is entered, a file in
+            // it is not found.
+            if let Some(beneath) = &beneath &&
+                !beneath.iter().any(|within| {
+                    path.starts_with(within) ||
+                        (directory && within.starts_with(path))
+                })
             {
                 return false;
             }

@@ -35,7 +35,7 @@ use {
         repository::resources::Document,
         resolved_plan::ResolvedPlan,
         site_issue::{IssueRecorder, SiteIssue},
-        source_walk::LooseCode,
+        source_walk::{LooseCode, SourceWalk},
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -84,9 +84,14 @@ pub(super) async fn plain(
     defined: DefinedSite<'_>,
 ) -> Result<(Dataset, ResolvedPlan)> {
     // The files of use cases are one dataset with pages of its own.
-    let (use_cases, ordinary) = UseCaseFiles::split(inventory).await?;
-    let inventory = &ordinary;
     let settings = hints.settings();
+    let every = SourceWalk::new(&inventory.root, |_| true).with_exclusions(
+        settings
+            .map(overlay::SiteOverlay::exclusions)
+            .unwrap_or_default(),
+    );
+    let (use_cases, ordinary) = UseCaseFiles::split(inventory, every).await?;
+    let inventory = &ordinary;
     let profile = identity("quick-profile", &[project.as_str()]);
     let claims = HomeClaims::read(&inventory.root, &inventory.files).await?;
     let home = super::project_home::ProjectHome::find(

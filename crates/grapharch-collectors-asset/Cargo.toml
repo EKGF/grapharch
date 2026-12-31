@@ -1,6 +1,6 @@
 [package]
 name = "grapharch-collectors-asset"
-description = "GraphArch Asset Collector Suite: text downloads and generated publication artifacts"
+description = "GraphArch Asset Collector Suite: text downloads, generated publication artifacts and the original bytes of source files"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true

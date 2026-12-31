@@ -350,6 +350,18 @@ ga:OntologyDownloadsOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKin
     skos:notation "ontology-downloads-over-budget" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:OriginalFileTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "File too large to keep unchanged"@en ;
+    rdfs:comment "A file in the directory tree of a use case is larger than one file that GraphArch keeps byte for byte. Its bytes are not kept, so no package can include it."@en ;
+    skos:notation "original-file-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OriginalFileWithoutRoom a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "No room to keep a file unchanged"@en ;
+    rdfs:comment "The files in the directory trees of the use cases have more bytes together than one build keeps byte for byte. The bytes of this file are not kept, so no package can include it."@en ;
+    skos:notation "original-file-without-room" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:OntologyFormatSkipped a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Ontology download format not published"@en ;
     rdfs:comment "An ontology could not be published in one of the download formats. Its other formats are still offered."@en ;
@@ -1279,6 +1291,8 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     skos:member
         ga:DataElementsLeftOut ,
         ga:OntologyDownloadsOverBudget ,
+        ga:OriginalFileTooLarge ,
+        ga:OriginalFileWithoutRoom ,
         ga:QualityIssuesNotListed ,
         ga:RdfPageTooLarge ,
         ga:RdfPageTooManySubjects ,

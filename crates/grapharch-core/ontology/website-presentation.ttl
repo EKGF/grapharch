@@ -503,7 +503,17 @@ ga:SourceFileVersion a owl:Class ;
     rdfs:label "Source file version"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The content that one source file has at some moment. A change to the file gives it another version, and the file itself stays the same resource."@en ;
-    dct:description "The content that one source file has at some moment. A change to the file gives it another version, and the file itself stays the same resource."@en .
+    dct:description "The content that one source file has at some moment. A change to the file gives it another version, and the file itself stays the same resource."@en ;
+    skos:scopeNote "A version whose original bytes are kept has a ga:contentDigest, a ga:contentSize and ordered ga:chunk resources with the bytes in base64, so that the file can be handed out unchanged, with the line endings it has, after its source is gone. Every file in the directory tree of a use case is kept this way."@en .
+
+ga:omittedContentSize a owl:DatatypeProperty ;
+    rdfs:label "Size of the content that is left out"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the number of bytes of a source file whose original bytes are not kept, because the file is larger than one kept file may be or because the build has no room left for it."@en ;
+    dct:description "Records the number of bytes of a source file whose original bytes are not kept, because the file is larger than one kept file may be or because the build has no room left for it."@en ;
+    skos:scopeNote "A file with this property has no ga:fileVersion with the bytes. Whatever lists the files of a package can say that this one is left out, and how large it is."@en ;
+    rdfs:domain ga:SourceFile ;
+    rdfs:range xsd:integer .
 
 ga:fileVersion a owl:ObjectProperty ;
     rdfs:label "File version"@en ;

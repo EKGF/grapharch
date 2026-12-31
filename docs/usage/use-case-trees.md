@@ -71,6 +71,27 @@ or story's page and is not an ordinary page as well. A link to the file from
 any other page leads to the use case's or story's page, and a link to one of
 its headings to that heading there.
 
+### Every file is kept, byte for byte
+
+A use case is more than the files GraphArch can read. Its tree can hold a
+spreadsheet, sample data or a picture, and a package of the use case will have
+to hand out each of them unchanged. So every file in a tree of use cases is
+also kept as it is, whatever its kind: a CSV file, an XLSX workbook, a PNG
+image, and the RDF, SPARQL and Markdown files themselves with the line endings
+they have. The text that a page shows still has its line endings normalised;
+keeping the original does not change what is read from a file.
+
+- Hidden files, files and directories whose name starts with `_`, and files
+  that Git ignores are never kept, nor is anything else that
+  [source discovery](../collectors/repositories.md) leaves out.
+- One file of more than 16 MiB is left out, and the build reports
+  `original-file-too-large` with its name and size.
+- GraphArch only reads the repository and never writes into it.
+
+No page shows these files yet and no package is built from them yet. The
+[Original File Collector](../collectors/original-files.md) describes what the
+documentation graph holds of each.
+
 ### Which terms are read
 
 The pages read the terms the EKGF ontologies have now:
@@ -508,6 +529,8 @@ None of these stops the build.
 | `use-case-query-unnamed-implementation` | an implementation names no file and states no query |
 | `use-case-document-unbound`, `use-case-document-ambiguous` | no use case or story, or several, can own this Markdown file |
 | `use-case-document-unreadable` | a companion is too large or not UTF-8 |
+| `original-file-too-large` | a file in a tree of use cases has more than 16 MiB; its bytes are not kept |
+| `original-file-without-room` | the files of the trees have more than 512 MiB together; the bytes of this one are not kept |
 
 ## Supporting collectors
 
