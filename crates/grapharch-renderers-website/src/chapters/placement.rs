@@ -95,9 +95,7 @@ impl Chapters {
             // A page hidden from navigation keeps its chapter but is not
             // an entry of the chapter's sidebar; neither is a page whose
             // subject a specification documents.
-            let specified = membership.section.is_some() &&
-                !membership.index &&
-                specifications.contains(&page.id);
+            let specified = specifications.replaces(&page.id, &membership);
             membership.listed &= !page.hidden && !specified;
             present.insert(membership.chapter.clone());
             if membership.chapter == ChapterIri::project() {

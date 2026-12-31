@@ -1,5 +1,6 @@
 //! The pages whose subject a published specification documents.
 use {
+    super::Membership,
     crate::{namespace::term, view::RevisionView},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
@@ -13,7 +14,9 @@ const MAX_PAGES: usize = 65_536;
 /// ontology whose specification the Specs chapter lists. The specification
 /// documents the ontology, so its section of Data does not list the page
 /// again: the page keeps its address and its content, and is no entry of
-/// the sidebar or of the chapter's landing page.
+/// the sidebar or of the chapter's landing page. A vendored copy stays
+/// listed: that it is a copy of an external vocabulary is what Data says
+/// of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SpecifiedPages {
     // bounded: MAX_PAGES.
@@ -47,8 +50,12 @@ impl SpecifiedPages {
         Ok(Self { pages })
     }
 
-    /// Whether a specification documents the subject of `page`.
-    pub fn contains(&self, page: &NamedNode) -> bool {
-        self.pages.contains(page)
+    /// Whether the Specs chapter lists the subject of `page` in place of
+    /// the section that `membership` puts the page in.
+    pub fn replaces(&self, page: &NamedNode, membership: &Membership) -> bool {
+        membership.section.as_ref().is_some_and(|section| {
+            *section.as_named_node() != term("VendoredOntologiesSection")
+        }) && !membership.index &&
+            self.pages.contains(page)
     }
 }

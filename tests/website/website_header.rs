@@ -42,8 +42,10 @@ async fn configured_data_chapter(site: &std::path::Path) -> Result<()> {
         texts(&home, "header a")
     );
     let ontology = read("data/ontologies/harbour/index.html").await?;
+    // The ontology has a specification: Specs lists it, the Data sidebar
+    // does not.
     assert!(
-        texts(&ontology, ".site-navigation a")
+        !texts(&ontology, ".site-navigation a")
             .iter()
             .any(|label| label == "Harbour ontology"),
         "{:?}",
@@ -124,7 +126,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
     )
     .await?;
     // A configured website has the Data chapter too: the ontology module
-    // is a page under Data → Ontologies with its specification beneath it.
+    // has a page under Data → Ontologies with its specification beneath it.
     async_fs_io::ensure_dir(source.path().join("ontology")).await?;
     async_fs_io::write_bytes(
         source.path().join("ontology/harbour.ttl"),

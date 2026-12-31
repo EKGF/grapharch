@@ -67,7 +67,7 @@ impl<'a> Overview<'a> {
                 );
             }
             if membership.counted() {
-                if specified.contains(page) {
+                if specified.replaces(page, membership) {
                     covered.insert(key);
                 } else {
                     *counts.entry(key).or_default() += 1;
