@@ -341,16 +341,16 @@ async fn every_story_with_a_label_has_its_sentence() -> Result<()> {
     let mut turtle = String::new();
     for (index, (label, persona, outcome, _)) in CASES.iter().enumerate() {
         turtle.push_str(&format!(
-            "h:p{index} a persona:Persona ; rdfs:label \"{persona}\" .
-h:s{index} a story:Story ; annotation:slug \"s{index}\" ; rdfs:label \
+            "ekgid:p{index} a persona:Persona ; rdfs:label \"{persona}\" .
+ekgid:s{index} a story:Story ; annotation:slug \"s{index}\" ; rdfs:label \
              \"{label}\" ;
-  story:partOfUseCase h:operations ; story:playedBy h:p{index} .
+  story:partOfUseCase ekgid:operations ; story:playedBy ekgid:p{index} .
 "
         ));
         if !outcome.is_empty() {
             turtle.push_str(&format!(
-                "h:o{index} a outcome:Outcome ; rdfs:label \"{outcome}\" .
-h:s{index} story:contributesTo h:o{index} .
+                "ekgid:o{index} a outcome:Outcome ; rdfs:label \"{outcome}\" .
+ekgid:s{index} story:contributesTo ekgid:o{index} .
 "
             ));
         }
@@ -377,14 +377,14 @@ h:s{index} story:contributesTo h:o{index} .
 async fn labels_in_another_language_stay_as_they_are() -> Result<()> {
     let built = harbour(&[(
         "operations/more/use-case.ttl",
-        "h:p a persona:Persona ; rdfs:label \"Loods\"@nl .
-h:o a outcome:Outcome ; rdfs:label \"Snel vertrek\"@nl .
-h:q a outcome:Outcome ; rdfs:label \"Quick departure\"@en .
-h:c a outcome:Outcome ; rdfs:label \"Vessels leave safely\"@en .
-h:s a story:Story ; annotation:slug \"s\" ; rdfs:label \"Find een \
+        "ekgid:p a persona:Persona ; rdfs:label \"Loods\"@nl .
+ekgid:o a outcome:Outcome ; rdfs:label \"Snel vertrek\"@nl .
+ekgid:q a outcome:Outcome ; rdfs:label \"Quick departure\"@en .
+ekgid:c a outcome:Outcome ; rdfs:label \"Vessels leave safely\"@en .
+ekgid:s a story:Story ; annotation:slug \"s\" ; rdfs:label \"Find een \
          ligplaats\"@nl ;
-  story:partOfUseCase h:operations ; story:playedBy h:p ;
-  story:contributesTo h:o , h:q , h:c .
+  story:partOfUseCase ekgid:operations ; story:playedBy ekgid:p ;
+  story:contributesTo ekgid:o , ekgid:q , ekgid:c .
 ",
     )])
     .await?;
@@ -407,30 +407,35 @@ async fn what_a_story_lacks_and_an_outcome_from_elsewhere_are_reported()
 -> Result<()> {
     let built = harbour(&[(
         "operations/more/use-case.ttl",
-        "h:own a outcome:Outcome ; rdfs:label \"Own\" .
-h:above a outcome:Outcome ; rdfs:label \"Above\" .
-h:second a outcome:Outcome ; rdfs:label \"Second\" .
-h:linked a outcome:Outcome ; rdfs:label \"Linked\" .
-h:other a outcome:Outcome ; rdfs:label \"Other\" .
-h:lower a outcome:Outcome ; rdfs:label \"Lower\" .
-h:nobody a outcome:Outcome ; rdfs:label \"Unstated\" .
-h:pier a uc:UseCase ; rdfs:label \"Pier\" ; uc:partOf h:quay , h:yard ;
-  outcome:hasOutcome h:own .
-h:quay a uc:UseCase ; rdfs:label \"Quay\" ; uc:partOf h:dock .
-h:yard a uc:UseCase ; rdfs:label \"Yard\" ; outcome:hasOutcome h:second .
-h:dock a uc:UseCase ; rdfs:label \"Dock\" ; uc:partOf h:quay ;
-  outcome:hasOutcome h:above .
-h:link a outcome:OutcomeRelationship ; outcome:useCase h:dock ;
-  outcome:targetOutcome h:linked .
-h:crane a uc:UseCase ; rdfs:label \"Crane\" ; uc:partOf h:pier ;
-  outcome:hasOutcome h:lower .
-h:shed a uc:UseCase ; rdfs:label \"Shed\" ; outcome:hasOutcome h:other .
-h:s a story:Story ; annotation:slug \"s\" ; rdfs:label \"Find a berth\" ;
-  story:partOfUseCase h:pier ; story:playedBy h:harbour-master ;
-  story:contributesTo h:own , h:above , h:second , h:linked , h:other ,
-    h:lower , h:nobody .
-h:bare a story:Story ; annotation:slug \"bare\" ; rdfs:label \"See the quay\" ;
-  story:partOfUseCase h:pier .
+        "ekgid:own a outcome:Outcome ; rdfs:label \"Own\" .
+ekgid:above a outcome:Outcome ; rdfs:label \"Above\" .
+ekgid:second a outcome:Outcome ; rdfs:label \"Second\" .
+ekgid:linked a outcome:Outcome ; rdfs:label \"Linked\" .
+ekgid:other a outcome:Outcome ; rdfs:label \"Other\" .
+ekgid:lower a outcome:Outcome ; rdfs:label \"Lower\" .
+ekgid:nobody a outcome:Outcome ; rdfs:label \"Unstated\" .
+ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ; uc:partOf ekgid:quay , \
+         ekgid:yard ;
+  outcome:hasOutcome ekgid:own .
+ekgid:quay a uc:UseCase ; rdfs:label \"Quay\" ; uc:partOf ekgid:dock .
+ekgid:yard a uc:UseCase ; rdfs:label \"Yard\" ; outcome:hasOutcome \
+         ekgid:second .
+ekgid:dock a uc:UseCase ; rdfs:label \"Dock\" ; uc:partOf ekgid:quay ;
+  outcome:hasOutcome ekgid:above .
+h:link a outcome:OutcomeRelationship ; outcome:useCase ekgid:dock ;
+  outcome:targetOutcome ekgid:linked .
+ekgid:crane a uc:UseCase ; rdfs:label \"Crane\" ; uc:partOf ekgid:pier ;
+  outcome:hasOutcome ekgid:lower .
+ekgid:shed a uc:UseCase ; rdfs:label \"Shed\" ; outcome:hasOutcome ekgid:other \
+         .
+ekgid:s a story:Story ; annotation:slug \"s\" ; rdfs:label \"Find a berth\" ;
+  story:partOfUseCase ekgid:pier ; story:playedBy ekgid:harbour-master ;
+  story:contributesTo ekgid:own , ekgid:above , ekgid:second , ekgid:linked , \
+         ekgid:other ,
+    ekgid:lower , ekgid:nobody .
+ekgid:bare a story:Story ; annotation:slug \"bare\" ; rdfs:label \"See the \
+         quay\" ;
+  story:partOfUseCase ekgid:pier .
 ",
     )])
     .await?;

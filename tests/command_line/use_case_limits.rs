@@ -47,6 +47,13 @@ async fn harbour(files: &[(&str, &str)]) -> Result<Built> {
     build_prepared(root, source).await
 }
 
+/// [`harbour`] with things that are blank nodes, which have no EKGID.
+async fn harbour_of_blank_nodes(files: &[(&str, &str)]) -> Result<Built> {
+    let (root, source) = prepare("use-cases")?;
+    add(&source, files)?;
+    site_fixture::build_with_errors(root, source).await
+}
+
 fn issues(site: &Path) -> String {
     let html =
         std::fs::read_to_string(site.join("quality-issues.html")).unwrap();
@@ -83,17 +90,17 @@ fn target(site: &Path, route: &str, selector: &str, text: &str) -> String {
         .clone()
 }
 
-const PIER: &str = "h:pier a uc:UseCase ; rdfs:label \"Pier\" ;
-  rdfs:comment \"Keeps the pier.\" ; outcome:hasOutcome h:dry .
-h:walk a story:Story ; rdfs:label \"Walk the pier\" ;
-  rdfs:comment \"See it all.\" ; story:partOfUseCase h:mole ;
-  story:playedBy h:warden ; outcome:hasOutcome h:dry ;
-  story:input [ data-element:dataElement h:plank ] .
-h:mole a uc:UseCase ; rdfs:label \"Mole\" .
-h:dry a outcome:Outcome ; rdfs:label \"Dry feet\" .
-h:warden a persona:Persona ; rdfs:label \"Warden\" .
-h:plank a data-element:DataElement ; rdfs:label \"Plank\" .
-h:tide a data-element:DataElement ; rdfs:label \"Tide\" .
+const PIER: &str = "ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ;
+  rdfs:comment \"Keeps the pier.\" ; outcome:hasOutcome ekgid:dry .
+ekgid:walk a story:Story ; rdfs:label \"Walk the pier\" ;
+  rdfs:comment \"See it all.\" ; story:partOfUseCase ekgid:mole ;
+  story:playedBy ekgid:warden ; outcome:hasOutcome ekgid:dry ;
+  story:input [ data-element:dataElement ekgid:plank ] .
+ekgid:mole a uc:UseCase ; rdfs:label \"Mole\" .
+ekgid:dry a outcome:Outcome ; rdfs:label \"Dry feet\" .
+ekgid:warden a persona:Persona ; rdfs:label \"Warden\" .
+ekgid:plank a data-element:DataElement ; rdfs:label \"Plank\" .
+ekgid:tide a data-element:DataElement ; rdfs:label \"Tide\" .
 ";
 
 #[tokio::test]
@@ -165,7 +172,7 @@ async fn a_long_sidebar_shows_the_page_and_leads_to_the_full_list() -> Result<()
     let elements: String = (0..600)
         .map(|index| {
             format!(
-                "h:gauge-{index} a data-element:DataElement ;
+                "ekgid:gauge-{index} a data-element:DataElement ;
   rdfs:label \"Gauge {index:03}\" .\n"
             )
         })
@@ -212,18 +219,19 @@ async fn a_text_is_never_lost_without_a_word() -> Result<()> {
         "The tide goes in and out. ".repeat(20)
     );
     let text = format!(
-        "h:pier a uc:UseCase ; rdfs:label \"Pier\" ;
+        "ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ;
   outcome:hasOutcome [ a outcome:Outcome ; rdfs:label \"Dry feet\" ;
-    rdfs:comment \"{long}\" ] , h:calm .
-h:quay a uc:UseCase ; rdfs:label \"Quay\" ;
+    rdfs:comment \"{long}\" ] , ekgid:calm .
+ekgid:quay a uc:UseCase ; rdfs:label \"Quay\" ;
   outcome:hasOutcome [ a outcome:Outcome ; rdfs:label \"Dry feet\" ] .
-h:walk a story:Story ; rdfs:label \"Walk\" ; story:partOfUseCase h:pier ;
+ekgid:walk a story:Story ; rdfs:label \"Walk\" ; story:partOfUseCase \
+         ekgid:pier ;
   story:playedBy [ a persona:Persona ; rdfs:label \"Passer-by\" ;
     rdfs:comment \"{long}\" ] .
-h:calm a outcome:Outcome ; rdfs:label \"Calm\" ;
+ekgid:calm a outcome:Outcome ; rdfs:label \"Calm\" ;
   rdfs:comment \"Calm water.\" ;
   annotation:markdownDescription \"See [the notes](../../notes.md).\" .
-h:tide a data-element:DataElement ; rdfs:label \"Tide\" ;
+ekgid:tide a data-element:DataElement ; rdfs:label \"Tide\" ;
   skos:definition \"{long}\" ;
   annotation:markdownDescription \"Measured **twice** a day.\" .
 "
@@ -232,7 +240,7 @@ h:tide a data-element:DataElement ; rdfs:label \"Tide\" ;
         ("operations/pier/use-case.ttl", text.as_str()),
         ("notes.md", "# Notes\n"),
     ];
-    let built = harbour(&files).await?;
+    let built = harbour_of_blank_nodes(&files).await?;
     let site = built.site();
     let said = |route: &str| texts(&page(&site, route), "main").join(" ");
     let tide = said("data-element/tide");
@@ -250,7 +258,7 @@ h:tide a data-element:DataElement ; rdfs:label \"Tide\" ;
     assert!(!issues(&site).contains("links to \""));
     // The addresses are the same in every build, although nothing in the
     // source identifies these things.
-    let again = harbour(&files).await?;
+    let again = harbour_of_blank_nodes(&files).await?;
     for kind in ["outcome", "persona"] {
         let names = |site: &Path| {
             let mut names: Vec<_> = std::fs::read_dir(site.join(kind))
@@ -273,8 +281,8 @@ async fn a_page_that_is_too_long_ends_between_two_rows() -> Result<()> {
         })
         .collect();
     let text = format!(
-        "h:cranes a uc:UseCase ; rdfs:label \"Cranes\" ;
-  uc:partOf h:operations ;
+        "ekgid:cranes a uc:UseCase ; rdfs:label \"Cranes\" ;
+  uc:partOf ekgid:operations ;
   annotation:markdownDescription \"\"\"The cranes.
 
 | Crane | Use |
@@ -312,22 +320,23 @@ async fn a_page_that_is_too_long_ends_between_two_rows() -> Result<()> {
 #[tokio::test]
 async fn parts_share_a_page_when_there_is_no_room() -> Result<()> {
     let mut text = String::from(
-        "h:yard a uc:UseCase ; rdfs:label \"Yard\" ; uc:partOf h:operations .
+        "ekgid:yard a uc:UseCase ; rdfs:label \"Yard\" ; uc:partOf \
+         ekgid:operations .
 ",
     );
     for index in 0..1500 {
         text.push_str(&format!(
-            "h:job-{index} a story:Story ; rdfs:label \"Job {index}\" ;
-  rdfs:comment \"Do it.\" ; story:partOfUseCase h:yard ;
-  story:playedBy h:harbour-master ;
-  outcome:hasOutcome h:done ;
-  story:input [ data-element:dataElement h:tool ] ;
-  story:output [ data-element:dataElement h:tool ] .\n"
+            "ekgid:job-{index} a story:Story ; rdfs:label \"Job {index}\" ;
+  rdfs:comment \"Do it.\" ; story:partOfUseCase ekgid:yard ;
+  story:playedBy ekgid:harbour-master ;
+  outcome:hasOutcome ekgid:done ;
+  story:input [ data-element:dataElement ekgid:tool ] ;
+  story:output [ data-element:dataElement ekgid:tool ] .\n"
         ));
     }
     text.push_str(
-        "h:done a outcome:Outcome ; rdfs:label \"Done\" .
-h:tool a data-element:DataElement ; rdfs:label \"Tool\" .\n",
+        "ekgid:done a outcome:Outcome ; rdfs:label \"Done\" .
+ekgid:tool a data-element:DataElement ; rdfs:label \"Tool\" .\n",
     );
     let built = harbour(&[("operations/yard/use-case.ttl", &text)]).await?;
     let site = built.site();
@@ -366,8 +375,9 @@ async fn a_changed_stereotype_moves_the_pages() -> Result<()> {
         format!(
             "h:goal a outcome:OutcomeStereoType ; rdfs:label \"Goal\" .
 h:gain a outcome:OutcomeStereoType ; rdfs:label \"Gain\" .
-h:pier a uc:UseCase ; rdfs:label \"Pier\" ; outcome:hasOutcome h:dry .
-h:dry a outcome:Outcome ; rdfs:label \"Dry\" ; outcome:stereotype h:{kind} .
+ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ; outcome:hasOutcome ekgid:dry .
+ekgid:dry a outcome:Outcome ; rdfs:label \"Dry\" ; outcome:stereotype h:{kind} \
+             .
 "
         )
     };
@@ -378,6 +388,7 @@ h:dry a outcome:Outcome ; rdfs:label \"Dry\" ; outcome:stereotype h:{kind} .
             "operations/pier/use-case.ttl",
             &kinds(kind),
         )])?;
+        site_fixture::test_ekgids::name(&source);
         let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
             .args(["build", "--offline", "--strict"])
             .arg(&source)

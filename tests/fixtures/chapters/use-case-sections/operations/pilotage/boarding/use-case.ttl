@@ -10,45 +10,45 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix h: <https://harbour.example/id/> .
 
-h:boarding a uc:UseCase ;
+<urn:uuid:626f6172-6469-76e6-8700-0000003c52ed> a uc:UseCase ;
   uc:hasStereoType h:stereotype-service ;
   annotation:slug "boarding" ; rdfs:label "Boarding" ;
   rdfs:comment "Gets the right pilot on the right vessel." ;
-  outcome:hasOutcome h:rested-crews ;
-  uc:partOf h:pilotage .
+  outcome:hasOutcome <urn:uuid:72657374-6564-72d6-8372-657773e07815> ;
+  uc:partOf <urn:uuid:70696c6f-7461-7676-8500-000000581e40> .
 
-h:book-pilot a story:Story ;
+<urn:uuid:626f6f6b-2d70-7696-8c6f-74000048044b> a story:Story ;
   annotation:slug "book-pilot" ; rdfs:label "Book a pilot" ;
   rdfs:comment "Reserves a pilot for a vessel." ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deployed ] ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:boarding ;
-  story:playedBy h:pilot-planner ;
-  story:contributesTo h:safe-passage , h:on-time ;
+  story:partOfUseCase <urn:uuid:626f6172-6469-76e6-8700-0000003c52ed> ;
+  story:playedBy <urn:uuid:70696c6f-742d-7706-8c61-6e6e65e64018> ;
+  story:contributesTo <urn:uuid:73616665-2d70-7617-8373-616765b3169d> , <urn:uuid:6f6e2d74-696d-7650-8000-000000e4c556> ;
   story:input [ a story:StoryInput ; story:isMandatory true ;
-    data-element:dataElement h:boarding-time ] ;
-  story:output [ a story:StoryOutput ; data-element:dataElement h:pilot-name ] ;
+    data-element:dataElement <urn:uuid:626f6172-6469-76e6-872d-74696de011f9> ] ;
+  story:output [ a story:StoryOutput ; data-element:dataElement <urn:uuid:70696c6f-742d-76e6-816d-6500001aad5f> ] ;
   story:implementedBy h:book-pilot-sparql ;
   sbe:hasScenario [ a sbe:Scenario ; rdfs:label "One pilot is free" ;
     sbe:when [ a sbe:StoryRequest ; sbe:dataElementValue [
-      data-element:dataElement h:boarding-time ; sbe:value "06:00" ] ] ;
+      data-element:dataElement <urn:uuid:626f6172-6469-76e6-872d-74696de011f9> ; sbe:value "06:00" ] ] ;
     sbe:then [ a sbe:State ; sbe:dataElementValue [
-      data-element:dataElement h:pilot-name ; sbe:value "Marit" ] ] ] .
+      data-element:dataElement <urn:uuid:70696c6f-742d-76e6-816d-6500001aad5f> ; sbe:value "Marit" ] ] ] .
 h:book-pilot-sparql a impl:SELECT ; rdfs:label "Book a pilot, in SPARQL" ;
   impl:sparql "SELECT ?pilot WHERE { ?pilot a <https://harbour.example/id/Pilot> }" .
 
-h:on-duty a story:Story ;
+<urn:uuid:6f6e2d64-7574-7790-8000-000000b9628b> a story:Story ;
   annotation:slug "on-duty" ; rdfs:label "See who is on duty" ;
   rdfs:comment "Lists the pilots of a day." ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:InProgress ] ;
   story:hasStereoType h:question ;
-  story:partOfUseCase h:boarding ;
-  story:playedBy h:pilot-planner ;
-  story:contributesTo h:on-time .
+  story:partOfUseCase <urn:uuid:626f6172-6469-76e6-8700-0000003c52ed> ;
+  story:playedBy <urn:uuid:70696c6f-742d-7706-8c61-6e6e65e64018> ;
+  story:contributesTo <urn:uuid:6f6e2d74-696d-7650-8000-000000e4c556> .
 
-h:warn-fog a story:Story ;
+<urn:uuid:7761726e-2d66-76f6-8700-00000070c1b4> a story:Story ;
   annotation:slug "warn-fog" ; rdfs:label "Warn about fog" ;
   rdfs:comment "Tells pilots when they cannot board." ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Planned ] ;
-  story:partOfUseCase h:boarding ;
-  story:contributesTo h:safe-passage .
+  story:partOfUseCase <urn:uuid:626f6172-6469-76e6-8700-0000003c52ed> ;
+  story:contributesTo <urn:uuid:73616665-2d70-7617-8373-616765b3169d> .

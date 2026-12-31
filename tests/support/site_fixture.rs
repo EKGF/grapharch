@@ -3,6 +3,7 @@
 // Several test crates include this module; each uses a subset of it.
 #![allow(dead_code)]
 mod page_parts;
+pub mod test_ekgids;
 
 use {
     anyhow::{Result, ensure},
@@ -48,14 +49,33 @@ pub fn prepare(fixture: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     Ok((root, source))
 }
 
-/// Build a prepared source tree.
+/// Build a prepared source tree. An error of its sources fails the build.
 pub async fn build_prepared(
     root: tempfile::TempDir,
     source: PathBuf,
 ) -> Result<Built> {
+    build_with(root, source, &["--strict"]).await
+}
+
+/// Build a prepared source tree whose sources have errors, such as a use
+/// case without an EKGID: the website is written all the same.
+pub async fn build_with_errors(
+    root: tempfile::TempDir,
+    source: PathBuf,
+) -> Result<Built> {
+    build_with(root, source, &[]).await
+}
+
+async fn build_with(
+    root: tempfile::TempDir,
+    source: PathBuf,
+    policy: &[&str],
+) -> Result<Built> {
+    test_ekgids::name(&source);
     let output = root.path().join("output");
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["build", "--offline", "--strict"])
+        .args(["build", "--offline"])
+        .args(policy)
         .arg(&source)
         .arg("--output")
         .arg(&output)
@@ -166,11 +186,24 @@ const PREFIXES: &str =
 
 /// The harbour of the use case fixture, with more Turtle `files`.
 pub async fn harbour(files: &[(&str, &str)]) -> Result<Built> {
+    let (root, source) = harbour_with(files)?;
+    build_prepared(root, source).await
+}
+
+/// [`harbour`] with things that are blank nodes, which have no EKGID.
+pub async fn harbour_of_blank_nodes(files: &[(&str, &str)]) -> Result<Built> {
+    let (root, source) = harbour_with(files)?;
+    build_with_errors(root, source).await
+}
+
+fn harbour_with(
+    files: &[(&str, &str)],
+) -> Result<(tempfile::TempDir, PathBuf)> {
     let (root, source) = prepare("use-cases")?;
     for (path, text) in files {
         let path = source.join(path);
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(path, format!("{PREFIXES}{text}"))?;
     }
-    build_prepared(root, source).await
+    Ok((root, source))
 }

@@ -7,55 +7,55 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix h: <https://harbour.example/id/> .
 
-h:dredging a uc:UseCase ;
+<urn:uuid:64726564-6769-76e6-8700-000000a87c89> a uc:UseCase ;
   uc:hasStereoType h:stereotype-area ;
   annotation:slug "dredging" ; rdfs:label "Dredging" ;
   rdfs:comment "Keeps the harbour deep enough." ;
-  uc:partOf h:operations .
-h:soundings a uc:UseCase ;
+  uc:partOf <urn:uuid:6f706572-6174-7696-8f6e-73000065cb2f> .
+<urn:uuid:736f756e-6469-76e6-8773-000000344cd5> a uc:UseCase ;
   uc:hasStereoType h:stereotype-service ;
   annotation:slug "soundings" ; rdfs:label "Soundings" ;
   rdfs:comment "Measures how deep the harbour is." ;
-  uc:partOf h:dredging .
+  uc:partOf <urn:uuid:64726564-6769-76e6-8700-000000a87c89> .
 
-h:order-dredger a story:Story ;
+<urn:uuid:6f726465-722d-7647-8265-646765fd7061> a story:Story ;
   annotation:slug "order-dredger" ; rdfs:label "Order a dredger" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deployed ] ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:safe-depth , h:steady-income .
+  story:partOfUseCase <urn:uuid:64726564-6769-76e6-8700-000000a87c89> ; story:playedBy <urn:uuid:64726564-6765-72d6-8d61-737465d9717f> ;
+  story:contributesTo <urn:uuid:73616665-2d64-7657-8074-6800004e95a8> , <urn:uuid:73746561-6479-72d6-896e-636f6d1a1c41> .
 
-h:fax-dredger a story:Story ;
+<urn:uuid:6661782d-6472-7656-8467-657200ba9dae> a story:Story ;
   annotation:slug "fax-dredger" ; rdfs:label "Fax a dredger" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deprecated ] ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:safe-depth , h:steady-income .
+  story:partOfUseCase <urn:uuid:64726564-6769-76e6-8700-000000a87c89> ; story:playedBy <urn:uuid:64726564-6765-72d6-8d61-737465d9717f> ;
+  story:contributesTo <urn:uuid:73616665-2d64-7657-8074-6800004e95a8> , <urn:uuid:73746561-6479-72d6-896e-636f6d1a1c41> .
 
-h:sell-sand a story:Story ;
+<urn:uuid:73656c6c-2d73-7616-8e64-000000d4379a> a story:Story ;
   annotation:slug "sell-sand" ; rdfs:label "Sell sand" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState h:on-trial ] ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:clean-sand , h:steady-income .
+  story:partOfUseCase <urn:uuid:64726564-6769-76e6-8700-000000a87c89> ; story:playedBy <urn:uuid:64726564-6765-72d6-8d61-737465d9717f> ;
+  story:contributesTo <urn:uuid:636c6561-6e2d-7736-816e-6400007e4e17> , <urn:uuid:73746561-6479-72d6-896e-636f6d1a1c41> .
 
-h:weigh-sand a story:Story ;
+<urn:uuid:77656967-682d-7736-816e-640000408ad0> a story:Story ;
   annotation:slug "weigh-sand" ; rdfs:label "Weigh sand" ;
   story:hasStereoType h:question ;
-  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:steady-income .
+  story:partOfUseCase <urn:uuid:64726564-6769-76e6-8700-000000a87c89> ; story:playedBy <urn:uuid:64726564-6765-72d6-8d61-737465d9717f> ;
+  story:contributesTo <urn:uuid:73746561-6479-72d6-896e-636f6d1a1c41> .
 
-h:sound-basin a story:Story ;
+<urn:uuid:736f756e-642d-7626-8173-696e00e818cc> a story:Story ;
   annotation:slug "sound-basin" ; rdfs:label "Sound a basin" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Planned ] ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:soundings ; story:playedBy h:dredge-master ;
-  story:contributesTo h:recent-charts ;
+  story:partOfUseCase <urn:uuid:736f756e-6469-76e6-8773-000000344cd5> ; story:playedBy <urn:uuid:64726564-6765-72d6-8d61-737465d9717f> ;
+  story:contributesTo <urn:uuid:72656365-6e74-72d6-8368-617274e57284> ;
   sbe:hasScenario [ a sbe:Scenario ; rdfs:label "A quiet day" ] .
 
-h:compare-soundings a story:Story ;
+<urn:uuid:636f6d70-6172-7652-8d73-6f756e5b875f> a story:Story ;
   annotation:slug "compare-soundings" ; rdfs:label "Compare soundings" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Planned ] ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:soundings ; story:playedBy h:dredge-master ;
-  story:contributesTo h:recent-charts .
+  story:partOfUseCase <urn:uuid:736f756e-6469-76e6-8773-000000344cd5> ; story:playedBy <urn:uuid:64726564-6765-72d6-8d61-737465d9717f> ;
+  story:contributesTo <urn:uuid:72656365-6e74-72d6-8368-617274e57284> .

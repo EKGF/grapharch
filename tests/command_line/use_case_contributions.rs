@@ -6,12 +6,13 @@ use {
     site_fixture::{harbour, page, texts},
 };
 
-const THINGS: &str = "h:less a outcome:Outcome ; rdfs:label \"Operational \
+const THINGS: &str = "ekgid:less a outcome:Outcome ; rdfs:label \"Operational \
                       efficiency\"@en ; annotation:slug \"less\" .
-h:trust a outcome:Outcome ; rdfs:label \"Customer trust\"@en ; annotation:slug \
-                      \"trust\" .
-h:operations outcome:hasOutcome h:less , h:trust .
-h:who a persona:Persona ; rdfs:label \"Pilot\"@en ; annotation:slug \"who\" .
+ekgid:trust a outcome:Outcome ; rdfs:label \"Customer trust\"@en ; \
+                      annotation:slug \"trust\" .
+ekgid:operations outcome:hasOutcome ekgid:less , ekgid:trust .
+ekgid:who a persona:Persona ; rdfs:label \"Pilot\"@en ; annotation:slug \
+                      \"who\" .
 ";
 
 const WANTED: &str = "As a Pilot, I want to find a berth";
@@ -19,22 +20,23 @@ const WANTED: &str = "As a Pilot, I want to find a berth";
 /// What a story says of its outcomes, and how its sentence goes on.
 const CASES: &[(&str, &str)] = &[
     (
-        "story:contributesTo h:less",
+        "story:contributesTo ekgid:less",
         ", so that I can achieve operational efficiency.",
     ),
     (
-        "story:outcomeContribution [ outcome:targetOutcome h:less ]",
+        "story:outcomeContribution [ outcome:targetOutcome ekgid:less ]",
         ", so that I can achieve operational efficiency.",
     ),
     (
         "story:outcomeContribution [ a outcome:OutcomeContribution ; \
-         outcome:targetOutcome h:less ; outcome:soThat \"we wait less\"@en ]",
+         outcome:targetOutcome ekgid:less ; outcome:soThat \"we wait \
+         less\"@en ]",
         ", so that we wait less (Operational efficiency).",
     ),
     // An outcome that is stated in both ways is there once.
     (
-        "story:contributesTo h:less ; story:outcomeContribution [ \
-         outcome:targetOutcome h:less ; outcome:soThat \"we wait less\" ]",
+        "story:contributesTo ekgid:less ; story:outcomeContribution [ \
+         outcome:targetOutcome ekgid:less ; outcome:soThat \"we wait less\" ]",
         ", so that we wait less (Operational efficiency).",
     ),
     (
@@ -42,40 +44,41 @@ const CASES: &[(&str, &str)] = &[
         ", so that ships leave on time (Customer trust).",
     ),
     (
-        "story:contributesTo h:trust ; story:outcomeContribution [ \
-         outcome:targetOutcome h:less ; outcome:soThat \"we wait less\"@en ]",
+        "story:contributesTo ekgid:trust ; story:outcomeContribution [ \
+         outcome:targetOutcome ekgid:less ; outcome:soThat \"we wait \
+         less\"@en ]",
         ", so that we wait less (Operational efficiency), and that I can \
          achieve customer trust.",
     ),
     (
-        "story:outcomeContribution h:named , [ outcome:targetOutcome h:less ; \
-         outcome:soThat \"we wait less\"@en ]",
+        "story:outcomeContribution h:named , [ outcome:targetOutcome \
+         ekgid:less ; outcome:soThat \"we wait less\"@en ]",
         ", so that we wait less (Operational efficiency), and that ships \
          leave on time (Customer trust).",
     ),
     // The language is chosen as that of a label.
     (
-        "story:outcomeContribution [ outcome:targetOutcome h:less ; \
+        "story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
          outcome:soThat \"we wachten minder\"@nl , \"we wait less\"@en ]",
         ", so that we wait less (Operational efficiency).",
     ),
     (
-        "story:outcomeContribution [ outcome:targetOutcome h:less ; \
+        "story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
          outcome:soThat \"we wachten minder\"@nl ]",
         ", so that “we wachten minder” (Operational efficiency).",
     ),
     (
-        "story:outcomeContribution [ outcome:targetOutcome h:less ; \
+        "story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
          outcome:soThat \"So that we wait less.\"@en ]",
         ", so that we wait less (Operational efficiency).",
     ),
     (
-        "story:outcomeContribution [ outcome:targetOutcome h:less ; \
+        "story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
          outcome:soThat \" \"@en ]",
         ", so that I can achieve operational efficiency.",
     ),
     (
-        "story:outcomeContribution [ outcome:targetOutcome h:less ; \
+        "story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
          outcome:soThat \"we <b>wait</b> *less* | [x](y)\"@en ]",
         ", so that we <b>wait</b> *less* | [x](y) (Operational efficiency).",
     ),
@@ -88,14 +91,14 @@ const CASES: &[(&str, &str)] = &[
 #[tokio::test]
 async fn the_sentence_has_the_words_of_the_contribution() -> Result<()> {
     let mut turtle = format!(
-        "{THINGS}h:named outcome:targetOutcome h:trust ; outcome:soThat \
+        "{THINGS}h:named outcome:targetOutcome ekgid:trust ; outcome:soThat \
          \"ships leave on time\"@en .\n"
     );
     for (index, (states, _)) in CASES.iter().enumerate() {
         turtle.push_str(&format!(
-            "h:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
+            "ekgid:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
              rdfs:label \"Find a berth\"@en ;
-  story:partOfUseCase h:operations ; story:playedBy h:who ;
+  story:partOfUseCase ekgid:operations ; story:playedBy ekgid:who ;
   {states} .\n"
         ));
     }
@@ -123,12 +126,13 @@ async fn pages_and_lists_know_the_outcome_of_a_contribution() -> Result<()> {
     let built = harbour(&[(
         "operations/more/use-case.ttl",
         &format!(
-            "{THINGS}h:s a story:Story ; annotation:slug \"s\" ; rdfs:label \
-             \"Find a berth\"@en ;
-  story:partOfUseCase h:operations ; story:playedBy h:who ;
-  story:contributesTo h:trust ;
-  story:outcomeContribution [ outcome:targetOutcome h:less ; outcome:soThat \
-             \"we wait less\"@en ] , [ outcome:targetOutcome h:trust ;
+            "{THINGS}ekgid:s a story:Story ; annotation:slug \"s\" ; \
+             rdfs:label \"Find a berth\"@en ;
+  story:partOfUseCase ekgid:operations ; story:playedBy ekgid:who ;
+  story:contributesTo ekgid:trust ;
+  story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
+             outcome:soThat \"we wait less\"@en ] , [ outcome:targetOutcome \
+             ekgid:trust ;
     outcome:contributionDescription \"Nobody waits in vain.\"@en ] .\n"
         ),
     )])
@@ -157,22 +161,22 @@ async fn pages_and_lists_know_the_outcome_of_a_contribution() -> Result<()> {
 #[tokio::test]
 async fn an_unclear_contribution_is_reported() -> Result<()> {
     let contributions = [
-        "outcome:targetOutcome h:less ; outcome:soThat \"we wait less\"@en , \
-         \"we wachten minder\"@nl",
-        "outcome:targetOutcome h:less ; outcome:soThat \"so that we rest\"",
-        "outcome:targetOutcome h:less ; outcome:soThat \"we rest.\"",
-        "outcome:targetOutcome h:less ; outcome:soThat \"\"",
-        "outcome:targetOutcome h:less ; outcome:soThat \"we rest\"@en , \"we \
-         sleep\"@en",
+        "outcome:targetOutcome ekgid:less ; outcome:soThat \"we wait \
+         less\"@en , \"we wachten minder\"@nl",
+        "outcome:targetOutcome ekgid:less ; outcome:soThat \"so that we rest\"",
+        "outcome:targetOutcome ekgid:less ; outcome:soThat \"we rest.\"",
+        "outcome:targetOutcome ekgid:less ; outcome:soThat \"\"",
+        "outcome:targetOutcome ekgid:less ; outcome:soThat \"we rest\"@en , \
+         \"we sleep\"@en",
         "outcome:soThat \"we rest\"",
-        "outcome:targetOutcome h:less , h:trust",
+        "outcome:targetOutcome ekgid:less , ekgid:trust",
     ];
     let mut turtle = THINGS.to_owned();
     for (index, states) in contributions.iter().enumerate() {
         turtle.push_str(&format!(
-            "h:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
+            "ekgid:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
              rdfs:label \"Find berth {index}\" ;
-  story:partOfUseCase h:operations ; story:playedBy h:who ;
+  story:partOfUseCase ekgid:operations ; story:playedBy ekgid:who ;
   story:outcomeContribution [ {states} ] .\n"
         ));
     }

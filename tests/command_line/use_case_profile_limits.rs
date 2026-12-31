@@ -31,14 +31,15 @@ fn case(
     parent: Option<&str>,
     profiles: impl IntoIterator<Item = usize>,
 ) -> String {
-    let mut text = format!("h:{name} a uc:UseCase ; rdfs:label \"{name}\" .\n");
+    let mut text =
+        format!("ekgid:{name} a uc:UseCase ; rdfs:label \"{name}\" .\n");
     if let Some(parent) = parent {
-        writeln!(text, "h:{name} uc:partOf h:{parent} .").unwrap();
+        writeln!(text, "ekgid:{name} uc:partOf ekgid:{parent} .").unwrap();
     }
     for profile in profiles {
         writeln!(
             text,
-            "h:{name} artgov:applicationProfile h:p{profile} ."
+            "ekgid:{name} artgov:applicationProfile h:p{profile} ."
         )
         .unwrap();
     }
@@ -231,8 +232,8 @@ async fn a_link_never_leads_to_a_part_that_was_left_out() -> Result<()> {
         ));
         writeln!(
             text,
-            "h:l{number} artgov:applicationProfile {stated} ; rdfs:comment \
-             \"{}\" .",
+            "ekgid:l{number} artgov:applicationProfile {stated} ; \
+             rdfs:comment \"{}\" .",
             // Each has another length, so that pages end everywhere.
             "A tide. ".repeat(number % 500 + 1).trim_end()
         )?;
@@ -272,10 +273,10 @@ async fn unusual_statements_are_shown_or_reported() -> Result<()> {
         &[
             described(3),
             case("used", None, [0]),
-            "h:reused a uc:UseCase ; rdfs:label \"Reused\" ; uc:usedIn h:used .
-h:beneath a uc:UseCase ; rdfs:label \"Beneath\" ; uc:partOf h:ghost .
-h:ghost artgov:applicationProfile h:p1 ; uc:partOf h:used .
-h:texts a uc:UseCase ; rdfs:label \"Texts\" ;
+            "ekgid:reused a uc:UseCase ; rdfs:label \"Reused\" ; uc:usedIn ekgid:used .
+ekgid:beneath a uc:UseCase ; rdfs:label \"Beneath\" ; uc:partOf h:ghost .
+h:ghost artgov:applicationProfile h:p1 ; uc:partOf ekgid:used .
+ekgid:texts a uc:UseCase ; rdfs:label \"Texts\" ;
   artgov:applicationProfile \"Our | profile\" ,
     <https://x.example/a?x=1&copy;=2&y=(z> ;
   dct:conformsTo \"Our standard\" .

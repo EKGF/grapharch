@@ -2,7 +2,7 @@
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/operations> a uc:UseCase ;
+<urn:uuid:6f706572-6174-7696-8f6e-73000065cb2f> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-area> ;
   annotation:slug "operations" ; rdfs:label "Operations" ;
   rdfs:comment "Everything that happens at the quay." .

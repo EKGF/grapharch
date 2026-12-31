@@ -4,7 +4,7 @@ use {
     anyhow::Result,
     grapharch_core::{
         diagnostic_graph::Observer,
-        diagnostics::{Diagnostic, Severity},
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         writer::ContributionStream,
     },
     grapharch_documentor_support::object_pages::routes::Address,
@@ -14,6 +14,9 @@ use {
 
 /// Most issues of one kind that are listed; the rest are counted.
 const MAX_LISTED: usize = 50;
+/// Most issues about an EKGID that are listed, each with its file: the
+/// first report of a repository names every identifier to replace.
+const MAX_LISTED_EKGIDS: usize = 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Problem {
@@ -41,6 +44,9 @@ pub(super) enum Problem {
     ElementsLeftOut,
     ThingsLeftOut,
     PageTooLong,
+    EkgidMissing,
+    EkgidWrong,
+    EkgidDuplicate,
 }
 
 impl Problem {
@@ -70,6 +76,9 @@ impl Problem {
             Self::ElementsLeftOut => "data-elements-left-out",
             Self::ThingsLeftOut => "use-case-pages-left-out",
             Self::PageTooLong => "use-case-page-too-long",
+            Self::EkgidMissing => "ekgid-missing",
+            Self::EkgidWrong => "ekgid-wrong",
+            Self::EkgidDuplicate => "ekgid-duplicate",
         }
     }
 
@@ -82,7 +91,10 @@ impl Problem {
             Self::SeveralParents |
             Self::PartsOnOnePage |
             Self::StorySeveralUseCases => Severity::Info,
-            Self::ThingsLeftOut => Severity::Error,
+            Self::ThingsLeftOut |
+            Self::EkgidMissing |
+            Self::EkgidWrong |
+            Self::EkgidDuplicate => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -158,15 +170,46 @@ impl Problem {
             Self::DocumentLink => {
                 "Link to a file of the repository or a page of the website"
             },
+            Self::EkgidMissing => {
+                "Make it the subject of a new EKGID, which `grapharch ekgid` \
+                 prints"
+            },
+            Self::EkgidWrong => {
+                "Replace the identifier by a new EKGID in every file that \
+                 names it; `grapharch ekgid` prints one"
+            },
+            Self::EkgidDuplicate => {
+                "Keep the EKGID for one of them and give each other one a new \
+                 EKGID, which `grapharch ekgid` prints; state the type of a \
+                 thing in one file only"
+            },
         }
     }
+
+    /// Most issues of this kind that are listed.
+    fn listed(self) -> usize {
+        match self {
+            Self::EkgidMissing | Self::EkgidWrong | Self::EkgidDuplicate => {
+                MAX_LISTED_EKGIDS
+            },
+            _ => MAX_LISTED,
+        }
+    }
+}
+
+/// One issue: what it is about, the file it is in when one file has it, and
+/// what is wrong.
+struct Found {
+    about:   NamedNode,
+    file:    Option<String>,
+    message: String,
 }
 
 /// The issues found while the pages are written.
 #[derive(Default)]
 pub(super) struct Issues {
-    // bounded: `MAX_LISTED` per problem.
-    found: BTreeMap<Problem, (Vec<(NamedNode, String)>, usize)>,
+    // bounded: `Problem::listed` per problem.
+    found: BTreeMap<Problem, (Vec<Found>, usize)>,
 }
 
 impl Issues {
@@ -176,12 +219,38 @@ impl Issues {
         about: &NamedNode,
         message: String,
     ) {
+        self.record(problem, Found {
+            about: about.clone(),
+            file: None,
+            message,
+        });
+    }
+
+    /// Report a problem that the source file `file` has.
+    pub(super) fn add_in(
+        &mut self,
+        problem: Problem,
+        about: &NamedNode,
+        file: &str,
+        message: String,
+    ) {
+        self.record(problem, Found {
+            about: about.clone(),
+            file: Some(file.to_owned()),
+            message,
+        });
+    }
+
+    fn record(&mut self, problem: Problem, found: Found) {
         let (listed, count) = self.found.entry(problem).or_default();
         *count += 1;
-        if listed.len() < MAX_LISTED {
-            listed.push((about.clone(), message));
+        if listed.len() < problem.listed() {
+            listed.push(found);
         }
     }
+
+    /// Whether nothing is wrong.
+    pub(super) fn is_empty(&self) -> bool { self.found.is_empty() }
 
     /// Report that only the first `shown` things of `kind`, of `count`, have
     /// a page.
@@ -274,20 +343,18 @@ impl Issues {
             source: project.as_str(),
         };
         for (problem, (listed, count)) in &self.found {
-            for (about, message) in listed {
-                observer
-                    .contribute(
-                        stream,
-                        about,
-                        Diagnostic::new(
-                            problem.severity(),
-                            problem.code(),
-                            message.clone(),
-                            about.as_str(),
-                        )
-                        .suggest(problem.suggestion()),
-                    )
-                    .await?;
+            for Found { about, file, message } in listed {
+                let mut issue = Diagnostic::new(
+                    problem.severity(),
+                    problem.code(),
+                    message.clone(),
+                    about.as_str(),
+                )
+                .suggest(problem.suggestion());
+                if let Some(file) = file {
+                    issue = issue.at(SourceLocation::file(file));
+                }
+                observer.contribute(stream, about, issue).await?;
             }
             if *count > listed.len() {
                 observer

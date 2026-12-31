@@ -3,11 +3,11 @@
 @prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/list-free-berths> sbe:hasScenario [ a sbe:Scenario ;
+<urn:uuid:6c697374-2d66-7726-8565-2d6265c80e4b> sbe:hasScenario [ a sbe:Scenario ;
   annotation:markdownDescription "One berth is free" ;
   sbe:given [ a sbe:State ; sbe:dataset <https://harbour.example/id/quay-data> ] ;
   sbe:when [ a sbe:StoryRequest ; sbe:dataElementValue [
-    data-element:dataElement <https://harbour.example/id/vessel-name> ; sbe:value "Aurora" ] ] ;
+    data-element:dataElement <urn:uuid:76657373-656c-72d6-8e61-6d6500454b69> ; sbe:value "Aurora" ] ] ;
   sbe:then [ a sbe:StoryRequest ; sbe:dataElementValue [
-    data-element:dataElement <https://harbour.example/id/berth-name> ; sbe:value "North 3" ] ] ] .
+    data-element:dataElement <urn:uuid:62657274-682d-76e6-816d-650000beaa46> ; sbe:value "North 3" ] ] ] .
 <https://harbour.example/id/quay-data> rdfs:label "Quay example data" .

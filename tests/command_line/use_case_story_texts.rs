@@ -6,10 +6,11 @@ use {
     site_fixture::{Built, harbour, page, texts},
 };
 
-const THINGS: &str = "h:less a outcome:Outcome ; rdfs:label \"Operational \
+const THINGS: &str = "ekgid:less a outcome:Outcome ; rdfs:label \"Operational \
                       efficiency\"@en ; annotation:slug \"less\" .
-h:operations outcome:hasOutcome h:less .
-h:who a persona:Persona ; rdfs:label \"Pilot\"@en ; annotation:slug \"who\" .
+ekgid:operations outcome:hasOutcome ekgid:less .
+ekgid:who a persona:Persona ; rdfs:label \"Pilot\"@en ; annotation:slug \
+                      \"who\" .
 ";
 
 /// The harbour with a story of each of `stories`, and what else `more` says.
@@ -17,9 +18,9 @@ async fn built(more: &str, stories: &[String]) -> Result<Built> {
     let mut turtle = format!("{THINGS}{more}");
     for (index, states) in stories.iter().enumerate() {
         turtle.push_str(&format!(
-            "h:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
-             story:partOfUseCase h:operations ; story:playedBy h:who ; \
-             {states} .\n"
+            "ekgid:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
+             story:partOfUseCase ekgid:operations ; story:playedBy ekgid:who \
+             ; {states} .\n"
         ));
     }
     harbour(&[("operations/more/use-case.ttl", &turtle)]).await
@@ -65,7 +66,7 @@ fn wrong(built: &Built, ends: &[(String, &str)]) -> Vec<String> {
 async fn a_phrase_is_part_of_its_sentence() -> Result<()> {
     let phrase = |words: &str| {
         adds(&format!(
-            "[ outcome:targetOutcome h:less ; outcome:soThat {words} ]"
+            "[ outcome:targetOutcome ekgid:less ; outcome:soThat {words} ]"
         ))
     };
     let named = " (Operational efficiency).";
@@ -109,9 +110,9 @@ async fn a_phrase_is_part_of_its_sentence() -> Result<()> {
         ),
         (
             adds(
-                "[ outcome:targetOutcome h:less ; outcome:soThat \"we go\"@en \
-                 ] , [ outcome:targetOutcome h:less ; outcome:soThat \"wij \
-                 gaan\"@nl ]",
+                "[ outcome:targetOutcome ekgid:less ; outcome:soThat \"we \
+                 go\"@en ] , [ outcome:targetOutcome ekgid:less ; \
+                 outcome:soThat \"wij gaan\"@nl ]",
             ),
             "so that we go",
         ),
@@ -147,11 +148,12 @@ async fn a_phrase_is_part_of_its_sentence() -> Result<()> {
 
 #[tokio::test]
 async fn a_label_that_may_not_fit_has_the_neutral_form() -> Result<()> {
-    let more = "h:better a outcome:Outcome ; rdfs:label \"Better.\"@en .
-h:us a outcome:Outcome ; rdfs:label \"Growth in the U.S.\"@en .
-h:proud a outcome:Outcome ; rdfs:label \"Products we are proud of\"@en .
-h:happy a outcome:Outcome ; rdfs:label \"Employees are happy\"@en .
-h:operations outcome:hasOutcome h:better , h:us , h:proud , h:happy .
+    let more = "ekgid:better a outcome:Outcome ; rdfs:label \"Better.\"@en .
+ekgid:us a outcome:Outcome ; rdfs:label \"Growth in the U.S.\"@en .
+ekgid:proud a outcome:Outcome ; rdfs:label \"Products we are proud of\"@en .
+ekgid:happy a outcome:Outcome ; rdfs:label \"Employees are happy\"@en .
+ekgid:operations outcome:hasOutcome ekgid:better , ekgid:us , ekgid:proud , \
+                ekgid:happy .
 ";
     let aim = |outcome: &str| {
         format!(
@@ -159,22 +161,22 @@ h:operations outcome:hasOutcome h:better , h:us , h:proud , h:happy .
         )
     };
     let label = |label: &str| {
-        format!("rdfs:label \"{label}\"@en ; story:contributesTo h:less")
+        format!("rdfs:label \"{label}\"@en ; story:contributesTo ekgid:less")
     };
     let cases = [
         (
-            aim("h:better"),
+            aim("ekgid:better"),
             "so that it contributes to Better.",
         ),
         (
-            aim("h:us"),
+            aim("ekgid:us"),
             "so that I can achieve growth in the U.S.",
         ),
         (
-            aim("h:proud"),
+            aim("ekgid:proud"),
             "so that it contributes to Products we are proud of.",
         ),
-        (aim("h:happy"), "so that employees are happy."),
+        (aim("ekgid:happy"), "so that employees are happy."),
         (
             label("Sell side analysis"),
             "I want “Sell side analysis”, so that I can achieve operational \
@@ -212,32 +214,33 @@ h:operations outcome:hasOutcome h:better , h:us , h:proud , h:happy .
 #[tokio::test]
 async fn an_outcome_is_unrelated_only_when_every_use_case_above_is_known()
 -> Result<()> {
-    let more = "h:far a outcome:Outcome ; rdfs:label \"Far\"@en .
-h:child a uc:UseCase ; rdfs:label \"Child\" ; uc:partOf h:not-collected .
-h:known a uc:UseCase ; rdfs:label \"Known\" .
+    let more = "ekgid:far a outcome:Outcome ; rdfs:label \"Far\"@en .
+ekgid:child a uc:UseCase ; rdfs:label \"Child\" ; uc:partOf h:not-collected .
+ekgid:known a uc:UseCase ; rdfs:label \"Known\" .
 ";
     let part = |label: &str, case: &str| {
         format!(
-            "rdfs:label \"{label}\" ; story:contributesTo h:far ; \
+            "rdfs:label \"{label}\" ; story:contributesTo ekgid:far ; \
              story:partOfUseCase {case}"
         )
     };
     let mut turtle = format!("{THINGS}{more}");
     for (index, states) in [
-        part("Find below", "h:child"),
-        part("Find beside", "h:known , h:nowhere"),
-        part("Find known", "h:known"),
+        part("Find below", "ekgid:child"),
+        part("Find beside", "ekgid:known , h:nowhere"),
+        part("Find known", "ekgid:known"),
     ]
     .iter()
     .enumerate()
     {
         turtle.push_str(&format!(
-            "h:u{index} a story:Story ; story:playedBy h:who ; {states} .\n"
+            "ekgid:u{index} a story:Story ; story:playedBy ekgid:who ; \
+             {states} .\n"
         ));
     }
     turtle.push_str(
-        "h:u9 a story:Story ; story:playedBy h:who ; rdfs:label \"Find \
-         alone\" ; story:contributesTo h:far .\n",
+        "ekgid:u9 a story:Story ; story:playedBy ekgid:who ; rdfs:label \
+         \"Find alone\" ; story:contributesTo ekgid:far .\n",
     );
     let built = harbour(&[("operations/more/use-case.ttl", &turtle)]).await?;
     let issues = issues(&built)?;
@@ -260,15 +263,17 @@ h:known a uc:UseCase ; rdfs:label \"Known\" .
 async fn the_row_of_an_outcome_has_all_that_the_story_says_once() -> Result<()>
 {
     let first = adds(
-        "[ outcome:targetOutcome h:less ; outcome:soThat \"we wait less\"@en \
-         ; outcome:contributionDescription \"The tide tables say when.\"@en ]",
+        "[ outcome:targetOutcome ekgid:less ; outcome:soThat \"we wait \
+         less\"@en ; outcome:contributionDescription \"The tide tables say \
+         when.\"@en ]",
     );
     let turtle = format!(
-        "{THINGS}h:s0 a story:Story ; annotation:slug \"s0\" ; \
-         story:partOfUseCase h:operations ; story:playedBy h:who ; {first} .\n"
+        "{THINGS}ekgid:s0 a story:Story ; annotation:slug \"s0\" ; \
+         story:partOfUseCase ekgid:operations ; story:playedBy ekgid:who ; \
+         {first} .\n"
     );
-    let again = "h:s0 story:outcomeContribution [ outcome:targetOutcome \
-                 h:less ; outcome:soThat \"we wait less\"@en ] .\n";
+    let again = "ekgid:s0 story:outcomeContribution [ outcome:targetOutcome \
+                 ekgid:less ; outcome:soThat \"we wait less\"@en ] .\n";
     let built = harbour(&[
         ("operations/more/use-case.ttl", &turtle),
         ("operations/again/use-case.ttl", again),
@@ -294,7 +299,7 @@ async fn a_very_long_text_is_shortened_and_once_in_full() -> Result<()> {
     let huge = "we go far ".repeat(30_000);
     let contributes = |words: &str| {
         format!(
-            "story:outcomeContribution [ outcome:targetOutcome h:less ; \
+            "story:outcomeContribution [ outcome:targetOutcome ekgid:less ; \
              outcome:soThat \"{words}\"@en ]"
         )
     };
@@ -303,7 +308,7 @@ async fn a_very_long_text_is_shortened_and_once_in_full() -> Result<()> {
             "rdfs:label \"Find a berth\"@en ; {}",
             contributes(&phrase)
         ),
-        format!("rdfs:label \"{label}\"@en ; story:contributesTo h:less"),
+        format!("rdfs:label \"{label}\"@en ; story:contributesTo ekgid:less"),
         format!(
             "rdfs:label \"Find a far berth\"@en ; {}",
             contributes(&huge)
@@ -339,12 +344,12 @@ async fn many_contributions_of_one_story_are_read_once() -> Result<()> {
     let mut links = Vec::new();
     for index in 0..300 {
         more.push_str(&format!(
-            "h:q{index} a outcome:Outcome ; rdfs:label \"Goal {index}\"@en ; \
-             annotation:slug \"q{index}\" . h:operations outcome:hasOutcome \
-             h:q{index} .\n"
+            "ekgid:q{index} a outcome:Outcome ; rdfs:label \"Goal \
+             {index}\"@en ; annotation:slug \"q{index}\" . ekgid:operations \
+             outcome:hasOutcome ekgid:q{index} .\n"
         ));
         links.push(format!(
-            "[ outcome:targetOutcome h:q{index} ; outcome:soThat \"we go \
+            "[ outcome:targetOutcome ekgid:q{index} ; outcome:soThat \"we go \
              {index}\"@en ]"
         ));
     }

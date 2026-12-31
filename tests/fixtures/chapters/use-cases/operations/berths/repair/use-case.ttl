@@ -2,8 +2,8 @@
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/repair> a uc:UseCase ;
+<urn:uuid:72657061-6972-7000-8000-000000520bb4> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-service> ;
   annotation:slug "planning" ; rdfs:label "Berth repair" ;
-  uc:partOf <https://harbour.example/id/berths> ,
+  uc:partOf <urn:uuid:62657274-6873-7000-8000-000000f305bb> ,
     <https://harbour.example/id/never-defined> .

@@ -95,13 +95,13 @@ async fn only_deployed_stories_fill_the_bar_of_an_outcome() -> Result<()> {
 #[tokio::test]
 async fn a_state_is_not_deployed_because_of_its_label() -> Result<()> {
     let turtle = "\
-h:ebb a uc:UseCase ; rdfs:label \"Ebb\" .
+ekgid:ebb a uc:UseCase ; rdfs:label \"Ebb\" .
 h:live a lifecycle:State ; rdfs:label \"Deployed\" ;
   lifecycle:inLifecycle h:own .
-h:read-tide a story:Story ; rdfs:label \"Read the tide\" ;
-  story:partOfUseCase h:ebb ; story:contributesTo h:known-tide ;
+ekgid:read-tide a story:Story ; rdfs:label \"Read the tide\" ;
+  story:partOfUseCase ekgid:ebb ; story:contributesTo ekgid:known-tide ;
   lifecycle:inState [ lifecycle:currentState h:live ] .
-h:known-tide a outcome:Outcome ; rdfs:label \"Known tide\" .
+ekgid:known-tide a outcome:Outcome ; rdfs:label \"Known tide\" .
 ";
     let built = harbour(&[("operations/ebb/use-case.ttl", turtle)]).await?;
     let outcomes = page(&built.site(), "uc/use-case/ebb/-/outcomes");
@@ -154,11 +154,12 @@ async fn what_is_not_due_yet_says_what_is_there() -> Result<()> {
 #[tokio::test]
 async fn a_filter_knows_what_a_cell_only_counts() -> Result<()> {
     let mut turtle = String::from(
-        "h:ebb a uc:UseCase ; rdfs:label \"Ebb\" .\nh:flow a uc:UseCase ; \
-         rdfs:label \"Flow\" ; uc:partOf h:ebb .\nh:known a outcome:Outcome ; \
-         rdfs:label \"Known tide\" .\nh:sure a outcome:Outcome ; rdfs:label \
-         \"Sure tide\" .\nh:none a outcome:Outcome ; rdfs:label \"Wanted \
-         tide\" .\nh:ebb outcome:hasOutcome h:none .\n",
+        "ekgid:ebb a uc:UseCase ; rdfs:label \"Ebb\" .\nekgid:flow a \
+         uc:UseCase ; rdfs:label \"Flow\" ; uc:partOf ekgid:ebb \
+         .\nekgid:known a outcome:Outcome ; rdfs:label \"Known tide\" \
+         .\nekgid:sure a outcome:Outcome ; rdfs:label \"Sure tide\" \
+         .\nekgid:none a outcome:Outcome ; rdfs:label \"Wanted tide\" \
+         .\nekgid:ebb outcome:hasOutcome ekgid:none .\n",
     );
     for state in 1..=10 {
         let label = if state == 10 {
@@ -175,15 +176,15 @@ async fn a_filter_knows_what_a_cell_only_counts() -> Result<()> {
     for persona in 1..=20 {
         writeln!(
             turtle,
-            "h:p{persona} a persona:Persona ; rdfs:label \"{}{persona}\" .",
+            "ekgid:p{persona} a persona:Persona ; rdfs:label \"{}{persona}\" .",
             if persona == 1 { "Notary " } else { "Pilot " }
         )?;
     }
     let mut story = |name: &str, case: &str, rest: &str| {
         writeln!(
             turtle,
-            "h:{name} a story:Story ; rdfs:label \"Story {name}\" ; \
-             story:partOfUseCase h:{case} ; {rest} ."
+            "ekgid:{name} a story:Story ; rdfs:label \"Story {name}\" ; \
+             story:partOfUseCase ekgid:{case} ; {rest} ."
         )
     };
     // Four stories here have an outcome, which leaves one to count.
@@ -192,18 +193,18 @@ async fn a_filter_knows_what_a_cell_only_counts() -> Result<()> {
             &format!("a{state}"),
             "ebb",
             &format!(
-                "story:contributesTo h:known ; lifecycle:inState [ \
+                "story:contributesTo ekgid:known ; lifecycle:inState [ \
                  lifecycle:currentState h:s{state} ]"
             ),
         )?;
     }
-    story("b1", "ebb", "story:contributesTo h:known")?;
+    story("b1", "ebb", "story:contributesTo ekgid:known")?;
     for last in [6, 10] {
         story(
             &format!("c{last}"),
             "ebb",
             &format!(
-                "story:contributesTo h:sure ; lifecycle:inState [ \
+                "story:contributesTo ekgid:sure ; lifecycle:inState [ \
                  lifecycle:currentState h:s{last} ]"
             ),
         )?;
@@ -211,7 +212,7 @@ async fn a_filter_knows_what_a_cell_only_counts() -> Result<()> {
     // Twelve of these have their names in the row.
     let personas = |count: usize| {
         (1..=count)
-            .map(|persona| format!("h:p{persona}"))
+            .map(|persona| format!("ekgid:p{persona}"))
             .collect::<Vec<_>>()
             .join(", ")
     };
@@ -265,11 +266,12 @@ async fn a_filter_knows_what_a_cell_only_counts() -> Result<()> {
 #[tokio::test]
 async fn a_second_parent_consists_of_the_use_case_too() -> Result<()> {
     let turtle = "\
-h:north a uc:UseCase ; rdfs:label \"North quay\" .
-h:south a uc:UseCase ; rdfs:label \"South quay\" .
-h:crane a uc:UseCase ; rdfs:label \"Crane\" ; uc:partOf h:north , h:south .
-h:lift a story:Story ; rdfs:label \"Lift a load\" ;
-  story:partOfUseCase h:crane .
+ekgid:north a uc:UseCase ; rdfs:label \"North quay\" .
+ekgid:south a uc:UseCase ; rdfs:label \"South quay\" .
+ekgid:crane a uc:UseCase ; rdfs:label \"Crane\" ; uc:partOf ekgid:north , \
+                  ekgid:south .
+ekgid:lift a story:Story ; rdfs:label \"Lift a load\" ;
+  story:partOfUseCase ekgid:crane .
 ";
     let built = harbour(&[("operations/quays/use-case.ttl", turtle)]).await?;
     let site = built.site();

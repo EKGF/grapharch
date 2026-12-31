@@ -4,7 +4,7 @@
 @prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/berths> a uc:UseCase ;
+<urn:uuid:62657274-6873-7000-8000-000000f305bb> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-area> ;
   annotation:slug "berths" ; rdfs:label "Berth management" ;
   annotation:subtitle "Knows which vessel lies where." ;
@@ -13,9 +13,9 @@
 
     A second paragraph, indented like the first.
     """ ;
-  uc:partOf <https://harbour.example/id/operations> ;
-  outcome:hasOutcome <https://harbour.example/id/no-waiting> ;
-  uc:usedIn <https://harbour.example/id/customs> ;
+  uc:partOf <urn:uuid:6f706572-6174-7696-8f6e-73000065cb2f> ;
+  outcome:hasOutcome <urn:uuid:6e6f2d77-6169-7746-896e-67000090c6b8> ;
+  uc:usedIn <urn:uuid:63757374-6f6d-7730-8000-00000040bda7> ;
   lifecycle:inState <https://harbour.example/id/berths-in-pilot> .
 <https://harbour.example/id/berths-in-pilot> a lifecycle:StateTransition ;
   lifecycle:currentState <https://harbour.example/id/pilot> .
@@ -23,5 +23,5 @@
   rdfs:label "Design" ; lifecycle:order 1 .
 <https://harbour.example/id/pilot> a lifecycle:State ;
   rdfs:label "Pilot" ; lifecycle:order 2 .
-<https://harbour.example/id/no-waiting> a outcome:Outcome ;
+<urn:uuid:6e6f2d77-6169-7746-896e-67000090c6b8> a outcome:Outcome ;
   rdfs:label "No vessel waits for a berth" .

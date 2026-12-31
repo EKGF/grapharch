@@ -38,39 +38,39 @@ h:command a story:StoryStereoType ; rdfs:label "Command" .
 h:goal a outcome:OutcomeStereoType ; rdfs:label "Goal" .
 h:benefit a outcome:OutcomeStereoType ; rdfs:label "Benefit" .
 
-h:port-authority a persona:Persona ; rdfs:label "Port authority" ;
+<urn:uuid:706f7274-2d61-7757-8468-6f726972402a> a persona:Persona ; rdfs:label "Port authority" ;
   rdfs:comment "Answers for safety in the harbour." ;
-  persona:involvedInUseCase h:pilotage .
-h:pilot-planner a persona:Persona ; rdfs:label "Pilot planner" ;
+  persona:involvedInUseCase <urn:uuid:70696c6f-7461-7676-8500-000000581e40> .
+<urn:uuid:70696c6f-742d-7706-8c61-6e6e65e64018> a persona:Persona ; rdfs:label "Pilot planner" ;
   rdfs:comment "Decides which pilot boards which vessel." .
-h:ships-agent a persona:Persona ; rdfs:label "Ship's agent" ;
+<urn:uuid:73686970-732d-7616-8765-6e7400eacdf8> a persona:Persona ; rdfs:label "Ship's agent" ;
   rdfs:comment "Speaks for the owner of a vessel in port." .
 
-h:safe-passage a outcome:Outcome ; rdfs:label "Safe passage" ;
+<urn:uuid:73616665-2d70-7617-8373-616765b3169d> a outcome:Outcome ; rdfs:label "Safe passage" ;
   outcome:stereotype h:goal ;
   rdfs:comment "Every vessel reaches its berth without damage." .
-h:on-time a outcome:Outcome ; rdfs:label "Pilots on time" ;
+<urn:uuid:6f6e2d74-696d-7650-8000-000000e4c556> a outcome:Outcome ; rdfs:label "Pilots on time" ;
   outcome:stereotype h:benefit ;
   rdfs:comment "No vessel waits for a pilot." .
-h:rested-crews a outcome:Outcome ; rdfs:label "Rested pilots" ;
+<urn:uuid:72657374-6564-72d6-8372-657773e07815> a outcome:Outcome ; rdfs:label "Rested pilots" ;
   rdfs:comment "No pilot works two nights in a row." .
 
-h:pilot-name a data-element:DataElement ; rdfs:label "Pilot name" ;
+<urn:uuid:70696c6f-742d-76e6-816d-6500001aad5f> a data-element:DataElement ; rdfs:label "Pilot name" ;
   rdfs:comment "The name of a pilot." .
-h:boarding-time a data-element:DataElement ; rdfs:label "Boarding time" ;
+<urn:uuid:626f6172-6469-76e6-872d-74696de011f9> a data-element:DataElement ; rdfs:label "Boarding time" ;
   rdfs:comment "When a pilot boards a vessel." .
 
-h:safe-depth a outcome:Outcome ; rdfs:label "Safe depth" ;
+<urn:uuid:73616665-2d64-7657-8074-6800004e95a8> a outcome:Outcome ; rdfs:label "Safe depth" ;
   outcome:stereotype h:goal ;
   rdfs:comment "No vessel touches the bottom." .
-h:recent-charts a outcome:Outcome ; rdfs:label "Recent charts" ;
+<urn:uuid:72656365-6e74-72d6-8368-617274e57284> a outcome:Outcome ; rdfs:label "Recent charts" ;
   outcome:stereotype h:benefit ;
   rdfs:comment "Every chart shows the depth of this month." .
-h:clean-sand a outcome:Outcome ; rdfs:label "Clean sand" ;
+<urn:uuid:636c6561-6e2d-7736-816e-6400007e4e17> a outcome:Outcome ; rdfs:label "Clean sand" ;
   outcome:stereotype h:benefit ;
   rdfs:comment "Sand from the harbour is used again." .
-h:dredge-master a persona:Persona ; rdfs:label "Dredge master" ;
+<urn:uuid:64726564-6765-72d6-8d61-737465d9717f> a persona:Persona ; rdfs:label "Dredge master" ;
   rdfs:comment "Decides where to dredge, and when." .
-h:steady-income a outcome:Outcome ; rdfs:label "Steady income" ;
+<urn:uuid:73746561-6479-72d6-896e-636f6d1a1c41> a outcome:Outcome ; rdfs:label "Steady income" ;
   outcome:stereotype h:benefit ;
   rdfs:comment "Dredging pays for itself." .

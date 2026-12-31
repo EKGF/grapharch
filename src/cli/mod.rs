@@ -2,6 +2,7 @@
 mod arguments;
 pub mod book_worker;
 mod commands;
+pub mod ekgid;
 mod logging;
 pub mod site_url;
 

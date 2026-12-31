@@ -1,8 +1,11 @@
 //! The kinds of thing that have pages of their own, and the parts each is
 //! described in.
-use grapharch_documentor_support::object_pages::kind::{
-    ObjectKind,
-    ObjectPart,
+use {
+    super::vocabulary::{DATA_ELEMENT, OUTCOME, PERSONA, STORY, USE_CASE},
+    grapharch_documentor_support::object_pages::kind::{
+        ObjectKind,
+        ObjectPart,
+    },
 };
 
 /// The route of the Use cases chapter.
@@ -41,6 +44,17 @@ impl Kind {
         }
     }
 
+    /// One of them in a sentence, with its article.
+    pub(super) const fn one(self) -> &'static str {
+        match self {
+            Self::UseCase => "a use case",
+            Self::Story => "a story",
+            Self::Outcome => "an outcome",
+            Self::Persona => "a persona",
+            Self::DataElement => "a data element",
+        }
+    }
+
     /// What the badge of a thing says when nothing more is known about it.
     pub(super) const fn badge(self) -> &'static str {
         match self {
@@ -59,6 +73,17 @@ impl Kind {
             Self::Outcome => "outcomes",
             Self::Persona => "personas",
             Self::DataElement => "data elements",
+        }
+    }
+
+    /// The class of the EKGF ontologies whose instances are of this kind.
+    pub(super) const fn class(self) -> &'static str {
+        match self {
+            Self::UseCase => USE_CASE,
+            Self::Story => STORY,
+            Self::Outcome => OUTCOME,
+            Self::Persona => PERSONA,
+            Self::DataElement => DATA_ELEMENT,
         }
     }
 

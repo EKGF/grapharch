@@ -267,22 +267,25 @@ async fn an_outcome_is_beneath_its_stereotype() -> Result<()> {
         ("reference/kinds.ttl", OUTCOMES),
         (
             "operations/tugs/use-case.ttl",
-            "h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ;
-  uc:partOf h:operations ;
-  outcome:hasOutcome h:t1 , h:t2 , h:t3 , h:t4 , h:t5 , h:cheaper-tugs .
-h:t1 a outcome:Outcome ; rdfs:label \"Quick\" ; outcome:stereotype h:goal .
-h:t2 a outcome:Outcome ; rdfs:label \"Tested\" ; outcome:stereotype h:done .
-h:t3 a outcome:Outcome ; rdfs:label \"Calm\" ; outcome:stereotype h:plain .
-h:t4 a outcome:Outcome ; rdfs:label \"Goal\" .
-h:t5 a outcome:Outcome ; rdfs:label \"Dry\" ; outcome:stereotype h:KeyResult .
-h:cheaper-tugs a outcome:Outcome ; rdfs:label \"Cheaper\" .
+            "ekgid:tugs a uc:UseCase ; rdfs:label \"Tugs\" ;
+  uc:partOf ekgid:operations ;
+  outcome:hasOutcome ekgid:t1 , ekgid:t2 , ekgid:t3 , ekgid:t4 , ekgid:t5 , \
+             ekgid:cheaper-tugs .
+ekgid:t1 a outcome:Outcome ; rdfs:label \"Quick\" ; outcome:stereotype h:goal .
+ekgid:t2 a outcome:Outcome ; rdfs:label \"Tested\" ; outcome:stereotype h:done \
+             .
+ekgid:t3 a outcome:Outcome ; rdfs:label \"Calm\" ; outcome:stereotype h:plain .
+ekgid:t4 a outcome:Outcome ; rdfs:label \"Goal\" .
+ekgid:t5 a outcome:Outcome ; rdfs:label \"Dry\" ; outcome:stereotype \
+             h:KeyResult .
+ekgid:cheaper-tugs a outcome:Outcome ; rdfs:label \"Cheaper\" .
 ",
         ),
         (
             "operations/pier/use-case.ttl",
-            "h:pier a uc:UseCase ; rdfs:label \"Pier\" ;
-  uc:partOf h:operations ; outcome:hasOutcome h:cheaper-pier .
-h:cheaper-pier a outcome:Outcome ; rdfs:label \"Cheaper\" .
+            "ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ;
+  uc:partOf ekgid:operations ; outcome:hasOutcome ekgid:cheaper-pier .
+ekgid:cheaper-pier a outcome:Outcome ; rdfs:label \"Cheaper\" .
 ",
         ),
     ])
@@ -356,10 +359,10 @@ async fn an_address_two_outcomes_of_one_use_case_want_is_reported() -> Result<()
 {
     let built = harbour(&[(
         "operations/tugs/use-case.ttl",
-        "h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ;
-  outcome:hasOutcome h:t1 , h:t2 .
-h:t1 a outcome:Outcome ; rdfs:label \"Quick\" .
-h:t2 a outcome:Outcome ; rdfs:label \"Quick\" .
+        "ekgid:tugs a uc:UseCase ; rdfs:label \"Tugs\" ;
+  outcome:hasOutcome ekgid:t1 , ekgid:t2 .
+ekgid:t1 a outcome:Outcome ; rdfs:label \"Quick\" .
+ekgid:t2 a outcome:Outcome ; rdfs:label \"Quick\" .
 ",
     )])
     .await?;
@@ -382,7 +385,7 @@ async fn more_than_a_hundred_data_elements_do_not_stop_the_build() -> Result<()>
     let elements: String = (0..300)
         .map(|index| {
             format!(
-                "h:gauge-{index} a data-element:DataElement ;
+                "ekgid:gauge-{index} a data-element:DataElement ;
   rdfs:label \"Gauge {index}\" .\n"
             )
         })

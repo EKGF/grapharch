@@ -52,7 +52,7 @@ impl Sources {
 
     /// The pattern that binds `?source` to the source of the statement that
     /// the logical pattern 0 matches.
-    fn collected() -> String {
+    pub(super) fn collected() -> String {
         format!(
             "GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} ?source }}",
             Dataset::logical_attempt(0),
@@ -63,7 +63,7 @@ impl Sources {
 
     /// The path of `source` in the repository, or `source` itself when it is
     /// outside of it.
-    fn path<'a>(&'a self, source: &'a str) -> &'a str {
+    pub(super) fn path<'a>(&'a self, source: &'a str) -> &'a str {
         self.files.get(source).map_or_else(
             || {
                 self.root

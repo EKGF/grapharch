@@ -113,12 +113,13 @@ async fn a_term_in_the_wrong_place_has_no_effect() -> Result<()> {
         "@prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
 @prefix by: \
          <https://ekgf.org/ontology/specification-by-example#> .
-h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations ;
+ekgid:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf ekgid:operations ;
   lifecycle:inState h:pilot .
-h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
-  story:partOfUseCase h:tugs ; lifecycle:inState h:pilot ;
+ekgid:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
+  story:partOfUseCase ekgid:tugs ; lifecycle:inState h:pilot ;
   story:input [ a story:StoryInput ;
-    data-element:dataElement h:vessel-name ; story:providedBy h:move-vessel ] ;
+    data-element:dataElement ekgid:vessel-name ; story:providedBy \
+         ekgid:move-vessel ] ;
   by:hasScenario [ a by:Scenario ; rdfs:label \"A tug is booked\" ;
     by:given [ a by:State ; by:dataset h:tugs-before ] ;
     by:then [ a by:State ; by:dataset h:tugs-after ] ] .
@@ -150,8 +151,8 @@ h:tugs-after rdfs:label \"Tugs after\" .\n",
 async fn a_story_that_is_only_used_in_a_use_case_is_reported() -> Result<()> {
     let built = harbour(&[(
         "operations/tugs/story.ttl",
-        "h:book-tug a story:Story ; rdfs:label \"Book a tug\" ; uc:usedIn \
-         h:berths .\n",
+        "ekgid:book-tug a story:Story ; rdfs:label \"Book a tug\" ; uc:usedIn \
+         ekgid:berths .\n",
     )])
     .await?;
     let text = issues(&built.site());
@@ -165,10 +166,11 @@ async fn a_story_that_is_only_used_in_a_use_case_is_reported() -> Result<()> {
 async fn a_provider_of_a_story_is_no_dependency() -> Result<()> {
     let built = harbour(&[(
         "operations/tugs/use-case.ttl",
-        "h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations ;
-  uc:usedIn h:berths .
-h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
-  story:partOfUseCase h:tugs ; story:providedBy h:move-vessel .\n",
+        "ekgid:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf \
+         ekgid:operations ;
+  uc:usedIn ekgid:berths .
+ekgid:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
+  story:partOfUseCase ekgid:tugs ; story:providedBy ekgid:move-vessel .\n",
     )])
     .await?;
     let site = built.site();
@@ -225,7 +227,7 @@ fn checkout(home: &str) -> Result<(tempfile::TempDir, PathBuf)> {
         &source,
         "docs/tree/index.ttl",
         &format!(
-            "{PREFIXES}h:harbour a uc:UseCase ; rdfs:label \"Harbour\" ;
+            "{PREFIXES}ekgid:harbour a uc:UseCase ; rdfs:label \"Harbour\" ;
   uc:hasStereoType uc:UseCaseStereoTypeUseCase .\n"
         ),
     );
@@ -240,8 +242,8 @@ fn checkout(home: &str) -> Result<(tempfile::TempDir, PathBuf)> {
         &format!(
             "{PREFIXES}@prefix by: \
              <https://ekgf.org/ontology/specification-by-example#> .
-h:moor a story:Story ; rdfs:label \"Moor\" ;
-  story:partOfUseCase h:harbour ; by:hasScenario [ a by:Scenario ;
+ekgid:moor a story:Story ; rdfs:label \"Moor\" ;
+  story:partOfUseCase ekgid:harbour ; by:hasScenario [ a by:Scenario ;
     rdfs:label \"At high water\" ; by:given [ by:dataset h:tides ] ] .\n"
         ),
     );
@@ -258,6 +260,7 @@ h:tides a dcat:Dataset ; rdfs:label \"Tides\" .\n"
         "docs/tree/moor/index.md",
         "# Mooring\n\nHow it is done.\n",
     );
+    site_fixture::test_ekgids::name(&source);
     for args in [
         &["init", "-q"][..],
         &[
@@ -384,10 +387,10 @@ async fn a_link_to_no_part_of_a_claimed_file_fails_a_strict_build() -> Result<()
 async fn a_stereotype_nobody_defines_is_reported_once() -> Result<()> {
     let built = harbour(&[(
         "operations/pier/use-case.ttl",
-        "h:pier a uc:UseCase ; rdfs:label \"Pier\" ; uc:hasStereoType \
+        "ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ; uc:hasStereoType \
          h:LoadingArea .
-h:jetty a uc:UseCase ; rdfs:label \"Jetty\" ; uc:hasStereoType h:LoadingArea \
-         .\n",
+ekgid:jetty a uc:UseCase ; rdfs:label \"Jetty\" ; uc:hasStereoType \
+         h:LoadingArea .\n",
     )])
     .await?;
     let site = built.site();
@@ -445,12 +448,16 @@ async fn the_ekgf_theme_links_to_the_home_page_of_the_catalog() -> Result<()> {
 
 #[tokio::test]
 async fn a_use_case_with_two_labels_has_the_first() -> Result<()> {
-    let built = harbour(&[(
-        "second-label.ttl",
-        "h:pilotage a uc:UseCase ;\n  rdfs:label \"Pilotage\"@en ,\n    \
-         \"Guide a vessel\"@en ;\n  rdfs:comment \"A pilot steers.\"@en .",
-    )])
-    .await?;
+    let built =
+        harbour(&[
+            (
+                "second-label.ttl",
+                "ekgid:pilotage a uc:UseCase ;\n  rdfs:label \"Pilotage\"@en \
+                 ,\n    \"Guide a vessel\"@en ;\n  rdfs:comment \"A pilot \
+                 steers.\"@en .",
+            ),
+        ])
+        .await?;
     let site = built.site();
     let issues = issues(&site);
     for part in [

@@ -2,11 +2,11 @@
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/tides> a uc:UseCase ;
+<urn:uuid:74696465-7300-7000-8000-000000a92686> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-service> ;
   annotation:slug "tides" ; rdfs:label "Tide tables" ;
-  uc:partOf <https://harbour.example/id/planning> .
-<https://harbour.example/id/moon> a uc:UseCase ;
+  uc:partOf <urn:uuid:706c616e-6e69-76e6-8700-000000f9bba4> .
+<urn:uuid:6d6f6f6e-0000-7000-8000-00000084ae40> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-service> ;
   annotation:slug "moon" ; rdfs:label "Moon phases" ;
-  uc:partOf <https://harbour.example/id/tides> .
+  uc:partOf <urn:uuid:74696465-7300-7000-8000-000000a92686> .

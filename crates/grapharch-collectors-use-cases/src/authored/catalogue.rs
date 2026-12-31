@@ -11,6 +11,7 @@ use {
     grapharch_core::{
         dataset::identity,
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        ekgid::Ekgid,
         source_file::SourceRoot,
     },
     oxrdf::NamedNode,
@@ -19,6 +20,10 @@ use {
         path::Path,
     },
 };
+
+/// How to give an authored use case its identifier.
+const EKGID_FIX: &str = "State a new EKGID with ekgid: in the frontmatter of \
+                         the page; `grapharch ekgid` prints one";
 
 /// Most use cases on one ownership chain.
 const MAX_DEPTH: usize = 32;
@@ -121,14 +126,15 @@ impl Catalogue {
                         processor.as_str(),
                         &id,
                     ]);
-                    catalogue.pages.insert(id, Page {
+                    let page = Page {
                         input,
                         node,
                         path: relative,
                         metadata,
                         revision,
                         issues: Vec::new(),
-                    });
+                    };
+                    catalogue.pages.insert(id, page);
                 },
                 Err(cause) => {
                     catalogue.left_out.push(LeftOut {
@@ -140,8 +146,51 @@ impl Catalogue {
                 },
             }
         }
+        catalogue.identify();
         catalogue.relate();
         Ok(catalogue)
+    }
+
+    /// Identify each use case by the EKGID that its page states. A page
+    /// without a valid one, or with that of another page, keeps the identifier
+    /// that GraphArch made of its place, which is in no source, and says why.
+    fn identify(&mut self) {
+        // bounded: the pages, at most 256.
+        let mut stated: BTreeMap<Ekgid, Vec<String>> = BTreeMap::new();
+        for (id, page) in &mut self.pages {
+            if let Some(ekgid) = page.ekgid() {
+                stated.entry(ekgid).or_default().push(id.clone());
+            }
+        }
+        for (ekgid, ids) in stated {
+            if let [id] = ids.as_slice() {
+                if let Some(page) = self.pages.get_mut(id) {
+                    page.node = NamedNode::new_unchecked(ekgid.as_str());
+                }
+                continue;
+            }
+            let files: Vec<String> = ids
+                .iter()
+                .filter_map(|id| self.pages.get(id))
+                .map(|page| format!("a use case in {}", page.input.source()))
+                .collect(); // bounded: the pages.
+            let message = format!(
+                "the EKGID {ekgid} identifies {} things: {}",
+                ids.len(),
+                files.join(" and ")
+            );
+            for id in &ids {
+                if let Some(page) = self.pages.get_mut(id) {
+                    page.report(
+                        "ekgid-duplicate",
+                        message.clone(),
+                        "Keep the EKGID for one of them and give each other \
+                         one a new EKGID, which `grapharch ekgid` prints"
+                            .into(),
+                    );
+                }
+            }
+        }
     }
 
     /// Leave out what cannot be shown, until the rest is one consistent
@@ -247,6 +296,34 @@ impl Catalogue {
 }
 
 impl Page {
+    /// The EKGID that the page states, when it states a valid one, and
+    /// report it when it does not.
+    fn ekgid(&mut self) -> Option<Ekgid> {
+        match self.metadata.ekgid.as_deref().map(Ekgid::try_new) {
+            Some(Ok(ekgid)) => return Some(ekgid),
+            Some(Err(refusal)) => {
+                let stated = self.metadata.ekgid.clone().unwrap_or_default();
+                self.report(
+                    "ekgid-wrong",
+                    format!(
+                        "the identifier {stated} of a use case is no EKGID: \
+                         {refusal}"
+                    ),
+                    EKGID_FIX.into(),
+                );
+            },
+            None => {
+                self.report(
+                    "ekgid-missing",
+                    "a use case has no identifier: its page states no ekgid"
+                        .into(),
+                    EKGID_FIX.into(),
+                );
+            },
+        }
+        None
+    }
+
     fn report(&mut self, code: &str, message: String, fix: String) {
         let source = self.input.source();
         self.issues.push(

@@ -208,9 +208,12 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
 async fn use_case_ownership_cycles_and_dangling_links_fail_before_publication()
 -> Result<()> {
     for assertion in [
-        "ex:CustomerInsight uc:partOf ex:CheckIdentity .",
-        "ex:CustomerInsight uc:partOf ex:Missing .",
-        "ex:CheckIdentity uc:partOf ex:CustomerOverview .",
+        "<urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> uc:partOf \
+         <urn:uuid:01a2cd9d-e5ce-7ea8-813b-a714ba9947f7> .",
+        "<urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> uc:partOf ex:Missing \
+         .",
+        "<urn:uuid:01a2cd9d-e5ce-7ea8-813b-a714ba9947f7> uc:partOf \
+         <urn:uuid:01a2cd9d-e5c6-7bb7-994b-35224d56d890> .",
     ] {
         let temp = tempfile::tempdir()?;
         async_fs_io::copy(
