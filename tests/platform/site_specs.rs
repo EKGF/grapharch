@@ -987,6 +987,25 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+async fn a_hidden_project_page_is_not_in_the_header() -> Result<()> {
+    let (root, source) = prepare("project-site")?;
+    std::fs::write(
+        source.join("web/glossary.md"),
+        "---\ntitle: Glossary\npermalink: /glossary/\nnav_exclude: \
+         true\n---\n\n# Glossary\n\nWords.\n",
+    )?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    assert_eq!(
+        texts(&page(&site, ""), ".primary-navigation a"),
+        ["Why Finance?", "Documentation", "Repository"]
+    );
+    // It is still a page of the project, for who has its address.
+    assert!(html(&site, "glossary/index.html").contains("project-hero"));
+    Ok(())
+}
+
 /// Build `source` into `output`, which may hold an earlier build.
 async fn build_into(
     source: &std::path::Path,

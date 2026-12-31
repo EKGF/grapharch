@@ -22,13 +22,14 @@ use {
     grapharch_core::{
         markdown::heading_ids::{AnchorLetters, HeadingIds, HeadingRule},
         page::PageFormat,
+        validation::boolean,
     },
     grapharch_render_engine::{
         later_links::LaterLinks,
         markup::html_escape as esc,
         model::{Plan, node, page_title},
     },
-    oxrdf::{NamedNode, Term, vocab::xsd},
+    oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, HashMap, HashSet},
         path::Path,
@@ -766,20 +767,6 @@ impl Catalog {
             }
         }
         Ok(out)
-    }
-}
-
-/// The truth value that `value` states, if it is one.
-fn boolean(value: &Term) -> Option<bool> {
-    match value {
-        Term::Literal(value) if value.datatype() == xsd::BOOLEAN => {
-            match value.value() {
-                "true" | "1" => Some(true),
-                "false" | "0" => Some(false),
-                _ => None,
-            }
-        },
-        _ => None,
     }
 }
 

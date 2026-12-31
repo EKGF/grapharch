@@ -369,3 +369,17 @@ pub fn unsigned(value: &Term, label: &str) -> Result<u32> {
     );
     Ok(value.value().parse::<u32>()?)
 }
+
+/// The truth value that `value` states, if it is one.
+pub fn boolean(value: &Term) -> Option<bool> {
+    match value {
+        Term::Literal(value) if value.datatype() == xsd::BOOLEAN => {
+            match value.value() {
+                "true" | "1" => Some(true),
+                "false" | "0" => Some(false),
+                _ => None,
+            }
+        },
+        _ => None,
+    }
+}
