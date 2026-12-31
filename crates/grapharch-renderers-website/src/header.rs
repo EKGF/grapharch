@@ -1,5 +1,8 @@
 //! The site-wide chrome read once and shared by every generated page.
-use super::{header_links, metadata, navigation, site_chrome, theme};
+use {
+    super::{header_links, metadata, navigation, site_chrome, theme},
+    grapharch_render_engine::project_description::ProjectDescription,
+};
 
 pub(super) struct Header {
     pub(super) chapters:             std::sync::Arc<super::chapters::Chapters>,
@@ -21,6 +24,8 @@ pub(super) struct Header {
     pub(super) favicon:              site_chrome::Favicon,
     /// The profile's `ga:tagline`, shown beside the header title.
     pub(super) tagline:              Option<String>,
+    /// What the generated footer says of the project.
+    pub(super) description:          Option<ProjectDescription>,
     /// Columns the profile adds to the generated footer.
     pub(super) footer_additions:     super::footer_additions::FooterAdditions,
     pub(super) status_band:          site_chrome::StatusBand,

@@ -28,6 +28,7 @@ use {
         content::Entries,
         later_links::LaterLinks,
         model::{Plan, title},
+        project_description::ProjectDescription,
     },
     std::{collections::HashMap, path::Path, time::Instant},
 };
@@ -242,6 +243,11 @@ pub async fn write(
             .await?,
         favicon: site_chrome::Favicon::read(plan, &catalog.bases).await?,
         tagline: tagline(plan).await?,
+        description: if chrome.footer_description() {
+            ProjectDescription::read(plan).await?
+        } else {
+            None
+        },
         footer_additions: super::footer_additions::FooterAdditions::read(
             plan, &catalog,
         )

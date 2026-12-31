@@ -26,6 +26,15 @@ ga:pageNeighbors a owl:DatatypeProperty ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
 
+ga:footerDescription a owl:DatatypeProperty ;
+    rdfs:label "Footer description"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States whether the generated repository footer shows the description of the project under its name; the default is true."@en ;
+    dct:description "States whether the generated repository footer shows the description of the project under its name; the default is true."@en ;
+    skos:scopeNote "The description is the profile's ga:tagline or dct:description, else that of the package manifest or the forge, else the first paragraph of the README. A ga:siteFooter is shown as it is declared."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:boolean .
+
 ga:outlineInSidebar a owl:DatatypeProperty ;
     rdfs:label "Outline in the sidebar"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
