@@ -51,6 +51,7 @@ mod maturity_documentor;
 mod maturity_website;
 mod namespace_display;
 mod normative_keywords;
+mod package_registries;
 mod pages_navigation;
 mod product_logo;
 mod project_presentation;

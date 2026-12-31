@@ -1,12 +1,17 @@
 //! The documented software project, read from the repository facts in the
 //! pinned graph, for canonical repository pages and resource links.
+mod packages;
 mod presentation;
 mod python;
 
 use {
     super::catalog::Catalog,
     anyhow::Result,
-    grapharch_core::{namespace::term, view::RevisionView},
+    grapharch_core::{
+        namespace::term,
+        repository::package::Ecosystem,
+        view::RevisionView,
+    },
     grapharch_render_engine::model::Plan,
     oxrdf::{NamedNode, Term},
 };
@@ -52,6 +57,12 @@ pub(super) struct PackageFact {
     description:        Option<String>,
     python:             python::PackageMetadata,
     pub(super) version: Option<String>,
+    ecosystem:          Option<Ecosystem>,
+    /// The package's registry page, when something shows that it exists.
+    listing:            Option<String>,
+    reference:          Option<String>,
+    /// Whether the package installs a command.
+    executable:         bool,
 }
 
 impl Software {
@@ -113,7 +124,8 @@ impl Software {
             version: Self::version(view, &project).await?,
             ..Self::default()
         };
-        software.packages = Self::packages(view, &project).await?;
+        let confirmed = Self::confirmed_listings(plan).await?;
+        software.packages = Self::packages(view, &project, &confirmed).await?;
         if let Some(expression) =
             literal(view.optional(&project, "licenseExpression").await?)
         {
@@ -164,7 +176,6 @@ impl Software {
         {
             software.push("Homepage", url);
         }
-        let confirmed = Self::confirmed_listings(plan).await?;
         if let Some(Term::NamedNode(package)) =
             view.optional(&project, "primaryPackage").await?
         {
@@ -274,8 +285,9 @@ impl Software {
     }
 
     async fn packages(
-        view: &grapharch_core::view::RevisionView,
+        view: &RevisionView,
         project: &NamedNode,
+        confirmed: &std::collections::HashSet<String>,
     ) -> Result<Vec<PackageFact>> {
         let mut packages = Vec::new(); // bounded: MAX_PACKAGES.
         let mut rows = view.objects(project, "codePackage").await?;
@@ -315,9 +327,23 @@ impl Software {
                     )
                     .await?,
                 ),
+                ecosystem: match view.optional(package, "ecosystem").await? {
+                    Some(Term::NamedNode(kind)) => {
+                        Ecosystem::ALL
+                            .into_iter()
+                            .find(|ecosystem| term(ecosystem.term()) == kind)
+                    },
+                    _ => None,
+                },
+                listing: text(view.optional(package, "registryPage").await?)
+                    .filter(|url| confirmed.contains(url)),
+                reference: text(view.optional(package, "apiReference").await?),
+                executable: PackageFact::executable(view, package).await?,
             });
         }
-        packages.sort_by(|a, b| a.name.cmp(&b.name));
+        packages.sort_by(|a, b| {
+            (&a.name, &a.manifest).cmp(&(&b.name, &b.manifest))
+        });
         Ok(packages)
     }
 

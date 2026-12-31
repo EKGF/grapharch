@@ -395,3 +395,84 @@ async fn a_crate_without_sources_is_not_a_deliverable() {
     let found = discover(root.path()).await;
     assert_eq!(found.iter().count(), 0);
 }
+
+#[tokio::test]
+async fn a_called_release_workflow_publishes_the_crate() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[package]\nname='profiles'\nversion='0.1.0'\n",
+    );
+    write(root.path(), "src/lib.rs", "");
+    write(
+        root.path(),
+        ".github/workflows/release.yml",
+        "on: push\njobs:\n  release:\n    uses: \
+         Acme/.github/.github/workflows/release.yml@main\n    with:\n      \
+         version-file: cargo\n      publish-crates: true\n",
+    );
+    let found = discover(root.path()).await;
+    let krate = find(&found, DeliverableKind::Crate, "profiles");
+    assert_eq!(
+        krate.published_listing().map(url::Url::as_str),
+        Some("https://crates.io/crates/profiles")
+    );
+    assert!(
+        krate.evidence.iter().any(|evidence| {
+            evidence.detail ==
+                "job release: calls \
+                 Acme/.github/.github/workflows/release.yml with \
+                 publish-crates: true"
+        }),
+        "{:?}",
+        krate.evidence
+    );
+}
+
+#[tokio::test]
+async fn a_called_workflow_that_gets_an_upload_token_publishes() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "pyproject.toml",
+        "[project]\nname='pets'\nversion='1.0.0'\n",
+    );
+    write(
+        root.path(),
+        ".github/workflows/release.yml",
+        "on: push\njobs:\n  release:\n    uses: \
+         Acme/ci/.github/workflows/py.yml@v1\n    secrets:\n      \
+         UV_PUBLISH_TOKEN: ${{ secrets.PYPI }}\n",
+    );
+    let found = discover(root.path()).await;
+    let package = find(
+        &found,
+        DeliverableKind::PythonDistribution,
+        "pets",
+    );
+    assert!(package.published_listing().is_some());
+}
+
+#[tokio::test]
+async fn a_called_workflow_that_does_not_publish_proves_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[package]\nname='profiles'\nversion='0.1.0'\n",
+    );
+    write(root.path(), "src/lib.rs", "");
+    write(
+        root.path(),
+        ".github/workflows/release.yml",
+        "on: push\njobs:\n  a:\n    uses: \
+         Acme/ci/.github/workflows/release.yml@main\n    with:\n      \
+         publish-crates: false\n      crates: true\n  b:\n    uses: \
+         Acme/ci/.github/workflows/release.yml@main\n    secrets: inherit\n    \
+         with:\n      publish-crates: ${{ inputs.publish }}\n",
+    );
+    let found = discover(root.path()).await;
+    let krate = find(&found, DeliverableKind::Crate, "profiles");
+    assert!(krate.published_listing().is_none());
+}

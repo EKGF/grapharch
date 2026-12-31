@@ -170,8 +170,21 @@ topic roles and moved to their canonical page. Recognized badge Markdown is
 retained as source evidence rather than repeated in the overview. Ordinary
 images, code examples, and unrecognized headings stay in the documentation.
 
-Public registry links require an explicit collected README listing reference;
-a package name in a manifest alone does not prove publication. License coverage
+A public registry link needs something that shows the package is there: the
+root README links its registry page, or a workflow publishes it. A package name
+in a manifest alone does not prove publication. A workflow publishes a package
+when a step runs a publish command, uses a publishing action or receives an
+upload token. So does a job that calls a reusable workflow, also one of another
+repository, with an input such as `publish-crates: true` or with an upload token
+among its secrets. GraphArch reads the calling workflow only: an input set by an
+expression, or `secrets: inherit`, proves nothing.
+
+**Repository → Packages & downloads** has one section for each package name.
+Each registry the package goes to has a card there with the link to its registry
+page, the command that installs it, its version, its manifest and its API
+reference. A name that goes to several registries, such as a Rust crate with
+Python bindings, is one section that names all of them. A package with no
+registry page recorded shows its manifest without a link or a command. License coverage
 is explicitly limited to collected license documents and README declarations;
 GraphArch does not claim that dependencies or all third-party materials have
 been audited.

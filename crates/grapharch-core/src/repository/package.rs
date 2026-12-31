@@ -14,6 +14,9 @@ pub enum Ecosystem {
 }
 
 impl Ecosystem {
+    /// Every ecosystem, for reading one back from its vocabulary term.
+    pub const ALL: [Self; 4] = [Self::Cargo, Self::PyPI, Self::Npm, Self::Go];
+
     /// The language a package of this ecosystem is written in; npm also
     /// holds JavaScript, so TypeScript is detected separately.
     pub fn language(self) -> &'static str {
