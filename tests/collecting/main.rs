@@ -47,6 +47,7 @@ mod mermaid_diagrams;
 mod mkdocs_configuration;
 mod mkdocs_import;
 mod mkdocs_material_tolerance;
+mod mkdocs_mistakes;
 mod mkdocs_showcase;
 mod ontology_copies;
 mod ontology_dependencies;

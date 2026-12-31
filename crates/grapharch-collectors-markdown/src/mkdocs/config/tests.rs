@@ -22,16 +22,11 @@ fn a_repeated_option_and_a_second_document_are_errors() {
 
 #[test]
 fn only_a_yaml_1_2_boolean_enables_directory_urls() {
-    assert!(
-        Config::parse("site_name: Docs\nuse_directory_urls: true\n").is_ok()
-    );
-    let error = Config::parse("site_name: Docs\nuse_directory_urls: yes\n")
-        .err()
-        .expect("`yes` is text, not true");
-    assert!(
-        error
-            .to_string()
-            .contains("use_directory_urls must be true"),
-        "{error}"
-    );
+    for (value, warnings) in [("true", 0), ("false", 1), ("yes", 1)] {
+        let config = Config::parse(&format!(
+            "site_name: Docs\nuse_directory_urls: {value}\n"
+        ))
+        .unwrap();
+        assert_eq!(config.warnings.len(), warnings, "{value}");
+    }
 }

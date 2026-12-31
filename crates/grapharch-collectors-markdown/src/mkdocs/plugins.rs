@@ -3,7 +3,7 @@
 //! feature or yield a typed diagnostic.
 use {
     super::{extensions::Hints, warning::ImportWarning},
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_yaml::Value,
 };
 
@@ -149,15 +149,11 @@ fn exclude(
         let globs = globs
             .as_sequence()
             .ok_or_else(|| anyhow::anyhow!("exclude.glob must be a list"))?;
-        ensure!(
-            globs.len() <= 64,
-            "exclude.glob allows at most 64 patterns"
-        );
         for glob in globs {
             let glob = glob.as_str().ok_or_else(|| {
                 anyhow::anyhow!("exclude.glob entries must be text")
             })?;
-            hints.exclude_patterns.push(glob.to_owned());
+            hints.exclude("exclude.glob", glob, warnings);
         }
     }
     if map.contains_key("regex") {

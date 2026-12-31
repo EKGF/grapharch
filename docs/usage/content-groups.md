@@ -14,6 +14,11 @@ expanded). Headers have a quoted title; admonition titles are optional. Bodies
 use four-space indentation and can contain ordinary Markdown or nested groups.
 Fenced and indented code examples are preserved literally.
 
+A mistake in the first line of a block does not keep the page from being
+published. A title without quotation marks is still the title, a block whose text
+is not indented is empty, and a line that names no kind or no tab title is shown
+as written. Each is an `admonition-mistake` warning with the line of the file.
+
 ```text
 === "Business audience"
 

@@ -1,9 +1,45 @@
 use {
-    super::{extensions, warning::ImportWarning, yaml_tags::Untagged},
+    super::{
+        block_text::BlockText,
+        extensions,
+        ignored_docs,
+        warning::ImportWarning,
+        yaml_tags::Untagged,
+    },
     anyhow::{Result, ensure},
     grapharch_yaml::{Mapping, Value},
-    std::collections::BTreeSet,
 };
+
+/// The settings that GraphArch reads, or knows to need no action.
+/// `not_in_nav` only silences a message of MkDocs itself.
+const KNOWN: [&str; 26] = [
+    "site_name",
+    "site_description",
+    "site_url",
+    "site_author",
+    "repo_url",
+    "repo_name",
+    "edit_uri",
+    "copyright",
+    "docs_dir",
+    "site_dir",
+    "nav",
+    "theme",
+    "plugins",
+    "markdown_extensions",
+    "strict",
+    "dev_addr",
+    "watch",
+    "use_directory_urls",
+    "validation",
+    "extra",
+    "extra_css",
+    "extra_javascript",
+    "hooks",
+    "exclude_docs",
+    "draft_docs",
+    "not_in_nav",
+];
 
 pub(super) struct Config {
     pub title:         String,
@@ -41,44 +77,13 @@ impl Config {
         let map = value.as_mapping().ok_or_else(|| {
             anyhow::anyhow!("MkDocs configuration must be a mapping")
         })?;
-        let mut errors = Vec::new(); // bounded: YAML node limit 4096.
         let mut warnings = tag_warnings; // bounded: same node limit.
-        let supported: BTreeSet<&str> = [
-            "site_name",
-            "site_description",
-            "site_url",
-            "site_author",
-            "repo_url",
-            "repo_name",
-            "edit_uri",
-            "copyright",
-            "docs_dir",
-            "site_dir",
-            "nav",
-            "theme",
-            "plugins",
-            "markdown_extensions",
-            "strict",
-            "dev_addr",
-            "watch",
-            "use_directory_urls",
-            "validation",
-            "extra",
-            "extra_css",
-            "extra_javascript",
-            "hooks",
-        ]
-        .into_iter()
-        .collect();
         for key in map.keys() {
-            let key = key.as_str().ok_or_else(|| {
-                anyhow::anyhow!("MkDocs option names must be strings")
-            })?;
-            if !supported.contains(key) {
-                errors.push(format!(
-                    "{key}: unsupported; remove it or supply explicit \
-                     GraphArch configuration"
-                ));
+            let key = key.as_str().unwrap_or("an option that is not text");
+            if !KNOWN.contains(&key) {
+                warnings.push(ImportWarning::not_used(format!(
+                    "{key}: GraphArch does not use this setting"
+                )));
             }
         }
         for key in [
@@ -102,28 +107,28 @@ impl Config {
             .get("use_directory_urls")
             .is_some_and(|v| v != &Value::Bool(true))
         {
-            errors.push(
-                "use_directory_urls must be true; GraphArch uses directory \
-                 routes"
-                    .into(),
-            );
+            warnings.push(ImportWarning::not_used(
+                "use_directory_urls: every page of a GraphArch website has \
+                 the address of a directory, such as guide/pruning/",
+            ));
         }
         warnings.extend(super::presentation::Presentation::read(map)?);
         let mut hints = extensions::Hints::default();
-        extensions::read(
+        extensions::List::Extensions.read(
             map.get("markdown_extensions"),
-            false,
-            &mut errors,
             &mut warnings,
             &mut hints,
-        )?;
-        extensions::read(
+        );
+        extensions::List::Plugins.read(
             map.get("plugins"),
-            true,
-            &mut errors,
             &mut warnings,
             &mut hints,
-        )?;
+        );
+        for key in ["exclude_docs", "draft_docs"] {
+            if let Some(value) = map.get(key).filter(|v| !v.is_null()) {
+                ignored_docs::read(key, value, &mut warnings, &mut hints);
+            }
+        }
         if let Some(theme) = map.get("theme") {
             ensure!(
                 theme.is_string() || theme.is_mapping(),
@@ -157,11 +162,6 @@ impl Config {
                 }
             }
         }
-        ensure!(
-            errors.is_empty(),
-            "Unsupported MkDocs configuration:\n{}",
-            errors.join("\n")
-        );
         let material = super::material::Material::read(map, &mut warnings)?;
         Ok(Self {
             theme_name: map.get("theme").and_then(|theme| {
@@ -171,14 +171,9 @@ impl Config {
                     .map(str::to_owned)
             }),
             plugins: names(map.get("plugins")),
-            smart_symbols: names(map.get("markdown_extensions")).iter().any(
-                |name| {
-                    matches!(
-                        name.as_str(),
-                        "pymdownx.smartsymbols" | "mdx_emdash" | "smarty"
-                    )
-                },
-            ),
+            smart_symbols: names(map.get("markdown_extensions"))
+                .iter()
+                .any(|name| extensions::Extension(name).is_typographic()),
             material,
             title: text(map, "site_name")?.ok_or_else(|| {
                 anyhow::anyhow!("mkdocs.yml requires site_name")
@@ -255,7 +250,11 @@ pub(super) fn reject_tags(body: &str) -> Result<()> {
 }
 
 fn scan(body: &str, forbidden: &[char]) -> Result<()> {
+    let mut text = BlockText::default();
     for line in body.lines() {
+        if text.holds(line) {
+            continue;
+        }
         let mut quote = None;
         let mut escaped = false;
         let mut boundary = true;

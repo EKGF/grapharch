@@ -38,6 +38,10 @@ not silently ignore it. Having both MkDocs configuration filenames is also an er
 | `site_url` | Canonical publication URL, sitemap, and social URL metadata. Local links remain relative and work below a deployment prefix. |
 | `repo_url` | Source repository identity and repository link. |
 | `docs_dir` | Bounded content root, defaulting to `docs`, confined to the repository. |
+| `exclude_docs`, `draft_docs` | Each line, a pattern of a `.gitignore` file, becomes a `ga:excludeSourcePattern`: the files are no pages and are not in the menu. A line that starts with `!` has no effect and is a warning, and so is a pattern that GraphArch cannot use, whose files are still shown. |
+| `not_in_nav` | Accepted: it only silences a message of MkDocs. |
+| `use_directory_urls: false` | A warning: a page always has the address of a directory, such as `guide/pruning/`. |
+| Any other setting | An `mkdocs-option-not-used` warning. |
 | `nav` | Ordered, nested, independent navigation entries; repeated placements of a page, custom labels, external HTTP(S)/email links, and page heading anchors are preserved. |
 | No `nav` | Directory navigation, including supported `.pages` hints, without executing the awesome-pages plugin. `title`, `hide`, `nav`, and `collapse: false` are accepted; unknown options fail. |
 | YAML frontmatter or native leading `title: ...` metadata | Page metadata, kept separate from the Markdown body. |
@@ -87,14 +91,28 @@ configuration does not make those programs executable.
 
 ## Supported extensions and plugins
 
-The importer recognizes `abbr`, `admonition`, `meta`, `toc`, `tables`,
-`footnotes`, `fenced_code`, `codehilite`, `attr_list`, `md_in_html`,
-`pymdownx.details`, `pymdownx.tabbed`, `pymdownx.superfences`,
-`pymdownx.highlight`, `pymdownx.tasklist`, and `pymdownx.snippets`.
-These names select capabilities already implemented by GraphArch. They do not
-load the Python extension. Support for `attr_list` and `md_in_html` is limited
-to GraphArch's documented semantic constructs; arbitrary HTML or attributes
-remain errors.
+An extension is a name that selects something GraphArch already does. The
+Python extension is never loaded, and no extension or option stops the build:
+what GraphArch does not use becomes a warning for the whole project, with the
+name of the extension.
+
+| Extension | GraphArch behavior |
+| --- | --- |
+| `admonition`, `codehilite`, `fenced_code`, `footnotes`, `meta`, `tables`, `toc`, `pymdownx.details`, `pymdownx.highlight`, `pymdownx.snippets`, `pymdownx.superfences`, `pymdownx.tabbed`, `pymdownx.tasklist` | Shown |
+| `pymdownx.smartsymbols`, `mdx_emdash`, `smarty` | Typographic symbols, see `ga:smartSymbols` above |
+| `md_in_html` | GraphArch's documented constructs, such as card grids |
+| `sane_lists`, `pymdownx.betterem` | Nothing to do: GraphArch reads lists and emphasis by the rules of CommonMark |
+| `abbr` | The dictionaries of `pymdownx.snippets.auto_append`; a definition in a page stays as written |
+| `attr_list` | Attributes of icons, figures and colour schemes; others stay as written |
+| `pymdownx.emoji` | Icons such as `:material-eye:`; an emoji such as `:smile:` stays as written |
+| `pymdownx.tilde` | `~~deleted~~`; `~subscript~` stays as written |
+| `def_list`, `pymdownx.caret`, `pymdownx.critic`, `pymdownx.magiclink`, `pymdownx.mark` | Not shown yet: the text stays as written |
+| Any other extension, such as `pymdownx.keys` or `pymdownx.arithmatex` | Not shown: the text stays as written |
+
+An option that GraphArch does not use, or whose value it cannot read, is an
+`mkdocs-option-not-used` warning; an extension that it does not show, or only
+in part, is an `mkdocs-extension-not-shown` warning. A `mkdocs.yml` that is no
+valid YAML is an error.
 
 Material for MkDocs configurations import unchanged. Each plugin is read as
 data, mapped to a GraphArch capability, or reported with a typed warning; a
@@ -136,10 +154,6 @@ IDs namespaced per diagram, and its links resolved like page links. A diagram
 with a `<style>` element stays an isolated `<object>` document, so its rules
 cannot restyle the page.
 
-Markdown extensions are an explicit list. Unknown extension options still fail
-with their configuration path, because an extension changes the meaning of the
-Markdown it reads.
-
 For shared abbreviations and snippets:
 
 ```yaml
@@ -159,11 +173,14 @@ cycles, traversal, and unsafe source assets fail before publication.
 
 ## Unsupported behavior is reported
 
-YAML aliases, inherited configuration, custom executable Markdown extensions,
-and unrecognized top-level settings are rejected. Nothing is executed while
-interpreting the configuration. Error messages identify the setting so the
-author can remove it or express the intended behavior in source-owned
-GraphArch configuration.
+Nothing is executed while interpreting the configuration. A setting, plugin,
+Markdown extension or option that GraphArch does not use is a warning that names
+it, so the author can remove it or express the intended behavior in source-owned
+GraphArch configuration. The file that `INHERIT` names is not read.
+
+A configuration that cannot be read is an error: one that is not valid YAML, has
+YAML aliases, has no `site_name`, or names a documentation directory outside the
+project.
 
 Ordinary project metadata and MkDocs build/development settings that do not map
 to a GraphArch presentation are retained with an explicit warning. The original

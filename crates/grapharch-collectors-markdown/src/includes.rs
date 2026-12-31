@@ -1,9 +1,11 @@
 //! Bounded, explicitly rooted authored Markdown transclusions.
 use {
+    super::authored_slips::AuthoredSlips,
     anyhow::{Result, bail, ensure},
     grapharch_collector_support::source::FileInput,
     grapharch_core::{
         environment_file::EnvironmentFile,
+        page::PageFormat,
         source_file::SourceFile,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad},
@@ -40,13 +42,14 @@ impl Expansion {
         body: &str,
         local: bool,
     ) -> Result<Self> {
+        let slips = Self::slips(input, root, body).await?;
         let directives =
             body.contains("--8<--") || body.contains("{% include-markdown");
         if !directives {
             return Ok(Self {
                 body:     body.into(),
-                metadata: Vec::new(),
-                revision: String::new(),
+                revision: Self::reported(&slips),
+                metadata: slips,
             });
         }
         ensure!(
@@ -70,7 +73,7 @@ impl Expansion {
         let mut state = State {
             roots,
             active: vec![source.clone()],
-            metadata: Vec::new(),
+            metadata: slips,
             fragment: input.fragment_id(),
             file: input.file.clone(),
             bytes: 0,
@@ -79,9 +82,55 @@ impl Expansion {
         };
         let body = state.expand(body, &source).await?;
         let revision = hex::encode(Sha256::digest(
-            format!("{}:{body}", state.digests).as_bytes(),
+            format!(
+                "{}{}:{body}",
+                Self::reported(&state.metadata),
+                state.digests
+            )
+            .as_bytes(),
         ));
         Ok(Self { body, metadata: state.metadata, revision })
+    }
+
+    /// What the file of `input`, whose Markdown is `body`, writes in a way
+    /// that is shown differently.
+    async fn slips(
+        input: &FileInput,
+        root: Option<&Path>,
+        body: &str,
+    ) -> Result<Vec<Quad>> {
+        // The text of a license file is not Markdown.
+        if PageFormat::of(input.path()).is_none() ||
+            !AuthoredSlips::possible(body)
+        {
+            return Ok(Vec::new());
+        }
+        let (source, _) = input.authored().await?;
+        let file = match root {
+            Some(root) => {
+                grapharch_core::page::source_path(root, input.path())?
+            },
+            None => input.source().to_owned(),
+        };
+        AuthoredSlips {
+            fragment: &input.fragment_id(),
+            file:     &file,
+            source:   &source,
+        }
+        .quads(body, &(1..=usize::MAX))
+    }
+
+    /// What reported issues add to the revision of a page: a version of
+    /// GraphArch that reports more reads the page again.
+    fn reported(slips: &[Quad]) -> String {
+        if slips.is_empty() {
+            return String::new();
+        }
+        let mut hash = Sha256::new();
+        for quad in slips {
+            hash.update(quad.to_string().as_bytes());
+        }
+        format!("slips-v1:{}:", hex::encode(hash.finalize()))
     }
 }
 impl State {
@@ -199,6 +248,7 @@ impl State {
                     "include end marker precedes start marker"
                 );
                 self.retain(&path, &raw, begin, finish);
+                let (first, last) = (begin, finish);
                 self.active.push(path.clone());
                 let containers = super::material_blocks::normalize(&raw)?;
                 let qualified = grapharch_core::footnotes::qualify(
@@ -211,6 +261,16 @@ impl State {
                     &qualified[begin..finish],
                     &qualified,
                 )?;
+                if AuthoredSlips::possible(&excerpt) {
+                    let line = |at: usize| raw[..at].matches('\n').count() + 1;
+                    let slips = AuthoredSlips {
+                        fragment: &self.fragment,
+                        file:     self.file.referring_to(&path).name(),
+                        source:   &raw,
+                    }
+                    .quads(&excerpt, &(line(first)..=line(last)))?;
+                    self.metadata.extend(slips);
+                }
                 let expanded = self.expand(&excerpt, &path).await?;
                 self.active.pop();
                 let expanded = rebase(&expanded, &path, source)?;
