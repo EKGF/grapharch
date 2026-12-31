@@ -7,6 +7,7 @@ mod iri;
 mod membership;
 mod omitted;
 mod route;
+mod specified;
 #[cfg(test)]
 mod tests;
 
@@ -16,4 +17,5 @@ pub use {
     membership::{ChapterInventory, Membership},
     omitted::OmittedChapters,
     route::ChapterRoute,
+    specified::SpecifiedPages,
 };

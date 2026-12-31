@@ -218,7 +218,9 @@ publication conventions familiar from ReSpec and LODE. The
 [DPROD specification](https://ekgf.github.io/dprod/spec/develop/specification/)
 is the GraphArch reference for that presentation.
 
-Data lists each ontology with a link or card pointing to its canonical
+An ontology with a specification is listed in Spec alone. Its Data page
+remains the home of its file and links the canonical specification, but
+the Data sidebar and landing page list only the ontologies that have no
 specification. The canonical route serves the standalone specification with
 its own document navigation. The Data chapter does not embed a second
 presentation of the specification in the repository website shell.

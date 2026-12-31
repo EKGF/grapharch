@@ -963,10 +963,12 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
     Ok(())
 }
 
-/// The GraphArch docs list their ontology modules under Data → Ontologies.
-/// The publication ontology's page links the one specification the docs
-/// configure at `spec/develop/`, in its standalone layout; the other
-/// ontologies' specifications are generated beneath their pages.
+/// The GraphArch docs have a page for each of their ontologies under Data →
+/// Ontologies. The Data sidebar lists those without a specification; Specs
+/// lists the others. The publication ontology's page links the one
+/// specification the docs configure at `spec/develop/`, in its standalone
+/// layout; the other ontologies' specifications are generated beneath their
+/// pages.
 async fn ontology_modules_are_data(site: &Path) -> Result<()> {
     let read = |route: &str| {
         let path = site.join(route).join("index.html");
@@ -988,15 +990,20 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         ))
         .map(|a| a.text().collect::<String>().trim().to_owned())
         .collect();
-    for ontology in [
-        "GraphArch documentation and publication ontology",
-        "GraphArch reasoning provenance",
-    ] {
-        assert!(
-            listed.iter().any(|label| label.contains(ontology)),
-            "{ontology} under Data → Ontologies: {listed:?}"
-        );
-    }
+    // The publication ontology has a specification, which Specs lists; an
+    // ontology without one is listed here.
+    assert!(
+        !listed.iter().any(|label| {
+            label.contains("GraphArch documentation and publication ontology")
+        }),
+        "the publication ontology is listed in Specs alone: {listed:?}"
+    );
+    assert!(
+        listed
+            .iter()
+            .any(|label| label.contains("GraphArch reasoning provenance")),
+        "an ontology without a specification is listed: {listed:?}"
+    );
     // A module whose terms the publication ontology defines is one of its
     // files: it has no sidebar entry of its own, and its page, beneath the
     // ontology's, names the ontology. The Overview counts its terms.

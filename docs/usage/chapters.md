@@ -449,8 +449,9 @@ they document.
 ## Ontology pages and specifications
 
 A file homed in Data → Ontologies that declares an `owl:Ontology` is an
-ontology, listed in the sidebar's **Ontologies** group apart from the
-**Datasets**. Its **Overview** shows the ontology's description, class and
+ontology. The sidebar's **Ontologies** group, apart from the **Datasets**,
+lists it for as long as it has no specification, see
+[Spec and Data](#spec-and-data). Its **Overview** shows the ontology's description, class and
 property counts, and a link to its specification. The description comes from
 `dct:abstract`, then the OMG's `sm:fileAbstract`, then `dct:description`, then
 `skos:definition` and the like, then `rdfs:comment`.
@@ -996,9 +997,21 @@ online.
 ### Spec and Data
 
 An ontology has one home: its page in **Data → Ontologies**, under the
-[one-home rule](#one-home-per-file). The Data overview links to the
-specification. The Specs family overview links each card directly to the
-corresponding specification.
+[one-home rule](#one-home-per-file). The Specs family overview links each
+card directly to the corresponding specification.
+
+An ontology that has a specification is listed once, in **Specs**. Its
+Data page keeps its address and its content: the Overview with the link to
+the specification, the file's other subjects, its individuals, its
+downloads and its Distribution section. That page is no entry of the Data
+sidebar and the Data landing page does not count it. The Datasets index
+still links it, among the files that another section documents, and so
+does the specification. A section all of whose pages have a specification
+has no sidebar group and no row on the landing page. A [vendored copy](#vendored-ontologies) stays listed in its section, also
+when its specification is republished: that it is a copy is what Data says
+of it. An ontology without
+a specification, for the reasons [above](#ontology-pages-and-specifications),
+stays an entry of Data → Ontologies.
 
 ### A project home page
 

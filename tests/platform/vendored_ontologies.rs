@@ -172,7 +172,8 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
         site_fixture::texts(&skos, "nav[aria-label=Ontologies]").join(" ");
     assert!(vendored.contains("SKOS"), "{vendored}");
     assert!(!own.contains("SKOS"), "{own}");
-    assert!(own.contains("Harbour ontology"), "{own}");
+    // The project's own ontology has a specification: Specs lists it.
+    assert!(!own.contains("Harbour ontology"), "{own}");
     let main = site_fixture::texts(&skos, "main").join(" ");
     assert!(main.contains("External"), "{main}");
     assert!(
@@ -225,17 +226,14 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
         );
     }
     // The modified copy is the project's own, with its specification.
-    assert!(
-        site.join(
-            route_of(&site, "Core organization ontology").replacen(
-                "data/ontologies/",
-                "spec/",
-                1
-            )
-        )
-        .join("index.html")
-        .exists()
-    );
+    let mut specified = false;
+    for entry in std::fs::read_dir(site.join("spec"))? {
+        let page = entry?.path().join("index.html");
+        specified |= page.is_file() &&
+            std::fs::read_to_string(page)?
+                .contains("Core organization ontology");
+    }
+    assert!(specified, "no specification of the modified copy");
     Ok(())
 }
 
