@@ -119,11 +119,11 @@ graph, so a site rendered from an exported graph has the same chapters.
 The repository is one `dcat:Catalog`, also its one `dcat:Dataset`, with a
 `dcat:Distribution` per data file. These are data files:
 
-| Kind | Extensions |
+| Format | Extensions |
 | --- | --- |
 | RDF | `.ttl`, `.nt`, `.nq`, `.trig`, `.jsonld`, `.rdf`, `.owl` |
-| Tables | `.csv`, `.tsv`, `.parquet`, `.xlsx`, `.ods` |
-| Records | `.json`, `.jsonl`, `.ndjson`, `.xml`, `.avro`, `.orc` |
+| Tables | `.csv`, `.tsv`, `.parquet`, `.xlsx`, `.ods`, `.avro`, `.orc` |
+| Records | `.json`, `.jsonl`, `.ndjson`, `.xml` |
 
 Code, documentation and configuration are not distributions. Hidden
 directories, `node_modules`, `target` and `vendor` are skipped, as are tool
@@ -146,8 +146,40 @@ schema preview is read without loading the file:
 | Other RDF | statement count, and the 64 most used classes and predicates, parsed as a stream |
 | XLSX, ODS, XML, Avro, ORC | no preview; the distribution is recorded without one |
 
+### Files grouped by kind
+
+Each distribution has one kind, `ga:distributionKind`: what the file is,
+beyond its format. The collector recognises it from the file's format, its
+path and the top-level fields of its preview, and reads nothing more of the
+file. The first kind that fits is the file's kind:
+
+| Kind | A file is of this kind when |
+| --- | --- |
+| RDF data | it is in an RDF syntax |
+| Tables | it is CSV, TSV, Parquet, XLSX, ODS, Avro or ORC |
+| CloudFormation | it is JSON and has the field `AWSTemplateFormatVersion`, or the fields `ParameterKey` and `ParameterValue`, or is in a directory named `cloudformation`, `cloud-formation` or `cfn` |
+| API descriptions | it is JSON and has the field `openapi`, `swagger` or `asyncapi` |
+| Configuration | it is JSON or XML and its name ends in `.config.json` or `.config.xml`, or is `config`, `configuration` or `settings` with `.json` or `.xml` |
+| JSON documents | it is any other JSON or JSON Lines file |
+| XML documents | it is any other XML file |
+
+The Datasets sidebar has one entry per kind with a file homed in Datasets,
+and each file's page beneath the entry of its kind. The entry opens the
+page of the kind, at `data/dataset-kinds/<kind>/`, which lists its files.
+The Datasets index lists the files by kind as well, and then the files
+that another section documents. A page of a kind groups entries and is not
+counted as one.
+
+### Use case files
+
 The files of [use case folders](use-case-trees.md#use-cases-as-website-pages)
 are one dataset with one page, `data/datasets/use-cases/`, which lists them.
+A website that shows the **Use cases** chapter documents these files there:
+Datasets then has no sidebar entry and no row for the dataset, does not
+count it, and names the page in one sentence of its index. The page keeps
+its address and is a page of the Use cases chapter. A website
+whose profile [omits Use cases](#omitting-a-chapter) lists the dataset in
+Datasets, as its first row and as a sidebar entry.
 
 A preview records at most 256 fields; `ga:previewTruncated` marks one that
 stopped at its budget. The vocabulary is in

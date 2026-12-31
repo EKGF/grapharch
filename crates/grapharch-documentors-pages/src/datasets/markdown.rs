@@ -6,10 +6,17 @@ use {
         use_cases::UseCaseDataset,
     },
     anyhow::Result,
-    grapharch_core::{plain_text::PlainText, source_link::SourceLinks},
+    grapharch_core::{
+        distribution_kind::DistributionKind,
+        plain_text::PlainText,
+        source_link::SourceLinks,
+    },
     grapharch_rdf_io::MAX_RDF_BYTES,
     oxrdf::{NamedNode, Term},
-    std::{collections::BTreeMap, fmt::Write},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        fmt::Write,
+    },
 };
 
 /// Namespace IRIs to their declared prefixes.
@@ -86,44 +93,134 @@ fn summary(distribution: &Distribution) -> String {
     "—".into()
 }
 
-/// The index body; each row links the file's home page, at the relative
-/// source path that `targets` gives by repository path. A file without a
-/// distribution, as `undistributed` lists with its page's relative source
-/// path, is a row without a preview.
-pub(super) fn index(
-    catalog: &Catalog,
-    targets: &BTreeMap<String, String>,
-    undistributed: &[(String, String)],
-    use_cases: Option<&UseCaseDataset>,
-) -> Result<String> {
-    let mut body = String::from(
-        "The repository is one DCAT catalogue and dataset; each data file is \
-         one distribution.\n\n| File | Format | Size | Modified | Preview \
-         |\n| --- | --- | ---: | --- | --- |\n",
-    );
-    if let Some(use_cases) = use_cases {
-        body.push_str(&use_cases.row());
+/// The header of every table of files.
+const COLUMNS: &str = "| File | Format | Size | Modified | Preview |\n| --- | \
+                       --- | ---: | --- | --- |\n";
+
+/// The files a website lists in Datasets, and where each has its page.
+pub(super) struct Listing<'a> {
+    pub(super) catalog:       &'a Catalog,
+    /// The source path of each distribution's home page, by repository
+    /// path.
+    pub(super) targets:       &'a BTreeMap<String, String>,
+    /// The repository paths of the files whose page is in Datasets.
+    pub(super) members:       &'a BTreeSet<String>,
+    /// Files with a page in Datasets and no distribution, each with its
+    /// page's source path.
+    pub(super) undistributed: &'a [(String, String)],
+}
+
+impl Listing<'_> {
+    /// The kinds that have a file with its page in Datasets. A file
+    /// without a distribution is an RDF file.
+    pub(super) fn kinds(&self) -> BTreeSet<DistributionKind> {
+        self.catalog
+            .distributions
+            .values()
+            .filter(|distribution| self.members.contains(&distribution.path))
+            .map(|distribution| distribution.kind)
+            .chain(
+                (!self.undistributed.is_empty())
+                    .then_some(DistributionKind::RdfData),
+            )
+            .collect()
     }
-    for distribution in catalog.distributions.values() {
-        writeln!(
-            body,
-            "| [{}]({}) | {} | {} | {} | {} |",
-            cell(&distribution.path),
-            targets[&distribution.path],
-            cell(&distribution.format),
-            size(distribution.bytes),
-            date(distribution.modified.as_ref()),
-            cell(&summary(distribution)),
-        )?;
+
+    /// The rows of the files of `kind` whose page is in Datasets, or of
+    /// the files whose page is in another section; links start at `up`,
+    /// the way to the website's root.
+    fn rows(&self, kind: Option<DistributionKind>, up: &str) -> Result<String> {
+        let mut rows = String::new();
+        for distribution in self.catalog.distributions.values() {
+            let member = self.members.contains(&distribution.path);
+            if kind.map_or(member, |kind| {
+                !member || distribution.kind != kind
+            }) {
+                continue;
+            }
+            writeln!(
+                rows,
+                "| [{}]({up}{}) | {} | {} | {} | {} |",
+                cell(&distribution.path),
+                self.targets[&distribution.path],
+                cell(&distribution.format),
+                size(distribution.bytes),
+                date(distribution.modified.as_ref()),
+                cell(&summary(distribution)),
+            )?;
+        }
+        if kind == Some(DistributionKind::RdfData) {
+            for (path, target) in self.undistributed {
+                writeln!(
+                    rows,
+                    "| [{}]({up}{target}) | — | — | — | — |",
+                    cell(path)
+                )?;
+            }
+        }
+        Ok(rows)
     }
-    for (path, target) in undistributed {
-        writeln!(
-            body,
-            "| [{}]({target}) | — | — | — | — |",
-            cell(path)
-        )?;
+
+    /// The index body: the files with a page in Datasets by kind, then the
+    /// files whose page is in another section. The use case dataset is a
+    /// row of `use_cases`, or, when the Use cases chapter documents its
+    /// files (`chapter`), one closing sentence.
+    pub(super) fn index(
+        &self,
+        use_cases: Option<&UseCaseDataset>,
+        chapter: bool,
+    ) -> Result<String> {
+        let mut body = String::from(
+            "The repository is one DCAT catalogue and dataset; each data file \
+             is one distribution. The files are grouped by what they are.\n",
+        );
+        if let Some(use_cases) = use_cases {
+            write!(
+                body,
+                "\n## {}\n\n{COLUMNS}{}",
+                UseCaseDataset::TITLE,
+                use_cases.row()
+            )?;
+        }
+        for kind in self.kinds() {
+            write!(
+                body,
+                "\n## {}\n\n{}\n\n{COLUMNS}{}",
+                kind.label(),
+                kind.description(),
+                self.rows(Some(kind), "../../")?
+            )?;
+        }
+        let elsewhere = self.rows(None, "../../")?;
+        if !elsewhere.is_empty() {
+            write!(
+                body,
+                "\n## In other sections\n\nData files that another section of \
+                 this website documents, such as an ontology in \
+                 Ontologies.\n\n{COLUMNS}{elsewhere}"
+            )?;
+        }
+        if chapter {
+            write!(
+                body,
+                "\nThe files of the use cases are not among these: the Use \
+                 cases chapter documents them. They are [one dataset of their \
+                 own]({}).\n",
+                UseCaseDataset::PATH
+            )?;
+        }
+        Ok(body)
     }
-    Ok(body)
+
+    /// The body of the page of one kind: its files with a page in
+    /// Datasets.
+    pub(super) fn group(&self, kind: DistributionKind) -> Result<String> {
+        Ok(format!(
+            "[Datasets](../../datasets/index.md)\n\n{}\n\n{COLUMNS}{}",
+            kind.description(),
+            self.rows(Some(kind), "../../../")?
+        ))
+    }
 }
 
 /// The distribution's metadata: the body of its own page, or, when the file

@@ -27,6 +27,7 @@ use {
     grapharch_collectors_markdown::GeneratedMarkdownFiles,
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
+        distribution_kind::DistributionKind,
         namespace::term,
         site_issue::SiteIssue,
         stable_route::SourcePath,
@@ -651,12 +652,12 @@ impl Context<'_> {
                     },
                     vec![
                         quad(&page, "section", term("DatasetsSection")),
+                        // Its page is beneath that of the RDF data files.
                         quad(
                             &page,
                             "parentTopic",
-                            identity("datasets-index", &[self
-                                .project
-                                .as_str()]),
+                            DistributionKind::RdfData
+                                .page(self.project.as_str()),
                         ),
                         quad(&page, "type", term("DatasetPage")),
                     ],

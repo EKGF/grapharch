@@ -22,12 +22,14 @@ pub struct Membership {
     /// The page is of its section's page class, or the section lists
     /// every page.
     pub listed:  bool,
+    /// The page groups pages of its section (`ga:SectionGroupPage`).
+    pub group:   bool,
 }
 
 impl Membership {
     /// Whether the chapter's landing page counts this page as an entry.
     pub fn counted(&self) -> bool {
-        self.section.is_some() && self.listed && !self.index
+        self.section.is_some() && self.listed && !self.index && !self.group
     }
 }
 
@@ -47,10 +49,10 @@ impl ChapterInventory {
             .dataset()
             .select(format!(
                 "SELECT DISTINCT ?page ?chapter ?section ?index ?landing \
-                 ?listed WHERE {{ {{ {} }} UNION {{ {} OPTIONAL {{ {} {} \
-                 BIND(true AS ?listed) }} }} OPTIONAL {{ {} BIND(true AS \
-                 ?index) }} OPTIONAL {{ {} BIND(true AS ?landing) }} }} ORDER \
-                 BY ?page",
+                 ?listed ?group WHERE {{ {{ {} }} UNION {{ {} OPTIONAL {{ {} \
+                 {} BIND(true AS ?listed) }} }} OPTIONAL {{ {} BIND(true AS \
+                 ?index) }} OPTIONAL {{ {} BIND(true AS ?landing) }} OPTIONAL \
+                 {{ {} BIND(true AS ?group) }} }} ORDER BY ?page",
                 view.pattern(&format!("?page {} ?chapter", term("chapter")), 0),
                 view.pattern(&format!("?page {} ?section", term("section")), 1),
                 view.pattern(
@@ -65,6 +67,10 @@ impl ChapterInventory {
                 view.pattern(
                     &format!("?page a {}", term("ChapterLandingPage")),
                     5
+                ),
+                view.pattern(
+                    &format!("?page a {}", term("SectionGroupPage")),
+                    6
                 ),
             ))
             .await?;
@@ -86,6 +92,7 @@ impl ChapterInventory {
                     section: Some(iri),
                     index:   flag("index"),
                     landing: flag("landing"),
+                    group:   flag("group"),
                 }
             } else {
                 let iri = ChapterIri::new(named(&row["chapter"])?);
@@ -99,6 +106,7 @@ impl ChapterInventory {
                     index:   flag("index"),
                     landing: flag("landing"),
                     listed:  true,
+                    group:   flag("group"),
                 }
             };
             inventory.insert(page, membership)?;

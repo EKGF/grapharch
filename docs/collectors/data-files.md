@@ -17,7 +17,7 @@ own definitions, or to add a file that lies outside its content.
 
 | `ga:collectorType` | File | What it adds |
 |---|---|---|
-| `ga:DataFileCollector` | CSV, TSV, Excel, ODS, Parquet, Avro, ORC, JSON, JSON Lines, XML or RDF | A dataset distribution with its format, size and digest, and for most formats a preview of its structure |
+| `ga:DataFileCollector` | CSV, TSV, Excel, ODS, Parquet, Avro, ORC, JSON, JSON Lines, XML or RDF | A dataset distribution with its format, its kind (such as CloudFormation or Tables), size and digest, and for most formats a preview of its structure |
 | `ga:DataSchemaFileCollector` | JSON Schema, Avro, Protobuf, GraphQL, XSD, SQL, dbt or Prisma | The types and fields the file declares |
 | `ga:ApiFileCollector` | An OpenAPI document, or Rust or Python source code | The operations of an HTTP API |
 | `ga:TabularFileCollector` | CSV or TSV | The columns and the provenance of the table, as statements in the documentation graph |

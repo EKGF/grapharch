@@ -2,6 +2,7 @@
 use {
     super::{
         DataFormat,
+        kind::Signals,
         preview::{
             Preview,
             {self},
@@ -127,6 +128,12 @@ impl Collector for DataFile {
             .preview(size)
             .await
             .with_context(|| format!("preview {}", self.relative))?;
+        let kind = Signals {
+            relative: &self.relative,
+            format:   self.format,
+            preview:  &preview,
+        }
+        .kind();
         let catalog = Self::catalog(&self.project);
         let distribution = Self::distribution(&self.project, &self.relative);
         let contribution = identity("contribution", &[
@@ -181,6 +188,11 @@ impl Collector for DataFile {
                 distribution.clone(),
                 dcat("byteSize"),
                 count(size),
+            ),
+            (
+                distribution.clone(),
+                term("distributionKind"),
+                kind.iri().into(),
             ),
             (
                 distribution.clone(),
@@ -286,7 +298,7 @@ impl Collector for DataFile {
                 .await?;
         }
         Ok(format!(
-            "data-distribution-v1:{}:{digest}",
+            "data-distribution-v2:{}:{digest}",
             self.relative
         ))
     }

@@ -59,6 +59,11 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         1
     );
     let dataset = page(&site, "data/datasets/use-cases");
+    // The list of files is a page of the Use cases chapter.
+    assert_eq!(
+        texts(&dataset, ".repository-tabs a[aria-current]"),
+        ["Use cases"]
+    );
     let files: Vec<String> = table(&dataset)
         .into_iter()
         .map(|(row, _)| row[0].clone())
@@ -84,6 +89,20 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
     assert!(
         !listed.iter().any(|file| file.starts_with("operations/")),
         "claimed files are not datasets of their own: {listed:?}"
+    );
+    // The Use cases chapter documents the files: Datasets has no entry for
+    // them, and says where their list is.
+    assert!(
+        !texts(&index, "nav[aria-label=Datasets]")
+            .join(" ")
+            .contains("Use cases"),
+        "the use case dataset is no entry of Datasets"
+    );
+    assert!(
+        links(&index, "main a")
+            .iter()
+            .any(|(text, _)| text == "one dataset of their own"),
+        "Datasets links the list of use case files"
     );
     // The texts of queries and documents are statements of that dataset.
     assert!(graph.contains("story-impl-sparql#sparql> \"SELECT ?berth"));

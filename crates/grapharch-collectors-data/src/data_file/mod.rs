@@ -2,6 +2,7 @@
 //! preview, read without loading a whole file.
 mod collector;
 mod format;
+mod kind;
 mod preview;
 #[cfg(test)]
 mod tests;

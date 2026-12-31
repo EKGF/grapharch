@@ -51,8 +51,9 @@ tree, and the RDF, SPARQL and Markdown files in it and beneath it are read
 together:
 
 - They become **one** `dcat:Dataset`, with one `dcat:Distribution` for each
-  file found. The dataset has one page, in Data → Datasets, and its files have
-  no pages of their own.
+  file found. The dataset has one page, which lists the files, and its files
+  have no pages of their own. Data → Datasets has an entry for that page
+  only on a website that does not show the Use cases chapter.
 - A file with an `owl:Ontology` keeps its ontology page and is not claimed.
 - Use cases at the root of the documented directory claim only their own
   files, so that a repository's other files stay what they are.
