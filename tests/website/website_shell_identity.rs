@@ -166,6 +166,28 @@ async fn repository_header_without_identity_is_one_row() -> Result<()> {
     Ok(())
 }
 
+/// The wordmark is inset to stand above the entries of the sidebar. A page
+/// without a sidebar starts its text at the edge of the frame, so there the
+/// wordmark has no inset and stands above the text.
+#[tokio::test]
+async fn wordmark_has_no_inset_on_a_page_without_a_sidebar() -> Result<()> {
+    let (_output, site) = publish("").await?;
+    let style = tokio::fs::read_to_string(site.join("style.css")).await?;
+    assert!(
+        style.contains(".repository-wordmark{") &&
+            style.contains("padding-left:14px"),
+        "the wordmark is inset above the sidebar"
+    );
+    assert!(
+        style.contains(
+            "body:not(:has(.repository-frame>.repository-sidebar)) \
+             .repository-topbar>.repository-wordmark{padding-left:0}"
+        ),
+        "the wordmark of a page without a sidebar has no inset"
+    );
+    Ok(())
+}
+
 /// Where the brand logo and the partner marks of the header link to.
 struct HeaderMarks {
     brand:    Vec<String>,
