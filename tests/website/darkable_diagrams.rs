@@ -188,9 +188,10 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
 }
 
 /// A captioned figure has one picture. Its light and dark renditions stay in
-/// it, however the page names them, and print shows the light one.
+/// it, however the page names them and lays the figure out, and print shows the
+/// light one. What reads an image in the text reads it in a figure too.
 #[tokio::test]
-async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
+async fn a_captioned_figure_shows_its_image_in_every_form() -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
     async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
@@ -200,31 +201,75 @@ async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
 <urn:d:pdf> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:TypstRenderer; ga:documentType ga:SpecificationDocument; ga:slug "pdf"; ga:publisher <urn:d:authority>; ga:destination "pdf" .
 <urn:d:site> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" ."#).as_ref()).await?;
     async_fs_io::ensure_dir(source.path().join("out")).await?;
-    for (name, label) in [("life", "LIGHT"), ("life_dark", "DARK")] {
+    for (name, label) in
+        [("life", "LIGHT"), ("life_dark", "DARK"), ("single", "ONLY")]
+    {
         async_fs_io::write_bytes(
             source.path().join(format!("out/{name}.svg")),
             (svg(label)).as_ref(),
         )
         .await?;
     }
+    let both: &[&str] = &["dark", "light"];
     let bodies = [
-        "![Lifecycle](out/life.svg#darkable)",
-        "![Lifecycle](out/life.svg#darkable){ width=\"240\" }",
-        "![Lifecycle](out/life.svg#only-light)\n![Lifecycle in the \
-         dark](out/life_dark.svg#only-dark)",
-        "![Lifecycle in the dark](out/life_dark.svg#only-dark) \
-         ![Lifecycle](out/life.svg#only-light)",
-        "![Lifecycle](out/life.svg){.only-light}\n\n![Lifecycle in the \
-         dark](out/life_dark.svg){.only-dark}",
+        ("![Lifecycle](out/life.svg#darkable)", both),
+        (
+            "![Lifecycle](out/life.svg#darkable){ width=\"240\" }",
+            both,
+        ),
+        (
+            "![Lifecycle](out/life.svg#darkable){ width=240 }",
+            both,
+        ),
+        (
+            "![Lifecycle](out/life.svg#only-light)\n![Lifecycle in the \
+             dark](out/life_dark.svg#only-dark)",
+            both,
+        ),
+        (
+            "![Lifecycle in the dark](out/life_dark.svg#only-dark) \
+             ![Lifecycle](out/life.svg#only-light)",
+            both,
+        ),
+        (
+            "![Lifecycle](out/life.svg){.only-light}\n\n![Lifecycle in the \
+             dark](out/life_dark.svg){ .only-dark }",
+            both,
+        ),
+        ("![Single](out/single.svg){ align=left }", &[]),
+        ("![Single](out/single.svg){ loading=lazy }", &[]),
+        // Without a dark version, the one that there is stays.
+        ("![Single](out/single.svg#darkable)", &[]),
+    ];
+    let layouts = [
+        "<figure markdown>\n\nBODY\n\n<figcaption>CAPTION</figcaption>\n</\
+         figure>",
+        "<figure markdown>\nBODY\n<figcaption>CAPTION</figcaption>\n</figure>",
+        "<figure markdown=\"span\">\n  BODY\n  \
+         <figcaption>CAPTION</figcaption>\n</figure>",
+        "<figure markdown=\"span\">\n    BODY\n    <figcaption \
+         markdown=\"span\">CAPTION</figcaption>\n</figure>",
+        "<figure markdown=\"block\">\n\n    BODY\n\n    <figcaption \
+         markdown>\n    CAPTION\n    </figcaption>\n</figure>",
+        "<figure markdown=\"1\">BODY<figcaption \
+         markdown=\"1\">CAPTION</figcaption></figure>",
     ];
     let mut page = "---\ntitle: Diagrams\npermalink: /\n---\n# \
-                    Diagrams\n\nBefore.\n"
+                    Diagrams\n\n![In the text](out/single.svg){ width=300 \
+                    loading=lazy }\n"
         .to_owned();
-    for (index, body) in bodies.iter().enumerate() {
-        page.push_str(&format!(
-            "\n<figure markdown>\n\n{body}\n\n<figcaption>Caption \
-             {index}</figcaption>\n</figure>\n"
-        ));
+    let mut expected = Vec::new(); // bounded: the bodies in each layout.
+    for layout in layouts {
+        for (body, schemes) in bodies {
+            let caption = format!("Caption {}", expected.len());
+            page.push_str(&format!(
+                "\n{}\n",
+                layout
+                    .replace("BODY", body)
+                    .replace("CAPTION", &format!("{caption} *of it*"))
+            ));
+            expected.push((caption, schemes));
+        }
     }
     async_fs_io::write_bytes(source.path().join("index.md"), page.as_ref())
         .await?;
@@ -251,6 +296,17 @@ async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
     drop(writer);
     worker.await??;
     let output = tempfile::tempdir()?;
+    let archive = output.path().join("documentation.nq");
+    built.dataset.export(archive.clone()).await?;
+    let graph = tokio::fs::read_to_string(&archive).await?;
+    let reported = |kind: &str| {
+        graph.contains(&format!(
+            "<https://ekgf.org/ontology/grapharch#{kind}>"
+        ))
+    };
+    assert!(reported("ImageDarkVariantMissing"));
+    assert!(reported("ImageAttributeIgnored"));
+    assert!(!reported("ImageUnresolved") && !reported("CollectionFailed"));
     let publisher = Publisher::new(built.dataset)
         .with_edition(grapharch_core::pdf_name::Edition::Default);
     let PublishOutcome::Published(site) =
@@ -263,24 +319,42 @@ async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
     let document = Html::parse_document(&html);
     let all = Selector::parse("figure.ga-figure").unwrap();
     let image = Selector::parse("[data-image-scheme]").unwrap();
+    let picture = Selector::parse("img").unwrap();
     let caption = Selector::parse("figcaption").unwrap();
     let figures = document.select(&all).collect::<Vec<_>>();
-    assert_eq!(figures.len(), bodies.len(), "{html}");
-    for (index, figure) in figures.iter().enumerate() {
+    assert_eq!(figures.len(), expected.len(), "{html}");
+    for (figure, (label, renditions)) in figures.iter().zip(&expected) {
         let mut schemes = figure
             .select(&image)
             .map(|image| image.value().attr("data-image-scheme").unwrap())
             .collect::<Vec<_>>();
         schemes.sort_unstable();
-        assert_eq!(schemes, ["dark", "light"], "{}", figure.html());
+        assert_eq!(schemes, **renditions, "{}", figure.html());
+        assert_eq!(
+            figure.select(&picture).count(),
+            renditions.len().max(1),
+            "{}",
+            figure.html()
+        );
         assert_eq!(
             figure
                 .select(&caption)
                 .map(|caption| caption.text().collect::<String>())
                 .map(|caption| caption.trim().to_owned())
                 .collect::<Vec<_>>(),
-            [format!("Caption {index}")]
+            [format!("{label} of it")]
         );
+    }
+    assert_eq!(
+        html.matches("--figure-width:240px").count(),
+        2 * layouts.len()
+    );
+    assert!(html.contains("width:300px"), "{html}");
+    // Nothing of what the page says about its images is text.
+    let text = Selector::parse("figure, p").unwrap();
+    for element in document.select(&text) {
+        let text = element.text().collect::<String>();
+        assert!(!text.contains(['{', '#', '!']), "{text}");
     }
     let PublishOutcome::Published(pdf) =
         publisher.render(&pdf, output.path()).await?
@@ -290,12 +364,13 @@ async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
     let typst = tokio::fs::read_to_string(pdf.typst_source()).await?;
     assert_eq!(
         typst.matches("#figure(kind: image").count(),
-        bodies.len(),
+        expected.len(),
         "{typst}"
     );
     assert_eq!(
         typst.matches("image(").count(),
-        bodies.len(),
+        // One in each figure, and the one in the text.
+        expected.len() + 1,
         "{typst}"
     );
     assert!(!typst.contains("in the dark"), "{typst}");
@@ -314,5 +389,84 @@ async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
             async_fs_io::copy(site.directory.join(file), to).await?;
         }
     }
+    Ok(())
+}
+
+/// A figure needs no caption. What is not one image or table is shown as the
+/// page's ordinary content, with a warning at its line: it never costs a page.
+#[tokio::test]
+async fn a_figure_never_leaves_its_page_out() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    let definitions = source.path().join("project.ttl");
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+<urn:d:project> a ga:Project; ga:target <urn:d:site> .
+<urn:d:scope> a ga:Scope . <urn:d:profile> a ga:Profile .
+<urn:d:site> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" ."#).as_ref()).await?;
+    for name in ["life", "life_dark", "single"] {
+        async_fs_io::write_bytes(
+            source.path().join(format!("{name}.svg")),
+            (svg(name)).as_ref(),
+        )
+        .await?;
+    }
+    async_fs_io::write_bytes(
+        source.path().join("index.md"),
+        concat!(
+            "---\ntitle: Diagrams\npermalink: /\n---\n# Diagrams\n\n",
+            "<figure markdown=\"span\">\n",
+            "  ![Lifecycle](life.svg#darkable)\n",
+            "</figure>\n\n",
+            "<figure class=\"wide\" markdown>\n",
+            "![First](single.svg)\n",
+            "![Second](life.svg)\n",
+            "<figcaption>Two *images*</figcaption>\n",
+            "</figure>\n\n",
+            "After.\n"
+        )
+        .as_ref(),
+    )
+    .await?;
+    let built = website::collect(
+        source.path(),
+        &definitions,
+        "urn:d:project",
+        "urn:d:site",
+        2,
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let archive = output.path().join("documentation.nq");
+    built.dataset.export(archive.clone()).await?;
+    let graph = tokio::fs::read_to_string(&archive).await?;
+    assert!(graph.contains("grapharch#FigureShownAsContent>"));
+    assert!(
+        graph.lines().any(|quad| {
+            quad.contains("grapharch#sourceLine>") && quad.contains("\"11\"")
+        }),
+        "the warning names the line of the figure"
+    );
+    let PublishOutcome::Published(site) = Publisher::new(built.dataset)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        panic!("a website is required")
+    };
+    let html =
+        tokio::fs::read_to_string(site.directory.join("index.html")).await?;
+    let document = Html::parse_document(&html);
+    let count = |selector: &str| {
+        document.select(&Selector::parse(selector).unwrap()).count()
+    };
+    assert_eq!(count("figure.ga-figure"), 1, "{html}");
+    assert_eq!(count("figure.ga-figure img"), 2, "{html}");
+    assert_eq!(count("figcaption"), 0, "{html}");
+    assert_eq!(
+        count("img[alt=First], img[alt=Second]"),
+        2,
+        "{html}"
+    );
+    assert!(html.contains("Two <em>images</em>"), "{html}");
+    assert!(html.contains("After."), "{html}");
     Ok(())
 }

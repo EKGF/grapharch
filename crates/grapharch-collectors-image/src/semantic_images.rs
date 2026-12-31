@@ -15,7 +15,7 @@ static OBJECT: LazyLock<Regex> = LazyLock::new(|| {
 /// A figure that holds only one retained image.
 static IMAGE_FIGURE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r#"(?is)<figure(?:\s+markdown)?\s*>\s*(!\[[^\n]*?\]\(<[^>]+> "grapharch:image [^\n]*?"\))\s*</figure\s*>"#,
+        r#"(?is)<figure(?:\s+markdown)?(?: data-grapharch-line="[0-9]+")?\s*>\s*(!\[[^\n]*?\]\(<[^>]+> "grapharch:image [^\n]*?"\))\s*</figure\s*>"#,
     )
     .expect("valid pattern")
 });
