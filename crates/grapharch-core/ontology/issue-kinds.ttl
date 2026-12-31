@@ -188,6 +188,18 @@ ga:IconAttributeIgnored a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "icon-attribute-ignored" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:FigureShownAsContent a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Figure shown as ordinary content"@en ;
+    rdfs:comment "A figure element in Markdown is not one image or table with at most one caption, or has attributes GraphArch does not read. Its content is shown as the ordinary content of the page."@en ;
+    skos:notation "figure-shown-as-content" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ImageAttributeIgnored a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Image attribute not reproduced"@en ;
+    rdfs:comment "An image in Markdown has an attribute GraphArch does not reproduce. The image is shown without it."@en ;
+    skos:notation "image-attribute-ignored" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:FrontmatterKeyRepeated a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Front matter key repeated"@en ;
     rdfs:comment "The front matter of a page has the same key twice, such as two titles. The page is published with the first of them."@en ;
@@ -1121,9 +1133,11 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:AbbreviationRedefined ,
         ga:AdmonitionMistake ,
         ga:DiagramShownAsCode ,
+        ga:FigureShownAsContent ,
         ga:FrontmatterKeyRepeated ,
         ga:IconAttributeIgnored ,
         ga:IconUnknown ,
+        ga:ImageAttributeIgnored ,
         ga:MarkdownHeadingLevelSkipped ,
         ga:MdxComponentUnknown ,
         ga:MdxReferenceUnresolved ,

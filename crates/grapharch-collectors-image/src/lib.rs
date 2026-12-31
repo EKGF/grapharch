@@ -1,11 +1,11 @@
 //! Image Collector Suite: HTTP and local images and the image references,
-//! variants and fragments authored Markdown contains.
+//! attributes and fragments authored Markdown contains.
 
 pub mod badge_images;
 pub(crate) mod http_image;
+pub mod image_attributes;
 pub mod image_fragments;
-pub(crate) mod image_source;
-pub mod image_variants;
+pub mod image_source;
 pub(crate) mod local_image;
 pub mod markdown_images;
 pub mod semantic_images;

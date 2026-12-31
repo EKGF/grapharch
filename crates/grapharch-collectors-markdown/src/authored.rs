@@ -384,10 +384,12 @@ impl Collector for MarkdownFile {
             } else {
                 (Frontmatter::default(), normalized.as_str())
             };
+        let skipped = normalized[..normalized.len() - body.len()]
+            .matches('\n')
+            .count();
+        let mut figure_lines =
+            super::figures::FigureLines::read(body, skipped)?;
         let jsx = if PageFormat::of(self.0.path()) == Some(PageFormat::Mdx) {
-            let skipped = normalized[..normalized.len() - body.len()]
-                .matches('\n')
-                .count();
             let source = match &self.1 {
                 Some(root) => {
                     grapharch_core::page::source_path(root, self.0.path())?
@@ -403,7 +405,10 @@ impl Collector for MarkdownFile {
             None
         };
         let body = jsx.as_ref().map_or(body, |page| page.markdown.as_str());
-        let containers = super::material_blocks::normalize(body)?;
+        let containers = super::figures::separate(
+            &super::material_blocks::normalize(body)?,
+            &mut figure_lines,
+        )?;
         let qualified =
             grapharch_core::footnotes::qualify(self.0.source(), &containers)?;
         let body = qualified.as_str();
@@ -415,15 +420,23 @@ impl Collector for MarkdownFile {
             self.3,
         )
         .await?;
-        let containers = super::material_blocks::normalize(&expansion.body)?;
+        let containers = super::figures::separate(
+            &super::material_blocks::normalize(&expansion.body)?,
+            // A figure without its line now is that of an included file.
+            &mut super::figures::FigureLines::default(),
+        )?;
         let icons = super::inline_icons::normalize(&containers)?;
         let semantic_images =
             grapharch_collectors_image::semantic_images::normalize(
                 &icons.body,
             )?;
+        let attributes =
+            grapharch_collectors_image::image_attributes::normalize(
+                &semantic_images,
+            )?;
         let image_fragments =
             grapharch_collectors_image::image_fragments::normalize(
-                &semantic_images,
+                &attributes.body,
                 &grapharch_collectors_image::image_fragments::VariantProbe {
                     project:  self.0.project.as_str(),
                     root:     self.1.as_deref(),
@@ -432,12 +445,9 @@ impl Collector for MarkdownFile {
                 },
             )
             .await?;
-        let variants = grapharch_collectors_image::image_variants::normalize(
-            &image_fragments.body,
-        )?;
-        let figures = super::figures::normalize(&variants)?;
+        let figures = super::figures::normalize(&image_fragments.body)?;
         let normalized_blocks = super::badges::normalize(
-            &figures,
+            &figures.body,
             frontmatter.letter_prefix.as_deref(),
         )?;
         let mut normalized_anchors =
@@ -550,6 +560,12 @@ impl Collector for MarkdownFile {
             metadata.extend(super::mdx_issues::quads(page, &input, &file)?);
         }
         for warning in &icons.warnings {
+            metadata.extend(warning.quads(&input.fragment_id())?);
+        }
+        for warning in &figures.warnings {
+            metadata.extend(warning.quads(&input.fragment_id(), &file)?);
+        }
+        for warning in &attributes.warnings {
             metadata.extend(warning.quads(&input.fragment_id())?);
         }
         for warning in &image_fragments.warnings {

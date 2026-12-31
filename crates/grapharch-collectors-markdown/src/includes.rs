@@ -250,7 +250,10 @@ impl State {
                 self.retain(&path, &raw, begin, finish);
                 let (first, last) = (begin, finish);
                 self.active.push(path.clone());
-                let containers = super::material_blocks::normalize(&raw)?;
+                let containers = super::figures::separate(
+                    &super::material_blocks::normalize(&raw)?,
+                    &mut super::figures::FigureLines::default(),
+                )?;
                 let qualified = grapharch_core::footnotes::qualify(
                     self.file.referring_to(&path).name(),
                     &containers,

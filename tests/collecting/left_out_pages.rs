@@ -11,9 +11,8 @@ use {
     std::{collections::BTreeSet, path::Path},
 };
 
-/// A page whose figure has no caption, which its collector refuses.
-const UNREADABLE: &str =
-    "# Broken\n\n<figure markdown>\n\n![A](a.svg)\n\n</figure>\n";
+/// A page with an image for two color schemes, which its collector refuses.
+const UNREADABLE: &str = "# Broken\n\n![A](a.svg#only-light){.only-dark}\n";
 
 /// A published website, and what its build stated.
 struct Published {

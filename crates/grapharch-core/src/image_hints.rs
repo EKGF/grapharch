@@ -41,6 +41,11 @@ impl CssLength {
         Ok(Self(value.into()))
     }
 
+    /// The length in pixels, unless it is relative to something.
+    pub fn pixels(&self) -> Option<f64> {
+        self.0.strip_suffix("px").unwrap_or(&self.0).parse().ok()
+    }
+
     /// The CSS value; a bare number is in pixels.
     pub fn css(&self) -> String {
         if self.0.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
@@ -205,6 +210,11 @@ mod tests {
             ImageHints::parse(&sized.encoded().unwrap()).unwrap(),
             sized
         );
+        assert_eq!(
+            sized.width.as_ref().unwrap().pixels(),
+            Some(640.0)
+        );
+        assert_eq!(sized.height.unwrap().pixels(), None);
         assert_eq!(sized.width.unwrap().css(), "640px");
         assert!(super::CssLength::try_new("1;x").is_err());
         assert!(

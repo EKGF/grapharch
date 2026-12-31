@@ -113,9 +113,20 @@ HTML or source-owned CSS.
 
 ## Figures and captions
 
-A `<figure markdown>` block containing one Markdown image or table followed by one
-`<figcaption>` becomes a semantic Figure with a Caption child. Caption text,
-links, emphasis, line breaks, and copyright attribution remain ordinary
+A `<figure markdown>` block containing one Markdown image or table becomes a
+semantic Figure. A `<figcaption>` at its end becomes its Caption child; a figure
+without one is shown without a caption. `markdown="span"`,
+`"block"` and `"1"` mean the same, also on the `<figcaption>`, and empty lines and
+indentation make no difference:
+
+```html
+<figure markdown="span">
+  ![The life of an order](life.svg#darkable){ width="700" }
+  <figcaption>The life of an order</figcaption>
+</figure>
+```
+
+Caption text, links, emphasis, line breaks, and copyright attribution remain ordinary
 Markdown in the retained graph. HTML publishes real `figure` and `figcaption`
 elements; PDF keeps the content and caption together as a figure.
 
@@ -124,12 +135,17 @@ images after each other, one with `#only-light` and one with `#only-dark`. They
 share the caption. The website shows the version of the reader's color scheme,
 and the PDF shows the light one.
 
-An image's optional `{ width="700" }` hint supplies a maximum width in pixels,
-clamped to the available output width. Values must be 1–2048. Arbitrary figure
-attributes, other multiple images, absent captions, and additional figure body
-content fail rather than being discarded. Literal examples inside code blocks
-remain literal. There are at most 128 figures per capped Markdown source, with
-captions limited to 16 KiB.
+The attribute list after an image is the same in a figure and in the text. It
+sets the `width` and the `height`, and `.only-light` and `.only-dark` do what
+the fragments do. A `width` in pixels in a figure is the maximum width of the
+figure, clamped to the available output width; it must be 1–2048. `loading` is
+accepted and changes nothing. Any other attribute, such as `align`, is dropped
+with an `image-attribute-ignored` warning.
+
+A figure that has something else in it, such as several images or a code block,
+or that has other attributes, is shown as ordinary content of the page, with a
+`figure-shown-as-content` warning that names the file and the line. A caption has
+at most 16 KiB. Literal examples inside code blocks remain literal.
 
 ## Explicit destinations
 
