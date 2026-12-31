@@ -14,6 +14,7 @@ use {
             ChapterSectionIri,
             Membership,
             OmittedChapters,
+            SpecifiedPages,
         },
         dataset::identity,
     },
@@ -35,6 +36,9 @@ pub(super) struct Placed {
     /// Whether the page is about a thing with a rail of parts, whose
     /// sidebar item says what kind of thing it is.
     pub(super) railed:     bool,
+    /// Whether a specification documents the page's subject, so that the
+    /// Specs chapter lists it and its section does not.
+    pub(super) specified:  bool,
 }
 
 /// The selected pages of every chapter other than Documentation, and which
@@ -76,6 +80,7 @@ impl Chapters {
             OmittedChapters::read(&plan.source, Some(&plan.profile)).await?;
         let inventory =
             ChapterInventory::read(&plan.source, &catalogue).await?;
+        let specifications = SpecifiedPages::read(&plan.source).await?;
         let hints = Self::values(plan, "navigationHint").await?;
         let badges = Self::values(plan, "titleBadge").await?;
         let rails = Self::values(plan, "pageRail").await?;
@@ -88,8 +93,12 @@ impl Chapters {
                     anyhow::anyhow!("selected page {} has no chapter", page.id)
                 })?;
             // A page hidden from navigation keeps its chapter but is not
-            // an entry of the chapter's sidebar.
-            membership.listed &= !page.hidden;
+            // an entry of the chapter's sidebar; neither is a page whose
+            // subject a specification documents.
+            let specified = membership.section.is_some() &&
+                !membership.index &&
+                specifications.contains(&page.id);
+            membership.listed &= !page.hidden && !specified;
             present.insert(membership.chapter.clone());
             if membership.chapter == ChapterIri::project() {
                 project.insert(page.id.as_str().to_owned());
@@ -107,6 +116,7 @@ impl Chapters {
                 hint: hints.get(page.id.as_str()).cloned(),
                 badge: badges.get(page.id.as_str()).cloned(),
                 railed: rails.contains_key(page.id.as_str()),
+                specified,
             });
         }
         let mut children: BTreeMap<String, Vec<String>> = BTreeMap::new();

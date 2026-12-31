@@ -27,8 +27,12 @@ struct Tree {
 
 /// The index page of one section and how its pages are listed.
 pub(in crate::chapters) struct SectionTree {
-    index: String,
-    tree:  Tree,
+    index:   String,
+    tree:    Tree,
+    /// Every page of the section is one that a specification documents:
+    /// the Specs chapter lists them, and the sidebar has no group for the
+    /// section.
+    covered: bool,
 }
 
 impl SectionTree {
@@ -45,8 +49,9 @@ impl SectionTree {
                 })
             {
                 sections.push((section.clone(), Self {
-                    index: id.clone(),
-                    tree:  Tree { whole: true, kinds: false },
+                    index:   id.clone(),
+                    tree:    Tree { whole: true, kinds: false },
+                    covered: false,
                 }));
             }
         }
@@ -62,6 +67,14 @@ impl SectionTree {
                     badges.insert(page.badge.as_deref());
                 }
             }
+            let of_section = |page: &&Placed| {
+                page.membership.section.as_ref() == Some(&*section)
+            };
+            listing.covered =
+                pages.values().filter(of_section).any(|page| page.specified) &&
+                    !pages.values().filter(of_section).any(|page| {
+                        page.membership.listed && !page.membership.index
+                    });
             listing.tree = Tree {
                 whole: listed <= MAX_WHOLE_TREE,
                 kinds: badges.len() > 1,
@@ -135,7 +148,7 @@ impl Chapters {
         let position = Position { active, shown, ancestors };
         let mut groups = String::new();
         for section in self.catalogue.sections_of(chapter) {
-            let Some((_, SectionTree { index, tree })) =
+            let Some((_, SectionTree { index, tree, covered: false })) =
                 self.sections.iter().find(|(iri, _)| *iri == section.iri)
             else {
                 continue
@@ -269,6 +282,7 @@ mod tests {
                 hint:       None,
                 badge:      None,
                 railed:     false,
+                specified:  false,
             });
             if let Some(parent) = parent {
                 chapters

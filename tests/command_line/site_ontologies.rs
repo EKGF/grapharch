@@ -1,7 +1,8 @@
 //! A zero-configuration build recognises the ontologies among a repository's
 //! RDF files: each has a general page under Data → Ontologies, apart from
 //! the Datasets, and its specification is generated in the same build
-//! beneath that page, or the page states why it has none.
+//! beneath that page, or the page states why it has none. An ontology with
+//! a specification is listed in Specs and not in the Data sidebar.
 use {
     crate::site_fixture,
     anyhow::{Result, ensure},
@@ -53,12 +54,30 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         datasets.contains("berths.ttl") && !datasets.contains("ontology"),
         "{datasets}"
     );
-    for title in ["Harbour ontology", "Vessel ontology", "Harbour notes"] {
+    // An ontology with a specification is listed in Specs, not here; one
+    // without a specification is listed here.
+    assert!(
+        ontologies.contains("Harbour notes"),
+        "{ontologies}"
+    );
+    for title in ["Harbour ontology", "Vessel ontology"] {
         assert!(
-            ontologies.contains(title),
-            "{title}: {ontologies}"
+            !ontologies.contains(title),
+            "{title} has a specification: {ontologies}"
         );
     }
+    // The landing page counts the ontologies that Data lists.
+    let listed: Vec<_> = site_fixture::overview(&page(&site, "data"))
+        .into_iter()
+        .filter(|(section, ..)| section == "Ontologies")
+        .map(|(_, count, _)| count)
+        .collect();
+    assert!(
+        !listed.is_empty() &&
+            listed[0].parse::<usize>()? <
+                ["harbour", "vessel", "canal", "notes"].len(),
+        "{listed:?}"
+    );
     assert!(!ontologies.contains("berths"), "{ontologies}");
     // A file that declares no ontology is part of the one defining its
     // terms: no sidebar entry of its own, a page beneath the ontology's.

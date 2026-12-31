@@ -7,11 +7,15 @@ use {
             ChapterCatalogue,
             ChapterInventory,
             ChapterSection,
+            SpecifiedPages,
         },
         view::RevisionView,
     },
     oxrdf::NamedNode,
-    std::{collections::BTreeMap, fmt::Write},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        fmt::Write,
+    },
 };
 
 /// One section with pages: its index page and how many entries it lists.
@@ -42,6 +46,11 @@ impl<'a> Overview<'a> {
         // bounded: one entry per declared section.
         let mut indexes: BTreeMap<&NamedNode, NamedNode> = BTreeMap::new();
         let mut counts: BTreeMap<&NamedNode, usize> = BTreeMap::new();
+        // A page that a specification documents is no entry of its section,
+        // and a section with only such pages has no row: the Specs chapter
+        // lists them.
+        let specified = SpecifiedPages::read(view).await?;
+        let mut covered: BTreeSet<&NamedNode> = BTreeSet::new();
         for (page, membership) in inventory.iter() {
             let Some(section) = &membership.section else {
                 continue
@@ -58,7 +67,11 @@ impl<'a> Overview<'a> {
                 );
             }
             if membership.counted() {
-                *counts.entry(key).or_default() += 1;
+                if specified.contains(page) {
+                    covered.insert(key);
+                } else {
+                    *counts.entry(key).or_default() += 1;
+                }
             }
         }
         // A chapter one of whose own section pages is its landing page,
@@ -87,6 +100,9 @@ impl<'a> Overview<'a> {
                     );
                     continue
                 };
+                if covered.contains(key) && !counts.contains_key(key) {
+                    continue;
+                }
                 let listed = match view.optional(index, "listedEntries").await?
                 {
                     Some(oxrdf::Term::Literal(n)) => Some(n.value().parse()?),
