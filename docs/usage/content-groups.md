@@ -114,9 +114,14 @@ links, emphasis, line breaks, and copyright attribution remain ordinary
 Markdown in the retained graph. HTML publishes real `figure` and `figcaption`
 elements; PDF keeps the content and caption together as a figure.
 
+The image can have a light and a dark version: one image with `#darkable`, or two
+images after each other, one with `#only-light` and one with `#only-dark`. They
+share the caption. The website shows the version of the reader's color scheme,
+and the PDF shows the light one.
+
 An image's optional `{ width="700" }` hint supplies a maximum width in pixels,
 clamped to the available output width. Values must be 1–2048. Arbitrary figure
-attributes, multiple images, absent captions, and additional figure body
+attributes, other multiple images, absent captions, and additional figure body
 content fail rather than being discarded. Literal examples inside code blocks
 remain literal. There are at most 128 figures per capped Markdown source, with
 captions limited to 16 KiB.

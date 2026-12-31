@@ -7,7 +7,9 @@ use {
         app::website,
         registry::renderers::{PublishOutcome, Publisher},
     },
-    grapharch_core::dataset::Dataset,
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
+    oxrdf::NamedNode,
     scraper::{Html, Selector},
 };
 
@@ -182,5 +184,135 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     assert!(!css.contains(
         "html:not([data-color-scheme=\"light\"]) [data-image-scheme"
     ));
+    Ok(())
+}
+
+/// A captioned figure has one picture. Its light and dark renditions stay in
+/// it, however the page names them, and print shows the light one.
+#[tokio::test]
+async fn a_captioned_figure_keeps_both_renditions_of_its_image() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    let definitions = source.path().join("project.ttl");
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+<urn:d:project> a ga:Project; ga:target <urn:d:site>, <urn:d:pdf> .
+<urn:d:scope> a ga:Scope . <urn:d:profile> a ga:Profile .
+<urn:d:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; ga:slug "example" .
+<urn:d:pdf> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:TypstRenderer; ga:documentType ga:SpecificationDocument; ga:slug "pdf"; ga:publisher <urn:d:authority>; ga:destination "pdf" .
+<urn:d:site> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" ."#).as_ref()).await?;
+    async_fs_io::ensure_dir(source.path().join("out")).await?;
+    for (name, label) in [("life", "LIGHT"), ("life_dark", "DARK")] {
+        async_fs_io::write_bytes(
+            source.path().join(format!("out/{name}.svg")),
+            (svg(label)).as_ref(),
+        )
+        .await?;
+    }
+    let bodies = [
+        "![Lifecycle](out/life.svg#darkable)",
+        "![Lifecycle](out/life.svg#darkable){ width=\"240\" }",
+        "![Lifecycle](out/life.svg#only-light)\n![Lifecycle in the \
+         dark](out/life_dark.svg#only-dark)",
+        "![Lifecycle in the dark](out/life_dark.svg#only-dark) \
+         ![Lifecycle](out/life.svg#only-light)",
+        "![Lifecycle](out/life.svg){.only-light}\n\n![Lifecycle in the \
+         dark](out/life_dark.svg){.only-dark}",
+    ];
+    let mut page = "---\ntitle: Diagrams\npermalink: /\n---\n# \
+                    Diagrams\n\nBefore.\n"
+        .to_owned();
+    for (index, body) in bodies.iter().enumerate() {
+        page.push_str(&format!(
+            "\n<figure markdown>\n\n{body}\n\n<figcaption>Caption \
+             {index}</figcaption>\n</figure>\n"
+        ));
+    }
+    async_fs_io::write_bytes(source.path().join("index.md"), page.as_ref())
+        .await?;
+    let built = website::collect(
+        source.path(),
+        &definitions,
+        "urn:d:project",
+        "urn:d:site",
+        2,
+    )
+    .await?;
+    let (writer, worker) =
+        GraphWriter::spawn(built.dataset.clone(), 4, 1024 * 1024)?;
+    let revision = Assembler::new(built.dataset.clone())
+        .assemble("urn:d:project")
+        .await?;
+    let pdf = TargetPlanner::new(built.dataset.clone(), revision)
+        .resolve(
+            "urn:d:project",
+            &NamedNode::new("urn:d:pdf")?,
+            &writer,
+        )
+        .await?;
+    drop(writer);
+    worker.await??;
+    let output = tempfile::tempdir()?;
+    let publisher = Publisher::new(built.dataset)
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
+    let PublishOutcome::Published(site) =
+        publisher.render(&built.plan, output.path()).await?
+    else {
+        panic!("a website is required")
+    };
+    let html =
+        tokio::fs::read_to_string(site.directory.join("index.html")).await?;
+    let document = Html::parse_document(&html);
+    let all = Selector::parse("figure.ga-figure").unwrap();
+    let image = Selector::parse("[data-image-scheme]").unwrap();
+    let caption = Selector::parse("figcaption").unwrap();
+    let figures = document.select(&all).collect::<Vec<_>>();
+    assert_eq!(figures.len(), bodies.len(), "{html}");
+    for (index, figure) in figures.iter().enumerate() {
+        let mut schemes = figure
+            .select(&image)
+            .map(|image| image.value().attr("data-image-scheme").unwrap())
+            .collect::<Vec<_>>();
+        schemes.sort_unstable();
+        assert_eq!(schemes, ["dark", "light"], "{}", figure.html());
+        assert_eq!(
+            figure
+                .select(&caption)
+                .map(|caption| caption.text().collect::<String>())
+                .map(|caption| caption.trim().to_owned())
+                .collect::<Vec<_>>(),
+            [format!("Caption {index}")]
+        );
+    }
+    let PublishOutcome::Published(pdf) =
+        publisher.render(&pdf, output.path()).await?
+    else {
+        panic!("a PDF is required")
+    };
+    let typst = tokio::fs::read_to_string(pdf.typst_source()).await?;
+    assert_eq!(
+        typst.matches("#figure(kind: image").count(),
+        bodies.len(),
+        "{typst}"
+    );
+    assert_eq!(
+        typst.matches("image(").count(),
+        bodies.len(),
+        "{typst}"
+    );
+    assert!(!typst.contains("in the dark"), "{typst}");
+    // Each is a block of its own, not an icon in a line of text.
+    assert!(!typst.contains("height: 1em"), "{typst}");
+    if let Some(preview) = std::env::var_os("GRAPHARCH_DARK_FIGURES_PREVIEW") {
+        let preview = std::path::Path::new(&preview);
+        async_fs_io::copy(
+            pdf.pdf().expect("published PDF edition"),
+            preview.join("document.pdf"),
+        )
+        .await?;
+        for file in &site.manifest.files {
+            let to = preview.join("site").join(file);
+            async_fs_io::ensure_dir(to.parent().expect("a file")).await?;
+            async_fs_io::copy(site.directory.join(file), to).await?;
+        }
+    }
     Ok(())
 }

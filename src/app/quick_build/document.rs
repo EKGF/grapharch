@@ -6,7 +6,6 @@ use {
     crate::app::website::PageAddresses,
     anyhow::Result,
     grapharch_core::{
-        Collector,
         dataset::{Dataset, Stage, identity},
         namespace::term,
         view::RevisionView,
@@ -159,83 +158,4 @@ pub(super) async fn defaults(
         stream.write(q).await?;
     }
     stream.complete().await
-}
-
-pub(super) async fn has_home(
-    dataset: &Dataset,
-    view: &RevisionView,
-) -> Result<bool> {
-    let mut rows = dataset
-        .select(format!(
-            "SELECT ?page WHERE {{ {} }} LIMIT 1",
-            view.pattern(
-                &format!(
-                    "?page a {} ; {} \"\"",
-                    term("Page"),
-                    term("route")
-                ),
-                0
-            )
-        ))
-        .await?;
-    Ok(rows.next().await?.is_some())
-}
-
-pub(super) async fn home(
-    dataset: &Dataset,
-    writer: &GraphWriter,
-    project: &NamedNode,
-    title: &str,
-) -> Result<()> {
-    let view = RevisionView::new(
-        dataset.clone(),
-        dataset.snapshot_for(project.as_str()).await?,
-    );
-    if has_home(dataset, &view).await? {
-        return Ok(());
-    }
-    let mut rows = dataset
-        .select(format!(
-            "SELECT ?path ?title WHERE {{ {} }} ORDER BY ?path",
-            view.pattern(
-                &format!(
-                    "?page a {} ; {} ?path ; <http://purl.org/dc/terms/title> \
-                     ?title",
-                    term("Page"),
-                    term("sourcePath")
-                ),
-                0
-            )
-        ))
-        .await?;
-    let left_out = PageAddresses::left_out(&view).await?;
-    let mut body = format!("# {title}\n\n"); // bounded: AUTHORED_MAX_PAGES pages.
-    while let Some(row) = rows.next().await? {
-        if let (Term::Literal(path), Term::Literal(title)) =
-            (&row["path"], &row["title"]) &&
-            !left_out.contains(path.value())
-        {
-            body.push_str(&format!(
-                "- [{}]({})\n",
-                title.value().replace(['[', ']'], ""),
-                path.value()
-            ));
-        }
-    }
-    let id = identity("quick-home", &[project.as_str()]);
-    grapharch_collectors_markdown::MarkdownFile::generated(
-        project.as_str(),
-        "urn:grapharch:quick-home",
-        grapharch_core::GeneratedPage {
-            source: project.as_str(),
-            id: &id,
-            path: "index.md",
-            title,
-            route: "",
-            body,
-            revision: "quick-home-v1".into(),
-        },
-    )?
-    .collect(writer)
-    .await
 }

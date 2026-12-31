@@ -11,7 +11,7 @@ use {
         use_case_files::UseCaseFiles,
     },
     crate::{
-        app::site_address::SettledAddress,
+        app::{site_address::SettledAddress, website::ComposedHome},
         registry::{
             collectors::loose_code::LooseSources,
             documentors::{ProjectDocumentor, ProjectDocumentors},
@@ -375,7 +375,9 @@ pub(super) async fn plain(
              package that GraphArch can read",
             inventory.root.display()
         );
-        document::home(&dataset, &writer, &project, &title).await?;
+        ComposedHome { title: &title, path: ComposedHome::PATH }
+            .write(&dataset, &writer, &project)
+            .await?;
         super::folder_groups::bind(&dataset, &writer, &project).await?;
         if let Some(home) = &home {
             home.bind(&dataset, &writer, &project, &profile).await?;

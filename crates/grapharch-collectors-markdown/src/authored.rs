@@ -320,6 +320,21 @@ impl Collector for MarkdownFile {
         self.0.identity()
     }
 
+    /// The path of the page, by which a menu names it.
+    fn in_place_of_unreadable(&self) -> Result<Vec<oxrdf::Quad>> {
+        let Some(root) = &self.1 else {
+            return Ok(Vec::new());
+        };
+        Ok(vec![oxrdf::Quad::new(
+            self.fragment_id(),
+            grapharch_core::namespace::term("sourcePath"),
+            oxrdf::Literal::new_simple_literal(
+                grapharch_core::page::source_path(root, self.0.path())?,
+            ),
+            oxrdf::GraphName::DefaultGraph,
+        )])
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (source, mut revision) = self.0.authored().await?;
         let normalized = source.replace("\r\n", "\n");

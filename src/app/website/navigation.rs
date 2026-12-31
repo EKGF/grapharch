@@ -1,14 +1,16 @@
 //! Resolve collected source-path menu hints to real page identities before
 //! planning.
 use {
+    super::left_out_pages::LeftOutPages,
     anyhow::{Result, ensure},
     grapharch_core::{
         dataset::{Dataset, Stage},
         namespace::term,
+        site_issue::{IssueRecorder, SiteIssue},
         view::RevisionView,
         writer::GraphWriter,
     },
-    oxrdf::{GraphName, Literal, Quad, Term},
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::collections::{BTreeMap, BTreeSet},
 };
 
@@ -16,6 +18,7 @@ pub(super) async fn bind(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
+    left_out: &LeftOutPages,
 ) -> Result<()> {
     let collected = dataset.snapshot_collected_for(project).await?;
     let view = RevisionView::new(dataset.clone(), collected.clone());
@@ -107,12 +110,17 @@ pub(super) async fn bind(
             Stage::Document,
         )
         .await?;
+    let mut omitted = BTreeSet::new(); // bounded by the pending bindings.
     for (entry, path) in pending {
-        let page = pages.get(&path).ok_or_else(|| {
-            anyhow::anyhow!(
+        let Some(page) = pages.get(&path) else {
+            // The entry stays without a page, so no menu shows it.
+            ensure!(
+                left_out.contains(&path),
                 "navigation source path has no collected page: {path}"
-            )
-        })?;
+            );
+            omitted.insert(path);
+            continue;
+        };
         stream
             .write(Quad::new(
                 entry,
@@ -122,5 +130,18 @@ pub(super) async fn bind(
             ))
             .await?;
     }
-    stream.complete().await
+    stream.complete().await?;
+    let about = NamedNode::new(project)?;
+    let issues: Vec<_> = omitted
+        .into_iter()
+        .map(|page| (SiteIssue::OmittedMenuPage { page }, about.clone()))
+        .collect(); // bounded by the pending bindings.
+    SiteIssue::record(
+        IssueRecorder::Navigation,
+        &issues,
+        dataset,
+        writer,
+        project,
+    )
+    .await
 }

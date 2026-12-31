@@ -3,6 +3,8 @@
 //! appendices, and each page's topics included in the target scope.
 use {
     super::{
+        home::ComposedHome,
+        left_out_pages::LeftOutPages,
         page_addresses::{PageAddresses, TakenAddresses},
         page_room::PageRoom,
         repository_chapter::RepositoryChapter,
@@ -44,7 +46,13 @@ pub(crate) async fn document(
         .document_website(&NamedNode::new(target)?, writer)
         .await?;
     super::repeated_texts::report(dataset, writer, project).await?;
-    super::navigation::bind(dataset, writer, project).await
+    let left_out = LeftOutPages::read(&RevisionView::new(
+        dataset.clone(),
+        dataset.snapshot_collected_for(project).await?,
+    ))
+    .await?;
+    ComposedHome::stand_in(dataset, writer, project, &left_out).await?;
+    super::navigation::bind(dataset, writer, project, &left_out).await
 }
 
 /// Bind every page of the website, all of which are written, to `target`.

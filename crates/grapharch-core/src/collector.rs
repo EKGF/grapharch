@@ -96,6 +96,10 @@ pub trait Collector: Send + Sync {
     /// What a preview states in place of a [`MissingSource`].
     // bounded: a few fixed statements.
     fn in_place_of_missing(&self) -> Vec<Quad> { Vec::new() }
+    /// What is known of documented content that could not be read and is left
+    /// out, such as the path at which others refer to it.
+    // bounded: a few fixed statements.
+    fn in_place_of_unreadable(&self) -> Result<Vec<Quad>> { Ok(Vec::new()) }
     /// Stream normalized assertions and return the observed
     /// source/configuration revision.
     async fn produce(&self, output: &mut ContributionStream) -> Result<String>;
@@ -167,7 +171,10 @@ async fn collect_as_role(
         };
     }
     match collector.role() {
-        SourceRole::Content => failure.report(writer, &identity).await,
+        SourceRole::Content => {
+            let instead = collector.in_place_of_unreadable()?;
+            failure.report(writer, &identity, instead).await
+        },
         SourceRole::Definition => failure.stop(writer, &identity).await,
     }
 }
@@ -217,12 +224,13 @@ impl SourceFailure {
         Self::leave_out(writer, identity, issue, instead).await
     }
 
-    /// Leave the source out of the build: its contribution is this issue
-    /// alone, so nothing it states is documented and the report says why.
+    /// Leave the source out of the build: its contribution is this issue and
+    /// `instead`, so nothing it states is documented and the report says why.
     async fn report(
         self,
         writer: &GraphWriter,
         identity: &SourceIdentity<'_>,
+        instead: Vec<Quad>,
     ) -> Result<()> {
         let issue = Self::diagnostic(
             identity.source,
@@ -231,7 +239,7 @@ impl SourceFailure {
                 writer.relative(&format!("{:#}", self.0))
             ),
         );
-        Self::leave_out(writer, identity, issue, Vec::new()).await
+        Self::leave_out(writer, identity, issue, instead).await
     }
 
     /// Contribute `issue` and `instead` in place of the source.

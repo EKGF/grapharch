@@ -4,7 +4,7 @@ use {
     super::{
         data_chapter::ConfiguredSpecifications,
         discover::Inventory,
-        document::{has_home, label},
+        document::label,
         foreign_terms::ForeignTerms,
         generated_names::GeneratedNames,
         model_routes::{ModelRoutes, QualifiedSlug},
@@ -21,6 +21,7 @@ use {
         rdf_things::RdfThings,
         reference_limits::ReferenceLimits,
     },
+    crate::app::website::ComposedHome,
     anyhow::{Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
     grapharch_collectors_markdown::GeneratedMarkdownFiles,
@@ -118,7 +119,7 @@ pub(super) async fn rdf_pages(
         dataset,
         project,
         inventory,
-        has_home(dataset, &view).await?,
+        ComposedHome::exists(&view).await?,
         limits.subjects,
     )
     .await?;

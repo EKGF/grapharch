@@ -67,8 +67,10 @@ impl Sections {
                     .map(|parent| catalog.page(parent))
                     .transpose()?;
             }
-            // The publication root has its own link in the site header.
-            if owner.is_none() && page.route.is_empty() {
+            // The publication root has its own link in the site header, and
+            // the page of a tab that is left out has no section to own what is
+            // beneath it.
+            if owner.is_none() && (page.route.is_empty() || primary.partial) {
                 continue;
             }
             let owner = owner.ok_or_else(|| {
@@ -87,6 +89,7 @@ impl Sections {
                     title:    primary.entries[&owner].label.clone(),
                     entries:  BTreeMap::new(),
                     children: BTreeMap::new(),
+                    partial:  false,
                 }
             });
             let placement =

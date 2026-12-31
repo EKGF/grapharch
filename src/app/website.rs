@@ -4,6 +4,7 @@ use grapharch_core::source_discovery::discovery;
 mod native_models;
 mod pages;
 pub(crate) use {
+    home::ComposedHome,
     pages::SitePages,
     repeated_texts::report as report_repeated_texts,
 };
@@ -12,6 +13,8 @@ mod bindings;
 mod companion_pdf;
 mod custom_chapters;
 mod data_chapter;
+mod home;
+mod left_out_pages;
 mod navigation;
 mod page_addresses;
 mod page_room;

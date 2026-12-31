@@ -7,6 +7,7 @@ use {
     anyhow::{Result, ensure},
     grapharch_render_engine::model::{Plan, node},
     oxrdf::{NamedNode, Term},
+    std::path::Path,
 };
 
 const TITLE: &str = "http://purl.org/dc/terms/title";
@@ -124,6 +125,16 @@ impl Entry {
                 Some(page.id.as_str().into()),
                 explicit_label.unwrap_or_else(|| page.title.clone()),
             )
+        } else if url.is_none() &&
+            let Some(path) = optional_text(plan, id, "sourcePath").await?
+        {
+            // The file of its page could not be read, which a quality issue
+            // reports.
+            shown = Shown::LeftOut;
+            let title = explicit_label.unwrap_or_else(|| {
+                grapharch_core::page::default_title("", Path::new(&path))
+            });
+            (None, None, title)
         } else {
             ensure!(
                 anchor.is_none(),

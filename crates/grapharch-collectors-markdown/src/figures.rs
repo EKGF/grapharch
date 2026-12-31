@@ -1,7 +1,10 @@
 //! Semantic figures retain image, caption, attribution and bounded size intent.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::content_blocks::Boundary,
+    grapharch_core::{
+        content_blocks::Boundary,
+        image_hints::{ColorScheme, ImageHints},
+    },
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
     std::sync::LazyLock,
@@ -83,18 +86,22 @@ pub fn normalize(body: &str) -> Result<String> {
         if table {
             validate_table(&image)?;
         } else {
-            let mut images = 0;
+            // One picture, or its light and its dark rendition.
+            let mut renditions = Vec::new(); // bounded: a capped Markdown source.
             let mut inside_image = false;
             for event in Parser::new(&image) {
                 match event {
-                    Event::Start(Tag::Image { .. }) => {
-                        images += 1;
+                    Event::Start(Tag::Image { title, .. }) => {
+                        renditions
+                            .push(ImageHints::parse(&title)?.color_scheme);
                         inside_image = true;
                     },
                     Event::End(TagEnd::Image) => inside_image = false,
                     Event::Start(Tag::Paragraph) |
                     Event::End(TagEnd::Paragraph) => {},
                     Event::Text(_) | Event::Code(_) if inside_image => {},
+                    Event::SoftBreak if !inside_image => {},
+                    Event::Text(text) if text.trim().is_empty() => {},
                     _ => {
                         anyhow::bail!(
                             "figure body must contain one Markdown image"
@@ -103,8 +110,13 @@ pub fn normalize(body: &str) -> Result<String> {
                 }
             }
             ensure!(
-                images == 1,
-                "figure body requires exactly one image"
+                matches!(
+                    renditions[..],
+                    [_] | [Some(ColorScheme::Light), Some(ColorScheme::Dark)] |
+                        [Some(ColorScheme::Dark), Some(ColorScheme::Light)]
+                ),
+                "figure body requires exactly one image, or its light and \
+                 dark versions"
             );
         }
         let caption = parts[2].trim();
