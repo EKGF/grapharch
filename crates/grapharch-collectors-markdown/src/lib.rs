@@ -5,6 +5,7 @@ pub mod abbreviations;
 pub mod adr;
 pub(crate) mod anchors;
 pub(crate) mod authored;
+mod authored_slips;
 pub(crate) mod badges;
 pub(crate) mod figures;
 mod frontmatter;

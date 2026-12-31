@@ -73,7 +73,6 @@ async fn mkdocs_rejects_unsupported_execution_and_invalid_paths() -> Result<()>
 {
     for (extra, expected) in [
         ("theme: [material]\n", "theme must"),
-        ("use_directory_urls: bananas\n", "must be true"),
         ("site_url: ftp://example.org/\n", "HTTP(S)"),
         (
             // An unknown tag is dropped, leaving no valid theme.
@@ -83,11 +82,6 @@ async fn mkdocs_rejects_unsupported_execution_and_invalid_paths() -> Result<()>
         (
             "docs_dir: ../outside\n",
             "relative without traversal",
-        ),
-        (
-            "markdown_extensions:\n  - pymdownx.superfences:\n      \
-             custom_fences: [{name: unknown}]\n",
-            "custom_fences",
         ),
     ] {
         let source = tempfile::tempdir()?;

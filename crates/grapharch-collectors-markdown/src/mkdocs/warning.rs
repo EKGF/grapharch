@@ -14,6 +14,10 @@ pub(super) enum WarningCode {
     NotExecuted,
     /// A plugin is replaced by a built-in GraphArch capability.
     NativeEquivalent,
+    /// The notation of a Markdown extension stays as written.
+    ExtensionNotShown,
+    /// An option, or a value of the wrong form, has no effect.
+    OptionNotUsed,
 }
 impl WarningCode {
     pub(super) const fn as_str(self) -> &'static str {
@@ -24,6 +28,8 @@ impl WarningCode {
             Self::UnknownYamlTag => "mkdocs-unknown-yaml-tag",
             Self::NotExecuted => "mkdocs-not-executed",
             Self::NativeEquivalent => "mkdocs-native-equivalent",
+            Self::ExtensionNotShown => "mkdocs-extension-not-shown",
+            Self::OptionNotUsed => "mkdocs-option-not-used",
         }
     }
 }
@@ -49,6 +55,14 @@ impl ImportWarning {
 
     pub(super) fn native(message: impl Into<String>) -> Self {
         Self::new(WarningCode::NativeEquivalent, message)
+    }
+
+    pub(super) fn not_shown(message: impl Into<String>) -> Self {
+        Self::new(WarningCode::ExtensionNotShown, message)
+    }
+
+    pub(super) fn not_used(message: impl Into<String>) -> Self {
+        Self::new(WarningCode::OptionNotUsed, message)
     }
 }
 impl fmt::Display for ImportWarning {

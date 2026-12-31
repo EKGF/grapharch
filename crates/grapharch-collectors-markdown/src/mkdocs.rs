@@ -1,6 +1,8 @@
 //! Bounded, non-executing import of source-owned MkDocs instructions.
+mod block_text;
 mod config;
 mod extensions;
+mod ignored_docs;
 mod mapping;
 mod material;
 pub mod metadata;
@@ -29,6 +31,7 @@ use {
         diagnostics::{Diagnostic, Severity},
         namespace::term,
         quality_result::QualityResult,
+        source_discovery::exclusions::{EntryKind, SourceExclusions},
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -102,7 +105,7 @@ impl Collector for MkDocs {
         };
         let stream = &mut stream;
         let body = Self::read(&self.path).await?;
-        let config = config::Config::parse(&body)?;
+        let mut config = config::Config::parse(&body)?;
         let docs = grapharch_core::source_discovery::discovery::directory(
             &self.root,
             &config.docs,
@@ -157,21 +160,40 @@ impl Collector for MkDocs {
         .write(stream)
         .await?;
         for root in &config.hints.roots {
-            grapharch_core::source_discovery::discovery::directory(
+            if grapharch_core::source_discovery::discovery::directory(
                 &self.root, root,
             )
-            .await?;
+            .await
+            .is_err()
+            {
+                config.warnings.push(warning::ImportWarning::not_used(
+                    format!(
+                        "pymdownx.snippets.base_path: {root} is not a \
+                         directory of the project"
+                    ),
+                ));
+                continue;
+            }
             stream
                 .write(q(&self.project, "includeRoot", lit(root)))
                 .await?;
         }
         for requested in &config.hints.dictionaries {
-            let path = paths::appended_source(
+            let path = match paths::appended_source(
                 &self.root,
                 &config.hints.roots,
                 requested,
             )
-            .await?;
+            .await
+            {
+                Ok(path) => path,
+                Err(error) => {
+                    config.warnings.push(warning::ImportWarning::not_used(
+                        format!("pymdownx.snippets.auto_append: {error:#}"),
+                    ));
+                    continue;
+                },
+            };
             let source = self.root.join(&path);
             if source.starts_with(&docs) {
                 stream
@@ -262,7 +284,16 @@ impl Collector for MkDocs {
         if let Some(hint) = &config.hints.plantuml {
             // The remaining budget leaves room for the dictionary and
             // navigation collectors within the 32 configured sources.
-            for source in hint.files(&self.root, 24).await? {
+            let sources = match hint.files(&self.root, 24).await {
+                Ok(sources) => sources,
+                Err(error) => {
+                    config.warnings.push(warning::ImportWarning::not_used(
+                        format!("build_plantuml: {error:#}"),
+                    ));
+                    Vec::new()
+                },
+            };
+            for source in sources {
                 let Some(output) = hint.destination(&source) else {
                     continue
                 };
@@ -333,8 +364,16 @@ impl Collector for MkDocs {
                 stream.write(quad).await?;
             }
         }
+        let mut left_out = SourceExclusions::default();
+        for pattern in &config.hints.exclude_patterns {
+            left_out =
+                left_out.and(SourceExclusions::of_pattern(&docs, pattern)?);
+        }
         let nav = config.nav.and_then(|nav| {
-            navigation::without_excluded(nav, &docs, &self.refinement)
+            navigation::without_excluded(nav, &docs, &|page| {
+                self.refinement.excludes(page) ||
+                    left_out.excludes(page, EntryKind::File)
+            })
         });
         if self.refinement.replaces(&term("navigation")) {
             // A hint has the whole navigation.
@@ -359,7 +398,7 @@ impl Collector for MkDocs {
             }
         }
         Ok(self.refinement.revision(format!(
-            "mkdocs-v1:{}",
+            "mkdocs-v2:{}",
             hex::encode(Sha256::digest(body.as_bytes()))
         )))
     }

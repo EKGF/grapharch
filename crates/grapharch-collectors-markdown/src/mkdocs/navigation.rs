@@ -1,6 +1,6 @@
 use {
     super::{lit, q, title},
-    crate::import_refinement::{ImportRefinement, ImportStream},
+    crate::import_refinement::ImportStream,
     anyhow::{Result, ensure},
     grapharch_core::{dataset::identity, namespace::term},
     grapharch_yaml::{Mapping, Value},
@@ -8,19 +8,19 @@ use {
     std::path::{Component, Path},
 };
 
-/// `nav` without the pages beneath `root` that a hint leaves out, and without
-/// the sections that become empty; nothing when no entry remains.
+/// `nav` without the pages beneath `root` that are left out, and without the
+/// sections that become empty; nothing when no entry remains.
 pub(super) fn without_excluded(
     nav: Value,
     root: &Path,
-    refinement: &ImportRefinement,
+    excluded: &impl Fn(&Path) -> bool,
 ) -> Option<Value> {
     match nav {
         Value::Sequence(items) if !items.is_empty() => {
             // bounded: the YAML node limit.
             let kept: Vec<Value> = items
                 .into_iter()
-                .filter_map(|item| without_excluded(item, root, refinement))
+                .filter_map(|item| without_excluded(item, root, excluded))
                 .collect();
             (!kept.is_empty()).then_some(Value::Sequence(kept))
         },
@@ -29,15 +29,14 @@ pub(super) fn without_excluded(
             let mut kept = Mapping::new();
             kept.insert(
                 label.clone(),
-                without_excluded(value.clone(), root, refinement)?,
+                without_excluded(value.clone(), root, excluded)?,
             );
             Some(Value::Mapping(kept))
         },
         Value::String(path) => {
             let file =
                 path.split_once('#').map_or(path.as_str(), |(file, _)| file);
-            (!refinement.excludes(&root.join(file)))
-                .then_some(Value::String(path))
+            (!excluded(&root.join(file))).then_some(Value::String(path))
         },
         // Anything else is no navigation, which `write` reports.
         other => Some(other),

@@ -49,11 +49,14 @@ impl Documentor for PlantUmlDocumentor<'_> {
             dataset.clone(),
             dataset.snapshot_collected_for(project).await?,
         );
+        // A code block of a page is an example in PlantUML too, but it names
+        // no drawing: the page shows its source.
         let pattern = view.pattern(
             &format!(
-                "?diagram a {} ; {} \"plantuml\"",
+                "?diagram a {} ; {} \"plantuml\" ; {} ?drawing",
                 term("Example"),
-                term("language")
+                term("language"),
+                term("asset")
             ),
             0,
         );

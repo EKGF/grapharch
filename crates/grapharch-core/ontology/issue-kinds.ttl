@@ -20,6 +20,12 @@ ga:AbbreviationRedefined a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "abbreviation-redefined" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:AdmonitionMistake a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Mistake in an admonition or tab"@en ;
+    rdfs:comment "The line that starts an admonition or a content tab has a mistake, such as a title without quotation marks. The page is published, and the text is shown as well as it can be read."@en ;
+    skos:notation "admonition-mistake" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:AmbiguousOntologyMembership a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Terms of a file in several ontologies"@en ;
     rdfs:comment "The terms of an RDF file belong to several ontologies, and the file declares no ontology of its own. Its page is placed beneath the first of them."@en ;
@@ -96,6 +102,24 @@ ga:CollidingDataRoute a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Two data files at one route"@en ;
     rdfs:comment "Two files would be published at the same route on the website. The second is published at another route instead."@en ;
     skos:notation "colliding-data-route" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:DiagramShownAsCode a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Diagram shown as code"@en ;
+    rdfs:comment "A page has a diagram in a code block, in a language that GraphArch does not draw there. Its source is shown as code."@en ;
+    skos:notation "diagram-shown-as-code" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MkdocsExtensionNotShown a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Markdown extension not shown"@en ;
+    rdfs:comment "The MkDocs configuration asks for a Markdown extension that GraphArch does not show, or only in part. What a page writes with it stays as written."@en ;
+    skos:notation "mkdocs-extension-not-shown" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MkdocsOptionNotUsed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "MkDocs option not used"@en ;
+    rdfs:comment "GraphArch does not use a setting of the MkDocs configuration, or an option of a plugin or Markdown extension in it, or cannot read its value."@en ;
+    skos:notation "mkdocs-option-not-used" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:UnusableGrapharchResource a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -1095,6 +1119,8 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:comment "Markdown that uses something GraphArch cannot reproduce, or links to something that does not exist."@en ;
     skos:member
         ga:AbbreviationRedefined ,
+        ga:AdmonitionMistake ,
+        ga:DiagramShownAsCode ,
         ga:FrontmatterKeyRepeated ,
         ga:IconAttributeIgnored ,
         ga:IconUnknown ,
@@ -1123,8 +1149,10 @@ ga:ImportedSites a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:MdbookOutputNotProduced ,
         ga:MdbookPreprocessorNotExecuted ,
         ga:MdbookPresentationSubstitution ,
+        ga:MkdocsExtensionNotShown ,
         ga:MkdocsNativeEquivalent ,
         ga:MkdocsNotExecuted ,
+        ga:MkdocsOptionNotUsed ,
         ga:MkdocsPresentationSubstitution ,
         ga:MkdocsUnknownYamlTag ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

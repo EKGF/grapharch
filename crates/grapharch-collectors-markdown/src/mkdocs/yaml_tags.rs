@@ -2,7 +2,10 @@
 //! configurations use as plain data. Nothing named by a tag is imported or
 //! executed; an unrecognized tag is dropped with a typed diagnostic.
 use {
-    super::warning::{ImportWarning, WarningCode},
+    super::{
+        block_text::BlockText,
+        warning::{ImportWarning, WarningCode},
+    },
     grapharch_yaml::Value,
 };
 
@@ -52,7 +55,12 @@ impl Untagged {
         // bounded: the caller limits the configuration to 128 KiB.
         let mut warnings = Vec::new();
         let mut output = String::with_capacity(body.len());
+        let mut text = BlockText::default();
         for line in body.split_inclusive('\n') {
+            if text.holds(line) {
+                output.push_str(line);
+                continue;
+            }
             match TagToken::find(line) {
                 Some(token) => {
                     output.push_str(&line[..token.start]);
