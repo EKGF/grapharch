@@ -4,6 +4,7 @@
 //! statements that a rule can use and gives back the facts that follow, so
 //! the dataset holds nothing but the result.
 mod facts;
+mod full;
 mod issue;
 mod machine;
 mod premises;

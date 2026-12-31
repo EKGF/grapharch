@@ -27,6 +27,13 @@ source provenance and the observed revision. Existing documentor warnings, inclu
 labels and definitions, are retained with their immutable documentation
 contribution and included in the same report.
 
+## Contradictions and broken shapes
+
+Every build also [reasons over all RDF sources](reasoning.md#the-full-run) and
+checks them against the SHACL shapes among them. A contradiction, an invalid
+literal or a value that breaks a shape becomes a quality issue with its file and
+line. Unlike review findings, these can be errors, which fail `--strict`.
+
 ## What reviewers see
 
 An affected Markdown resource description receives a warning callout containing
@@ -79,7 +86,8 @@ publication manifest as well as the KG, and publications with issues are
 recorded as `published-with-warnings` or `published-with-errors`. `grapharch build`
 reports every issue on standard error, prints a one-line summary with the report
 path, and lets the [build policy](build-policy.md) decide the exit status. Review
-findings never fail `--strict` or stop `--fail-fast`.
+findings, such as competing annotations, never fail `--strict` or stop
+`--fail-fast`.
 
 Teams can review the report on each CI publication and resolve disagreements in
 the source repositories. If several perspectives are intentional, the report

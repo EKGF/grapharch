@@ -53,6 +53,8 @@ impl Collector for GitRdfDependency {
         })
     }
 
+    fn states_rdf(&self) -> bool { true }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let scanned = git::remote_repository(
             output.network(),

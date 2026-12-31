@@ -65,10 +65,11 @@ enum Command {
         reply:     oneshot::Sender<Result<Attempt>>,
     },
     Describe {
-        attempt: Attempt,
-        file:    Option<IdentifiedFile>,
-        _permit: OwnedSemaphorePermit,
-        reply:   oneshot::Sender<Result<()>>,
+        attempt:    Attempt,
+        file:       Option<IdentifiedFile>,
+        states_rdf: bool,
+        _permit:    OwnedSemaphorePermit,
+        reply:      oneshot::Sender<Result<()>>,
     },
     Chunk {
         attempt: Attempt,
@@ -224,8 +225,15 @@ impl GraphWriter {
                             .await;
                         let _ = reply.send(result);
                     },
-                    Command::Describe { attempt, file, _permit, reply } => {
-                        let _ = reply.send(attempt.describe(file).await);
+                    Command::Describe {
+                        attempt,
+                        file,
+                        states_rdf,
+                        _permit,
+                        reply,
+                    } => {
+                        let _ = reply
+                            .send(attempt.describe(file, states_rdf).await);
                     },
                     Command::Chunk { attempt, quads, _permit, reply } => {
                         let result = attempt.push(quads).await;

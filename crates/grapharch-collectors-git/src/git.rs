@@ -426,6 +426,8 @@ impl Collector for GitRdfFile {
         }
     }
 
+    fn states_rdf(&self) -> bool { true }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (path, id) = (self.repository.clone(), self.blob);
         let read = tokio::task::spawn_blocking(move || -> Result<_> {

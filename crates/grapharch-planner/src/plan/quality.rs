@@ -485,6 +485,8 @@ impl QualityReview<'_> {
             ),
             0,
         );
+        // A documented source can state validation results of its own. They
+        // are data; only GraphArch names its results like this.
         let optional = |field: &str, variable: &str, index: u16| {
             format!(
                 "OPTIONAL {{ {} }}",
@@ -504,9 +506,11 @@ impl QualityReview<'_> {
             .dataset
             .select(format!(
                 "SELECT DISTINCT ?severity ?kind ?message ?focus ?fragment \
-                 ?file ?line ?fix WHERE {{ {findings} BIND(IRI(STR(?focus)) \
-                 AS ?selectedSubject) {selection} {fragment} {file} {line} \
-                 {fix} }} ORDER BY STR(?focus) ?kind ?message"
+                 ?file ?line ?fix WHERE {{ {findings} \
+                 FILTER(STRSTARTS(STR(?issue), \"urn:grapharch:\")) \
+                 BIND(IRI(STR(?focus)) AS ?selectedSubject) {selection} \
+                 {fragment} {file} {line} {fix} }} ORDER BY STR(?focus) ?kind \
+                 ?message"
             ))
             .await?;
         while let Some(row) = rows.next().await? {

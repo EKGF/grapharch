@@ -155,6 +155,7 @@ const DESCRIBING: [&str; 55] = [
     "footerText",
     "headerLink",
     "headerSourceLink",
+    "inference",
     "issueSeverity",
     "keyword",
     "layout",

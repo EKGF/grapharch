@@ -7,6 +7,7 @@ use {
     grapharch_core::{
         diagnostics::Diagnostic,
         issue_budget::FURTHER_VALUES,
+        issue_kind::IssueKind,
         quality_result::QualityResult,
         view::RevisionView,
     },
@@ -106,7 +107,11 @@ fn groups(issues: &[Diagnostic]) -> Vec<Group<'_>> {
             "missing-source-label" => "No label found",
             "skos-hierarchy-cycle" => "Concept hierarchy cycles",
             "skos-hierarchy-depth" => "Concept hierarchy display depth",
-            _ => &issue.code,
+            _ => {
+                &IssueKind::for_code(&issue.code)
+                    .foreign_title()
+                    .unwrap_or_else(|| issue.code.clone())
+            },
         };
         groups
             .entry(&issue.code)
@@ -124,6 +129,16 @@ fn groups(issues: &[Diagnostic]) -> Vec<Group<'_>> {
 }
 
 impl Group<'_> {
+    /// The anchor of the group. The code of a kind from another vocabulary
+    /// has characters that an address cannot have.
+    fn anchor(&self) -> String {
+        let code = self.code.replace(
+            |letter: char| !letter.is_ascii_alphanumeric() && letter != '-',
+            "-",
+        );
+        format!("quality-{code}")
+    }
+
     fn summary(&self) -> Option<&str> {
         let first = self.issues.first()?;
         (self.issues.len() > 1 &&
@@ -178,7 +193,7 @@ pub async fn html_heading(
     )
     .await?;
     for group in groups(issues) {
-        let anchor = format!("quality-{}", group.code);
+        let anchor = group.anchor();
         file.write_all(
             format!(
                 "<section class=\"quality-issue-group\" id=\"{}\">{}",

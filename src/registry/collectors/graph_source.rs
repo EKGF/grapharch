@@ -79,6 +79,13 @@ impl Collector for GraphSource {
         }
     }
 
+    fn states_rdf(&self) -> bool {
+        match self {
+            Self::Rdf(file) => file.states_rdf(),
+            Self::Owl(file) => file.states_rdf(),
+        }
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         match self {
             Self::Rdf(file) => file.produce(output).await,

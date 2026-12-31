@@ -235,6 +235,8 @@ impl Collector for RdfUrl {
         })
     }
 
+    fn states_rdf(&self) -> bool { true }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let SpooledRdf { base, content_type, file, revision } =
             match self.download(output.network()).await {

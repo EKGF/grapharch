@@ -13,7 +13,15 @@ impl Dataset {
     /// Snapshots contain only metadata pointers; source assertions are not
     /// copied.
     pub async fn snapshot(&self) -> Result<NamedNode> {
-        self.snapshot_matching(String::new()).await
+        // Nothing that is read for a publication may take what follows for
+        // what a source states.
+        self.snapshot_matching(format!(
+            "FILTER NOT EXISTS {{ ?version {} ?attempt . ?attempt {} \
+             \"infer\" }}",
+            term("data"),
+            term("stage")
+        ))
+        .await
     }
 
     /// Pin only this project's collected/documented contributions, excluding
