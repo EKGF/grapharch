@@ -81,6 +81,7 @@ statements, with these layered on top:
 | `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams. Native OWL diagrams require neither PlantUML nor Java even when enabled. The generated ontology specifications omit them too. |
 | `ga:disableRenderer ga:TypstRenderer` | No PDF is published: no companion PDF of the website, no PDF of a generated ontology specification, and no download link to either. It overrides `ga:pairedPdf` and every other PDF setting, and suits a large vocabulary whose PDF would dominate the site's size. |
 | `ga:edition "draft"` | Sets the edition in the names of the PDFs of specifications that [publication definitions](#select-publication-definitions) declare, instead of the one from the branch, pull request or tag; `default` asks for none. See [How a build finds its edition](publication-families.md#how-a-build-finds-its-edition). A value that is not a slug is reported as `invalid-edition` and not used. |
+| `ga:footerDescription false` | The generated footer names the project without its description; see [Footer](project-websites.md#footer). |
 | `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
 | `ga:footerNote` | Adds a line of inline Markdown at the bottom of the footer, with every theme; see [Footer](project-websites.md#footer). |
 

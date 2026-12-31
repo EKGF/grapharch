@@ -134,7 +134,7 @@ const ADDITIVE: [&str; 25] = [
 /// the website or turn a part of it off. None makes a build contact an
 /// address, read outside its source, run a tool or write elsewhere, and a
 /// statement that is not in this list does not count there.
-const DESCRIBING: [&str; 54] = [
+const DESCRIBING: [&str; 55] = [
     "authoritativeFor",
     "brandLogo",
     "breadcrumbs",
@@ -149,6 +149,7 @@ const DESCRIBING: [&str; 54] = [
     "excludeSourcePattern",
     "favicon",
     "filePermalink",
+    "footerDescription",
     "footerGroup",
     "footerNote",
     "footerText",

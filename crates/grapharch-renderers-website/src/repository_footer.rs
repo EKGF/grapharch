@@ -1,8 +1,8 @@
-//! The generated repository footer: brand, documentation and resource
-//! columns, then the profile's additions, in the shared footer frame that ends
-//! with the GraphArch credit. A `ga:siteFooter` replaces the columns, and its
-//! notes precede the profile's; a footer navigation replaces only the generated
-//! columns.
+//! The generated repository footer: the project's name and description,
+//! documentation and resource columns, then the profile's additions, in the
+//! shared footer frame that ends with the GraphArch credit. A `ga:siteFooter`
+//! replaces the columns, and its notes precede the profile's; a footer
+//! navigation replaces only the generated columns.
 use {
     super::{header::Header, site_chrome::FooterFrame},
     anyhow::Result,
@@ -31,6 +31,16 @@ impl RepositoryFooter<'_> {
             )
         };
         let title = esc(&header.title);
+        let description = header
+            .description
+            .as_ref()
+            .map(|description| {
+                format!(
+                    "<p class=\"repository-footer-description\">{}</p>",
+                    esc(description.as_str())
+                )
+            })
+            .unwrap_or_default();
         // A declared footer navigation replaces the generated columns; profile
         // additions follow either.
         let columns = match header.navigation.footer_columns(prefix) {
@@ -47,7 +57,7 @@ impl RepositoryFooter<'_> {
         let columns = format!(
             "<div class=\"repository-footer-brand\"><a \
              class=\"repository-wordmark\" \
-             href=\"{prefix}\">{title}</a></div>{columns}{}",
+             href=\"{prefix}\">{title}</a>{description}</div>{columns}{}",
             header.footer_additions.html(prefix)?
         );
         let notes = header.footer_additions.notes_html(prefix)?;

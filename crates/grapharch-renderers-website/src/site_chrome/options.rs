@@ -11,6 +11,7 @@ const SIDEBAR_SECTIONS: Flag<'static> = Flag::new("sidebarSections", false);
 const SIDEBAR_FOLLOWS_TAB: Flag<'static> =
     Flag::new("sidebarFollowsTab", false);
 const LINKED_CONTENT_TABS: Flag<'static> = Flag::new("linkedContentTabs", true);
+const FOOTER_DESCRIPTION: Flag<'static> = Flag::new("footerDescription", true);
 const SMART_SYMBOLS: Flag<'static> = Flag::new("smartSymbols", false);
 
 #[derive(Clone, Copy)]
@@ -24,6 +25,7 @@ pub(crate) struct Options {
     outline_in_sidebar:  bool,
     sidebar_sections:    bool,
     smart_symbols:       bool,
+    footer_description:  bool,
     linked_content_tabs: bool,
     sidebar_follows_tab: bool,
 }
@@ -46,6 +48,7 @@ impl Options {
             outline_in_sidebar:  OUTLINE_IN_SIDEBAR.read(plan, profile).await?,
             sidebar_sections:    SIDEBAR_SECTIONS.read(plan, profile).await?,
             smart_symbols:       SMART_SYMBOLS.read(plan, profile).await?,
+            footer_description:  FOOTER_DESCRIPTION.read(plan, profile).await?,
             linked_content_tabs: LINKED_CONTENT_TABS
                 .read(plan, profile)
                 .await?,
@@ -95,6 +98,9 @@ impl Options {
             ""
         }
     }
+
+    /// Whether the generated footer shows the description of the project.
+    pub fn footer_description(self) -> bool { self.footer_description }
 
     /// Whether prose presents typographic symbols.
     pub fn smart_symbols(self) -> bool { self.smart_symbols }

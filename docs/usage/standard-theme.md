@@ -112,6 +112,10 @@ of a theme.
 
 ![Footer column, social link, copyright and note](../assets/standard-theme/theme-footer.png)
 
+The footer shows the description of the project under its name;
+`ga:footerDescription false` leaves it out. See
+[Footer](project-websites.md#footer) for where the description comes from.
+
 ```turtle
 <urn:example:overlay> ga:footerGroup <urn:example:contact> ;
     ga:footerNote <urn:example:note> ;

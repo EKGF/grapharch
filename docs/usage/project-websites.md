@@ -76,7 +76,16 @@ as the footer's last line. Themes only style it; the content is RDF. Without a
 `ga:siteFooter`, the columns are generated (documentation, repository resources
 and related sites) and followed by the profile's `ga:footerGroup` columns. A
 `ga:SiteFooter`, declared on the profile or on a theme of its lineage, replaces
-the columns:
+the columns.
+
+The first column of the generated footer names the project, with its description
+beneath: the `ga:tagline` or `dct:description` that the project declares, else
+the description in the package manifest or on the forge, else the first
+paragraph of the README. A description too long for the column ends in an
+ellipsis. `ga:footerDescription false` on the profile or a `ga:SiteOverlay`
+leaves the description out.
+
+A `ga:SiteFooter` has:
 
 - `ga:footerGroup`, up to six ordered columns, each with a `dct:title` and
   exactly one of a `dct:description` of inline Markdown, `ga:footerLink`

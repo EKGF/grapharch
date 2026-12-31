@@ -269,6 +269,77 @@ async fn header_links_footer_additions_and_the_credit_switch() -> Result<()> {
     Ok(())
 }
 
+const FOOTER_DESCRIPTION: &str = ".repository-footer .repository-footer-brand \
+                                  .repository-footer-description";
+
+#[tokio::test]
+async fn the_footer_describes_the_project_under_its_name() -> Result<()> {
+    for (overlay, expected) in [
+        ("", vec!["A harbour of example documentation"]),
+        (
+            "<urn:o> dct:description \"Ships & <b>berths</b>\" .",
+            vec!["Ships & <b>berths</b>"],
+        ),
+        (
+            "<urn:o> ga:tagline \"Moor with confidence\" .",
+            vec!["Moor with confidence"],
+        ),
+        ("<urn:o> ga:footerDescription false .", vec![]),
+        // A footer of the project's own is shown as it is declared.
+        (
+            "<urn:o> ga:siteFooter <urn:f> .\n<urn:f> a ga:SiteFooter ; \
+             ga:footerGroup <urn:g> .\n<urn:g> dct:title \"About\" ; ga:order \
+             1 ; dct:description \"A quay.\" .",
+            vec![],
+        ),
+    ] {
+        let built = Built::new(overlay).await?;
+        assert_eq!(
+            texts(&built.home(), FOOTER_DESCRIPTION),
+            expected,
+            "{overlay}"
+        );
+        let site = built.site.join("index.html");
+        let own = std::fs::read_to_string(site)?;
+        assert_eq!(
+            own.contains("repository-footer-description"),
+            !expected.is_empty(),
+            "{overlay}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn without_a_manifest_the_footer_shows_the_opening_of_the_readme()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    std::fs::write(
+        root.path().join("README.md"),
+        "# Quay\n\nA quay for *small* boats.\n\nMore about it.\n",
+    )?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .arg("build")
+        .arg(root.path())
+        .arg("--output")
+        .arg(root.path().join("output/grapharch"))
+        .arg("--offline")
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let home = Html::parse_document(&std::fs::read_to_string(
+        root.path().join("output/grapharch/site/index.html"),
+    )?);
+    assert_eq!(texts(&home, FOOTER_DESCRIPTION), vec![
+        "A quay for small boats."
+    ]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn conventional_logo_and_favicon_are_adopted() -> Result<()> {
     let built = Built::new("").await?;
