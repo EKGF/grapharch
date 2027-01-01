@@ -97,7 +97,6 @@ pub(crate) struct TermBody {
     pub(crate) anchor:     String,
     pub(crate) summary:    Part,
     pub(crate) definition: Part,
-    pub(crate) gaps:       String,
     pub(crate) notes:      Part,
     /// The term's IRI beside the table.
     pub(crate) subject:    String,
@@ -141,7 +140,6 @@ impl TermBody {
             self.marks.len() +
                 self.heading.len() +
                 self.anchor.len() +
-                self.gaps.len() +
                 self.subject.len() +
                 TABLE_HEAD.len() +
                 16,
@@ -205,13 +203,12 @@ impl TermBody {
     fn markdown(&self, note: &str) -> String {
         // bounded: checked against the room by the caller.
         let mut text = format!(
-            "{} {}\n\n{}{}\n\n{}{}\n\n{}\n\n{}",
+            "{} {}\n\n{}{}\n\n{}\n\n{}\n\n{}",
             self.marks,
             self.heading,
             self.anchor,
             self.summary.text,
             self.definition.text,
-            self.gaps,
             self.notes.text,
             self.subject,
         );
@@ -267,7 +264,6 @@ mod tests {
             anchor: String::new(),
             summary: Part::default(),
             definition: Part::new(definition, 1),
-            gaps: String::new(),
             notes: Part::default(),
             subject: String::new(),
             rows,

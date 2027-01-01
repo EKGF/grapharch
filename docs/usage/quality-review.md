@@ -52,8 +52,7 @@ resource, not to one unspecified file. For example: **No English or
 language-neutral label or description found in the collected sources.** A label
 without a language tag is accepted, as is an English label. A Dutch-only label
 does not satisfy an English publication. Missing labels and descriptions remain
-separate machine-readable diagnostic codes, while a resource missing both gets
-one concise inline warning. These findings do not mean the RDF is invalid.
+separate machine-readable diagnostic codes. These findings do not mean the RDF is invalid.
 
 Only the project's own terms can miss a label or description. GraphArch reports
 none for a term of a well-known vocabulary, such as Dublin Core, or of an
@@ -81,6 +80,9 @@ A later source edit cannot change an earlier publication's findings.
 
 The website's [Quality chapter](chapters.md#quality) shows the findings by kind,
 beside everything else that was found.
+
+Warnings are only in these reports. Pages have none, because they are for the
+authors of the documentation and not for its readers.
 
 ## Use the report in CI
 

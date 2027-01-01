@@ -99,24 +99,20 @@ async fn shacl_names_and_descriptions_are_source_annotations() -> Result<()> {
 }
 
 #[tokio::test]
-async fn missing_annotations_have_one_precise_language_aware_warning()
--> Result<()> {
+async fn missing_annotations_are_issues_and_not_on_the_page() -> Result<()> {
     let (body, codes) =
         document(&["<urn:test:resource> a sh:NodeShape ."], "en").await?;
     assert_eq!(codes, [
         "missing-source-definition",
         "missing-source-label"
     ]);
-    assert_eq!(body.matches("[!WARNING]").count(), 1);
-    assert!(body.contains(
+    // The issues say so, and no reader's page does.
+    assert!(!body.contains("[!WARNING]"), "{body}");
+    assert!(!body.contains(
         "No English or language-neutral label or description found in the \
          collected sources."
     ));
     assert!(!body.contains("This source declares"));
-    let (body, _) =
-        document(&["<urn:test:resource> a sh:NodeShape ."], "nl").await?;
-    assert!(!body.contains("English"));
-    assert!(body.contains("'nl' or language-neutral"));
     Ok(())
 }
 

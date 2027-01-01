@@ -229,3 +229,21 @@ fn nested_headings_keep_quote_and_list_context() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::missing_annotations;
+
+    #[test]
+    fn a_missing_annotation_names_the_language_of_the_publication() {
+        assert_eq!(missing_annotations(false, false, "en"), None);
+        assert!(
+            missing_annotations(true, true, "en")
+                .unwrap()
+                .contains("English or language-neutral label or description")
+        );
+        let dutch = missing_annotations(true, false, "nl").unwrap();
+        assert!(dutch.contains("'nl' or language-neutral label"));
+        assert!(!dutch.contains("English"));
+    }
+}

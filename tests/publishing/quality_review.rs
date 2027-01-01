@@ -11,7 +11,7 @@ use {
 };
 
 #[tokio::test]
-async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
+async fn competing_annotations_survive_as_pinned_addendum_warnings()
 -> anyhow::Result<()> {
     let source = tempfile::tempdir()?;
     let primary = source.path().join("primary.ttl");
@@ -216,8 +216,8 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
         "the addendum must be discoverable in the contents"
     );
     assert!(
-        html.contains("markdown-alert-warning"),
-        "affected resources need an inline warning"
+        !html.contains("markdown-alert-warning"),
+        "warnings are in the addendum, not among the content"
     );
     assert!(html.contains("Alternate definition"));
     let typst = tokio::fs::read_to_string(publication.typst_source()).await?;
@@ -231,7 +231,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
         "#heading(level: 2, numbering: none)[#text(\"No description found\")]"
     ));
     assert!(typst.contains("Alternate label"));
-    assert!(typst.contains("#ga-callout(\"Warning\""));
+    assert!(!typst.contains("#ga-callout(\"Warning\""));
     let listed = IssueListing::Summary
         .of(&publication.manifest.diagnostics, None)
         .to_string();

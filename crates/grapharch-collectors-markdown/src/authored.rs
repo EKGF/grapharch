@@ -450,15 +450,16 @@ impl Collector for MarkdownFile {
             &figures.body,
             frontmatter.letter_prefix.as_deref(),
         )?;
-        let mut normalized_anchors =
-            super::anchors::normalize(&normalized_blocks)?;
+        let mut normalized_anchors = super::anchors::normalize(
+            &super::html_links::normalize(&normalized_blocks),
+        )?;
         if jsx.is_some() {
             // A component may have the id of a heading.
             normalized_anchors = super::anchors::distinct(&normalized_anchors);
         }
         let body = normalized_anchors.as_str();
         revision = format!(
-            "semantic-includes-v1:{}:{revision}",
+            "semantic-includes-v2:{}:{revision}",
             expansion.revision
         );
         if self.4 && frontmatter.title.is_none() {

@@ -70,8 +70,7 @@ GraphArch does not assign scheme membership from a broader-concept relationship.
 
 A concept can belong to several schemes. It is listed in each, with one complete
 reference entry and links from the other schemes. Concepts without a documented
-scheme have a separate section. Hierarchy cycles appear as review warnings in
-the scheme and the quality appendix; navigation links retain the repeated
+scheme have a separate section. Hierarchy cycles are quality issues; navigation links retain the repeated
 concept without recursively expanding the cycle.
 
 Ordered **Collections** retain their RDF member-list order. The

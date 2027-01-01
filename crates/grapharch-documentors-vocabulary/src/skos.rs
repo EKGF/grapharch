@@ -358,9 +358,6 @@ impl SchemeArrangement {
             ),
         ] {
             if condition {
-                decoration
-                    .body
-                    .push_str(&format!("\n> [!WARNING]\n> {message}\n"));
                 decoration.warnings.push((code.into(), message.into()));
             }
         }

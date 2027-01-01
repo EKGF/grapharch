@@ -3667,8 +3667,8 @@ ga:coverageAppendix a owl:DatatypeProperty ;
 ga:qualityAppendix a owl:DatatypeProperty ;
     rdfs:label "Quality appendix"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Specifies whether a PDF includes inline quality warnings and the quality issues appendix; defaults to true, and findings stay in the KG."@en ;
-    dct:description "Specifies whether a PDF includes inline quality warnings and the quality issues appendix; defaults to true, and findings stay in the KG."@en ;
+    skos:definition "Specifies whether a PDF includes the quality issues appendix; defaults to true, and findings stay in the KG."@en ;
+    dct:description "Specifies whether a PDF includes the quality issues appendix; defaults to true, and findings stay in the KG."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
 

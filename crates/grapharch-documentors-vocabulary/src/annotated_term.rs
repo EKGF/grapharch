@@ -715,17 +715,6 @@ impl AnnotatedTermDocumentor {
                     .join("\n\n")
             },
         };
-        let gaps = if self.source_annotations {
-            grapharch_documentor_support::description::missing_annotations(
-                missing_label,
-                missing_definition,
-                &self.language,
-            )
-            .map(|message| format!("\n\n> [!WARNING]\n> {message}\n"))
-            .unwrap_or_default()
-        } else {
-            String::new()
-        };
         let individual = types.iter().any(|(iri, _)| {
             iri.as_str() == "http://www.w3.org/2002/07/owl#NamedIndividual"
         });
@@ -847,7 +836,6 @@ impl AnnotatedTermDocumentor {
                 .unwrap_or_default(),
             summary: Part::new(individual_summary, 0),
             definition: Part::new(definition_text, defined),
-            gaps,
             notes: Part::new(
                 notes
                     .iter()
