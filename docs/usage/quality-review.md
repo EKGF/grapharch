@@ -99,6 +99,10 @@ the source repositories. If several perspectives are intentional, the report
 keeps them visible. Consumers that enforce stricter editorial rules can inspect
 the manifest's diagnostic codes and severities in their own CI policy.
 
+An issue about the [EKGID](ekgid.md) of a use case, story, persona, outcome
+or data element is an error of the sources and not a review finding: it fails
+`--strict`.
+
 A report lists the first 1,023 findings of a target. The most severe
 come first, whether they are issues of the sources or review findings, and by the
 severity the project [declares](build-policy.md#declare-the-severity-of-an-issue-code)

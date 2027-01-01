@@ -3,6 +3,7 @@ use {
     super::{
         body::CaseBody,
         contents::Contents,
+        ekgids::Definitions,
         evidence,
         facts::{Facts, MAX_FACTS},
         issues::{Issues, Problem},
@@ -91,6 +92,35 @@ impl<'a> UseCasePagesDocumentor<'a> {
     }
 }
 
+impl UseCasePagesDocumentor<'_> {
+    /// Write `issues` when no page is written.
+    async fn report(
+        writer: &GraphWriter,
+        project: &NamedNode,
+        snapshot: &NamedNode,
+        issues: &Issues,
+    ) -> Result<()> {
+        if issues.is_empty() {
+            return Ok(());
+        }
+        let mut stream = writer
+            .begin_stage(
+                project.as_str(),
+                PROCESSOR,
+                project.as_str(),
+                &format!("use-case-issues-v1:{snapshot}"),
+                Stage::Document,
+            )
+            .await?;
+        if let Err(error) = issues.write(&mut stream, project, PROCESSOR).await
+        {
+            stream.abort().await?;
+            return Err(error);
+        }
+        stream.complete().await
+    }
+}
+
 #[async_trait]
 impl Documentor for UseCasePagesDocumentor<'_> {
     async fn document(&self, writer: &GraphWriter) -> Result<()> {
@@ -101,11 +131,16 @@ impl Documentor for UseCasePagesDocumentor<'_> {
             view.has_type(&dataset_iri(project), "UseCaseDataset")
                 .await?;
         let evidence = evidence::Graph::read(dataset, &view).await?;
-        if !use_cases && evidence.is_empty() {
-            return Ok(());
-        }
         let project = NamedNode::new(project)?;
         let mut issues = Issues::default();
+        let sources = Sources::read(&view).await?;
+        Definitions::read(&view, &sources)
+            .await?
+            .check(&project, &mut issues);
+        if !use_cases && evidence.is_empty() {
+            // Nothing has a page, and an EKGID is checked all the same.
+            return Self::report(writer, &project, &snapshot, &issues).await;
+        }
         for left_out in evidence.left_out() {
             issues.add(
                 Problem::ElementsLeftOut,
@@ -150,7 +185,7 @@ impl Documentor for UseCasePagesDocumentor<'_> {
             dataset.clone(),
             dataset.snapshot_for(project.as_str()).await?,
         );
-        let origins = Sources::read(&view).await?.of_markdown(&view).await?;
+        let origins = sources.of_markdown(&view).await?;
         let subject = Subject {
             facts:    &facts,
             model:    &model,

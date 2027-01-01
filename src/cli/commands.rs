@@ -19,6 +19,12 @@ pub enum Commands {
         #[command(flatten)]
         request: super::site_url::SiteUrlRequest,
     },
+    /// Print a new EKGID: the identifier of a use case, persona, story,
+    /// outcome or data element. No file is changed.
+    Ekgid {
+        #[command(flatten)]
+        request: super::ekgid::EkgidRequest,
+    },
     /// Ask the documentation graph of a build a SPARQL SELECT query.
     Query {
         #[command(flatten)]

@@ -250,14 +250,14 @@ async fn the_dependencies_are_drawn_and_listed() -> Result<()> {
 async fn a_large_group_counts_the_others_and_a_cycle_ends() -> Result<()> {
     use std::fmt::Write;
     let mut parts = String::from(
-        "h:ebb a uc:UseCase ; rdfs:label \"Ebb\" ; uc:partOf h:flow .
-h:flow a uc:UseCase ; rdfs:label \"Flow\" ; uc:partOf h:ebb .\n",
+        "ekgid:ebb a uc:UseCase ; rdfs:label \"Ebb\" ; uc:partOf ekgid:flow .
+ekgid:flow a uc:UseCase ; rdfs:label \"Flow\" ; uc:partOf ekgid:ebb .\n",
     );
     for part in 0..20 {
         writeln!(
             parts,
-            "h:part{part} a uc:UseCase ; rdfs:label \"Part {part:02}\" ;
-  uc:partOf h:ebb , h:flow ."
+            "ekgid:part{part} a uc:UseCase ; rdfs:label \"Part {part:02}\" ;
+  uc:partOf ekgid:ebb , ekgid:flow ."
         )?;
     }
     let built = harbour(&[("operations/tide/use-case.ttl", &parts)]).await?;
@@ -287,12 +287,12 @@ h:flow a uc:UseCase ; rdfs:label \"Flow\" ; uc:partOf h:ebb .\n",
 async fn a_long_chain_of_use_cases_has_its_pages() -> Result<()> {
     use std::fmt::Write;
     let mut chain =
-        String::from("h:c0 a uc:UseCase ; rdfs:label \"Link 0\" .\n");
+        String::from("ekgid:c0 a uc:UseCase ; rdfs:label \"Link 0\" .\n");
     for link in 1..80 {
         writeln!(
             chain,
-            "h:c{link} a uc:UseCase ; rdfs:label \"Link {link}\" ;
-  uc:partOf h:c{} .",
+            "ekgid:c{link} a uc:UseCase ; rdfs:label \"Link {link}\" ;
+  uc:partOf ekgid:c{} .",
             link - 1
         )?;
     }

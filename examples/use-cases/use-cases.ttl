@@ -5,22 +5,22 @@
 @prefix concept:<https://ekgf.org/ontology/concept#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix ex:<https://example.org/use-cases/> .
-ex:CustomerInsight a uc:UseCase;rdfs:label "Customer insight"@en;
+<urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> a uc:UseCase;rdfs:label "Customer insight"@en;
  rdfs:comment "Understand a fictional customer's situation using linked information."@en;
  uc:hasStereoType uc:UseCaseStereoTypeBusinessCapabilityArea .
-ex:CustomerOverview a uc:UseCase;rdfs:label "Customer overview"@en;
- rdfs:comment "Present a consolidated customer overview."@en;uc:partOf ex:CustomerInsight .
-ex:VerifyCustomer a uc:UseCase;rdfs:label "Verify customer"@en;
- rdfs:comment "Review customer identity and risk evidence."@en;uc:partOf ex:CustomerInsight .
-ex:CheckIdentity a uc:UseCase;rdfs:label "Check identity"@en;
- rdfs:comment "Check identity evidence before making a review decision."@en;uc:partOf ex:VerifyCustomer;
- outcome:hasOutcome ex:VerifiedIdentity .
-ex:AssessRisk a uc:UseCase;rdfs:label "Assess risk"@en;
- rdfs:comment "Assess customer risk using evidence and reference information."@en;uc:partOf ex:VerifyCustomer .
-ex:ReferenceInformation a uc:UseCase;rdfs:label "Reference information"@en;
+<urn:uuid:01a2cd9d-e5c6-7bb7-994b-35224d56d890> a uc:UseCase;rdfs:label "Customer overview"@en;
+ rdfs:comment "Present a consolidated customer overview."@en;uc:partOf <urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> .
+<urn:uuid:01a2cd9d-e5ca-74f2-855a-eb7da559cd7c> a uc:UseCase;rdfs:label "Verify customer"@en;
+ rdfs:comment "Review customer identity and risk evidence."@en;uc:partOf <urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> .
+<urn:uuid:01a2cd9d-e5ce-7ea8-813b-a714ba9947f7> a uc:UseCase;rdfs:label "Check identity"@en;
+ rdfs:comment "Check identity evidence before making a review decision."@en;uc:partOf <urn:uuid:01a2cd9d-e5ca-74f2-855a-eb7da559cd7c>;
+ outcome:hasOutcome <urn:uuid:01a2cd9d-e5dd-7452-9a74-8bedf725e624> .
+<urn:uuid:01a2cd9d-e5d1-7f7a-9f6b-aa7620568879> a uc:UseCase;rdfs:label "Assess risk"@en;
+ rdfs:comment "Assess customer risk using evidence and reference information."@en;uc:partOf <urn:uuid:01a2cd9d-e5ca-74f2-855a-eb7da559cd7c> .
+<urn:uuid:01a2cd9d-e5d5-7497-b71d-d6fb87553e33> a uc:UseCase;rdfs:label "Reference information"@en;
  rdfs:comment "Provide reusable reference information without being owned by a consuming use case."@en;
- uc:usedIn ex:CustomerOverview,ex:VerifyCustomer .
-ex:Analyst a persona:Persona;persona:involvedInUseCase ex:CheckIdentity;rdfs:label "Review analyst"@en;rdfs:comment "The persona reviewing customer evidence."@en .
-ex:VerifiedIdentity a outcome:Outcome;rdfs:label "Verified identity"@en;rdfs:comment "An identity decision supported by evidence."@en .
-ex:Customer a concept:DataElementConcept;concept:usedInUseCase ex:CheckIdentity;rdfs:label "Customer"@en;rdfs:comment "The party being reviewed in this fictional example."@en .
+ uc:usedIn <urn:uuid:01a2cd9d-e5c6-7bb7-994b-35224d56d890>,<urn:uuid:01a2cd9d-e5ca-74f2-855a-eb7da559cd7c> .
+<urn:uuid:01a2cd9d-e5d9-7c0b-9ca9-c55d2bc0f40a> a persona:Persona;persona:involvedInUseCase <urn:uuid:01a2cd9d-e5ce-7ea8-813b-a714ba9947f7>;rdfs:label "Review analyst"@en;rdfs:comment "The persona reviewing customer evidence."@en .
+<urn:uuid:01a2cd9d-e5dd-7452-9a74-8bedf725e624> a outcome:Outcome;rdfs:label "Verified identity"@en;rdfs:comment "An identity decision supported by evidence."@en .
+ex:Customer a concept:DataElementConcept;concept:usedInUseCase <urn:uuid:01a2cd9d-e5ce-7ea8-813b-a714ba9947f7>;rdfs:label "Customer"@en;rdfs:comment "The party being reviewed in this fictional example."@en .
 uc:UseCaseStereoTypeBusinessCapabilityArea rdfs:label "Business Capability Area"@en .

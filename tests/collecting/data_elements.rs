@@ -18,7 +18,7 @@ const CATALOG: &str = r#"
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-ex:productCategory a data-element:DataElement ;
+<urn:uuid:70726f64-7563-7744-8361-74656720f384> a data-element:DataElement ;
     data-element:preferredBusinessTerm ex:categoryLabel ;
     data-element:manifestation ex:categoryColumn, ex:templateVariable ;
     skos:definition "Classification assigned to a product."@en ;
@@ -172,7 +172,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     let detail = parts;
     for text in [
         "Classification assigned to a product.",
-        "https://example.test/productCategory",
+        "urn:uuid:70726f64-7563-7744-8361-74656720f384",
         "DEC-123",
         "Manifestations",
         "Sightings",

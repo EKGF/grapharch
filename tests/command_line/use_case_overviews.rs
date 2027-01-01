@@ -57,43 +57,45 @@ fn issues(built: &Built) -> String {
 }
 
 const TUGS: &str = "
-h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations .
-h:pilot-person a persona:Persona ; rdfs:label \"Pilot\"@en .
-h:officer a persona:Persona ; rdfs:label \"Officer\"@en .
-h:quick a outcome:Outcome ; rdfs:label \"Quick departure\"@en ;
+ekgid:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf ekgid:operations .
+ekgid:pilot-person a persona:Persona ; rdfs:label \"Pilot\"@en .
+ekgid:officer a persona:Persona ; rdfs:label \"Officer\"@en .
+ekgid:quick a outcome:Outcome ; rdfs:label \"Quick departure\"@en ;
   rdfs:comment \"Vessels leave on time.\" .
-h:etd a outcome:Outcome ; rdfs:label \"ETD accuracy\"@en .
-h:save-fuel a outcome:Outcome ; rdfs:label \"Reduce the fuel used\"@en .
-h:rope a data-element:DataElement ; rdfs:label \"Rope\" .
-h:tide a data-element:DataElement ; rdfs:label \"Tide\" .
+ekgid:etd a outcome:Outcome ; rdfs:label \"ETD accuracy\"@en .
+ekgid:save-fuel a outcome:Outcome ; rdfs:label \"Reduce the fuel used\"@en .
+ekgid:rope a data-element:DataElement ; rdfs:label \"Rope\" .
+ekgid:tide a data-element:DataElement ; rdfs:label \"Tide\" .
 h:my-kind a story:StoryStereoType ; rdfs:label \"Question\" .
 
-h:told a story:Story ; rdfs:label \"Tugs at work\" ;
+ekgid:told a story:Story ; rdfs:label \"Tugs at work\" ;
   story:hasStereoType h:my-kind ;
-  story:partOfUseCase h:tugs ; story:playedBy h:officer .
-h:marked a story:Story ; rdfs:label \"Tug rota\" ;
+  story:partOfUseCase ekgid:tugs ; story:playedBy ekgid:officer .
+ekgid:marked a story:Story ; rdfs:label \"Tug rota\" ;
   annotation:markdownDescription \"\"\"
     As a **pilot**,
     I want to see the rota.
 
     It changes every *week*.
     \"\"\" ;
-  story:providedBy h:officer ;
-  story:partOfUseCase h:tugs .
-h:built a story:Story ; rdfs:label \"Find a free tug\"@en ;
+  story:providedBy ekgid:officer ;
+  story:partOfUseCase ekgid:tugs .
+ekgid:built a story:Story ; rdfs:label \"Find a free tug\"@en ;
   rdfs:comment \"Shows the tugs without work.\" ;
   story:hasStereoType h:Unheard ;
-  story:partOfUseCase h:tugs ; story:playedBy h:pilot-person , h:officer ;
-  story:contributesTo h:quick , h:etd , h:save-fuel ;
-  story:input [ story:isMandatory true ; data-element:dataElement h:rope ] ,
-    [ data-element:dataElement h:tide ] ;
-  story:output [ data-element:dataElement h:rope ] .
-h:alone a story:Story ; rdfs:label \"See the tides\" ;
-  story:partOfUseCase h:tugs .
-h:noun a story:Story ; rdfs:label \"Order history\" ;
-  story:partOfUseCase h:tugs ; story:playedBy h:officer .
-h:dutch a story:Story ; rdfs:label \"Find een sleepboot\"@nl ;
-  story:partOfUseCase h:tugs .
+  story:partOfUseCase ekgid:tugs ; story:playedBy ekgid:pilot-person , \
+                    ekgid:officer ;
+  story:contributesTo ekgid:quick , ekgid:etd , ekgid:save-fuel ;
+  story:input [ story:isMandatory true ; data-element:dataElement ekgid:rope ] \
+                    ,
+    [ data-element:dataElement ekgid:tide ] ;
+  story:output [ data-element:dataElement ekgid:rope ] .
+ekgid:alone a story:Story ; rdfs:label \"See the tides\" ;
+  story:partOfUseCase ekgid:tugs .
+ekgid:noun a story:Story ; rdfs:label \"Order history\" ;
+  story:partOfUseCase ekgid:tugs ; story:playedBy ekgid:officer .
+ekgid:dutch a story:Story ; rdfs:label \"Find een sleepboot\"@nl ;
+  story:partOfUseCase ekgid:tugs .
 ";
 
 #[tokio::test]
@@ -200,7 +202,7 @@ async fn overviews_explain_each_relationship() -> Result<()> {
                                             ETD accuracy and \
                                             quick departure."]);
     assert_eq!(row(&element, "Identified by"), [
-        "https://harbour.example/id/rope"
+        "urn:uuid:726f7065-0000-7000-8000-00000044a22d"
     ]);
     let persona = page(&site, "persona/pilot");
     assert!(
@@ -367,11 +369,11 @@ async fn a_section_shows_what_the_use_cases_beneath_have() -> Result<()> {
 
 #[tokio::test]
 async fn a_use_case_and_a_story_without_an_iri_have_a_page() -> Result<()> {
-    let built = harbour(&[(
+    let built = site_fixture::harbour_of_blank_nodes(&[(
         "operations/buoys/use-case.ttl",
         "[] a story:Story ; rdfs:label \"Paint a buoy\" ;
   story:partOfUseCase [ a uc:UseCase ; rdfs:label \"Buoys\" ;
-    uc:partOf h:operations ] .
+    uc:partOf ekgid:operations ] .
 ",
     )])
     .await?;
@@ -391,9 +393,9 @@ async fn a_use_case_and_a_story_without_an_iri_have_a_page() -> Result<()> {
 async fn a_story_without_a_comment_lacks_nothing() -> Result<()> {
     let built = harbour(&[(
         "operations/tides/use-case.ttl",
-        "h:tides a story:Story ; annotation:slug \"tides\" ;
+        "ekgid:see-tides a story:Story ; annotation:slug \"tides\" ;
   rdfs:label \"See the tides\" ;
-  story:partOfUseCase h:operations .
+  story:partOfUseCase ekgid:operations .
 ",
     )])
     .await?;

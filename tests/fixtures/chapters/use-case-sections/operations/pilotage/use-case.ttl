@@ -8,28 +8,28 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix h: <https://harbour.example/id/> .
 
-h:pilotage a uc:UseCase ;
+<urn:uuid:70696c6f-7461-7676-8500-000000581e40> a uc:UseCase ;
   uc:hasStereoType h:stereotype-area ;
   annotation:slug "pilotage" ; rdfs:label "Pilotage" ;
   rdfs:comment "Brings vessels in and out with a pilot on board." ;
-  uc:partOf h:operations ; uc:usedIn h:customs ;
-  outcome:hasOutcome h:safe-passage ;
+  uc:partOf <urn:uuid:6f706572-6174-7696-8f6e-73000065cb2f> ; uc:usedIn <urn:uuid:63757374-6f6d-7730-8000-00000040bda7> ;
+  outcome:hasOutcome <urn:uuid:73616665-2d70-7617-8373-616765b3169d> ;
   dct:conformsTo h:pilotage-profile .
 h:pilotage-profile a prof:Profile ; rdfs:label "Pilotage profile" ;
   rdfs:comment "How pilotage data is described in this harbour." .
 
-h:change-booking a story:Story ;
+<urn:uuid:6368616e-6765-72d6-826f-6f6b6918c88b> a story:Story ;
   annotation:slug "change-booking" ; rdfs:label "Change a booking" ;
   rdfs:comment "Moves a pilot to another time." ;
   story:hasStereoType h:command ;
-  story:partOfUseCase h:pilotage ; uc:usedIn h:boarding ;
-  story:playedBy h:ships-agent ;
-  story:contributesTo h:safe-passage ;
-  story:input [ a story:StoryInput ; data-element:dataElement h:boarding-time ] ;
+  story:partOfUseCase <urn:uuid:70696c6f-7461-7676-8500-000000581e40> ; uc:usedIn <urn:uuid:626f6172-6469-76e6-8700-0000003c52ed> ;
+  story:playedBy <urn:uuid:73686970-732d-7616-8765-6e7400eacdf8> ;
+  story:contributesTo <urn:uuid:73616665-2d70-7617-8373-616765b3169d> ;
+  story:input [ a story:StoryInput ; data-element:dataElement <urn:uuid:626f6172-6469-76e6-872d-74696de011f9> ] ;
   story:implementedBy h:change-booking-workflow .
 h:change-booking-workflow a story:WorkflowImplementation ;
   rdfs:label "Change a booking, by hand" .
 
-h:night a uc:UseCase ;
+<urn:uuid:6e696768-7400-7000-8000-000000de9f61> a uc:UseCase ;
   annotation:slug "night" ; rdfs:label "Night pilotage" ;
-  uc:partOf h:pilotage , h:planning .
+  uc:partOf <urn:uuid:70696c6f-7461-7676-8500-000000581e40> , <urn:uuid:706c616e-6e69-76e6-8700-000000f9bba4> .

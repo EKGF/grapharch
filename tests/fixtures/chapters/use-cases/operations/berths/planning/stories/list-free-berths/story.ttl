@@ -4,18 +4,18 @@
 @prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/list-free-berths> a story:Story ;
+<urn:uuid:6c697374-2d66-7726-8565-2d6265c80e4b> a story:Story ;
   annotation:slug "list-free-berths" ; rdfs:label "List the free berths" ;
   rdfs:comment "Shows every berth without a vessel." ;
   lifecycle:inState [ a lifecycle:StateTransition ;
     lifecycle:currentState <https://harbour.example/id/pilot> ] ;
-  story:partOfUseCase <https://harbour.example/id/planning> ;
-  story:playedBy <https://harbour.example/id/harbour-master> ;
-  story:contributesTo <https://harbour.example/id/no-waiting> ;
+  story:partOfUseCase <urn:uuid:706c616e-6e69-76e6-8700-000000f9bba4> ;
+  story:playedBy <urn:uuid:68617262-6f75-7722-8d6d-6173746694a5> ;
+  story:contributesTo <urn:uuid:6e6f2d77-6169-7746-896e-67000090c6b8> ;
   story:input [ a story:StoryInput ; story:isMandatory true ;
-    data-element:dataElement <https://harbour.example/id/vessel-name> ] ;
+    data-element:dataElement <urn:uuid:76657373-656c-72d6-8e61-6d6500454b69> ] ;
   story:output [ a story:StoryOutput ;
-    data-element:dataElement <https://harbour.example/id/berth-name> ] ;
+    data-element:dataElement <urn:uuid:62657274-682d-76e6-816d-650000beaa46> ] ;
   story:providedBy <https://harbour.example/id/quay-office> ;
   story:implementedBy <https://harbour.example/id/list-free-berths-sparql> .
 <https://harbour.example/id/quay-office> rdfs:label "Quay office" .

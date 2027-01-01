@@ -284,7 +284,7 @@ async fn the_overview_shows_the_tree_around_the_use_case() -> Result<()> {
             ("Moon phases", "../../../uc/service/moon/"),
             (
                 "Berth repair",
-                "../../../uc/service/planning-90244ab7/"
+                "../../../uc/service/planning-5c7cbdb5/"
             ),
         ]
         .map(|(label, href)| (label.to_owned(), href.to_owned()))
@@ -314,7 +314,7 @@ async fn the_overview_shows_the_tree_around_the_use_case() -> Result<()> {
     let leaf = page(&site, "uc/service/moon");
     assert_eq!(links(&leaf, ".ga-tree a").len(), 4);
     // A parent nobody defines is reported; the known one is used.
-    let repair = page(&site, "uc/service/planning-90244ab7");
+    let repair = page(&site, "uc/service/planning-5c7cbdb5");
     assert_eq!(texts(&repair, ".ga-relations a"), [
         "Berth management"
     ]);

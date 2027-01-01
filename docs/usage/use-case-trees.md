@@ -13,25 +13,27 @@ grapharch:
 
 ```turtle
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
-@prefix ex: <https://example.org/use-cases/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-ex:CustomerInsight a uc:UseCase ;
+<urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> a uc:UseCase ;
     rdfs:label "Customer insight"@en ;
     rdfs:comment "Understand a customer's situation."@en .
-ex:CustomerOverview a uc:UseCase ;
+<urn:uuid:01a2cd9d-e5c6-7bb7-994b-35224d56d890> a uc:UseCase ;
     rdfs:label "Customer overview"@en ;
     rdfs:comment "Present a consolidated customer overview."@en ;
-    uc:partOf ex:CustomerInsight .
-ex:ReferenceInformation a uc:UseCase ;
+    uc:partOf <urn:uuid:01a2cd9d-e5c3-7abb-842e-cec775efa858> .
+<urn:uuid:01a2cd9d-e5d5-7497-b71d-d6fb87553e33> a uc:UseCase ;
     rdfs:label "Reference information"@en ;
     rdfs:comment "Supply reusable reference information."@en ;
-    uc:usedIn ex:CustomerOverview .
+    uc:usedIn <urn:uuid:01a2cd9d-e5c6-7bb7-994b-35224d56d890> .
 ```
 
 **Customer overview** belongs to **Customer insight**. **Reference information**
 is reused by the overview without becoming its child. The generated reference
 shows these distinct relationships and a neighborhood diagram for each case.
+
+Each use case, story, persona, outcome and data element is identified by an
+[EKGID](ekgid.md), which `grapharch ekgid` prints. Every build checks them.
 
 Compare the [complete source](https://github.com/EKGF/grapharch/blob/main/examples/use-cases/use-cases.ttl)
 with the [generated use-case guide](https://ekgf.org/grapharch/showcases/artifacts/use-cases/website/index.html)
@@ -262,11 +264,10 @@ A story can say in its own words what it adds to an outcome:
 ```turtle
 @prefix outcome: <https://ekgf.org/ontology/outcome#> .
 @prefix story: <https://ekgf.org/ontology/story#> .
-@prefix ex: <https://harbour.example/id/> .
 
-ex:find-a-berth story:outcomeContribution [
+<urn:uuid:01a2cd9d-e5e0-7514-9ba5-338785f72e2c> story:outcomeContribution [
     a outcome:OutcomeContribution ;
-    outcome:targetOutcome ex:quick-departure ;
+    outcome:targetOutcome <urn:uuid:01a2cd9d-e5e3-7152-b849-acd9d2527698> ;
     outcome:soThat "a vessel does not wait at sea"@en
 ] .
 ```
@@ -364,13 +365,16 @@ for:
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix ex: <https://example.org/> .
 
-ex:banking a uc:UseCase ; rdfs:label "Banking" ;
+<urn:uuid:01a2cd9d-e5e7-74fa-9533-6a874441dc90> a uc:UseCase ;
+    rdfs:label "Banking" ;
     artgov:applicationProfile ex:catalog-profile .
-ex:lending a uc:UseCase ; rdfs:label "Lending" ;
-    uc:partOf ex:banking ;
+<urn:uuid:01a2cd9d-e5eb-7588-abfc-8be396c7e498> a uc:UseCase ;
+    rdfs:label "Lending" ;
+    uc:partOf <urn:uuid:01a2cd9d-e5e7-74fa-9533-6a874441dc90> ;
     artgov:applicationProfile ex:credit-profile .
-ex:loan-approval a uc:UseCase ; rdfs:label "Loan Approval" ;
-    uc:partOf ex:lending .
+<urn:uuid:01a2cd9d-e5ef-72ee-b59b-02c5c149eb7d> a uc:UseCase ;
+    rdfs:label "Loan Approval" ;
+    uc:partOf <urn:uuid:01a2cd9d-e5eb-7588-abfc-8be396c7e498> .
 
 ex:catalog-profile a prof:Profile ; rdfs:label "Data Catalog Profile" ;
     prof:isProfileOf <https://www.w3.org/TR/vocab-dcat-3/> .
@@ -500,7 +504,16 @@ the page's own content.
 
 ### Quality issues
 
-None of these stops the build.
+None of these stops the build. An issue about an [EKGID](ekgid.md) is an
+error, so it fails a build with `--strict`; the pages are written all the same.
+
+| Code | Meaning |
+| --- | --- |
+| `ekgid-missing` | a use case, story, persona, outcome or data element is a blank node, so it has no identifier |
+| `ekgid-wrong` | its identifier is no EKGID: a UUID URN of version 7 in lower case. The message says what is wrong |
+| `ekgid-duplicate` | two files define one EKGID, or it is of two kinds, such as a use case and a persona |
+
+The other issues:
 
 | Code | Meaning |
 | --- | --- |
@@ -630,6 +643,7 @@ identifies `identity` beneath its containing directory.
 ---
 title: Customer identity
 summary: Verify a customer's **identity** and supporting evidence.
+ekgid: urn:uuid:01a2cd9d-e5f2-772f-82cb-54e733ec1639
 is-part-of:
   - ..
 is-used-in:
@@ -640,7 +654,12 @@ The existing explanation stays here.
 ```
 
 Titles and summaries are source-owned and required. Summaries retain Markdown
-formatting. Ownership accepts zero or one parent; `[]` explicitly declares an
+formatting. `ekgid` states the [EKGID](ekgid.md) of the use case, which
+`grapharch ekgid` prints; it identifies the use case in the documentation
+graph. A page without one, or with a value that is no EKGID, is an
+`ekgid-missing` or `ekgid-wrong` error that names the page. The page is
+published with its relationships all the same, and its use case then has an
+identifier that GraphArch made of its place in the project. Ownership accepts zero or one parent; `[]` explicitly declares an
 independent root. An omitted ownership field means the containing use case for
 nested cases, or an independent root at the subtree's top level. An omitted
 reuse field means no asserted reuse.

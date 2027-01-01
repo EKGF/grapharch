@@ -8,7 +8,7 @@
 <urn:grapharch:showcase:ekgf> a ga:Showcase ;
     ga:gitRepository "https://github.com/EKGF/ekg-ontologies.git" ;
     ga:gitRef "HEAD" ;
-    ga:gitCommit "7016e0aeedd94497fb8eecb85047da542af62634" .
+    ga:gitCommit "257a9885fef8afa41970e36e7cf1c66e61783523" .
 
 # Provenance of the offline acceptance corpus in sources/, copied from a working
 # tree based on this revision; it is not described as identical to it.

@@ -3,7 +3,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-ex:berthNumber a data-element:DataElement ;
+<urn:uuid:62657274-684e-7756-8d62-657200ce2c77> a data-element:DataElement ;
     data-element:preferredBusinessTerm ex:berthNumberTerm ;
     data-element:manifestation ex:berthColumn ;
     skos:definition "The number painted on a berth."@en .

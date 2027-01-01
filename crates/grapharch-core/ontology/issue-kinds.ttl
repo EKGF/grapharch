@@ -170,6 +170,24 @@ ga:DuplicateSpecificationTarget a owl:NamedIndividual , ekg-data-quality:IssueKi
     skos:notation "duplicate-specification-target" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:EkgidDuplicate a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "EKGID used for two things"@en ;
+    rdfs:comment "One EKGID identifies two things: two files define it, or it is of two kinds, such as a use case and a persona. Each thing has its own EKGID. The pages are still built."@en ;
+    skos:notation "ekgid-duplicate" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:EkgidMissing a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "No EKGID"@en ;
+    rdfs:comment "A use case, story, persona, outcome or data element has no identifier: it is a blank node, or its page states none. Its page is still built."@en ;
+    skos:notation "ekgid-missing" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:EkgidWrong a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Identifier that is no EKGID"@en ;
+    rdfs:comment "The identifier of a use case, story, persona, outcome or data element is no EKGID, which is a UUID URN of version 7 in lower case. The message says what is wrong with it. Its page is still built."@en ;
+    skos:notation "ekgid-wrong" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:EmptyChapter a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Chapter without pages"@en ;
     rdfs:comment "A declared chapter has no section with pages, so it is left out of the website."@en ;
@@ -1217,6 +1235,9 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:label "Use cases and stories"@en ;
     rdfs:comment "Use cases, stories and their documents and queries that are incomplete, inconsistent or cannot be placed in the tree of use cases."@en ;
     skos:member
+        ga:EkgidDuplicate ,
+        ga:EkgidMissing ,
+        ga:EkgidWrong ,
         ga:StorySeveralUseCases ,
         ga:StoryUnknownUseCase ,
         ga:StoryUnclearContribution ,

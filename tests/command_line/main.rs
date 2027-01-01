@@ -34,6 +34,8 @@ mod data_by_configuration;
 mod discovery_by_configuration;
 mod docusaurus_discovery;
 mod earlier_specifications;
+mod ekgid_check;
+mod ekgid_command;
 mod example_websites;
 mod family_statement;
 mod imported_site_hints;

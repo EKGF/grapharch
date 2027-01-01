@@ -2,6 +2,7 @@
 //! website: what cannot be shown is left out, a quality issue names the file
 //! and the reason, and only `--strict` and `--fail-fast` fail the build.
 use {
+    crate::site_fixture::test_ekgids,
     anyhow::Result,
     std::{path::Path, process::Output},
     tokio::process::Command,
@@ -42,13 +43,46 @@ impl Project {
 
     /// A page whose frontmatter is complete, with `relations`.
     fn case(&self, name: &str, title: &str, relations: &str) -> Result<()> {
+        self.identified(name, title, &test_ekgids::ekgid(name), relations)
+    }
+
+    /// A page that states `ekgid`.
+    fn identified(
+        &self,
+        name: &str,
+        title: &str,
+        ekgid: &str,
+        relations: &str,
+    ) -> Result<()> {
         self.write(
             &format!("source/cases/{name}.md"),
             &format!(
-                "---\ntitle: {title}\nsummary: Summary of \
-                 {title}.\n{relations}\n---\n\nProse of {title}.\n"
+                "---\ntitle: {title}\nsummary: Summary of {title}.\nekgid: \
+                 {ekgid}\n{relations}\n---\n\nProse of {title}.\n"
             ),
         )
+    }
+
+    /// Every source file with its bytes.
+    fn sources(&self) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+        fn files(
+            directory: &Path,
+            found: &mut Vec<(std::path::PathBuf, Vec<u8>)>,
+        ) {
+            for entry in std::fs::read_dir(directory).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    files(&path, found);
+                } else {
+                    let bytes = std::fs::read(&path).unwrap();
+                    found.push((path, bytes));
+                }
+            }
+        }
+        let mut found = Vec::new();
+        files(&self.directory.path().join("source"), &mut found);
+        found.sort();
+        found
     }
 
     async fn build(&self, flag: Option<&str>) -> Result<Output> {
@@ -251,5 +285,59 @@ async fn a_corrected_page_gets_its_relationships_back() -> Result<()> {
     assert!(site.case("later").contains("Use-case relationships"));
     assert!(site.case("part").contains("cases/later/#use-case"));
     assert!(!site.root.join("quality-issues.html").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_page_without_a_valid_ekgid_is_an_error_and_keeps_its_relationships()
+-> Result<()> {
+    let project = Project::new()?;
+    project.write(
+        "source/cases/unnamed.md",
+        "---\ntitle: Unnamed\nsummary: Summary of Unnamed.\nis-part-of: \
+         ['/customer']\n---\n\nProse of Unnamed.\n",
+    )?;
+    project.identified(
+        "random",
+        "Random",
+        "urn:uuid:0b0e6c1e-5d3a-4f6b-9c1d-2e7a8b9c0d1e",
+        "is-part-of: ['/customer']",
+    )?;
+    project.identified("words", "Words", "the customer", "is-part-of: []")?;
+    // Two pages with the EKGID of one.
+    project.identified(
+        "copy",
+        "Copy",
+        &test_ekgids::ekgid("customer/identity"),
+        "is-part-of: []",
+    )?;
+    let before = project.sources();
+    let site = project.published().await?;
+    site.shows_the_valid_cases();
+    for name in ["unnamed", "random", "words", "copy"] {
+        assert!(
+            site.case(name).contains("Use-case relationships"),
+            "{name}"
+        );
+    }
+    site.reports(&[
+        "ekgid-missing",
+        "cases/unnamed.md",
+        "a use case has no identifier: its page states no ekgid",
+        "ekgid-wrong",
+        "cases/random.md",
+        "the identifier urn:uuid:0b0e6c1e-5d3a-4f6b-9c1d-2e7a8b9c0d1e of a \
+         use case is no EKGID: it is a UUID of version 4, and an EKGID is of \
+         version 7",
+        "cases/words.md",
+        "the identifier the customer of a use case is no EKGID: it does not \
+         start with urn:uuid:",
+        "ekgid-duplicate",
+        "identifies 2 things: a use case in cases/copy.md and a use case in \
+         cases/customer/identity.md",
+    ]);
+    assert_eq!(project.sources(), before);
+    let strict = project.build(Some("--strict")).await?;
+    assert!(!strict.status.success());
     Ok(())
 }

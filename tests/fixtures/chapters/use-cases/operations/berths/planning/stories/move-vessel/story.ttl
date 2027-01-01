@@ -3,8 +3,8 @@
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<https://harbour.example/id/move-vessel> a story:Story ;
+<urn:uuid:6d6f7665-2d76-7657-8373-656c004af3ed> a story:Story ;
   annotation:slug "move-vessel" ; rdfs:label "Move a vessel" ;
-  story:partOfUseCase <https://harbour.example/id/berths> ;
+  story:partOfUseCase <urn:uuid:62657274-6873-7000-8000-000000f305bb> ;
   story:implementedBy <https://harbour.example/id/move-vessel-sparql> .
 <https://harbour.example/id/move-vessel-sparql> a impl:UPDATE ; impl:fileName "absent.rq" .

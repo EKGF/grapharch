@@ -22,17 +22,17 @@ const PREFIXES: &str =
 /// that two levels state.
 const BANKING: &str =
     "
-h:banking a uc:UseCase ; rdfs:label \"Banking\" ;
+ekgid:banking a uc:UseCase ; rdfs:label \"Banking\" ;
   artgov:applicationProfile \
      h:catalog , h:privacy ;
   dct:conformsTo <https://www.iso.org/standard/20022> \
      .
-h:lending a uc:UseCase ; rdfs:label \"Lending\" ; uc:partOf h:banking ;
-  \
-     artgov:applicationProfile h:credit , h:privacy .
-h:approval a uc:UseCase ; \
-     rdfs:label \"Loan Approval\" ;
-  uc:partOf h:lending ;
+ekgid:lending a uc:UseCase ; rdfs:label \"Lending\" ; uc:partOf ekgid:banking \
+     ;
+  artgov:applicationProfile h:credit , h:privacy .
+ekgid:approval a uc:UseCase \
+     ; rdfs:label \"Loan Approval\" ;
+  uc:partOf ekgid:lending ;
   artgov:applicationProfile \
      h:decision ;
   dct:conformsTo h:decision-standard , h:catalog .
@@ -189,7 +189,7 @@ async fn the_overview_names_inherited_profiles_and_standards_apart()
 #[tokio::test]
 async fn a_standard_alone_is_no_profile() -> Result<()> {
     let built = built(
-        "h:pier a uc:UseCase ; rdfs:label \"Pier\" ;
+        "ekgid:pier a uc:UseCase ; rdfs:label \"Pier\" ;
   dct:conformsTo h:standard .
 h:standard rdfs:label \"Pier Standard\" .
 ",
@@ -212,31 +212,33 @@ async fn untidy_trees_keep_every_profile() -> Result<()> {
         "h:p1 a prof:Profile ; rdfs:label \"First\" .
 h:p2 a prof:Profile ; rdfs:label \
          \"Second\" .
-h:ebb a uc:UseCase ; rdfs:label \"Ebb\" ; uc:partOf h:flow \
+ekgid:ebb a uc:UseCase ; rdfs:label \"Ebb\" ; uc:partOf ekgid:flow \
          ;
   artgov:applicationProfile h:p1 .
-h:flow a uc:UseCase ; rdfs:label \"Flow\" \
-         ; uc:partOf h:ebb ;
+ekgid:flow a uc:UseCase ; rdfs:label \
+         \"Flow\" ; uc:partOf ekgid:ebb ;
   artgov:applicationProfile h:p2 .
-h:pool a uc:UseCase \
-         ; rdfs:label \"Pool\" ; uc:partOf h:flow .
+ekgid:pool \
+         a uc:UseCase ; rdfs:label \"Pool\" ; uc:partOf ekgid:flow .
 
-h:north a uc:UseCase ; rdfs:label \
-         \"North\" ;
-  artgov:applicationProfile h:p1 .
-h:south a uc:UseCase ; rdfs:label \
-         \"South\" ;
-  artgov:applicationProfile h:p1 , h:p2 .
-h:both a uc:UseCase \
-         ; rdfs:label \"Both\" ; uc:partOf h:north , h:south .
+ekgid:north \
+         a uc:UseCase ; rdfs:label \"North\" ;
+  artgov:applicationProfile h:p1 \
+         .
+ekgid:south a uc:UseCase ; rdfs:label \"South\" ;
+  artgov:applicationProfile \
+         h:p1 , h:p2 .
+ekgid:both a uc:UseCase ; rdfs:label \"Both\" ; uc:partOf \
+         ekgid:north , ekgid:south .
 
-h:orphan a uc:UseCase \
-         ; rdfs:label \"Orphan\" ;
-  uc:partOf <https://elsewhere.example/nowhere> \
+ekgid:orphan a uc:UseCase ; rdfs:label \"Orphan\" \
          ;
-  artgov:applicationProfile <https://elsewhere.example/some-profile> ,
+  uc:partOf <https://elsewhere.example/nowhere> ;
+  artgov:applicationProfile \
+         <https://elsewhere.example/some-profile> ,
     [ a prof:Profile ; rdfs:label \"Without an IRI\" ] .
-h:grandchild a uc:UseCase ; rdfs:label \"Grandchild\" ; uc:partOf h:orphan .
+ekgid:grandchild a uc:UseCase ; rdfs:label \"Grandchild\" ; uc:partOf \
+         ekgid:orphan .
 ",
     )
     .await?;
@@ -294,27 +296,31 @@ async fn deep_and_wide_trees_have_their_pages() -> Result<()> {
     for level in 0..400 {
         writeln!(
             text,
-            "h:d{level} a uc:UseCase ; rdfs:label \"Deep {level}\" ;
+            "ekgid:d{level} a uc:UseCase ; rdfs:label \"Deep {level}\" ;
   artgov:applicationProfile h:dp{level} .
 h:dp{level} a prof:Profile ; rdfs:label \"Deep Profile {level:03}\" ."
         )?;
         if level > 0 {
-            writeln!(text, "h:d{level} uc:partOf h:d{} .", level - 1)?;
+            writeln!(
+                text,
+                "ekgid:d{level} uc:partOf ekgid:d{} .",
+                level - 1
+            )?;
         }
     }
-    text.push_str("h:wide a uc:UseCase ; rdfs:label \"Wide\" .\n");
+    text.push_str("ekgid:wide a uc:UseCase ; rdfs:label \"Wide\" .\n");
     for profile in 0..20 {
         writeln!(
             text,
-            "h:wide artgov:applicationProfile h:wp{profile} .
+            "ekgid:wide artgov:applicationProfile h:wp{profile} .
 h:wp{profile} a prof:Profile ; rdfs:label \"Wide Profile {profile:02}\" ."
         )?;
     }
     for child in 0..800 {
         writeln!(
             text,
-            "h:w{child} a uc:UseCase ; rdfs:label \"Part {child}\" ;
-  uc:partOf h:wide ."
+            "ekgid:w{child} a uc:UseCase ; rdfs:label \"Part {child}\" ;
+  uc:partOf ekgid:wide ."
         )?;
     }
     let built = built(&text).await?;

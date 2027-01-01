@@ -9,10 +9,10 @@ use {
 
 fn story(slug: &str, markdown: &str) -> String {
     format!(
-        "h:{slug} a story:Story ; annotation:slug \"{slug}\" ; rdfs:label \
-         \"Tides {slug}\" ;\n  story:partOfUseCase h:operations ; \
-         story:playedBy h:harbour-master ;\n  annotation:markdownDescription \
-         '''{markdown}''' .\n"
+        "ekgid:{slug} a story:Story ; annotation:slug \"{slug}\" ; rdfs:label \
+         \"Tides {slug}\" ;\n  story:partOfUseCase ekgid:operations ; \
+         story:playedBy ekgid:harbour-master ;\n  \
+         annotation:markdownDescription '''{markdown}''' .\n"
     )
 }
 
@@ -86,9 +86,9 @@ async fn authored_blocks_never_reach_the_rest_of_the_page() -> Result<()> {
         (
             "reference/open.ttl",
             &format!(
-                "h:planning annotation:markdownDescription '''{open}''' .
-h:no-waiting annotation:markdownDescription '''{open}''' .
-h:harbour-master annotation:markdownDescription '''{open}''' .
+                "ekgid:planning annotation:markdownDescription '''{open}''' .
+ekgid:no-waiting annotation:markdownDescription '''{open}''' .
+ekgid:harbour-master annotation:markdownDescription '''{open}''' .
 "
             ),
         ),
@@ -126,10 +126,10 @@ async fn what_people_write_about_a_story_is_beside_its_sentence() -> Result<()>
     let written = "As a **pilot**, I want `berth_id` and [tides][t].\n\nMore \
                    of it.\n\n[t]: https://tides.example/";
     let stories = [
-        "h:plain a story:Story ; annotation:slug \"plain\" ; rdfs:label \"See \
-         the tides\" ; story:partOfUseCase h:operations ; story:playedBy \
-         h:harbour-master ;\n  rdfs:comment \"As a pilot, I want berth_id, so \
-         that 2*3*4 fits. More of it.\" .\n"
+        "ekgid:plain a story:Story ; annotation:slug \"plain\" ; rdfs:label \
+         \"See the tides\" ; story:partOfUseCase ekgid:operations ; \
+         story:playedBy ekgid:harbour-master ;\n  rdfs:comment \"As a pilot, \
+         I want berth_id, so that 2*3*4 fits. More of it.\" .\n"
             .to_owned(),
         story("marked", written),
     ]
@@ -173,10 +173,10 @@ async fn what_people_write_about_a_story_is_beside_its_sentence() -> Result<()>
 #[tokio::test]
 async fn a_contribution_is_no_list_and_many_states_are_counted() -> Result<()> {
     let mut turtle = String::from(
-        "h:flow a outcome:Outcome ; rdfs:label \"Flow\" .
-h:r a outcome:OutcomeRelationship ; outcome:targetOutcome h:flow ;
-  outcome:useCase h:planning ; outcome:contributionDescription \"- Shortens \
-         waits\" .
+        "ekgid:flow a outcome:Outcome ; rdfs:label \"Flow\" .
+h:r a outcome:OutcomeRelationship ; outcome:targetOutcome ekgid:flow ;
+  outcome:useCase ekgid:planning ; outcome:contributionDescription \"- \
+         Shortens waits\" .
 ",
     );
     for state in 0..17 {
@@ -184,7 +184,7 @@ h:r a outcome:OutcomeRelationship ; outcome:targetOutcome h:flow ;
             "h:t{state} a lifecycle:StateTransition ; lifecycle:currentState \
              h:st{state} .
 h:st{state} a lifecycle:State ; rdfs:label \"State {state:02}\" .
-h:planning lifecycle:inState h:t{state} .
+ekgid:planning lifecycle:inState h:t{state} .
 "
         ));
     }
@@ -207,20 +207,20 @@ h:planning lifecycle:inState h:t{state} .
 #[tokio::test]
 async fn lists_from_beneath_count_things_and_miss_none() -> Result<()> {
     let mut turtle = String::from(
-        "h:top a uc:UseCase ; rdfs:label \"Top\" .
-h:shared a persona:Persona ; rdfs:label \"Shared\" ;
-  persona:involvedInUseCase h:top .
-h:every a persona:Persona ; rdfs:label \"Every\" .
-h:late a persona:Persona ; rdfs:label \"Late\" ;
-  persona:involvedInUseCase h:c599 .
+        "ekgid:top a uc:UseCase ; rdfs:label \"Top\" .
+ekgid:shared a persona:Persona ; rdfs:label \"Shared\" ;
+  persona:involvedInUseCase ekgid:top .
+ekgid:every a persona:Persona ; rdfs:label \"Every\" .
+ekgid:late a persona:Persona ; rdfs:label \"Late\" ;
+  persona:involvedInUseCase ekgid:c599 .
 ",
     );
     for case in 0..600 {
         turtle.push_str(&format!(
-            "h:c{case} a uc:UseCase ; rdfs:label \"Case {case:03}\" ; \
-             uc:partOf h:top .
-h:shared persona:involvedInUseCase h:c{case} .
-h:every persona:involvedInUseCase h:c{case} .
+            "ekgid:c{case} a uc:UseCase ; rdfs:label \"Case {case:03}\" ; \
+             uc:partOf ekgid:top .
+ekgid:shared persona:involvedInUseCase ekgid:c{case} .
+ekgid:every persona:involvedInUseCase ekgid:c{case} .
 "
         ));
     }
@@ -278,8 +278,8 @@ async fn every_comment_is_shown_as_it_was_written() -> Result<()> {
         .enumerate()
         .map(|(index, states)| {
             format!(
-                "h:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
-                 story:partOfUseCase h:operations ; {states} .\n"
+                "ekgid:s{index} a story:Story ; annotation:slug \"s{index}\" \
+                 ; story:partOfUseCase ekgid:operations ; {states} .\n"
             )
         })
         .collect();

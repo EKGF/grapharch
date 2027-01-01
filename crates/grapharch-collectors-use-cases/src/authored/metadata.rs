@@ -53,6 +53,7 @@ struct Frontmatter {
     parent:  Option<Vec<String>>,
     #[serde(default, rename = "is-used-in")]
     usage:   Vec<String>,
+    ekgid:   Option<String>,
 }
 
 /// Valid metadata, whose references are identities in the subtree.
@@ -63,6 +64,8 @@ pub(super) struct Metadata {
     pub(super) parent:  Vec<String>,
     // bounded: 64.
     pub(super) usage:   Vec<String>,
+    /// The identifier of the use case as the page states it.
+    pub(super) ekgid:   Option<String>,
 }
 
 impl Metadata {
@@ -87,7 +90,7 @@ impl Metadata {
     }
 
     fn checked(frontmatter: Frontmatter, id: &str) -> Result<Self> {
-        let Frontmatter { title, summary, parent, usage } = frontmatter;
+        let Frontmatter { title, summary, parent, usage, ekgid } = frontmatter;
         ensure!(
             !title.trim().is_empty() && title.len() <= 160,
             "use-case title must contain 1–160 bytes"
@@ -123,7 +126,7 @@ impl Metadata {
             usage.iter().all(|target| target != id),
             "is-used-in: a use case cannot be used in itself"
         );
-        Ok(Self { title, summary, parent, usage })
+        Ok(Self { title, summary, parent, usage, ekgid })
     }
 
     pub(super) fn targets(&self, relation: Relation) -> &[String] {

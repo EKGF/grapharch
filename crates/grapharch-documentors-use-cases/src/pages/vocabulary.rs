@@ -88,6 +88,8 @@ pub(super) const OUTCOME_STEREOTYPES: &str =
 pub(super) const STORY_STEREOTYPES: &str =
     "https://ekgf.org/ontology/story#StoryStereoType";
 pub(super) const STORY: &str = "https://ekgf.org/ontology/story#Story";
+pub(super) const PERSONA: &str = "https://ekgf.org/ontology/persona#Persona";
+pub(super) const OUTCOME: &str = "https://ekgf.org/ontology/outcome#Outcome";
 pub(super) const WORKFLOW: &str =
     "https://ekgf.org/ontology/story#WorkflowImplementation";
 pub(super) const LIFECYCLE_STATE: &str =
