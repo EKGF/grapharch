@@ -247,6 +247,14 @@ hayro-syntax.workspace = true
 hayro.workspace = true
 flate2.workspace = true
 
+# PyPI gives a project limited space, and every version holds five programs.
+# Optimising the whole program at once, for size, makes it about half as large.
+# A release build needs more time and memory for it.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+
 # Unoptimized dependencies (Typst 0.15, Oxigraph and friends) push the debug
 # test binaries' DWARF unwind data (__eh_frame) past the 16 MiB that Apple's
 # ld64 can index from the compact unwind table, so every macOS link warns and
