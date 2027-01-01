@@ -37,6 +37,12 @@ class ContextTests(unittest.TestCase):
         self.assertIn('--env GRAPHARCH_BUILD_CONTEXT', release)
         self.assertEqual(release.count('packaging/build_context.py --revision'), 2)
 
+    def test_setup_leaves_no_compiled_python_in_the_checkout(self):
+        # The identity step after it requires a clean checkout.
+        root = Path(__file__).parents[2]
+        action = (root / '.github/actions/setup-plantuml/action.yml').read_text()
+        self.assertIn('python -B "$GITHUB_ACTION_PATH/../../../packaging/setup_plantuml.py"', action)
+
     def test_actual_producer_is_bound_to_source_workflow_and_build(self):
         with patch.dict('os.environ', ENVIRONMENT, clear=True):
             context=BuildContext.current(REVISION)
