@@ -24,6 +24,7 @@ const PAGES: &[&str] = &[
     "abbreviation-files.md",
     "people.md",
     "adr.md",
+    "original-files.md",
 ];
 
 #[derive(Deserialize)]

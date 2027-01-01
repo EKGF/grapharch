@@ -777,9 +777,9 @@ ga:outputArtifact a owl:ObjectProperty ;
 ga:chunk a owl:ObjectProperty ;
     rdfs:label "Ordered content chunk"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies an ordered content chunk of a retained artifact: base64 for a binary artifact, text for a retained RDF source."@en ;
-    dct:description "Identifies an ordered content chunk of a retained artifact: base64 for a binary artifact, text for a retained RDF source."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:RdfSourceText ) ] ;
+    skos:definition "Identifies an ordered content chunk of a retained artifact: base64 for a binary artifact and for the original bytes of a source file version, text for a retained RDF source."@en ;
+    dct:description "Identifies an ordered content chunk of a retained artifact: base64 for a binary artifact and for the original bytes of a source file version, text for a retained RDF source."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:RdfSourceText ga:SourceFileVersion ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:asset a owl:ObjectProperty ;
@@ -1576,8 +1576,8 @@ ga:expectedDiagnostic a owl:DatatypeProperty ;
 ga:base64 a owl:DatatypeProperty ;
     rdfs:label "Base64-encoded chunk bytes"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Contains the base64 encoding of the bytes in one retained binary-artifact chunk."@en ;
-    dct:description "Contains the base64 encoding of the bytes in one retained binary-artifact chunk."@en ;
+    skos:definition "Contains the base64 encoding of the bytes in one chunk of a retained binary artifact or of the original bytes of a source file version."@en ;
+    dct:description "Contains the base64 encoding of the bytes in one chunk of a retained binary artifact or of the original bytes of a source file version."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string ;
     skos:scopeNote "The current encoding uses canonical base64 text in an xsd:string literal, not an xsd:base64Binary typed literal."@en .
@@ -1593,9 +1593,9 @@ ga:contentDigest a owl:DatatypeProperty ;
 ga:contentSize a owl:DatatypeProperty ;
     rdfs:label "Artifact byte count"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the nonnegative number of decoded bytes in the complete retained artifact."@en ;
-    dct:description "Records the nonnegative number of decoded bytes in the complete retained artifact."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:RdfSourceText ) ] ;
+    skos:definition "Records the nonnegative number of decoded bytes in the complete retained artifact, or of the original bytes of a source file version."@en ;
+    dct:description "Records the nonnegative number of decoded bytes in the complete retained artifact, or of the original bytes of a source file version."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:RdfSourceText ga:SourceFileVersion ) ] ;
     rdfs:range xsd:integer .
 
 ga:original a owl:DatatypeProperty ;

@@ -57,6 +57,7 @@ pub mod native_html;
 pub mod network;
 pub mod ontology;
 pub mod orcid;
+pub mod original_file;
 pub mod output;
 pub mod page;
 pub mod pdf_name;

@@ -277,3 +277,31 @@ async fn explicit_navigation_wins_over_default_exclusions() {
         "ignore files still apply"
     );
 }
+
+#[tokio::test]
+async fn a_walk_beneath_directories_finds_only_their_files() {
+    let root = tempfile::tempdir().unwrap();
+    let r = root.path();
+    write(r, "README.md", "# Home");
+    write(r, "cases/berths/use-case.ttl", "");
+    write(r, "cases/berths/samples/berths.csv", "");
+    write(r, "cases/berths/samples/.secret.csv", "");
+    write(r, "cases/berths/_drafts/berths.csv", "");
+    write(r, "cases/berths/ignored.csv", "");
+    write(r, "cases/berths-old/berths.csv", "");
+    write(r, "cases/notes.csv", "");
+    write(r, "data/berths.csv", "");
+    write(r, "quays/plan.xlsx", "");
+    write(r, ".gitignore", "ignored.csv\n");
+    let files = SourceWalk::new(r, |_| true)
+        .beneath(vec![r.join("cases/berths"), r.join("quays")])
+        .select()
+        .await
+        .unwrap()
+        .files;
+    assert_eq!(names(r, files), [
+        "cases/berths/samples/berths.csv",
+        "cases/berths/use-case.ttl",
+        "quays/plan.xlsx",
+    ]);
+}

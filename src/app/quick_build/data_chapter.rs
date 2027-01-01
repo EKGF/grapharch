@@ -31,6 +31,7 @@ use {
         namespace::term,
         site_issue::SiteIssue,
         source_file::SourceRoot,
+        source_walk::SourceWalk,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -61,10 +62,12 @@ impl DataSources {
     /// The data, RDF and use case files among a configured website's
     /// `discovered` sources beneath `root`, without its configuration file
     /// `skip`. A file the configuration already collects belongs to its own
-    /// documentors, never to a use case found here.
+    /// documentors, never to a use case found here. `every` finds every file
+    /// beneath `root`, of any kind, for the directory trees of use cases.
     pub(crate) async fn configured(
         root: &Path,
         discovered: Vec<PathBuf>,
+        every: SourceWalk,
         skip: Option<&Path>,
         configured: &ConfiguredSpecifications,
         ontology: Option<Arc<OwnOntology>>,
@@ -83,15 +86,17 @@ impl DataSources {
                 files.push(path);
             }
         }
-        let (use_cases, mut inventory) =
-            UseCaseFiles::split(&Inventory::configured(
+        let (use_cases, mut inventory) = UseCaseFiles::split(
+            &Inventory::configured(
                 root.to_owned(),
                 SourceRoot::enclosing(root).await?,
                 skip.map(Path::to_owned),
                 files,
                 python,
-            ))
-            .await?;
+            ),
+            every,
+        )
+        .await?;
         inventory.files.extend(collected);
         if let Some(ontology) = ontology {
             inventory.files.extend(ontology.paths().cloned());

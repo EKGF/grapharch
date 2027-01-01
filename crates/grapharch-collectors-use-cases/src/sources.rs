@@ -7,7 +7,11 @@ use {
         scan::{FileScan, mentions_use_cases},
     },
     anyhow::Result,
-    grapharch_core::{Collector, source_file::SourceRoot},
+    grapharch_core::{
+        Collector,
+        source_file::SourceRoot,
+        source_walk::{LeftOutSources, SourceSelection, SourceWalk},
+    },
     grapharch_rdf_io::rdf::RdfSyntax,
     oxrdf::NamedNode,
     std::{
@@ -29,6 +33,9 @@ pub fn companion(path: &Path) -> bool {
 /// defined at the source root itself claim only their own files, not the
 /// whole repository, and a file elsewhere of use case or outcome
 /// stereotypes claims itself.
+///
+/// Every other file beneath such a directory, whatever its kind, belongs to
+/// the use cases too: it is not read, and is kept as it is.
 #[derive(Debug, Default)]
 pub struct UseCaseSources {
     root:       PathBuf,
@@ -41,6 +48,11 @@ pub struct UseCaseSources {
     missing:    BTreeMap<PathBuf, Vec<String>>,
     /// RDF files whose implementations have no IRI to bind a query to.
     unnamed:    BTreeMap<PathBuf, Vec<String>>,
+    /// The directories of which every file belongs to the use cases.
+    trees:      Vec<PathBuf>,
+    /// The files that are kept as they are: the claimed ones, and every
+    /// file of the trees.
+    originals:  BTreeSet<PathBuf>,
 }
 
 impl UseCaseSources {
@@ -136,6 +148,12 @@ impl UseCaseSources {
             };
             sources.companions.insert(path, (kind, binding));
         }
+        sources.originals = files
+            .keys()
+            .chain(sources.companions.keys())
+            .cloned()
+            .collect();
+        sources.trees = trees.into_iter().map(|tree| tree.root).collect();
         sources.files = files;
         Ok(sources)
     }
@@ -159,6 +177,29 @@ impl UseCaseSources {
     }
 
     pub fn is_empty(&self) -> bool { self.files.is_empty() }
+
+    /// Keep every file of the trees of the use cases as it is, whatever its
+    /// kind. `walk` finds the files of the source root, and leaves out what
+    /// a discovery leaves out: hidden and `_`-prefixed names, and what Git
+    /// or the project ignores. It is not started without a tree. The files
+    /// it had no room for are returned.
+    pub async fn keep_every_file(
+        &mut self,
+        walk: SourceWalk,
+    ) -> Result<Option<LeftOutSources>> {
+        if self.trees.is_empty() {
+            return Ok(None);
+        }
+        let SourceSelection { files, left_out } =
+            walk.beneath(self.trees.clone()).select().await?;
+        self.originals.extend(files);
+        Ok(left_out)
+    }
+
+    /// The files whose original bytes are kept, in the order of their paths.
+    pub fn originals(&self) -> impl Iterator<Item = &Path> {
+        self.originals.iter().map(PathBuf::as_path)
+    }
 
     /// Whether `path` belongs to a use case and to nothing else.
     pub fn claims(&self, path: &Path) -> bool {
