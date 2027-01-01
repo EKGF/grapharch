@@ -24,4 +24,4 @@ runs:
         java-version: '21'
     - name: Verify and install pinned PlantUML
       shell: bash
-      run: python "$GITHUB_ACTION_PATH/../../../packaging/setup_plantuml.py"
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/setup_plantuml.py"
