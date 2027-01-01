@@ -526,8 +526,10 @@ instead. Badge images (shields.io, docs.rs, Codecov and similar) are linked, nev
 downloaded, so they can never fail a build.
 
 A broken reference renders as its text and is reported as an
-`unresolved-reference` quality issue; raw HTML in Markdown is dropped, keeping
-its Markdown content, with a `raw-html-dropped` issue. Markdown headings that
+`unresolved-reference` quality issue. An HTML link, `<a href="…">text</a>`,
+becomes an ordinary link; its other attributes, such as `target`, are left out.
+Other raw HTML in Markdown is dropped, keeping its Markdown content, with a
+`raw-html-dropped` issue. Markdown headings that
 skip a level, such as `##` followed by `####`, keep their authored levels on the
 website, while the PDF outline places each such heading one level below its
 nearest shallower heading, with a `markdown-heading-level-skipped` issue. The

@@ -6,27 +6,17 @@ use {
     grapharch_render_engine::content::Entry,
 };
 
-/// The text of the page being assembled. Review warnings take only the room
-/// the page's own content leaves; the quality report lists them all.
+/// The text of the page being assembled.
 #[derive(Default)]
 pub(super) struct PageText {
     // bounded: PAGE_STORED_BYTES.
-    text:   String,
-    size:   TextSize,
-    /// The warnings the page shows, in bytes.
-    review: usize,
+    text: String,
+    size: TextSize,
 }
 
 impl PageText {
     pub(super) fn push(&mut self, page: &Page, entry: &Entry) -> Result<()> {
-        let fits =
-            (page.size + (self.review + entry.review_bytes).into()).fits_page();
-        let body = if fits {
-            self.review += entry.review_bytes;
-            &entry.body
-        } else {
-            entry.content()
-        };
+        let body = &entry.body;
         self.text.push_str(body);
         self.size += TextSize::of(body);
         ensure!(
@@ -42,6 +32,5 @@ impl PageText {
     pub(super) fn clear(&mut self) {
         self.text.clear();
         self.size = TextSize::default();
-        self.review = 0;
     }
 }

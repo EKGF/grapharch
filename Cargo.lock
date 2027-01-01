@@ -3282,6 +3282,7 @@ dependencies = [
  "oxrdf",
  "pulldown-cmark",
  "regex",
+ "scraper",
  "serde",
  "serde_json",
  "sha2 0.11.3",

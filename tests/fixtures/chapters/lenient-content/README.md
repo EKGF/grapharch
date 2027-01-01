@@ -7,4 +7,5 @@ sequenceDiagram
     Alice->>Bob: Publish
 ```
 
-The version is a <a href="https://semver.org/">semantic version</a>.
+The version is a <a href="https://semver.org/" target="_blank">semantic version</a>,
+in <small>small print</small>.

@@ -19,10 +19,7 @@ pub struct Entry {
     pub title:        String,
     pub kind:         String,
     pub adr_index:    bool,
-    /// The review warnings, then the fragment's own content.
     pub body:         String,
-    /// The length of the review warnings at the start of `body`.
-    pub review_bytes: usize,
     pub format:       String,
     pub first:        bool,
     pub depth:        usize,
@@ -32,12 +29,6 @@ pub struct Entry {
     pub title_anchor: Option<String>,
 }
 
-impl Entry {
-    /// The fragment without its review warnings, which the quality report
-    /// lists as well.
-    pub fn content(&self) -> &str { &self.body[self.review_bytes..] }
-}
-
 pub struct Entries {
     rows:         grapharch_core::dataset::Rows,
     previous:     Option<NamedNode>,
@@ -45,7 +36,6 @@ pub struct Entries {
     bytes:        u64,
     depths:       std::collections::HashMap<NamedNode, usize>,
     pub appendix: u32,
-    quality:      bool,
     // bounded: at most two omitted generated chapter roles.
     omitted:      Vec<&'static str>,
 }
@@ -63,17 +53,14 @@ impl Entries {
             bytes: 0,
             depths: Default::default(),
             appendix: 0,
-            quality: true,
             omitted: Vec::new(),
         }
     }
 
-    /// Entries for a PDF edition, which omits inline quality warnings when the
-    /// profile turns its quality appendix off.
+    /// Entries for a PDF edition, without the chapters its profile omits.
     pub async fn for_pdf(plan: &Plan, companion_pdf: bool) -> Result<Self> {
         let mut entries =
             Self::with_rows(plan.ordered_entries(companion_pdf).await?);
-        entries.quality = plan.profile_flag("qualityAppendix").await?;
         use grapharch_core::family_arrangement::{COVERAGE, OVERVIEW};
         for (field, role) in
             [("familyOverview", OVERVIEW), ("coverageAppendix", COVERAGE)]
@@ -114,8 +101,6 @@ impl Entries {
             body.len() <= MAX_FRAGMENT_BYTES,
             "fragment exceeds the 1 MiB rendering budget"
         );
-        // The budgets are for the content: warnings never use up the room
-        // of content that fits, and are left out where they do not fit.
         self.bytes += body.len() as u64;
         ensure!(
             self.bytes <= MAX_CONTENT_BYTES,
@@ -123,26 +108,6 @@ impl Entries {
              publication scope",
             MAX_CONTENT_BYTES
         );
-        let review = if self.quality &&
-            !plan.quality.is_empty() &&
-            plan.source.text(&fragment, "format").await? == "text/markdown"
-        {
-            super::quality::review(
-                &plan.source.node(&fragment, "subject").await?,
-                &fragment,
-                &plan.quality,
-                &plan.quality_evidence,
-            )
-        } else {
-            String::new()
-        };
-        let (body, review_bytes) = if review.is_empty() ||
-            body.len() + review.len() > MAX_FRAGMENT_BYTES
-        {
-            (body, 0)
-        } else {
-            (format!("{review}{body}"), review.len())
-        };
         let first = self.previous.as_ref() != Some(&placement);
         let rank = match row.get("sectionRank") {
             Some(oxrdf::Term::Literal(rank)) => rank.value().parse::<u8>()?,
@@ -204,7 +169,6 @@ impl Entries {
             fragment,
             placement: placement.clone(),
             body,
-            review_bytes,
             kind,
             first,
             contents: if adr_index || adr_record {

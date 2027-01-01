@@ -55,41 +55,6 @@ fn further_values(issue: &Diagnostic) -> bool {
     issue.message.ends_with(FURTHER_VALUES)
 }
 
-/// The review warnings shown above the fragment, or nothing.
-pub fn review(
-    subject: &NamedNode,
-    fragment: &NamedNode,
-    issues: &[Diagnostic],
-    evidence: &EvidenceIndex,
-) -> String {
-    let mut result = String::new();
-    for issue in issues.iter().filter(|issue| {
-        issue.reference == subject.as_str() &&
-            !(matches!(
-                issue.code.as_str(),
-                "missing-source-label" | "missing-source-definition"
-            ) && issue.source_fragment.as_deref() ==
-                Some(fragment.as_str()))
-    }) {
-        result.push_str("> [!WARNING]\n> Source quality review\n>\n");
-        let entries = evidence.get(issue);
-        if entries.is_empty() {
-            for line in issue.message.lines() {
-                result.push_str("> ");
-                result.push_str(&super::markup::html_escape(line));
-                result.push('\n');
-            }
-        } else {
-            result.push_str(&presentation::markdown(entries));
-            if further_values(issue) {
-                result.push_str(&format!("> {FURTHER_VALUES}\n"));
-            }
-        }
-        result.push('\n');
-    }
-    result
-}
-
 struct Group<'a> {
     code:   String,
     title:  String,
@@ -435,26 +400,5 @@ mod tests {
             1
         );
         Ok(())
-    }
-
-    #[test]
-    fn source_documentor_callouts_are_not_repeated_by_rendering() {
-        let subject = oxrdf::NamedNode::new_unchecked("urn:quality:subject");
-        let issue = grapharch_core::diagnostics::Diagnostic::new(
-            grapharch_core::diagnostics::Severity::Info,
-            "missing-source-definition",
-            "Missing source definition.",
-            subject.as_str(),
-        )
-        .in_fragment("urn:quality:fragment");
-        assert_eq!(
-            super::review(
-                &subject,
-                &oxrdf::NamedNode::new_unchecked("urn:quality:fragment"),
-                &[issue],
-                &super::EvidenceIndex::default()
-            ),
-            ""
-        );
     }
 }

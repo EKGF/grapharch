@@ -37,6 +37,13 @@ async fn unsupported_diagrams_and_raw_html_warn_in_a_lenient_build()
     assert!(stderr.contains("raw-html-dropped"), "{stderr}");
     let home =
         std::fs::read_to_string(root.path().join("output/site/index.html"))?;
+    // An HTML link is an ordinary link, and no finding is on the page.
+    assert!(
+        home.contains("href=\"https://semver.org/\""),
+        "{home}"
+    );
+    assert!(stderr.contains("<small>"), "{stderr}");
+    assert!(!home.contains("markdown-alert-warning"), "{home}");
     assert!(
         home.contains("sequenceDiagram"),
         "the diagram stays its source: {home}"

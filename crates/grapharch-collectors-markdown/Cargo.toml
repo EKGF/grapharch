@@ -30,4 +30,5 @@ toml.workspace = true
 sha2.workspace = true
 hex.workspace = true
 regex.workspace = true
+scraper.workspace = true
 pulldown-cmark.workspace = true
