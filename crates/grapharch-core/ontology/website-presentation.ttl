@@ -461,7 +461,7 @@ ga:omitChapter a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Omits a built-in chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
     dct:description "Omits a built-in chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
-    skos:scopeNote "ga:DocumentationChapter, ga:UseCasesChapter, ga:CodeChapter, ga:DataChapter and ga:RepositoryChapter can be omitted; any other value is ignored and reported as invalid-omitted-chapter."@en ;
+    skos:scopeNote "ga:DocumentationChapter, ga:UseCasesChapter, ga:CodeChapter, ga:DataChapter, ga:RepositoryChapter and ga:QualityChapter can be omitted; any other value is ignored and reported as invalid-omitted-chapter."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range ga:Chapter .
 

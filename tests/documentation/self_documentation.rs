@@ -220,7 +220,8 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "Collectors",
         "Renderers",
         "Gallery",
-        "Data"
+        "Data",
+        "Quality"
     ]);
 
     assert!(!home.contains("language-mermaid"));

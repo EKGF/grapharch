@@ -123,6 +123,8 @@ pub(super) fn render(
                 .expect("repository area is present")
                 .navigation(plan, page.id, prefix),
         )
+    } else if let Some(sidebar) = header.quality.sidebar(page.id, prefix) {
+        Some(sidebar)
     } else if header.chapters.contains(page.id) {
         header.chapters.sidebar(page.id, prefix)?
     } else if let Some(chapter) = report_chapter.filter(|chapter| {

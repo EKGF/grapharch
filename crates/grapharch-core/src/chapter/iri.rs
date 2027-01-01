@@ -35,6 +35,10 @@ impl ChapterIri {
     /// `ga:DataChapter`, the generated pages of data and metadata.
     pub fn data() -> Self { Self(term("DataChapter")) }
 
+    /// `ga:QualityChapter`, whose pages the website renders from the quality
+    /// issues.
+    pub fn quality() -> Self { Self(term("QualityChapter")) }
+
     pub fn as_named_node(&self) -> &NamedNode { &self.0 }
 
     pub fn as_str(&self) -> &str { self.0.as_str() }

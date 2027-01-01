@@ -223,7 +223,14 @@ pub async fn write(
         repository_area.is_some(),
         &known,
     );
-    let header = Header {
+    let quality = super::quality_chapter::QualityChapter::read(
+        plan,
+        &catalog,
+        repository_area.is_some(),
+        &known,
+    )
+    .await?;
+    let mut header = Header {
         chapters: catalog.chapters.clone(),
         pdf_file,
         documentation: catalog.footer_guides(),
@@ -259,6 +266,7 @@ pub async fn write(
         umbrella,
         family_menu,
         chapter_issues,
+        quality,
         parts: super::page_parts::PageParts::default(),
     };
     header.favicon.assets(stage, &mut files).await?;
@@ -397,16 +405,37 @@ pub async fn write(
     // Every issue: those the plan recorded and those found while rendering.
     let mut issues = plan.quality.clone();
     issues.extend(catalog.issues()?);
-    super::chapter_issues::ChapterIssues::attribute(
+    let chapter_issues = super::chapter_issues::ChapterIssues::attribute(
         plan,
         &catalog,
         header.repository_area.is_some(),
         &issues,
-    )
-    .write(plan, stage, &catalog, &header, &mut files)
-    .await?;
-    // The complete report, which no page links: the build summary names
-    // it, for a reviewer or a CI log.
+    );
+    chapter_issues
+        .write(plan, stage, &catalog, &header, &mut files)
+        .await?;
+    if header.quality.is_shown() {
+        header.quality = super::quality_chapter::QualityChapter::read(
+            plan,
+            &catalog,
+            header.repository_area.is_some(),
+            &issues,
+        )
+        .await?;
+        header
+            .quality
+            .write(
+                plan,
+                stage,
+                &catalog,
+                &header,
+                (&chapter_issues, &issues),
+                &mut files,
+            )
+            .await?;
+    }
+    // The complete report. The Quality chapter links it, and the build
+    // summary names it, for a reviewer or a CI log.
     if !issues.is_empty() {
         ensure!(
             !files.iter().any(|route| route == "quality-issues.html"),

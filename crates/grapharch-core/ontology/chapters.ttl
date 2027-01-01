@@ -50,6 +50,12 @@ ga:RepositoryChapter a ga:Chapter ;
     ga:sectionOrder 40 ;
     ga:chapterRoute "repository/" .
 
+ga:QualityChapter a ga:Chapter ;
+    rdfs:label "Quality"@en ;
+    dct:description "What was checked in the repository, and everything that was found wrong with its data and documentation."@en ;
+    ga:sectionOrder 50 ;
+    ga:chapterRoute "" .
+
 ga:UseCasesSection a ga:Section ;
     rdfs:label "All use cases"@en ;
     dct:description "Use cases, each beneath the use case it is part of."@en ;

@@ -27,7 +27,7 @@ use {
     anyhow::{Context, Result, bail},
     grapharch_rdf_io::rdf::TermBridge,
     inference_engine::{
-        engine::{Engine, RunEnd},
+        engine::{Engine, RunCounts, RunEnd},
         reasoning::{ExecutionProfile, Reasoner, RunLimits},
     },
     iri_rfc3987::Iri,
@@ -36,12 +36,12 @@ use {
 };
 
 /// Owns the derived facts and the engine's report.
-const FACTS: &str = "urn:grapharch:infer";
+pub(super) const FACTS: &str = "urn:grapharch:infer";
 /// Owns the quality issues of a run.
 const FINDINGS: &str = "urn:grapharch:infer-findings";
 /// What GraphArch makes of a run. Raise it when the same results have to be
 /// written in another way.
-const FORMAT: &str = "full-inference-v1";
+const FORMAT: &str = "full-inference-v2";
 
 /// The engine that decides what follows.
 fn engine_version() -> &'static str {
@@ -180,9 +180,16 @@ impl Dataset {
             return Err(OutOfResources { shortage, found, free }.into());
         }
         match end.context("the engine failed")? {
-            RunEnd::Complete(_) => {
+            RunEnd::Complete(counts) => {
                 results.facts.finish().await?;
-                attempt.push(record(revision, &report)).await?;
+                attempt
+                    .push(record(
+                        revision,
+                        &report,
+                        sources.0.len() as u64,
+                        &counts,
+                    ))
+                    .await?;
                 Ok(results.findings)
             },
             RunEnd::Limit(limit, _) => bail!("{limit}"),
@@ -210,13 +217,22 @@ impl Dataset {
 }
 
 /// What made the facts and the report.
-fn record(revision: &NamedNode, report: &NamedNode) -> Vec<Quad> {
+fn record(
+    revision: &NamedNode,
+    report: &NamedNode,
+    sources: u64,
+    counts: &RunCounts,
+) -> Vec<Quad> {
     let text = |value: &str| Term::from(Literal::new_simple_literal(value));
     let put = |predicate: NamedNode, value: Term| {
         Quad::new(revision.clone(), predicate, value, report.clone())
     };
-    // bounded: two statements.
+    let count = |value: u64| Term::from(Literal::from(value));
+    // bounded: five statements.
     vec![
+        put(term("checkedSources"), count(sources)),
+        put(term("statedFacts"), count(counts.statements)),
+        put(term("derivedFacts"), count(counts.facts)),
         put(term("reasonEngine"), text(engine_version())),
         put(
             term("reasonProfile"),

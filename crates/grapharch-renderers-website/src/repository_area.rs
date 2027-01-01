@@ -189,19 +189,7 @@ impl Area {
     /// Whether the page is the repository overview or one of its topics.
     pub(super) fn contains(plan: &Plan, id: &str) -> bool {
         Self::topic(plan, id).is_some() ||
-            Self::overview_id(plan).as_str() == id ||
-            Self::is_quality_report(plan, id)
-    }
-
-    /// Whether the page is the quality-issues report, which belongs to the
-    /// Repository chapter.
-    pub(super) fn is_quality_report(plan: &Plan, id: &str) -> bool {
-        grapharch_core::dataset::identity("website-report", &[
-            plan.target.as_str(),
-            "quality-issues",
-        ])
-        .as_str() ==
-            id
+            Self::overview_id(plan).as_str() == id
     }
 
     pub(super) fn navigation(

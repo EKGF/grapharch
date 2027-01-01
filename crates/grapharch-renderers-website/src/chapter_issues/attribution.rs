@@ -32,7 +32,7 @@ impl Attribution<'_> {
         if let Some(chapter) = self.declared(issue) {
             return chapter;
         }
-        let Some(page) = self.page(issue) else {
+        let Some(page) = page_of(self.catalog, issue) else {
             return fallback;
         };
         let chapter = if self.chapters.is_project(page.as_str()) {
@@ -67,30 +67,32 @@ impl Attribution<'_> {
     fn declared(&self, issue: &Diagnostic) -> Option<ChapterIri> {
         self.chapters.declared(&issue.reference)
     }
+}
 
-    /// The selected page the issue is about: the page of its fragment,
-    /// of its source file, or of the subject it names.
-    fn page(&self, issue: &Diagnostic) -> Option<NamedNode> {
-        let catalog = self.catalog;
-        if let Some(fragment) = &issue.source_fragment &&
-            let Ok(fragment) = NamedNode::new(fragment) &&
-            let Ok(owner) = catalog.owner(&fragment)
-        {
-            return Some(owner);
-        }
-        if let Some(location) = &issue.location {
-            let file = location.file.trim_start_matches("./");
-            if let Some(owner) = catalog.sources.get(file) {
-                return NamedNode::new(owner).ok();
-            }
-        }
-        if let Some((owner, _)) = catalog.subjects.get(&issue.reference) {
+/// The selected page the issue is about: the page of its fragment,
+/// of its source file, or of the subject it names.
+pub(super) fn page_of(
+    catalog: &Catalog,
+    issue: &Diagnostic,
+) -> Option<NamedNode> {
+    if let Some(fragment) = &issue.source_fragment &&
+        let Ok(fragment) = NamedNode::new(fragment) &&
+        let Ok(owner) = catalog.owner(&fragment)
+    {
+        return Some(owner);
+    }
+    if let Some(location) = &issue.location {
+        let file = location.file.trim_start_matches("./");
+        if let Some(owner) = catalog.sources.get(file) {
             return NamedNode::new(owner).ok();
         }
-        catalog
-            .pages
-            .contains_key(&issue.reference)
-            .then(|| NamedNode::new(&issue.reference).ok())
-            .flatten()
     }
+    if let Some((owner, _)) = catalog.subjects.get(&issue.reference) {
+        return NamedNode::new(owner).ok();
+    }
+    catalog
+        .pages
+        .contains_key(&issue.reference)
+        .then(|| NamedNode::new(&issue.reference).ok())
+        .flatten()
 }

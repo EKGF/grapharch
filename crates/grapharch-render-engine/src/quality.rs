@@ -129,6 +129,81 @@ fn groups(issues: &[Diagnostic]) -> Vec<Group<'_>> {
 }
 
 impl Group<'_> {
+    /// Write the issues as a list; `link` gives the address of the page that
+    /// an issue is about.
+    async fn write_items(
+        &self,
+        file: &mut (impl AsyncWrite + Unpin),
+        evidence: &EvidenceIndex,
+        link: &impl Fn(&Diagnostic) -> Option<String>,
+    ) -> Result<()> {
+        file.write_all(b"<ul>").await?;
+        for issue in &self.issues {
+            let about = super::markup::html_escape(&issue.reference);
+            let about = match link(issue) {
+                Some(href) => {
+                    format!(
+                        "<a href=\"{}\">{about}</a>",
+                        super::markup::html_escape(&href)
+                    )
+                },
+                None => about,
+            };
+            file.write_all(
+                format!(
+                    "<li class=\"quality-issue \
+                     quality-{}\"><strong>{about}</strong>",
+                    issue.severity
+                )
+                .as_bytes(),
+            )
+            .await?;
+            if let Some(location) = &issue.location {
+                file.write_all(
+                    format!(
+                        " <code class=\"quality-location\">{}</code>",
+                        super::markup::html_escape(&location.to_string())
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+            }
+            let entries = evidence.get(issue);
+            if !entries.is_empty() {
+                file.write_all(presentation::html(entries).as_bytes())
+                    .await?;
+                if further_values(issue) {
+                    file.write_all(
+                        format!("<p>{FURTHER_VALUES}</p>").as_bytes(),
+                    )
+                    .await?;
+                }
+            } else if self.detail(issue) {
+                file.write_all(
+                    format!(
+                        "<p>{}</p>",
+                        super::markup::html_escape(&issue.message)
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+            }
+            if let Some(fix) = &issue.suggestion {
+                file.write_all(
+                    format!(
+                        "<p class=\"quality-fix\">Suggested fix: {}</p>",
+                        super::markup::html_escape(fix)
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+            }
+            file.write_all(b"</li>").await?;
+        }
+        file.write_all(b"</ul>").await?;
+        Ok(())
+    }
+
     /// The anchor of the group. The code of a kind from another vocabulary
     /// has characters that an address cannot have.
     fn anchor(&self) -> String {
@@ -152,6 +227,27 @@ impl Group<'_> {
     fn detail(&self, issue: &Diagnostic) -> bool {
         issue.message != self.title && self.summary().is_none()
     }
+}
+
+/// The issues of one kind as a list without a heading. `link` gives the
+/// address of the page that an issue is about.
+pub async fn html_of_kind(
+    file: &mut (impl AsyncWrite + Unpin),
+    issues: &[Diagnostic],
+    evidence: &EvidenceIndex,
+    link: &impl Fn(&Diagnostic) -> Option<String>,
+) -> Result<()> {
+    for group in groups(issues) {
+        if let Some(summary) = group.summary() {
+            file.write_all(
+                format!("<p>{}</p>", super::markup::html_escape(summary))
+                    .as_bytes(),
+            )
+            .await?;
+        }
+        group.write_items(file, evidence, link).await?;
+    }
+    Ok(())
 }
 
 pub async fn html(
@@ -214,61 +310,8 @@ pub async fn html_heading(
             )
             .await?;
         }
-        file.write_all(b"<ul>").await?;
-        for issue in &group.issues {
-            file.write_all(
-                format!(
-                    "<li class=\"quality-issue \
-                     quality-{}\"><strong>{}</strong>",
-                    issue.severity,
-                    super::markup::html_escape(&issue.reference)
-                )
-                .as_bytes(),
-            )
-            .await?;
-            if let Some(location) = &issue.location {
-                file.write_all(
-                    format!(
-                        " <code class=\"quality-location\">{}</code>",
-                        super::markup::html_escape(&location.to_string())
-                    )
-                    .as_bytes(),
-                )
-                .await?;
-            }
-            let entries = evidence.get(issue);
-            if !entries.is_empty() {
-                file.write_all(presentation::html(entries).as_bytes())
-                    .await?;
-                if further_values(issue) {
-                    file.write_all(
-                        format!("<p>{FURTHER_VALUES}</p>").as_bytes(),
-                    )
-                    .await?;
-                }
-            } else if group.detail(issue) {
-                file.write_all(
-                    format!(
-                        "<p>{}</p>",
-                        super::markup::html_escape(&issue.message)
-                    )
-                    .as_bytes(),
-                )
-                .await?;
-            }
-            if let Some(fix) = &issue.suggestion {
-                file.write_all(
-                    format!(
-                        "<p class=\"quality-fix\">Suggested fix: {}</p>",
-                        super::markup::html_escape(fix)
-                    )
-                    .as_bytes(),
-                )
-                .await?;
-            }
-            file.write_all(b"</li>").await?;
-        }
-        file.write_all(b"</ul></section>").await?;
+        group.write_items(file, evidence, &|_| None).await?;
+        file.write_all(b"</section>").await?;
     }
     file.write_all(b"</section>\n").await?;
     Ok(())

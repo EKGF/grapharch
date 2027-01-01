@@ -29,6 +29,7 @@ mod page_regions;
 mod page_script;
 mod page_text;
 mod project;
+mod quality_chapter;
 mod redirects;
 mod reference_lookup;
 mod remote_images;

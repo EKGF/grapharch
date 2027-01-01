@@ -79,6 +79,9 @@ A publication renders the findings pinned to its plan. Exporting the KG,
 removing the source files, and rendering the restored graph retains the report.
 A later source edit cannot change an earlier publication's findings.
 
+The website's [Quality chapter](chapters.md#quality) shows the findings by kind,
+beside everything else that was found.
+
 ## Use the report in CI
 
 Review findings are informational quality issues. They appear in the

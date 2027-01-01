@@ -20,7 +20,7 @@ use {
 };
 
 #[tokio::test]
-async fn code_and_data_show_all_four_chapters_in_order() -> Result<()> {
+async fn code_and_data_show_all_chapters_in_order() -> Result<()> {
     let built = build("code-and-data").await?;
     let site = built.site();
     let home = page(&site, "");
@@ -28,7 +28,8 @@ async fn code_and_data_show_all_four_chapters_in_order() -> Result<()> {
         "Documentation",
         "Code",
         "Data",
-        "Repository"
+        "Repository",
+        "Quality"
     ]);
     assert_eq!(current_tab(&home), ["Documentation"]);
     let guide = page(&site, "docs/guide");
@@ -120,6 +121,7 @@ async fn code_and_data_show_all_four_chapters_in_order() -> Result<()> {
                     "Documentation" => href.is_empty(),
                     "Code" => href == "code/",
                     "Data" => href == "data/",
+                    "Quality" => href == "quality-issues-overview.html",
                     _ => href == "repository/",
                 }
             }),
@@ -161,7 +163,13 @@ async fn a_plain_build_of_the_current_directory_publishes_chapter_landings()
         .select(&Selector::parse(".repository-tabs a").unwrap())
         .filter_map(|link| link.value().attr("href"))
         .collect();
-    assert_eq!(hrefs, ["", "code/", "data/", "repository/"]);
+    assert_eq!(hrefs, [
+        "",
+        "code/",
+        "data/",
+        "repository/",
+        "quality-issues-overview.html"
+    ]);
     Ok(())
 }
 

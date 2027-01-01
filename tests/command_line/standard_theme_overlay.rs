@@ -100,7 +100,8 @@ impl Built {
         assert_eq!(texts(&home, ".repository-tabs a"), vec![
             "Documentation",
             "Data",
-            "Repository"
+            "Repository",
+            "Quality"
         ]);
         assert_eq!(
             texts(&home, ".repository-sidebar .sidebar-heading"),

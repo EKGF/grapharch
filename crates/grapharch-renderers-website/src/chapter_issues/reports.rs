@@ -5,9 +5,10 @@ use {
             catalog::Catalog,
             chapters::Chapters,
             header::Header,
+            quality_chapter::QualityChapter,
             report::Report,
         },
-        attribution::Attribution,
+        attribution::{Attribution, page_of},
     },
     anyhow::Result,
     grapharch_core::{chapter::ChapterIri, diagnostics::Diagnostic},
@@ -62,10 +63,15 @@ impl ChapterIssues {
         reports.sort_by_key(|report| chapters.position(&report.chapter));
         let mut taken: Vec<String> = Vec::new(); // bounded: one per report.
         for report in &mut reports {
-            let base = format!(
-                "quality-issues-{}",
-                grapharch_core::page::slug(&report.label).trim_matches('-')
-            );
+            let name = grapharch_core::page::slug(&report.label);
+            let name = name.trim_matches('-');
+            // The Quality chapter has pages with these names.
+            let chapter = if name == "overview" || name.starts_with("of-") {
+                "chapter-"
+            } else {
+                ""
+            };
+            let base = format!("quality-issues-{chapter}{name}");
             let mut slug = base.clone();
             let mut number = 1;
             while taken.contains(&slug) {
@@ -99,6 +105,27 @@ impl ChapterIssues {
             .iter()
             .find(|report| report.id.as_str() == page)
             .map(|report| &report.chapter)
+    }
+
+    /// The label, report name and number of issues of each chapter with any.
+    pub(crate) fn counts(&self) -> impl Iterator<Item = (&str, &str, usize)> {
+        self.reports.iter().map(|report| {
+            (
+                report.label.as_str(),
+                report.slug.as_str(),
+                report.issues.len(),
+            )
+        })
+    }
+
+    /// The address, from a page at the root, of the page that `issue` is
+    /// about.
+    pub(crate) fn page_route(
+        catalog: &Catalog,
+        issue: &Diagnostic,
+    ) -> Option<String> {
+        let page = catalog.pages.get(page_of(catalog, issue)?.as_str())?;
+        Some(format!("./{}", page.route))
     }
 
     /// The last sidebar item of `chapter`: a rule, then its report link
@@ -155,6 +182,17 @@ impl ChapterIssues {
                 1,
             )
             .await?;
+            // The way into the Quality chapter of a website without tabs.
+            if header.quality.is_shown() {
+                body.extend_from_slice(
+                    format!(
+                        "<p><a href=\"./{}\">Quality of the whole \
+                         website</a></p>",
+                        QualityChapter::route()
+                    )
+                    .as_bytes(),
+                );
+            }
             Report {
                 slug:             &report.slug,
                 title:            &title,

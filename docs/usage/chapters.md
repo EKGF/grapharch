@@ -672,7 +672,8 @@ doc:profile ga:omitChapter ga:CodeChapter, ga:RepositoryChapter .
 ```
 
 `ga:DocumentationChapter`, `ga:CodeChapter`, `ga:DataChapter`,
-`ga:UseCasesChapter` and `ga:RepositoryChapter` can be omitted. An omitted
+`ga:UseCasesChapter`, `ga:RepositoryChapter` and `ga:QualityChapter` can be
+omitted. An omitted
 Code, Data or Use cases chapter is not generated; an omitted Repository chapter has no tab or pages, though
 its facts still describe Code's deliverables; an omitted Documentation
 chapter has no tab, while its pages stay reachable from the home page and
@@ -1056,6 +1057,26 @@ Code, Data and Spec tabs follow it, then Repository. A
 `"sidebar"` tree replaces the Documentation sidebar only. Code and Data keep
 their generated sidebars.
 
+## Quality
+
+The **Quality** chapter shows what GraphArch checked and everything it found.
+A website has it when it has the Data or the Repository chapter, and RDF data
+was checked or something was found.
+
+- **Overview** (`quality-issues-overview.html`) counts the errors, warnings and
+  notes, by kind and by chapter. It also says whether the RDF data was checked:
+  how many sources, how many facts they state, how many facts follow from them,
+  and with which version of inference-engine. So a website without issues never
+  looks the same as one whose data was not checked.
+- **A page for each kind of issue** (`quality-issues-of-<code>.html`) says what
+  the kind means, and lists each issue with its file and line, a suggestion,
+  and a link to the page that it is about.
+- **All issues** (`quality-issues.html`) is the complete report.
+
+The checks of the data are in [Reasoning](reasoning.md). Search engines are
+asked not to list these pages. To publish a website without the chapter,
+[omit it](#omitting-a-chapter); the reports of the other chapters stay.
+
 ## Quality issues per chapter
 
 Each chapter with quality issues ends its sidebar with **Quality issues
@@ -1073,6 +1094,6 @@ project as a whole, so checks of the repository's own setup, such as its
 a Repository chapter lists them under Documentation.
 
 The complete report, `quality-issues.html`, lists every issue of the build.
-No page links it; the build's summary line names it, for a reviewer or a CI
+The [Quality](#quality) chapter links it, and the build's summary line names it, for a reviewer or a CI
 log, and `documentation.nq` and the publication manifest retain every issue
 as data.
