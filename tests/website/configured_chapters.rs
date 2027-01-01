@@ -201,7 +201,8 @@ async fn a_configured_website_has_every_built_in_chapter() -> Result<()> {
         "Code",
         "Data",
         "Spec",
-        "Repository"
+        "Repository",
+        "Quality"
     ]);
     Ok(())
 }
@@ -253,7 +254,8 @@ async fn a_website_declares_its_own_chapter() -> Result<()> {
         "Handbook",
         "Data",
         "Spec",
-        "Repository"
+        "Repository",
+        "Quality"
     ]);
     assert!(landing.contains("Practice"), "{landing}");
     let page = std::fs::read_dir(site.join("handbook"))?
@@ -334,6 +336,94 @@ async fn each_chapter_reports_its_own_quality_issues() -> Result<()> {
     Ok(())
 }
 
+/// Two classes that exclude each other, and a resource in both.
+const CONTRADICTION: &str = r#"@prefix hb: <https://example.test/harbour/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+hb:Vessel a owl:Class ; owl:disjointWith hb:Berth .
+hb:mistake a hb:Vessel , hb:Berth .
+"#;
+
+#[tokio::test]
+async fn the_quality_chapter_says_what_was_checked_and_found() -> Result<()> {
+    let root = fixture("", CHAPTER)?;
+    write(root.path(), "data/mistake.ttl", CONTRADICTION);
+    let output = tempfile::tempdir()?;
+    let publication =
+        publish(root.path(), BuildPolicy::Lenient, output.path()).await?;
+    let site = &publication.directory;
+    // Every page has the tab, with the chapter's own name.
+    for page in ["index.html", "data/index.html", "handbook/index.html"] {
+        assert!(
+            read(site, page).contains("quality-issues-overview.html\""),
+            "{page}"
+        );
+    }
+    let overview = read(site, "quality-issues-overview.html");
+    assert!(
+        overview.contains("aria-current=\"page\">Quality</a>"),
+        "{overview}"
+    );
+    for text in [
+        "RDF sources",
+        "Derived facts",
+        "inference-engine",
+        "./quality-issues-data.html\">Data</a>",
+        "./quality-issues-documentation.html\">Documentation</a>",
+        "./quality-issues.html\"",
+        "./quality-issues-of-undeclared-ontology.html\"",
+    ] {
+        assert!(overview.contains(text), "{text}: {overview}");
+    }
+    assert!(!overview.contains("not checked"), "{overview}");
+    // A chapter's own report leads to it, also in a website without tabs.
+    let data = read(site, "quality-issues-data.html");
+    assert!(
+        data.contains("Quality of the whole website</a>"),
+        "{data}"
+    );
+    // What the engine finds has a page, which leads to its explanation.
+    let kind = read(
+        site,
+        "quality-issues-of-data-quality-memberofdisjointclasses.html",
+    );
+    assert!(
+        kind.contains("https://ekgf.org/ontology/data-quality#"),
+        "{kind}"
+    );
+    assert!(kind.contains("mistake"), "{kind}");
+    // A kind of GraphArch's own is explained, and links the page.
+    let kind = read(site, "quality-issues-of-undeclared-ontology.html");
+    assert!(kind.contains("<a href=\"./data/"), "{kind}");
+    assert!(
+        kind.contains("aria-current=\"page\">Quality</a>"),
+        "{kind}"
+    );
+    // The complete report is in the chapter too.
+    assert!(
+        read(site, "quality-issues.html")
+            .contains("aria-current=\"page\">Quality</a>")
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_quality_chapter_can_be_omitted() -> Result<()> {
+    let root = fixture("; ga:omitChapter ga:QualityChapter", CHAPTER)?;
+    let output = tempfile::tempdir()?;
+    let publication =
+        publish(root.path(), BuildPolicy::Lenient, output.path()).await?;
+    let site = &publication.directory;
+    assert!(!site.join("quality-issues-overview.html").exists());
+    assert!(
+        !site
+            .join("quality-issues-of-undeclared-ontology.html")
+            .exists()
+    );
+    assert!(!read(site, "index.html").contains("quality-issues-overview"));
+    assert!(site.join("quality-issues-data.html").is_file());
+    Ok(())
+}
+
 #[tokio::test]
 async fn invalid_chapter_declarations_are_quality_issues() -> Result<()> {
     // No route or order, two labels, a section without a path and one of
@@ -368,7 +458,8 @@ async fn invalid_chapter_declarations_are_quality_issues() -> Result<()> {
             "Data",
             "Spec",
             "Handbook",
-            "Repository"
+            "Repository",
+            "Quality"
         ]);
         assert!(!site.join("vacant").exists());
         let report = read(site, "quality-issues.html");

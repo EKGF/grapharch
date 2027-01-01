@@ -28,12 +28,9 @@ pub(super) fn render(
     page: shell::Page<'_>,
 ) -> Result<String> {
     let prefix = page.prefix;
-    // The full quality-issues report and the Repository chapter's own
-    // report join the Repository chapter of a site that has one.
+    // The Repository chapter's own report joins that chapter.
     let report_chapter = header.chapter_issues.report_chapter(page.id);
-    let repository_page = (Area::contains(plan, page.id) &&
-        (header.repository_area.is_some() ||
-            !Area::is_quality_report(plan, page.id))) ||
+    let repository_page = Area::contains(plan, page.id) ||
         (header.repository_area.is_some() &&
             report_chapter == Some(&ChapterIri::repository()));
     let chapter_page = header.chapters.contains(page.id);
@@ -45,23 +42,26 @@ pub(super) fn render(
     let active = page.navigation_owner.unwrap_or(page.id);
     let follows_tab = header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation();
-    let configured_sidebar = if chapter_page {
-        header.chapters.sidebar(page.id, prefix)?
-    } else if let Some(chapter) = report_chapter.filter(|chapter| {
-        **chapter != ChapterIri::documentation() &&
-            **chapter != ChapterIri::repository()
-    }) {
-        Some(header.chapters.sidebar_of(chapter, page.id, prefix)?)
-    } else if follows_tab {
-        header.navigation.tab_sidebar(active, prefix)
-    } else {
-        header.navigation.html_context(
-            super::navigation::NavigationRegion::Sidebar,
-            page.id,
-            active,
-            prefix,
-        )
-    };
+    let configured_sidebar =
+        if let Some(sidebar) = header.quality.sidebar(page.id, prefix) {
+            Some(sidebar)
+        } else if chapter_page {
+            header.chapters.sidebar(page.id, prefix)?
+        } else if let Some(chapter) = report_chapter.filter(|chapter| {
+            **chapter != ChapterIri::documentation() &&
+                **chapter != ChapterIri::repository()
+        }) {
+            Some(header.chapters.sidebar_of(chapter, page.id, prefix)?)
+        } else if follows_tab {
+            header.navigation.tab_sidebar(active, prefix)
+        } else {
+            header.navigation.html_context(
+                super::navigation::NavigationRegion::Sidebar,
+                page.id,
+                active,
+                prefix,
+            )
+        };
     let hidden_sidebar = page.hidden.navigation() ||
         (!repository_page &&
             (header.navigation.sectioned() || follows_tab) &&
@@ -169,21 +169,23 @@ pub(super) fn render(
     };
     let primary_navigation = if header.chrome.primary_navigation() {
         // An authored primary tree replaces the Documentation tab; the
-        // other sections' tabs follow it, the Repository tab last.
+        // other sections' tabs follow it, those about the repository last.
         let inline: String = header
             .chapters
             .tab_links(prefix, active_chapter, TabSet {
                 documentation: false,
                 repository:    false,
+                quality:       false,
             })
             .iter()
             .map(|tab| format!("<li>{tab}</li>"))
             .collect();
-        let repository_tab = if header.repository_area.is_some() {
-            header.chapters.repository_tab(prefix, active_chapter)
-        } else {
-            String::new()
-        };
+        let repository_tabs = header.chapters.repository_tabs(
+            prefix,
+            active_chapter,
+            header.repository_area.is_some(),
+            header.quality.is_shown(),
+        );
         match header
             .navigation
             .primary_html(page.id, active, prefix, &inline)
@@ -191,7 +193,7 @@ pub(super) fn render(
             Some(authored) => {
                 format!(
                     "<div class=\"repository-tabs\"\
-                     >{authored}{repository_tab}</div>"
+                     >{authored}{repository_tabs}</div>"
                 )
             },
             None => {
@@ -203,6 +205,7 @@ pub(super) fn render(
                         .tab_links(prefix, active_chapter, TabSet {
                             documentation: true,
                             repository:    header.repository_area.is_some(),
+                            quality:       header.quality.is_shown(),
                         })
                         .concat()
                 )

@@ -9,19 +9,20 @@ use {
 
 /// The built-in chapters a profile can omit. Specs and Project follow
 /// from the publication definitions and the project home page instead.
-const OMITTABLE: [&str; 5] = [
+const OMITTABLE: [&str; 6] = [
     "DocumentationChapter",
     "UseCasesChapter",
     "CodeChapter",
     "DataChapter",
     "RepositoryChapter",
+    "QualityChapter",
 ];
 
 /// The chapters one website profile omits. Every built-in chapter is
 /// shown unless its profile omits it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OmittedChapters {
-    // bounded: the five omittable chapters.
+    // bounded: the six omittable chapters.
     chapters: BTreeSet<ChapterIri>,
 }
 

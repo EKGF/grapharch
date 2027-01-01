@@ -12,8 +12,8 @@ mod premises;
 mod resources;
 mod run;
 mod stage;
-pub use run::ReasoningReport;
 pub(crate) use stage::ReasonStage;
+pub use {full::DataCheck, run::ReasoningReport};
 #[cfg(test)]
 mod machine_tests;
 #[cfg(test)]

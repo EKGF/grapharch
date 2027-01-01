@@ -15,6 +15,8 @@ pub(crate) enum ActiveChapter<'a> {
     /// A page that belongs to a chapter without being one of its pages,
     /// such as the chapter's quality-issues report.
     Chapter(&'a ChapterIri),
+    /// A page of the Quality chapter.
+    Quality,
 }
 
 /// Which generated tabs a header shows.
@@ -24,6 +26,8 @@ pub(crate) struct TabSet {
     pub(crate) documentation: bool,
     /// The repository facts publish the Repository chapter.
     pub(crate) repository:    bool,
+    /// The website has the Quality chapter.
+    pub(crate) quality:       bool,
 }
 
 impl Chapters {
@@ -39,6 +43,7 @@ impl Chapters {
             },
             ActiveChapter::Repository => Some(ChapterIri::repository()),
             ActiveChapter::Chapter(chapter) => Some(chapter.clone()),
+            ActiveChapter::Quality => Some(ChapterIri::quality()),
         }
     }
 
@@ -60,13 +65,16 @@ impl Chapters {
                     self.present.contains(chapter)
             } else if *chapter == ChapterIri::repository() {
                 tabs.repository && self.omitted.shows(chapter)
+            } else if *chapter == ChapterIri::quality() {
+                tabs.quality
             } else {
                 self.present.contains(chapter)
             }
         })
     }
 
-    /// The chapters with the Repository chapter at `route`.
+    /// The chapters with the Repository chapter at `route`, and the Quality
+    /// chapter at its own address.
     pub(crate) fn with_repository(
         mut self,
         route: &crate::repository_area::RepositoryRoute,
@@ -75,17 +83,25 @@ impl Chapters {
             ChapterIri::repository(),
             route.overview().to_owned(),
         );
+        self.landings.insert(
+            ChapterIri::quality(),
+            crate::quality_chapter::QualityChapter::route(),
+        );
         self
     }
 
-    /// The Repository tab alone, for a header whose other tabs are authored.
-    pub(crate) fn repository_tab(
+    /// The Repository and Quality tabs alone, for a header whose other tabs
+    /// are authored.
+    pub(crate) fn repository_tabs(
         &self,
         prefix: &str,
         active: ActiveChapter<'_>,
+        repository: bool,
+        quality: bool,
     ) -> String {
         self.links(prefix, active, |chapter| {
-            *chapter == ChapterIri::repository()
+            (repository && *chapter == ChapterIri::repository()) ||
+                (quality && *chapter == ChapterIri::quality())
         })
         .concat()
     }

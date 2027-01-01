@@ -232,7 +232,11 @@ async fn lenient_builds_publish_every_error_as_a_quality_issue() -> Result<()> {
         let chapter_report = std::fs::read_dir(site(root.path()))?
             .filter_map(|entry| entry.ok())
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| name.starts_with("quality-issues-"))
+            .filter(|name| {
+                name.starts_with("quality-issues-") &&
+                    !name.starts_with("quality-issues-of-") &&
+                    name != "quality-issues-overview.html"
+            })
             .find(|name| {
                 std::fs::read_to_string(site(root.path()).join(name))
                     .is_ok_and(|html| html.contains(case.code))

@@ -41,6 +41,8 @@ pub(super) struct Header {
     /// Quality issues known before any page renders, by chapter; each
     /// chapter's sidebar ends with a link to its report.
     pub(super) chapter_issues:       super::chapter_issues::ChapterIssues,
+    /// The Quality chapter, with the issues known before any page renders.
+    pub(super) quality:              super::quality_chapter::QualityChapter,
     /// Large parts that pages have in common, such as the menu.
     pub(super) parts:                super::page_parts::PageParts,
 }
@@ -97,6 +99,7 @@ impl Header {
                 .tab_links(prefix, active, super::chapters::TabSet {
                     documentation,
                     repository: self.repository_area.is_some(),
+                    quality: self.quality.is_shown(),
                 })
                 .into_iter()
                 .map(|tab| format!("<li>{tab}</li>"))
@@ -135,6 +138,9 @@ impl Header {
         &'a self,
         page: &'a str,
     ) -> super::chapters::ActiveChapter<'a> {
+        if self.quality.contains(page) {
+            return super::chapters::ActiveChapter::Quality;
+        }
         match self.chapter_issues.report_chapter(page) {
             Some(chapter) => super::chapters::ActiveChapter::Chapter(chapter),
             None => super::chapters::ActiveChapter::Page(page),
@@ -167,6 +173,9 @@ impl Header {
         repository_page: bool,
         prefix: &str,
     ) -> String {
+        if self.quality.contains(page) {
+            return String::new();
+        }
         self.chapter_issues.sidebar_item(
             &self.sidebar_chapter(page, repository_page),
             page,

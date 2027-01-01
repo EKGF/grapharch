@@ -11,6 +11,8 @@
 //! shapes. Its code is a short name such as
 //! `data-quality:MemberOfDisjointClasses`
 //! or `shacl:MinCountConstraintComponent`, or else its IRI.
+mod definition;
+pub use definition::KindDefinition;
 use {
     crate::namespace::{NAMESPACE, SHACL, term},
     anyhow::{Result, bail},

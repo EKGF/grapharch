@@ -83,7 +83,7 @@ shapes among the sources. It has three results:
 - **A SHACL validation report** with every finding, in a named graph of the same
   contribution.
 - **Quality issues**, one for each finding, with the file and line where that is
-  known. They are in the [quality report](quality-review.md) of the website, the
+  known. They are in the [Quality chapter](chapters.md#quality) of the website, the
   PDF and the manifest, like all other issues.
 
 A project whose RDF sources did not change is not reasoned over again.

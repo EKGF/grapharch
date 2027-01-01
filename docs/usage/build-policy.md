@@ -256,8 +256,11 @@ GraphArch reads it as absent, so it counts as a missing label or description.
   sidebar ends with *Quality issues (N)*, linking it; a chapter without
   issues has neither. Issues of no page go to the Repository chapter; see
   [quality issues per chapter](chapters.md#quality-issues-per-chapter).
-- The **complete report** (`quality-issues.html`) lists every issue. No page
-  links it; the build's summary line names it. A clean build has no report.
+- The **[Quality chapter](chapters.md#quality)** counts the issues, says what was
+  checked, and has a page for each kind of issue.
+- The **complete report** (`quality-issues.html`) lists every issue. The Quality
+  chapter links it, and the build's summary line names it. A clean build has no
+  report.
 - `documentation.nq` records each issue as RDF, so issues can be queried beside
   the content they concern.
 

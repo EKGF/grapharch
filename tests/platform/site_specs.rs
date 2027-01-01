@@ -26,7 +26,8 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
         "Documentation",
         "Data",
         "Spec",
-        "Repository"
+        "Repository",
+        "Quality"
     ]);
     let header = html(&site, "index.html");
     assert!(
@@ -951,7 +952,7 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     );
     assert_eq!(
         texts(&page(&site, ""), ".primary-navigation a"),
-        ["Why Finance?", "Documentation", "Repository"]
+        ["Why Finance?", "Documentation", "Repository", "Quality"]
     );
     // The site title leads home, so the menu does not repeat that page.
     for (route, prefix) in [("", "./"), ("why/", "../")] {
@@ -999,7 +1000,7 @@ async fn a_hidden_project_page_is_not_in_the_header() -> Result<()> {
     let site = built.site();
     assert_eq!(
         texts(&page(&site, ""), ".primary-navigation a"),
-        ["Why Finance?", "Documentation", "Repository"]
+        ["Why Finance?", "Documentation", "Repository", "Quality"]
     );
     // It is still a page of the project, for who has its address.
     assert!(html(&site, "glossary/index.html").contains("project-hero"));

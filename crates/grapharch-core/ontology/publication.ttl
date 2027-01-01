@@ -819,6 +819,30 @@ ga:statesRdf a owl:DatatypeProperty ;
     rdfs:range xsd:boolean ;
     skos:scopeNote "The control graph holds it, beside the current head. Only these contributions are reasoned over and checked."@en .
 
+ga:checkedSources a owl:DatatypeProperty ;
+    rdfs:label "Checked sources"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records how many RDF sources of the project a full reasoning run read."@en ;
+    dct:description "Records how many RDF sources of the project a full reasoning run read."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
+
+ga:statedFacts a owl:DatatypeProperty ;
+    rdfs:label "Stated facts"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records how many different statements the RDF sources of a full reasoning run have."@en ;
+    dct:description "Records how many different statements the RDF sources of a full reasoning run have."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
+
+ga:derivedFacts a owl:DatatypeProperty ;
+    rdfs:label "Derived facts"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records how many facts a full reasoning run derived from the statements of its sources."@en ;
+    dct:description "Records how many facts a full reasoning run derived from the statements of its sources."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
+
 ga:inference a owl:DatatypeProperty ;
     rdfs:label "Inference"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

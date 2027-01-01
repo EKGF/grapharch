@@ -10,11 +10,13 @@
 //! about.
 //!
 //! [`Stage::Infer`]: crate::dataset::Stage::Infer
+mod check;
 mod findings;
 mod input;
 mod issue;
 mod places;
 mod run;
 mod sink;
+pub use check::DataCheck;
 #[cfg(test)]
 mod tests;
