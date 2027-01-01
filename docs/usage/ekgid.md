@@ -1,7 +1,7 @@
 ---
 title: EKGIDs
-parent: Usage
-nav_order: 14
+parent: Documentable Things
+nav_order: 6
 permalink: /usage/ekgid/
 grapharch:
   subject: urn:grapharch:docs:topic:usage:ekgid
