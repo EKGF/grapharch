@@ -1,0 +1,14 @@
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix impl: <https://ekgf.org/ontology/story-impl-sparql#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:uuid:01942b6e-7c1a-7925-b775-6771aeb10d2a> a story:Story ;
+  annotation:slug "approve-loan" ; rdfs:label "Approve a loan"@en ;
+  rdfs:comment "Approve or refuse one loan application."@en ;
+  story:partOfUseCase <urn:uuid:01942b6e-7c1a-740d-8508-b33bd0a9425b> ;
+  story:playedBy <urn:uuid:01942b6e-7c1a-7c52-a7e1-00862ea764db> ;
+  story:implementedBy <https://acme.example/id/approve-loan-sparql> .
+
+<https://acme.example/id/approve-loan-sparql> a impl:SELECT ;
+  impl:flavor impl:SPARQL11 ; impl:fileName "approve-loan.rq" .

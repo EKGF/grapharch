@@ -91,9 +91,96 @@ keeping the original does not change what is read from a file.
   `original-file-too-large` with its name and size.
 - GraphArch only reads the repository and never writes into it.
 
-No page shows these files yet and no package is built from them yet. The
+No page shows these files yet. The
 [Original File Collector](../collectors/original-files.md) describes what the
 documentation graph holds of each.
+
+### What is in each package
+
+GraphArch decides which packages the use cases of a repository give, and which
+files each package holds. It records the decision in the documentation graph;
+no archive is written yet and no page shows it yet.
+
+#### Which use cases have a package
+
+How a use case is packaged is decided in this order:
+
+1. A root, a use case that is part of no other, is packaged alone.
+2. A part of a use case whose stereotype says `use-case:canIncludeParts false`
+   is packaged alone.
+3. Otherwise its own `use-case:packaging` decides.
+4. Otherwise the `use-case:defaultPackaging` of its stereotype decides.
+
+A stereotype that states no value of a rule has the value of the stereotype it
+is a `use-case:subStereoTypeOf`; the nearest value wins.
+
+| Packaging | The use case is |
+| --- | --- |
+| `use-case:PackagingWithParentOnly` | inside the package of its parent, with no package of its own |
+| `use-case:PackagingWithParentAndAlone` | inside the package of its parent, and it has its own package too |
+| `use-case:PackagingAlone` | not inside the package of its parent; its own package is a dependency of it. The package of the parent stops here: the parts below are not in it either |
+
+A package so holds its use case, every part that goes with its parent, the
+parts of those parts, and so on down to each part that is packaged alone.
+
+GraphArch has no copy of the EKGF Use Case Ontology: it reads the stereotypes
+and their rules from the files it collects, like their names. A repository
+that uses the stereotypes of that ontology has the ontology among its sources.
+Where the files do not say, GraphArch decides as follows and still builds the
+website:
+
+| The files say | GraphArch decides |
+| --- | --- |
+| no stereotype states `canIncludeParts`, or the parent has no stereotype | the parent can include parts |
+| no packaging and no default packaging | alone, with `use-case-packaging-undecided` |
+| a default to go with the parent, on a root or under a parent that includes no parts | alone; a default never contradicts |
+| a stated packaging with the parent, on a root, under a parent that includes no parts, or with several parents | alone, with `use-case-packaging-contradiction` |
+| several values of `use-case:packaging`, or one that is none of the three | alone, with `use-case-packaging-invalid` |
+| the nearest values of a rule differ between the stereotypes | the parent includes no parts, or the use case has no default, with `use-case-stereotype-rules-disagree` |
+| a packaging with the parent, and no collected file defines the parent | alone, with `use-case-part-parent-elsewhere`: an included part is in the repository of its parent |
+
+#### A package needs an EKGID
+
+A package is named by the EKGID of its use case: a `urn:uuid:` IRI of a UUID
+of version 7 in lower case. A use case with any other identifier has its page
+and no package, and is inside no package: the package of its parent leaves it
+and its files out. The same holds for an EKGID that several files define.
+Nothing more is reported here than the check of the identifiers reports.
+
+#### Which files a package holds
+
+A package holds the files of its use case and of the parts inside it. What a
+file says decides first; where it stands decides only when it says nothing
+that is recognised.
+
+1. A file that defines a use case, or a story, an implementation, a persona
+   or a set of data elements of it, belongs to that use case.
+2. A companion file goes with what it accompanies: the query of a story
+   implementation, or the text beside a use case or story.
+3. A file that defines several use cases goes whole into each.
+4. Any other file belongs to the use case defined in the nearest directory at
+   or above it. The top directory of the sources is the directory of no use
+   case.
+5. A file with no use case at or above it is in no package of a use case.
+   Shared definitions such as the stereotypes are not copied into a package.
+
+Only [files that are kept](#every-file-is-kept-byte-for-byte) can be in a
+package, at `files/` and the path they have in the repository. A file of more
+than 16 MiB is named in its package without its bytes. A package of more than
+64 MiB is not decided: the build reports `use-case-package-too-large`, and the
+page of the use case is still built.
+
+#### What the documentation graph holds
+
+| Statement | Meaning |
+| --- | --- |
+| `?useCase ga:effectivePackaging ?packaging` | how the use case is packaged after the rules |
+| `?useCase ga:packageRefusal ?reason` | why it has no package, or is in none: `ga:PackageWithoutEkgid`, `ga:PackageEkgidUsedTwice`, `ga:PackageTooLarge`, `ga:PackageWithoutContainer` |
+| `?package a ekg-package:Package ; ekg-package:artifact ?useCase` | a package and the use case it is of |
+| `?package ekg-package:includedPart ?part` | every use case inside it, a part of a part too |
+| `?package ga:separatePart ?part` | a part where the package stops |
+| `?package ga:leftOutPart ?part` | a part that goes with its parent but is in no package |
+| `?package ga:packageFile [ ga:packagedFile ?file ; ga:pathInPackage ?path ; ga:fileRule ?rule ]` | a file, its path in the package, and the rule that puts it there |
 
 ### Which terms are read
 
@@ -543,6 +630,13 @@ The other issues:
 | `use-case-query-unnamed-implementation` | an implementation names no file and states no query |
 | `use-case-document-unbound`, `use-case-document-ambiguous` | no use case or story, or several, can own this Markdown file |
 | `use-case-document-unreadable` | a companion is too large or not UTF-8 |
+| `use-case-packaging-contradiction` | it says it is packaged with its parent, but it is a root, has several parents, or its parent includes no parts; it is packaged alone |
+| `use-case-packaging-invalid` | it states several ways of packaging, or one that is none of the three; it is packaged alone |
+| `use-case-packaging-undecided` | it states no packaging and its stereotype has no default; it is packaged alone |
+| `use-case-stereotype-rules-disagree` | its stereotypes, or those of its parent, do not agree on a packaging rule |
+| `use-case-part-parent-elsewhere` | it is packaged with a parent that no collected file defines; it is packaged alone |
+| `use-case-package-too-large` | its files and those of its included parts have more than 64 MiB; it has no package |
+| `use-case-packages-not-decided` | the use cases state more than a million facts that decide packages; no package is decided |
 | `original-file-too-large` | a file in a tree of use cases has more than 16 MiB; its bytes are not kept |
 | `original-file-without-room` | the files of the trees have more than 512 MiB together; the bytes of this one are not kept |
 

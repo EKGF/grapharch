@@ -1,0 +1,3 @@
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:disableRenderer ga:OwlClassDiagramRenderer, ga:TypstRenderer .

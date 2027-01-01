@@ -1,0 +1,10 @@
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:uuid:01942b6e-7c1a-70af-8f7c-fe52bdb7f370> a uc:UseCase ;
+  uc:hasStereoType uc:UseCaseStereoTypeUseCase ;
+  annotation:slug "credit-check" ; rdfs:label "Credit Check"@en ;
+  rdfs:comment "Look up the credit history of the applicant."@en ;
+  uc:partOf <urn:uuid:01942b6e-7c1a-740d-8508-b33bd0a9425b> ;
+  uc:packaging uc:PackagingWithParentOnly .

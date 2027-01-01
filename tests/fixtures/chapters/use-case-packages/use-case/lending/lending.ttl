@@ -1,0 +1,8 @@
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:uuid:01942b6e-7c1a-733e-8c8d-9d589c9ec5ec> a uc:UseCase ;
+  uc:hasStereoType uc:UseCaseStereoTypeBusinessCapability ;
+  annotation:slug "lending" ; rdfs:label "Lending"@en ;
+  rdfs:comment "Lend money to clients."@en .

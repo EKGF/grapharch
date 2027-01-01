@@ -1,0 +1,6 @@
+PREFIX loans: <https://acme.example/ontology/loans#>
+
+SELECT ?application WHERE {
+  ?application a loans:Application ;
+    loans:amount ?amount .
+}

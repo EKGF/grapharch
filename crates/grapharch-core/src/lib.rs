@@ -60,6 +60,7 @@ pub mod ontology;
 pub mod orcid;
 pub mod original_file;
 pub mod output;
+pub mod package;
 pub mod page;
 pub mod pdf_name;
 pub mod pdf_standard;
