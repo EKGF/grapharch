@@ -102,6 +102,7 @@ mod unofficial_copy;
 mod unreadable_sources;
 mod unusable_resources;
 mod use_case_authored;
+mod use_case_broader;
 mod use_case_contributions;
 mod use_case_limits;
 mod use_case_lists;

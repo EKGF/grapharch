@@ -2,7 +2,7 @@
 //! the use cases and stories that use it.
 use {
     super::{
-        contents::{contribution, element, outcomes, requirement},
+        contents::{contribution, element, involvement, outcomes, requirement},
         evidence,
         issues::Issues,
         kind::{Kind, Part},
@@ -22,6 +22,7 @@ use {
         vocabulary::{
             ACCOUNTABILITY,
             IN_DATA_ELEMENT_SET,
+            OUTCOME_CONTRIBUTES,
             OUTCOME_PRIORITY,
             OWNS_DATA_ELEMENTS,
             PERSONA_PART_OF,
@@ -99,8 +100,11 @@ impl ObjectBody for ThingBody<'_> {
                     &self.thing.uses.cases,
                     route,
                     |case| {
-                        contribution(site.facts, iri, case)
-                            .map(super::text::summary)
+                        match kind {
+                            Kind::Persona => involvement(site.facts, iri, case),
+                            _ => contribution(site.facts, iri, case),
+                        }
+                        .map(super::text::summary)
                     },
                 )
             },
@@ -168,6 +172,26 @@ impl ThingBody<'_> {
             Some(Part::Stories),
             |_| Note::default(),
         )?;
+        rows.row(
+            (
+                "Contributes to",
+                "The broader outcomes that it helps achieve.",
+            ),
+            site.facts
+                .nodes(iri, OUTCOME_CONTRIBUTES)
+                .filter(|broader| site.facts.describes(broader)),
+            None,
+            |_| Note::default(),
+        )?;
+        rows.row(
+            (
+                "Achieved through",
+                "The outcomes that contribute to it.",
+            ),
+            site.facts.naming(OUTCOME_CONTRIBUTES, iri),
+            None,
+            |_| Note::default(),
+        )?;
         self.shared(
             rows,
             ("Matters to", "Who those stories are for."),
@@ -200,7 +224,13 @@ impl ThingBody<'_> {
             ),
             &self.thing.uses.cases,
             Some(Part::UseCases),
-            |case| Note::why(self.through(case)),
+            |case| {
+                Note::why(
+                    involvement(site.facts, iri, case)
+                        .map(super::text::summary)
+                        .or_else(|| self.through(case)),
+                )
+            },
         )?;
         self.shared(
             rows,

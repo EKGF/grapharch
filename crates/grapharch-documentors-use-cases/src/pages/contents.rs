@@ -54,6 +54,25 @@ pub(super) fn contribution<'a>(
         .find_map(|link| facts.text(link, OUTCOME_CONTRIBUTION))
 }
 
+/// What a use case says that a persona does in it.
+pub(super) fn involvement<'a>(
+    facts: &'a Facts,
+    persona: &NamedNode,
+    case: &NamedNode,
+) -> Option<&'a str> {
+    facts
+        .naming(INVOLVED_PERSONA, persona)
+        .iter()
+        .filter(|link| {
+            facts.nodes(link, INVOLVEMENT_USE_CASE).any(|of| of == case)
+        })
+        .find_map(|link| {
+            facts
+                .descriptions(link)
+                .find(|text| !text.trim().is_empty())
+        })
+}
+
 /// Where one thing of a use case is stated.
 #[derive(Default)]
 pub(super) struct Stated {

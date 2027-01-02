@@ -9,6 +9,7 @@ use {
         model::{Model, slug},
         object::Object,
         vocabulary::{
+            OUTCOME_CONTRIBUTES,
             OUTCOME_STEREOTYPE,
             PERSONA_PART_OF,
             STORY_STEREOTYPE,
@@ -37,6 +38,24 @@ pub(super) struct Uses {
 }
 
 impl Uses {
+    /// Add every thing that `property` leads to from one of `things`, at any
+    /// distance, when a collected file describes it.
+    fn add_broader(
+        facts: &Facts,
+        things: &mut BTreeMap<NamedNode, Self>,
+        property: &str,
+    ) {
+        let mut pending: Vec<NamedNode> = things.keys().cloned().collect(); // bounded: see `Things`.
+        while let Some(thing) = pending.pop() {
+            for broader in facts.nodes(&thing, property) {
+                if facts.describes(broader) && !things.contains_key(broader) {
+                    things.insert(broader.clone(), Self::default());
+                    pending.push(broader.clone());
+                }
+            }
+        }
+    }
+
     /// `things` with what identifies each in every build, in that order. A
     /// blank node is identified by what it says and what names it, and comes
     /// after everything with an IRI.
@@ -124,16 +143,10 @@ impl Things {
                 );
             }
         }
-        // A persona's page leads to the broader ones, so they have one too.
-        let mut pending: Vec<NamedNode> = personas.keys().cloned().collect(); // bounded: see `Things`.
-        while let Some(persona) = pending.pop() {
-            for broader in facts.nodes(&persona, SUB_PERSONA_OF) {
-                if !personas.contains_key(broader) {
-                    personas.insert(broader.clone(), Uses::default());
-                    pending.push(broader.clone());
-                }
-            }
-        }
+        // The page of a persona or an outcome leads to the broader ones, so
+        // they have one too.
+        Uses::add_broader(facts, &mut personas, SUB_PERSONA_OF);
+        Uses::add_broader(facts, &mut outcomes, OUTCOME_CONTRIBUTES);
         let mut things = Self::default();
         things.outcomes(facts, model, outcomes, authored, issues);
         things.add(

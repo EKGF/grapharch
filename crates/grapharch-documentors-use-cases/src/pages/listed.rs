@@ -4,13 +4,13 @@ use {
     super::{
         beneath::{Found, Row},
         body::CaseBody,
-        contents::{elements, outcomes},
+        contents::{elements, involvement, outcomes},
         issues::{Issues, Problem},
         kind::Kind,
         site::Site,
         source::Source,
         tables::status,
-        text::{cell, values},
+        text::{cell, summary, values},
         things::stereotype,
         vocabulary::{HAS_SCENARIO, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
@@ -221,7 +221,10 @@ impl CaseBody<'_> {
             Ok([
                 site.name(iri, route),
                 owner(iri),
-                stated(site.summary(iri)),
+                // What it does here says more than what it is in general.
+                involvement(site.facts, iri, &self.case.object.iri)
+                    .filter(|_| case.is_none())
+                    .map_or_else(|| stated(site.summary(iri)), summary),
                 self.sources(Kind::Persona, iri, route),
                 through.stories().to_string(),
                 all.map_or(0, |thing| thing.uses.stories.len()).to_string(),
