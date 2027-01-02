@@ -85,6 +85,7 @@ surface conflicts instead of silently disregarding them.
 - Do not modify sibling repositories without authorization.
 - Every release is a patch bump (`x.y.z` → `x.y.z+1`), including breaking
   changes and new APIs. Never bump the minor or major version.
+- All I/O is asynchronous and file I/O goes through `async-fs-io`: see [ADR 0001](docs/decisions/0001-asynchronous-io-through-async-fs-io.md).
 
 ## Verification
 
