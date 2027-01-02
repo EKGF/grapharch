@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 from signed_commit import create as create_signed_commit
 from superseded import released_tags
 from workspace_manifest import bump_lockfile, bump_manifest, manifest_version, member_names
@@ -31,8 +32,13 @@ def api(path):
     return json.loads(subprocess.check_output(['gh', 'api', path], text=True, encoding='utf-8'))
 
 
+# A push, or a run that a release started for a commit that never got one.
+# Both run the workflow file of main at the commit itself.
+VERIFYING_EVENTS = ('push', 'workflow_dispatch')
+
+
 def eligible(run, jobs, repository):
-    return (run['event'] == 'push' and run['head_branch'] == 'main'
+    return (run['event'] in VERIFYING_EVENTS and run['head_branch'] == 'main'
             and run['conclusion'] == 'success'
             and run['path'] == '.github/workflows/rust-ci.yml'
             and run['head_repository']['full_name'].lower() == repository.lower()
@@ -73,19 +79,83 @@ def verify_proof(repository, run_id, source):
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     jobs = api(f'repos/{repository}/actions/runs/{run_id}/jobs?per_page=100')['jobs']
     if not eligible(run, jobs, repository) or run['head_sha'] != source:
-        raise ValueError('release requires the exact successful full main-push candidate')
+        raise ValueError('release requires the exact successful full candidate of main')
     compiler = next(job for job in jobs if job['name'] == 'Compile the Linux candidate once')
     if not any(step['name'] == 'Verify portable release dependency graphs' and step['conclusion'] == 'success'
                for step in compiler.get('steps', [])):
         raise ValueError('release proof must include the portable release dependency guard')
-    checks = api(f'repos/{repository}/actions/runs?head_sha={source}&event=push&per_page=100')['workflow_runs']
+    checks = api(f'repos/{repository}/actions/runs?head_sha={source}&branch=main&per_page=100')['workflow_runs']
     for name in REQUIRED_PUSH_CHECKS:
-        matching = [item for item in checks if item['name'] == name]
+        matching = [item for item in checks if item['name'] == name and item['event'] in VERIFYING_EVENTS]
         if not matching or max(matching, key=lambda item: item['id'])['conclusion'] != 'success':
             raise ValueError(f'release requires successful {name} for the same source')
 
 
-def newest_candidate(repository):
+class MainChecks:
+    """The checks of one commit of main that a release requires: started when
+    the commit never got them, awaited while they run.
+
+    A merge that GitHub makes with the token of a workflow, as for an update
+    by Dependabot, starts no workflow, so its commit is tested by nobody until
+    a release asks for it here.
+    """
+    WORKFLOWS = {'Rust CI': 'rust-ci.yml', 'Check Commits': 'check-commits.yml',
+                 'Package checks': 'package-checks.yml'}
+    LIMIT = 90 * 60
+    INTERVAL = 60
+
+    def __init__(self, repository, head, sleep=time.sleep):
+        self.repository, self.head, self.sleep = repository, head, sleep
+        self.started = set()
+
+    def runs(self, workflow):
+        # bounded: one page of the runs of one workflow for one commit.
+        runs = api(f'repos/{self.repository}/actions/workflows/{workflow}/runs'
+                   f'?head_sha={self.head}&branch=main&per_page=100')['workflow_runs']
+        return [run for run in runs if run['event'] in VERIFYING_EVENTS]
+
+    def state(self, workflow):
+        """('verified', run), ('running', None), ('failed', conclusions) or ('missing', None)."""
+        runs = self.runs(workflow)
+        verified = [run['id'] for run in runs if run['conclusion'] == 'success']
+        if verified:
+            return 'verified', max(verified)
+        if any(run['status'] != 'completed' for run in runs):
+            return 'running', None
+        if runs:
+            return 'failed', ', '.join(sorted({run['conclusion'] for run in runs}))
+        return 'missing', None
+
+    def start(self, workflow):
+        subprocess.run(['gh', 'workflow', 'run', workflow, '--repo', self.repository, '--ref', 'main'], check=True)
+        self.started.add(workflow)
+        print(f'Started {workflow} for {self.head}: it had no run', flush=True)
+
+    def verified_run(self):
+        """The Rust CI run that verified the commit, once every check passed."""
+        waited = 0
+        while True:
+            states = {name: self.state(workflow) for name, workflow in self.WORKFLOWS.items()}
+            failed = {name: detail for name, (state, detail) in states.items() if state == 'failed'}
+            if failed:
+                raise ValueError(f'{self.head}, the newest commit of main, is not verified: ' + '; '.join(
+                    f'{name} concluded {detail}' for name, detail in sorted(failed.items())))
+            if all(state == 'verified' for state, _ in states.values()):
+                return states['Rust CI'][1]
+            for name, (state, _) in states.items():
+                workflow = self.WORKFLOWS[name]
+                # A started run takes a moment to be listed; it is not started twice.
+                if state == 'missing' and workflow not in self.started:
+                    self.start(workflow)
+            if waited >= self.LIMIT:
+                pending = sorted(name for name, (state, _) in states.items() if state != 'verified')
+                raise ValueError(f'the checks of {self.head} did not finish within {self.LIMIT // 60} minutes: '
+                                 + ', '.join(pending) + '; start this workflow again when they have')
+            self.sleep(self.INTERVAL)
+            waited += self.INTERVAL
+
+
+def newest_candidate(repository, sleep=time.sleep):
     """The Rust CI run to release without being told one: that of the newest
     commit of main, or the one that a reservation names which was not released
     yet. None when the newest commit is a release that is out already."""
@@ -95,15 +165,7 @@ def newest_candidate(repository):
     if reserved:
         version = manifest_version(git('show', f'{head}:Cargo.toml'))
         return None if f'v{version}' in released_tags(repository) else int(reserved[0])
-    # bounded: one page of the runs of one commit.
-    runs = api(f'repos/{repository}/actions/workflows/rust-ci.yml/runs'
-               f'?head_sha={head}&event=push&per_page=100')['workflow_runs']
-    verified = [run['id'] for run in runs if run['conclusion'] == 'success']
-    if not verified:
-        states = ', '.join(sorted({run['conclusion'] or run['status'] for run in runs})) or 'no run'
-        raise ValueError(f'Rust CI has not verified {head}, the newest commit of main ({states}); '
-                         'start this workflow again when it has')
-    return max(verified)
+    return MainChecks(repository, head, sleep).verified_run()
 
 
 def prepare(repository, run_id, output):

@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       verified-run:
-        description: Successful full main-push Rust CI run to release, instead of that of the newest commit; not used with registries
+        description: Successful full Rust CI run of main to release, instead of that of the newest commit; not used with registries
         type: string
         default: ''
       publish-run:
@@ -32,9 +32,12 @@ jobs:
   reserve:
     if: github.event_name == 'workflow_dispatch' && !inputs.registries
     runs-on: ubuntu-latest
+    # It waits for the checks of the newest commit, which it starts when that
+    # commit never got them.
+    timeout-minutes: 120
     permissions:
       contents: write
-      actions: read
+      actions: write
     outputs:
       ready: ${{ steps.reserve.outputs.ready }}
       revision: ${{ steps.reserve.outputs.revision }}
