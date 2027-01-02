@@ -1,0 +1,68 @@
+name: Platform tests
+run-name: ${{ inputs.revision != '' && format('Platform tests of {0}', inputs.revision) || 'Platform tests' }}
+# Windows and macOS are tested here only: right before a release, which the
+# release workflow calls this for and which a failure stops, and by hand for
+# any branch. Pull requests and pushes are tested on Linux, in Rust CI, so that
+# they never wait for a machine that GitHub has few of.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      revision:
+        description: The release commit to test
+        type: string
+        required: true
+      verified-source:
+        description: The commit that Rust CI verified, which the release commit follows
+        type: string
+        required: true
+      verified-run:
+        description: The Rust CI run that verified it
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  GRAPHARCH_BUILD_REVISION: ${{ inputs.revision || github.sha }}
+  GRAPHARCH_CI_REVISION: ${{ inputs.revision || github.sha }}
+  GRAPHARCH_VERIFIED_SOURCE: ${{ inputs.verified-source }}
+  GRAPHARCH_VERIFIED_RUN: ${{ inputs.verified-run }}
+jobs:
+  platform:
+    name: Platform tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    # A build without a cache takes about 40 minutes on Windows, and the tests
+    # come after it.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          # A release commit is checked against the commit before it.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-plantuml
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-on-failure: false
+          cache-shared-key: rust-ci
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Bind the generator identity to this actual build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B packaging/build_context.py --revision "$GRAPHARCH_CI_REVISION"
+      # Format and Clippy run once, on Linux. Windows and macOS run the unit
+      # tests and the platform-sensitive integration suites; Linux runs all.
+      - uses: ./.github/actions/setup-nextest
+      - uses: ./.github/actions/setup-fletcher
+      - name: Test the native CLI on this platform
+        run: python3 -B packaging/ci_platform_tests.py

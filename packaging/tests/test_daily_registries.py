@@ -11,6 +11,7 @@ import daily_registries
 from distribute import PLATFORMS
 
 SOURCE = 'a' * 40
+REVISION = 'b' * 40
 WORKFLOW = (ROOT / '.github/workflows/automatic-release.yml').read_text(encoding='utf-8')
 
 
@@ -43,21 +44,42 @@ class DailyRegistries(unittest.TestCase):
             daily_registries.release_source('chore: something else')
 
     def test_the_producer_is_the_newest_run_with_all_artifacts(self):
-        def validate(run, jobs, repository, source):
+        def validate(run, jobs, repository, source, revision):
             if run['id'] == 3:
                 raise ValueError('it only published')
         with (patch('daily_registries.api', return_value={'workflow_runs': [{'id': 1}, {'id': 3}, {'id': 2}]}),
               patch('daily_registries.jobs_for_run', return_value=[]),
               patch('daily_registries.validate_run', side_effect=validate)):
-            self.assertEqual(daily_registries.producer('EKGF/grapharch', SOURCE), 2)
+            self.assertEqual(daily_registries.producer('EKGF/grapharch', SOURCE, REVISION), 2)
         with (patch('daily_registries.api', return_value={'workflow_runs': []}),
               self.assertRaises(ValueError)):
-            daily_registries.producer('EKGF/grapharch', SOURCE)
+            daily_registries.producer('EKGF/grapharch', SOURCE, REVISION)
 
-    def test_only_the_daily_run_or_a_person_starts_the_publication(self):
+    def test_a_run_that_finished_an_earlier_reservation_is_a_producer(self):
+        asked = []
+
+        def api(path):
+            asked.append(path)
+            return {'workflow_runs': [{'id': 5}] if REVISION in path else []}
+        with (patch('daily_registries.api', side_effect=api),
+              patch('daily_registries.jobs_for_run', return_value=[]),
+              patch('daily_registries.validate_run') as validate):
+            self.assertEqual(daily_registries.producer('EKGF/grapharch', SOURCE, REVISION), 5)
+        self.assertEqual(len(asked), 2)
+        self.assertEqual(validate.call_args.args[3:], (SOURCE, REVISION))
+
+    def test_a_release_run_or_a_person_starts_the_registries(self):
         self.assertIn('schedule:', WORKFLOW)
-        self.assertIn("if: github.event_name == 'schedule'", job('start-daily-registries'))
-        self.assertIn('-f registries=true', job('start-daily-registries'))
+        daily = job('start-daily-release')
+        self.assertIn("if: github.event_name == 'schedule'", daily)
+        # The whole release, not the registries alone.
+        self.assertRegex(daily, r'gh workflow run automatic-release\.yml --repo "\$GITHUB_REPOSITORY" --ref main$')
+        started = job('start-registries')
+        self.assertIn('-f registries=true', started)
+        self.assertIn('needs: [reserve, distribute]\n', started)
+        # Also when there was nothing new to release; never after a release that failed.
+        self.assertIn("needs.reserve.result == 'success' && (needs.reserve.outputs.ready != 'true' || "
+                      "needs.distribute.result == 'success' || needs.distribute.outputs.released == 'true')", started)
         self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.registries", job('choose-registries'))
         for name, output in (('publish-pypi', 'pypi'), ('publish-crate', 'crates')):
             self.assertIn(f"if: needs.choose-registries.outputs.{output} == 'true'", job(name))
@@ -65,8 +87,8 @@ class DailyRegistries(unittest.TestCase):
 
     def test_a_release_does_not_wait_for_the_registries(self):
         self.assertIn('!inputs.registries', job('reserve'))
-        self.assertIn("inputs.registries) && 'registries'", WORKFLOW)
-        for name in ('reserve', 'distribute', 'dispatch-publication', 'publish-npm'):
+        self.assertIn("inputs.registries && 'registries'", WORKFLOW)
+        for name in ('reserve', 'platform-tests', 'distribute', 'publish-npm'):
             self.assertNotIn('choose-registries', job(name))
 
 

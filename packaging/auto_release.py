@@ -1,4 +1,8 @@
-"""Reserve the next patch release from a fully verified, current main push."""
+"""Reserve the next patch release from a fully verified, current main push.
+
+Rust CI verifies a push on Linux. Windows and macOS are tested after the
+reservation, by the release workflow, which publishes nothing when they fail.
+"""
 import argparse
 import json
 import os
@@ -6,13 +10,13 @@ from pathlib import Path
 import re
 import subprocess
 from signed_commit import create as create_signed_commit
+from superseded import released_tags
 from workspace_manifest import bump_lockfile, bump_manifest, manifest_version, member_names
 
 REQUIRED_JOBS = {
     'scope', 'Compile the Linux candidate once',
     'Linux source tests (1/3)', 'Linux source tests (2/3)', 'Linux source tests (3/3)',
     'Verify showcases and publish documentation',
-    'Platform tests (windows-latest)', 'Platform tests (macos-latest)',
     'pages-deploy',
 }
 FILES = ('Cargo.toml', 'Cargo.lock', 'npm/package.json',
@@ -81,7 +85,33 @@ def verify_proof(repository, run_id, source):
             raise ValueError(f'release requires successful {name} for the same source')
 
 
+def newest_candidate(repository):
+    """The Rust CI run to release without being told one: that of the newest
+    commit of main, or the one that a reservation names which was not released
+    yet. None when the newest commit is a release that is out already."""
+    subprocess.run(['git', 'fetch', 'origin', 'main', '--tags'], check=True)
+    head = git('rev-parse', 'origin/main')
+    reserved = re.findall(r'^GraphArch-Release-Run: (\d+)$', git('show', '-s', '--format=%B', head), re.MULTILINE)
+    if reserved:
+        version = manifest_version(git('show', f'{head}:Cargo.toml'))
+        return None if f'v{version}' in released_tags(repository) else int(reserved[0])
+    # bounded: one page of the runs of one commit.
+    runs = api(f'repos/{repository}/actions/workflows/rust-ci.yml/runs'
+               f'?head_sha={head}&event=push&per_page=100')['workflow_runs']
+    verified = [run['id'] for run in runs if run['conclusion'] == 'success']
+    if not verified:
+        states = ', '.join(sorted({run['conclusion'] or run['status'] for run in runs})) or 'no run'
+        raise ValueError(f'Rust CI has not verified {head}, the newest commit of main ({states}); '
+                         'start this workflow again when it has')
+    return max(verified)
+
+
 def prepare(repository, run_id, output):
+    if run_id is None:
+        run_id = newest_candidate(repository)
+        if run_id is None:
+            print('The newest commit of main is released already; nothing to release')
+            return
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     source = run['head_sha']
     verify_proof(repository, run_id, source)
@@ -182,13 +212,15 @@ def verify_release(repository, run_id, revision, source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('prepare', 'verify'))
-    parser.add_argument('--run', required=True, type=int)
+    parser.add_argument('--run', type=int, help='for prepare: the run of the newest commit of main when left out')
     parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY'))
     parser.add_argument('--revision')
     parser.add_argument('--source')
     args = parser.parse_args()
     if args.command == 'prepare':
         prepare(args.repository, args.run, Path(os.environ['GITHUB_OUTPUT']))
+    elif args.run is None:
+        parser.error('verify requires --run')
     else:
         verify_release(args.repository, args.run, args.revision, args.source)
 

@@ -1,7 +1,7 @@
 name: Retry release runner acquisition
 # GitHub-hosted runners have no configurable queue/acquisition timeout: a job no
 # runner acquires within ~15 minutes is cancelled before it starts. Re-run such
-# an automatic release attempt (both its Prepare and its Publish runs), or such CI
+# an automatic release attempt, or such CI
 # of the newest commit on main, which a release waits for, a bounded number of
 # times; never re-run a job that started or failed for another reason.
 on:

@@ -34,7 +34,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       suite: ${{ steps.scope.outputs.suite }}
-      desktop: ${{ steps.scope.outputs.desktop }}
       docs: ${{ steps.scope.outputs.docs }}
       sparql: ${{ steps.scope.outputs.sparql }}
     steps:
@@ -225,49 +224,6 @@ jobs:
         run: >-
           python3 -B packaging/ci_candidate.py test --group newest-showcases
           --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
-  desktop:
-    name: Platform tests (${{ matrix.os }})
-    needs: scope
-    if: needs.scope.outputs.desktop == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # GitHub has few macOS machines, and releases need one too: a pull
-        # request asks for one only after Linux, in desktop-macos.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    # A build without a cache takes about 40 minutes on Windows, and the tests
-    # come after it.
-    timeout-minutes: 60
-    steps: &platform-test
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - uses: ./.github/actions/setup-plantuml
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-on-failure: false
-          cache-shared-key: rust-ci
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Bind the generator identity to this actual build
-        shell: bash
-        run: python3 -B packaging/build_context.py --revision "$GRAPHARCH_CI_REVISION"
-      # Format and Clippy run once, on Linux. Windows and macOS run the unit
-      # tests and the platform-sensitive integration suites; Linux runs all.
-      - uses: ./.github/actions/setup-nextest
-      - uses: ./.github/actions/setup-fletcher
-      - name: Test the native CLI on this platform
-        run: python3 -B packaging/ci_platform_tests.py
-  desktop-macos:
-    # Not the name of the job on main: this one is skipped there, and a release
-    # looks for the job that ran by its name.
-    name: Pull request platform tests (macos-latest)
-    # Skipped when a Linux test failed; the run has then failed already.
-    needs: [scope, compile, linux-tests]
-    if: github.event_name == 'pull_request' && needs.scope.outputs.desktop == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps: *platform-test
   pages-deploy:
     needs: [scope, docs]
     if: >-

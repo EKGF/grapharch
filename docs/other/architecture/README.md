@@ -174,7 +174,10 @@ support crate as dependencies, an `include` list of its own files), a short
 with the exact workspace version, add its registry line in the app, and
 declare any suite-to-suite edge in `tests/collecting/crate_graph.rs` and the list above.
 
-All crates share the workspace version and are released together. A daily run
+All crates share the workspace version and are released together, once a day
+or when somebody starts the release by hand. Pull requests and `main` are
+built and tested on Linux; a release tests Windows and macOS first and
+publishes nothing when they fail. The run then
 publishes the newest release to crates.io in dependency order (core first, the app last),
 skipping crates whose identical version is already published, so a rerun
 after a partial failure resumes; see `packaging/publish_crate.py`.

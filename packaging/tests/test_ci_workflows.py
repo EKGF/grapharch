@@ -30,7 +30,6 @@ class CandidateWorkflows(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
         self.assertEqual(workflow.count('packaging/ci_candidate.py build'), 1)
         self.assertNotIn('cargo run', workflow)
-        self.assertIn('\'["windows-latest", "macos-latest"]\'', job_block(workflow, 'desktop'))
         self.assertIn('GRAPHARCH_CI_GROUP:', workflow)
         self.assertIn("--group docs", workflow)
         self.assertIn('GRAPHARCH_CI_SPLIT_DOCS', workflow)
@@ -51,40 +50,59 @@ class CandidateWorkflows(unittest.TestCase):
         self.assertIn("github.event_name != 'pull_request'", workflow)
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
 
-    def test_lint_runs_once_on_linux_and_desktop_runs_the_platform_suite(self):
+    def test_lint_runs_once_on_linux_and_the_platforms_run_their_suite(self):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
-        desktop = job_block(workflow, 'desktop')
-        self.assertNotIn('cargo clippy', desktop)
-        self.assertNotIn('cargo test', desktop)
-        self.assertIn('uses: ./.github/actions/setup-nextest', desktop)
-        self.assertIn('python3 -B packaging/ci_platform_tests.py', desktop)
+        platform = (ROOT / '.github/workflows/platform-tests.yml').read_text()
+        self.assertNotIn('cargo clippy', platform)
+        self.assertNotIn('cargo test', platform)
+        self.assertIn('uses: ./.github/actions/setup-nextest', platform)
+        self.assertIn('python3 -B packaging/ci_platform_tests.py', platform)
+        self.assertIn('os: [windows-latest, macos-latest]', platform)
         self.assertIn('cargo clippy', job_block(workflow, 'compile'))
 
-    def test_release_requires_every_sharded_and_platform_job(self):
+    def test_pull_requests_and_pushes_never_wait_for_windows_or_macos(self):
+        # GitHub has few macOS machines. Owner, 2027-01-02: test those platforms
+        # right before publication, or by hand.
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            workflow = path.read_text(encoding='utf-8')
+            triggers = workflow.split('\njobs:', 1)[0]
+            if not re.search(r'(?m)^  (push|pull_request|pull_request_target|merge_group):|^on: \[', triggers):
+                continue
+            if path.name == 'distribute.yml':
+                # A version tag: the release itself, which builds every platform.
+                self.assertRegex(triggers, r"  push:\n    tags: \['v\[0-9\]\*'\]\n")
+                continue
+            self.assertNotRegex(workflow, r'(?i)macos|windows', path.name)
+            self.assertNotIn('platform-tests.yml', workflow, path.name)
+        platform = (ROOT / '.github/workflows/platform-tests.yml').read_text()
+        self.assertEqual(re.findall(r'(?m)^  (\w+):', platform.split('\npermissions:', 1)[0]),
+                         ['workflow_dispatch', 'workflow_call'])
+
+    def test_a_release_requires_every_linux_shard_and_tests_the_platforms_itself(self):
         sys.path.insert(0, str(ROOT / 'packaging'))
         from auto_release import REQUIRED_JOBS
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
         self.assertIn('name: Linux source tests (${{ matrix.shard }})', workflow)
-        self.assertIn('name: Platform tests (${{ matrix.os }})', workflow)
         for shard in ('1/3', '2/3', '3/3'):
             self.assertIn(f'Linux source tests ({shard})', REQUIRED_JOBS)
-        for os in ('windows-latest', 'macos-latest'):
-            self.assertIn(f'Platform tests ({os})', REQUIRED_JOBS)
-        self.assertFalse({name for name in REQUIRED_JOBS if 'Format, Lint' in name})
-
-    def test_a_pull_request_takes_a_mac_only_after_linux_passed(self):
-        sys.path.insert(0, str(ROOT / 'packaging'))
-        from auto_release import REQUIRED_JOBS
-        workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
-        self.assertIn("""github.event_name == 'pull_request' && '["windows-latest"]' ||""",
-                      job_block(workflow, 'desktop'))
-        macos = job_block(workflow, 'desktop-macos')
-        self.assertIn('needs: [scope, compile, linux-tests]\n', macos)
-        self.assertIn("if: github.event_name == 'pull_request' && needs.scope.outputs.desktop == 'true'\n",
-                      macos)
-        self.assertNotRegex(macos, r'always\(\)|cancelled\(\)')
-        # On main this job is skipped, and must not pass for the one that ran.
-        self.assertNotIn(re.search(r'\n    name: (.+)', macos).group(1), REQUIRED_JOBS)
+        # Every required job is one that Rust CI has.
+        names = set(re.findall(r'(?m)^  ([a-z-]+):\n', workflow.split('\njobs:\n', 1)[1]))
+        names |= set(re.findall(r'(?m)^    name: (.+)$', workflow))
+        for job in REQUIRED_JOBS:
+            self.assertTrue(job in names or job.startswith('Linux source tests ('), job)
+        self.assertFalse({name for name in REQUIRED_JOBS if 'Platform tests' in name or 'Format, Lint' in name})
+        release = (ROOT / '.github/workflows/automatic-release.yml').read_text()
+        tests = job_block(release, 'platform-tests')
+        self.assertIn('uses: ./.github/workflows/platform-tests.yml', tests)
+        self.assertIn('revision: ${{ needs.reserve.outputs.revision }}', tests)
+        distribute = job_block(release, 'distribute')
+        self.assertIn('needs: [reserve, platform-tests]\n', distribute)
+        # Nothing is built or published when Windows or macOS fail; only a run
+        # that publishes the artifacts of an earlier run goes on without them.
+        self.assertIn("(needs.platform-tests.result == 'success' || (needs.platform-tests.result == 'skipped' "
+                      "&& inputs.publish-run != ''))", distribute)
+        for job in ('publish-npm', 'start-registries'):
+            self.assertIn('needs: [reserve, distribute]\n', job_block(release, job))
 
     def test_linux_source_tests_are_sharded(self):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
