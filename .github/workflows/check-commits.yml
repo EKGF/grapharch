@@ -1,5 +1,6 @@
 name: Check Commits
-on: [push, pull_request]
+# By hand: a release starts it for a commit of main that never got it.
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:

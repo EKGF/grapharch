@@ -3,6 +3,8 @@ on:
   # Every main push: the automatic release requires this run for its source.
   push:
     branches: [main]
+  # A release starts it for a commit of main that never got it.
+  workflow_dispatch:
   pull_request:
     paths: ['.github/actions/grapharch/**', 'npm/**', 'packaging/**', 'pyproject.toml', 'Cargo.toml', 'cog.toml', '.github/workflows/package-checks.yml', '.github/workflows/distribute.yml']
 permissions:

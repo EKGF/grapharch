@@ -1,20 +1,20 @@
 name: Automatic release
-run-name: ${{ github.event_name == 'workflow_run' && 'Prepare GraphArch release' || github.event_name == 'schedule' && 'Start the daily registry publication' || inputs.registries && 'Publish the newest release to PyPI and crates.io' || (inputs.publish-run != '' && 'Publish verified GraphArch artifacts' || 'Build and publish GraphArch release') }}
+run-name: ${{ github.event_name == 'schedule' && 'Start the daily release' || inputs.registries && 'Publish the newest release to PyPI and crates.io' || (inputs.publish-run != '' && 'Publish verified GraphArch artifacts' || 'Build and publish GraphArch release') }}
+# One release a day, and one whenever somebody starts this workflow by hand:
+# the newest commit of main that Rust CI verified on Linux is reserved as the
+# next version, tested on Windows and macOS, built for every platform and
+# published. A failure on Windows or macOS stops all of it.
 on:
-  workflow_run:
-    workflows: ['Rust CI']
-    types: [completed]
-    branches: [main]
   schedule:
     - cron: '23 4 * * *'
   workflow_dispatch:
     inputs:
       registries:
-        description: Publish the newest GitHub release to PyPI and crates.io now, without waiting for the daily run
+        description: Publish the newest GitHub release to PyPI and crates.io only
         type: boolean
         default: false
       verified-run:
-        description: Successful full main-push Rust CI run to release; not used with registries
+        description: Successful full Rust CI run of main to release, instead of that of the newest commit; not used with registries
         type: string
         default: ''
       publish-run:
@@ -24,17 +24,20 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: grapharch-automatic-release-${{ github.event_name == 'workflow_run' && 'build' || (github.event_name == 'schedule' || inputs.registries) && 'registries' || 'publish' }}
+  group: grapharch-automatic-release-${{ github.event_name == 'schedule' && 'start' || inputs.registries && 'registries' || 'release' }}
   cancel-in-progress: false
 env:
   PYTHONUTF8: '1'
 jobs:
   reserve:
-    if: (github.event_name == 'workflow_dispatch' && !inputs.registries) || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'workflow_dispatch' && !inputs.registries
     runs-on: ubuntu-latest
+    # It waits for the checks of the newest commit, which it starts when that
+    # commit never got them.
+    timeout-minutes: 120
     permissions:
       contents: write
-      actions: read
+      actions: write
     outputs:
       ready: ${{ steps.reserve.outputs.ready }}
       revision: ${{ steps.reserve.outputs.revision }}
@@ -53,11 +56,24 @@ jobs:
       - id: reserve
         env:
           GH_TOKEN: ${{ github.token }}
-          VERIFIED_RUN: ${{ inputs.verified-run || github.event.workflow_run.id }}
-        run: python3 -B packaging/auto_release.py prepare --run "$VERIFIED_RUN"
-  distribute:
+          VERIFIED_RUN: ${{ inputs.verified-run }}
+        run: python3 -B packaging/auto_release.py prepare ${VERIFIED_RUN:+--run "$VERIFIED_RUN"}
+  # Windows and macOS are tested right before publication, and only here.
+  platform-tests:
     needs: reserve
-    if: needs.reserve.outputs.ready == 'true'
+    # The artifacts of an earlier run were tested by that run.
+    if: needs.reserve.outputs.ready == 'true' && inputs.publish-run == ''
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/platform-tests.yml
+    with:
+      revision: ${{ needs.reserve.outputs.revision }}
+      verified-source: ${{ needs.reserve.outputs.source }}
+      verified-run: ${{ needs.reserve.outputs.run }}
+  distribute:
+    needs: [reserve, platform-tests]
+    if: ${{ !cancelled() && needs.reserve.outputs.ready == 'true' && (needs.platform-tests.result == 'success' || (needs.platform-tests.result == 'skipped' && inputs.publish-run != '')) }}
     permissions:
       contents: write
       actions: read
@@ -70,21 +86,8 @@ jobs:
       verified-source: ${{ needs.reserve.outputs.source }}
       verified-run: ${{ needs.reserve.outputs.run }}
     secrets: inherit
-  dispatch-publication:
-    if: ${{ !cancelled() && github.event_name == 'workflow_run' && needs.reserve.result == 'success' && needs.distribute.result == 'success' && needs.reserve.outputs.ready == 'true' }}
-    needs: [reserve, distribute]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - name: Publish the verified artifacts through a registry-supported event
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERIFIED_RUN: ${{ needs.reserve.outputs.run }}
-        run: gh workflow run automatic-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f "verified-run=$VERIFIED_RUN" -f "publish-run=$GITHUB_RUN_ID"
   publish-npm:
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.reserve.result == 'success' && (needs.distribute.result == 'success' || needs.distribute.outputs.released == 'true') }}
+    if: ${{ !cancelled() && needs.reserve.result == 'success' && (needs.distribute.result == 'success' || needs.distribute.outputs.released == 'true') }}
     needs: [reserve, distribute]
     runs-on: ubuntu-latest
     environment: npm
@@ -115,10 +118,11 @@ jobs:
           run-id: ${{ inputs.publish-run || github.run_id }}
           github-token: ${{ github.token }}
       - run: python packaging/publish_npm.py --output "$GITHUB_WORKSPACE/dist"
-  # The schedule only starts the publication, so that every registry sees the
-  # event under which it has always accepted our releases.
-  start-daily-registries:
-    if: github.event_name == 'schedule'
+  # PyPI and crates.io get what was released, also when this run had nothing
+  # new to release and an earlier release is not on them yet.
+  start-registries:
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.registries && needs.reserve.result == 'success' && (needs.reserve.outputs.ready != 'true' || needs.distribute.result == 'success' || needs.distribute.outputs.released == 'true') }}
+    needs: [reserve, distribute]
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -126,6 +130,17 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run automatic-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f registries=true
+  # The schedule only starts the release, so that every registry sees the
+  # event under which it has always accepted our releases.
+  start-daily-release:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run automatic-release.yml --repo "$GITHUB_REPOSITORY" --ref main
   choose-registries:
     if: github.event_name == 'workflow_dispatch' && inputs.registries
     runs-on: ubuntu-latest

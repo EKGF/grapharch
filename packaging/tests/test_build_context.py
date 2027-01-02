@@ -29,13 +29,18 @@ class ContextTests(unittest.TestCase):
     def test_only_compiler_jobs_prepare_identity_and_release_container_preserves_it(self):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/rust-ci.yml').read_text()
-        self.assertEqual(workflow.count('packaging/build_context.py --revision'), 2)
+        self.assertEqual(workflow.count('packaging/build_context.py --revision'), 1)
         consumers = workflow[workflow.index('  source-tests:'):] if '  source-tests:' in workflow else workflow[workflow.index('    name: Linux source tests'):]
-        consumers = consumers[:consumers.index('    name: Platform tests')]
+        consumers = consumers[:consumers.index('  pages-deploy:')]
         self.assertNotIn('packaging/build_context.py', consumers)
         release = (root / '.github/workflows/distribute.yml').read_text()
         self.assertIn('--env GRAPHARCH_BUILD_CONTEXT', release)
         self.assertEqual(release.count('packaging/build_context.py --revision'), 2)
+        platform = (root / '.github/workflows/platform-tests.yml').read_text()
+        self.assertEqual(platform.count('packaging/build_context.py --revision'), 1)
+        # A release commit is bound through the proof of the commit before it.
+        self.assertIn('GRAPHARCH_VERIFIED_SOURCE: ${{ inputs.verified-source }}', platform)
+        self.assertIn('GRAPHARCH_VERIFIED_RUN: ${{ inputs.verified-run }}', platform)
 
     def test_setup_leaves_no_compiled_python_in_the_checkout(self):
         # The identity step after it requires a clean checkout.

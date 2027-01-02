@@ -32,10 +32,12 @@ def latest_jobs(jobs):
     return latest
 
 
-def validate_run(run, jobs, repository, source):
+def validate_run(run, jobs, repository, source, revision=None):
+    """`run` built and released `source`. A run that finished a reservation of
+    an earlier run was started at the release commit `revision`."""
     if (run['path'] != '.github/workflows/automatic-release.yml'
             or run['event'] not in ('workflow_run', 'workflow_dispatch')
-            or run['head_branch'] != 'main' or run['head_sha'] != source
+            or run['head_branch'] != 'main' or run['head_sha'] not in (source, revision)
             or run['head_repository']['full_name'].lower() != repository.lower()):
         raise ValueError('artifact producer must be the same trusted main release source')
     latest = latest_jobs(jobs)

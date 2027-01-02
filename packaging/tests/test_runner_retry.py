@@ -36,7 +36,7 @@ ACQUISITION_NOTES = [{'annotation_level': 'failure', 'message': ACQUISITION_FAIL
 
 
 HEAD = '1' * 40
-MACOS = 'Platform tests (macos-latest)'
+MACOS = 'Linux source tests (2/3)'
 
 
 def ci_run(attempt=1, **changed):
@@ -45,7 +45,7 @@ def ci_run(attempt=1, **changed):
 
 def ci_jobs(*extra):
     # Shape of job 159956245693, run 51739860322 attempt 1.
-    return [{'id': 1, 'name': 'Platform tests (windows-latest)', 'status': 'completed', 'conclusion': 'success',
+    return [{'id': 1, 'name': 'Linux source tests (1/3)', 'status': 'completed', 'conclusion': 'success',
              'runner_id': 7, 'runner_name': 'GitHub Actions 7', 'steps': [{}]},
             dict(unacquired(), name=MACOS), *extra]
 

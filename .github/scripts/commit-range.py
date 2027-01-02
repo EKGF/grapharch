@@ -43,6 +43,10 @@ def commit_range(environment):
             # A forced update can replace published commits; check everything
             # introduced since the history both heads share.
             base = revision(git("merge-base", published(before), head))
+    elif event == "workflow_dispatch":
+        # Started by hand or by a release, for commits that no push checked:
+        # everything since the newest release.
+        base = revision(git("rev-list", "-n", "1", git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", head)))
     else:
         raise ValueError(f"Unsupported commit-check event: {event}")
     return f"{base}..{head}"

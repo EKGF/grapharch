@@ -1,18 +1,23 @@
-"""Reserve the next patch release from a fully verified, current main push."""
+"""Reserve the next patch release from a fully verified, current main push.
+
+Rust CI verifies a push on Linux. Windows and macOS are tested after the
+reservation, by the release workflow, which publishes nothing when they fail.
+"""
 import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import time
 from signed_commit import create as create_signed_commit
+from superseded import released_tags
 from workspace_manifest import bump_lockfile, bump_manifest, manifest_version, member_names
 
 REQUIRED_JOBS = {
     'scope', 'Compile the Linux candidate once',
     'Linux source tests (1/3)', 'Linux source tests (2/3)', 'Linux source tests (3/3)',
     'Verify showcases and publish documentation',
-    'Platform tests (windows-latest)', 'Platform tests (macos-latest)',
     'pages-deploy',
 }
 FILES = ('Cargo.toml', 'Cargo.lock', 'npm/package.json',
@@ -27,8 +32,13 @@ def api(path):
     return json.loads(subprocess.check_output(['gh', 'api', path], text=True, encoding='utf-8'))
 
 
+# A push, or a run that a release started for a commit that never got one.
+# Both run the workflow file of main at the commit itself.
+VERIFYING_EVENTS = ('push', 'workflow_dispatch')
+
+
 def eligible(run, jobs, repository):
-    return (run['event'] == 'push' and run['head_branch'] == 'main'
+    return (run['event'] in VERIFYING_EVENTS and run['head_branch'] == 'main'
             and run['conclusion'] == 'success'
             and run['path'] == '.github/workflows/rust-ci.yml'
             and run['head_repository']['full_name'].lower() == repository.lower()
@@ -69,19 +79,148 @@ def verify_proof(repository, run_id, source):
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     jobs = api(f'repos/{repository}/actions/runs/{run_id}/jobs?per_page=100')['jobs']
     if not eligible(run, jobs, repository) or run['head_sha'] != source:
-        raise ValueError('release requires the exact successful full main-push candidate')
+        raise ValueError('release requires the exact successful full candidate of main')
     compiler = next(job for job in jobs if job['name'] == 'Compile the Linux candidate once')
     if not any(step['name'] == 'Verify portable release dependency graphs' and step['conclusion'] == 'success'
                for step in compiler.get('steps', [])):
         raise ValueError('release proof must include the portable release dependency guard')
-    checks = api(f'repos/{repository}/actions/runs?head_sha={source}&event=push&per_page=100')['workflow_runs']
+    checks = api(f'repos/{repository}/actions/runs?head_sha={source}&branch=main&per_page=100')['workflow_runs']
     for name in REQUIRED_PUSH_CHECKS:
-        matching = [item for item in checks if item['name'] == name]
+        matching = [item for item in checks if item['name'] == name and item['event'] in VERIFYING_EVENTS]
         if not matching or max(matching, key=lambda item: item['id'])['conclusion'] != 'success':
             raise ValueError(f'release requires successful {name} for the same source')
 
 
-def prepare(repository, run_id, output):
+class MainChecks:
+    """The checks of one commit of main that a release requires: started when
+    the commit never got them, awaited while they run.
+
+    A merge that GitHub makes with the token of a workflow, as for an update
+    by Dependabot, starts no workflow, so its commit is tested by nobody until
+    a release asks for it here.
+    """
+    WORKFLOWS = {'Rust CI': 'rust-ci.yml', 'Check Commits': 'check-commits.yml',
+                 'Package checks': 'package-checks.yml'}
+    LIMIT = 90 * 60
+    INTERVAL = 60
+
+    def __init__(self, repository, head):
+        self.repository, self.head = repository, head
+        self.started, self.pending = set(), []
+
+    def runs(self, workflow):
+        # bounded: one page of the runs of one workflow for one commit.
+        runs = api(f'repos/{self.repository}/actions/workflows/{workflow}/runs'
+                   f'?head_sha={self.head}&branch=main&per_page=100')['workflow_runs']
+        return [run for run in runs if run['event'] in VERIFYING_EVENTS]
+
+    def state(self, workflow):
+        """('verified', run), ('running', None), ('failed', conclusions) or ('missing', None)."""
+        runs = self.runs(workflow)
+        verified = [run['id'] for run in runs if run['conclusion'] == 'success']
+        if verified:
+            return 'verified', max(verified)
+        if any(run['status'] != 'completed' for run in runs):
+            return 'running', None
+        if runs:
+            return 'failed', ', '.join(sorted({run['conclusion'] for run in runs}))
+        return 'missing', None
+
+    def start(self, workflow):
+        subprocess.run(['gh', 'workflow', 'run', workflow, '--repo', self.repository, '--ref', 'main'], check=True)
+        self.started.add(workflow)
+        print(f'Started {workflow} for {self.head}: it had no run', flush=True)
+
+    def round(self):
+        """One look at the checks: the Rust CI run once every check passed, else
+        None. Missing checks are started. A failed check raises `Unverified`."""
+        states = {name: self.state(workflow) for name, workflow in self.WORKFLOWS.items()}
+        failed = {name: detail for name, (state, detail) in states.items() if state == 'failed'}
+        if failed:
+            raise Unverified(f'{self.head}, the newest commit of main, is not verified: ' + '; '.join(
+                f'{name} concluded {detail}' for name, detail in sorted(failed.items())))
+        if all(state == 'verified' for state, _ in states.values()):
+            return states['Rust CI'][1]
+        for name, (state, _) in states.items():
+            workflow = self.WORKFLOWS[name]
+            # A started run takes a moment to be listed; it is not started twice.
+            if state == 'missing' and workflow not in self.started:
+                self.start(workflow)
+        self.pending = sorted(name for name, (state, _) in states.items() if state != 'verified')
+        return None
+
+
+class Unverified(ValueError):
+    """A check of the newest commit of main failed."""
+
+
+def newest_of_main():
+    subprocess.run(['git', 'fetch', 'origin', 'main', '--tags'], check=True)
+    return git('rev-parse', 'origin/main')
+
+
+def newest_candidate(repository, sleep=time.sleep):
+    """The Rust CI run to release without being told one: that of the newest
+    commit of main, or the one that a reservation names which was not released
+    yet. None when the newest commit is a release that is out already.
+
+    It waits for the checks of that commit. When main advances meanwhile, it
+    goes on with the new newest commit: the checks that it starts are those of
+    the newest commit, and a newer push cancels the waiting Rust CI run of an
+    older one, which is no failure. All of it within one limit.
+    """
+    waited, moves, checks = 0, 0, None
+    while True:
+        head = newest_of_main()
+        reserved = re.findall(r'^GraphArch-Release-Run: (\d+)$', git('show', '-s', '--format=%B', head), re.MULTILINE)
+        if reserved:
+            version = manifest_version(git('show', f'{head}:Cargo.toml'))
+            return None if f'v{version}' in released_tags(repository) else int(reserved[0])
+        if checks is None or checks.head != head:
+            if checks is not None:
+                moves += 1
+                print(f'main advanced from {checks.head} to {head}; going on with the newest commit', flush=True)
+            checks = MainChecks(repository, head)
+        try:
+            run = checks.round()
+        except Unverified:
+            # A check that a newer push cancelled did not fail.
+            if newest_of_main() != head:
+                continue
+            raise
+        if run is not None:
+            return run
+        if waited >= MainChecks.LIMIT:
+            moved = f'; main advanced meanwhile (moves: {moves})' if moves else ''
+            raise ValueError(f'the checks of {head} did not finish within {MainChecks.LIMIT // 60} minutes: '
+                             + ', '.join(checks.pending) + moved + '; start this workflow again when they have')
+        sleep(MainChecks.INTERVAL)
+        waited += MainChecks.INTERVAL
+
+
+ATTEMPTS = 3
+
+
+def prepare(repository, run_id, output, sleep=time.sleep):
+    """Reserve the release of the given run, or of the newest commit of main."""
+    if run_id is not None:
+        if not reserve(repository, run_id, output):
+            print('Superseded candidate: main advanced; no release reserved')
+        return
+    for _ in range(ATTEMPTS):
+        run_id = newest_candidate(repository, sleep)
+        if run_id is None:
+            print('The newest commit of main is released already; nothing to release')
+            return
+        if reserve(repository, run_id, output):
+            return
+        print('main advanced just before the reservation; taking its newest commit', flush=True)
+    raise ValueError(f'main advanced before each of {ATTEMPTS} reservations, so nothing is reserved; '
+                     'start this workflow again')
+
+
+def reserve(repository, run_id, output):
+    """Reserve the release of `run_id`. False when main advanced past its commit."""
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     source = run['head_sha']
     verify_proof(repository, run_id, source)
@@ -112,8 +251,7 @@ def prepare(repository, run_id, output):
             raise ValueError('release reservation tag differs from its commit')
         revision = main
     elif main != source:
-        print('Superseded candidate: main advanced; no release reserved')
-        return
+        return False
     else:
         subprocess.run(['git', 'checkout', '--detach', source], check=True)
         manifest = Path('Cargo.toml')
@@ -141,6 +279,7 @@ def prepare(repository, run_id, output):
                         f'refs/tags/v{version}'], check=True)
     with output.open('a', encoding='utf-8') as stream:
         stream.write(f'revision={revision}\nsource={source}\nrun={run_id}\nversion={version}\nready=true\n')
+    return True
 
 
 def verify_release(repository, run_id, revision, source):
@@ -182,13 +321,15 @@ def verify_release(repository, run_id, revision, source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('prepare', 'verify'))
-    parser.add_argument('--run', required=True, type=int)
+    parser.add_argument('--run', type=int, help='for prepare: the run of the newest commit of main when left out')
     parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY'))
     parser.add_argument('--revision')
     parser.add_argument('--source')
     args = parser.parse_args()
     if args.command == 'prepare':
         prepare(args.repository, args.run, Path(os.environ['GITHUB_OUTPUT']))
+    elif args.run is None:
+        parser.error('verify requires --run')
     else:
         verify_release(args.repository, args.run, args.revision, args.source)
 

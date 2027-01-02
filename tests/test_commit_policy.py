@@ -24,9 +24,9 @@ class CommitRangeTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.directory), *args], text=True)
 
-    def script(self, event, before="", base=""):
+    def script(self, event, before="", base="", head=None):
         import os
-        environment = {**os.environ, "GRAPHARCH_EVENT": event, "GRAPHARCH_HEAD": self.head,
+        environment = {**os.environ, "GRAPHARCH_EVENT": event, "GRAPHARCH_HEAD": head or self.head,
                        "GRAPHARCH_BEFORE": before, "GRAPHARCH_BASE": base,
                        "GRAPHARCH_DEFAULT_BRANCH": "main"}
         environment.pop("GITHUB_OUTPUT", None)
@@ -37,6 +37,14 @@ class CommitRangeTests(unittest.TestCase):
         result = self.script("push", before=self.base)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), f"{self.base}..{self.head}")
+
+    def test_a_manual_check_covers_everything_since_the_newest_release(self):
+        self.git("tag", "v0.3.1", self.base)
+        self.git("-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "fix: more work")
+        head = self.git("rev-parse", "HEAD").strip()
+        result = self.script("workflow_dispatch", head=head)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"{self.base}..{head}")
 
     def test_pull_request_uses_its_explicit_base(self):
         result = self.script("pull_request", base=self.base)

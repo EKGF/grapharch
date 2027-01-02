@@ -8,7 +8,8 @@ any other failure, is a real result and is never retried.
 
 A release follows only successful CI of the newest commit on main, so CI of an
 older commit is not retried: it could no longer lead to a release, and would
-take a runner from the newer one.
+take a runner from the newer one. The Windows and macOS tests before a release
+are jobs of the release run, so they are covered with it.
 """
 import argparse
 import json

@@ -29,6 +29,11 @@ class ArtifactProof(unittest.TestCase):
             record = dict(self.run_record(), **{key: value})
             with self.assertRaises(ValueError):
                 validate_run(record, self.jobs(), 'EKGF/grapharch', 'a' * 40)
+        # A run that finished an earlier reservation was started at the release commit.
+        resumed = dict(self.run_record(), head_sha='b' * 40)
+        validate_run(resumed, self.jobs(), 'EKGF/grapharch', 'a' * 40, 'b' * 40)
+        with self.assertRaises(ValueError):
+            validate_run(resumed, self.jobs(), 'EKGF/grapharch', 'a' * 40, 'c' * 40)
 
     def test_native_or_assembly_failure_cannot_be_hidden_by_outer_success(self):
         for index in range(len(self.jobs())):
@@ -60,12 +65,14 @@ class ArtifactProof(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_directory(root, 'b' * 40, '0.2.7')
 
-    def test_workflow_run_builds_then_dispatches_the_same_publisher_without_recompiling(self):
+    def test_a_run_publishes_what_it_built_and_a_later_run_reuses_it_without_recompiling(self):
         root = Path(__file__).parents[2]
         coordinator = (root / '.github/workflows/automatic-release.yml').read_text()
-        self.assertIn('gh workflow run automatic-release.yml', coordinator)
-        self.assertIn('publish-run=$GITHUB_RUN_ID', coordinator)
-        self.assertIn("'build' || ", coordinator)
+        # The run is started by a person or by the schedule's dispatch, an event
+        # that npm accepts, so it publishes its own artifacts without a second run.
+        self.assertNotIn('dispatch-publication', coordinator)
+        self.assertIn('run-id: ${{ inputs.publish-run || github.run_id }}', coordinator)
+        self.assertIn('artifact-run: ${{ inputs.publish-run }}', coordinator)
         workflow = (root / '.github/workflows/distribute.yml').read_text()
         native = workflow.split('  binaries:\n', 1)[1].split('  verify-artifacts:\n', 1)[0]
         self.assertIn("inputs.artifact-run == ''", native)

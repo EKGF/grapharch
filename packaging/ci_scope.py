@@ -10,7 +10,7 @@ from workspace_manifest import manifest_version
 def select(mode, event, ref, paths):
     if mode not in ('candidate', 'docs', 'sparql'):
         raise ValueError('unknown candidate scope')
-    # New branches and explicit candidate dispatches deliberately verify all OSes.
+    # Windows and macOS are tested before a release, not here: see platform-tests.yml.
     full = mode == 'candidate' and (ref == 'refs/heads/main' or paths is None or any(
         not p.startswith('docs/')
         for p in paths))
@@ -20,7 +20,7 @@ def select(mode, event, ref, paths):
         for p in paths)
     docs = mode == 'docs' or (mode == 'candidate' and (full or relevant)
         and (event != 'push' or ref == 'refs/heads/main'))
-    return {'desktop': full, 'docs': docs, 'sparql': mode != 'docs',
+    return {'docs': docs, 'sparql': mode != 'docs',
             'suite': 'full' if full else ('sparql' if mode == 'sparql' else 'docs')}
 
 

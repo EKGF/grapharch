@@ -1,11 +1,8 @@
 """Choose what the daily run publishes to PyPI and crates.io.
 
-Releases follow each other within hours. PyPI has room for a limited number of
-them, and crates.io accepts about one crate a minute, so both get the newest
-GitHub release once a day instead of every release. A registry that has that
-version completely gets nothing. The daily run does not look at the clock: the
-last release of a day is published by the next run, however soon after an
-earlier publication it came.
+A release run starts this when it is done, also when it had nothing new to
+release. A registry that has the newest GitHub release completely gets
+nothing, so a publication that failed halfway is finished by the next run.
 """
 import argparse
 import os
@@ -43,15 +40,18 @@ def missing(version):
     }
 
 
-def producer(repository, source):
-    """The run that built and released the artifacts of `source`."""
-    # bounded: one page of the runs of one commit.
-    runs = api(f'repos/{repository}/actions/workflows/automatic-release.yml/runs'
-               f'?head_sha={source}&per_page=100')['workflow_runs']
+def producer(repository, source, revision):
+    """The run that built and released the artifacts of `source` as the release
+    commit `revision`. It was started at `source`, or at `revision` when it
+    finished what an earlier run had reserved."""
+    # bounded: one page of the runs of each of two commits.
+    runs = [run for commit in (source, revision)
+            for run in api(f'repos/{repository}/actions/workflows/automatic-release.yml/runs'
+                           f'?head_sha={commit}&per_page=100')['workflow_runs']]
     refusals = []
     for run in sorted(runs, key=lambda run: run['id'], reverse=True):
         try:
-            validate_run(run, jobs_for_run(repository, run['id']), repository, source)
+            validate_run(run, jobs_for_run(repository, run['id']), repository, source, revision)
         except ValueError as error:
             refusals.append(f'{run["id"]}: {error}')
             continue
@@ -73,7 +73,7 @@ def main():
         outputs['revision'] = subprocess.check_output(['git', 'rev-parse', commit], text=True).strip()
     if wanted['pypi']:
         source = release_source(subprocess.check_output(['git', 'show', '-s', '--format=%B', commit], text=True))
-        outputs['producer'] = producer(args.repository, source)
+        outputs['producer'] = producer(args.repository, source, outputs['revision'])
     lines = [f'{name}={value}' for name, value in outputs.items()]
     print('\n'.join(lines))
     with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
