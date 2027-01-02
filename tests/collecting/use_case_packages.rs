@@ -522,7 +522,19 @@ async fn what_is_wrong_is_reported_with_its_file_and_the_site_is_built()
 #[tokio::test]
 async fn use_cases_without_an_ekgid_keep_their_pages_and_get_no_package()
 -> Result<()> {
-    let built = Built::new("use-cases", |_| Ok(())).await?;
+    // The harbour, with web addresses where it has EKGIDs.
+    let built = Built::new("use-cases", |source| {
+        for (path, bytes) in tree(source)? {
+            if path.extension().is_some_and(|kind| kind == "ttl") {
+                let text = String::from_utf8(bytes)?
+                    .replace("urn:uuid:", "https://harbour.example/id/");
+                std::fs::write(path, text)?;
+            }
+        }
+        Ok(())
+    })
+    .await?;
+    assert!(!built.issues("ekgid-wrong").is_empty());
     let packages = built.packages().await?;
     assert!(packages.is_empty());
     assert_eq!(built.reported(), [""; 0]);
