@@ -196,6 +196,8 @@ The pages read the terms the EKGF ontologies have now:
 | the kind of an outcome | `outcome:stereotype` |
 | the kind of a story | `story:hasStereoType` |
 | the use case's own words on how it contributes to an outcome | `outcome:contributionDescription` on the `outcome:OutcomeRelationship` |
+| what a persona does in one use case | a description, such as `rdfs:comment`, of the `persona:UseCaseInvolvement` |
+| a broader outcome | `outcome:contributesTo` on the outcome |
 | a broader persona, and what a persona is accountable for | `persona:isSubPersonaOf`, `persona:accountability` |
 | the data element set of a data element | `data-element:inDataElementSet` |
 | outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or of a story `story:outcomeContribution` or `story:contributesTo` |
@@ -417,8 +419,13 @@ and of those beneath it. A story that several of them have counts once.
 | Section | What each row says |
 | --- | --- |
 | Outcomes | who states it: this use case, its stories, the use cases beneath or the stories beneath; how far it is; the number of stories that contribute to it, and of the personas and data elements of these |
-| Personas | who names it, in the same words; its stories here, and in the whole website; the outcomes of its stories here |
+| Personas | what it does in this use case, or else its own description; who names it, in the same words; its stories here, and in the whole website; the outcomes of its stories here |
 | Stories | its persona, outcome and state, and the number of its data elements and scenarios |
+
+The page of an outcome leads to the broader outcomes that it contributes to, and
+back to those that contribute to it, such as from a benefit to a goal and a
+theme. Each broader outcome that a collected file describes has a page, also when
+no use case states it.
 
 **How far** an outcome is, is how many of its stories are deployed, and the
 states of the others, the furthest first by its `lifecycle:order`: "2 of 6

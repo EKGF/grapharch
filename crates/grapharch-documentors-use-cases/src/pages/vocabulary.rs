@@ -20,6 +20,8 @@ terms! {
     OUTCOME_TARGET = "https://ekgf.org/ontology/outcome#" "targetOutcome";
     OUTCOME_CONTRIBUTION =
         "https://ekgf.org/ontology/outcome#" "contributionDescription";
+    OUTCOME_CONTRIBUTES =
+        "https://ekgf.org/ontology/outcome#" "contributesTo";
     SO_THAT = "https://ekgf.org/ontology/outcome#" "soThat";
     OUTCOME_STEREOTYPE = "https://ekgf.org/ontology/outcome#" "stereotype";
     OUTCOME_PRIORITY = "https://ekgf.org/ontology/outcome#" "priority";
