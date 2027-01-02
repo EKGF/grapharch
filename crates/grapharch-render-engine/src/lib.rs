@@ -62,6 +62,7 @@ pub(crate) mod table_captions;
 mod term_anchors;
 mod term_links;
 pub(crate) mod typst_breaks;
+mod typst_elements;
 pub mod typst_markdown;
 pub mod unofficial_copy;
 

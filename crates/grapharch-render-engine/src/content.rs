@@ -13,20 +13,22 @@ const MAX_CONTENT_BYTES: u64 =
 const MAX_FRAGMENT_BYTES: usize = grapharch_core::limits::PAGE_CONTENT_BYTES;
 
 pub struct Entry {
-    pub fragment:     NamedNode,
-    pub contents:     Contents,
-    pub placement:    NamedNode,
-    pub title:        String,
-    pub kind:         String,
-    pub adr_index:    bool,
-    pub body:         String,
-    pub format:       String,
-    pub first:        bool,
-    pub depth:        usize,
+    pub fragment:      NamedNode,
+    pub contents:      Contents,
+    pub placement:     NamedNode,
+    pub title:         String,
+    pub kind:          String,
+    pub adr_index:     bool,
+    pub body:          String,
+    pub format:        String,
+    pub first:         bool,
+    pub depth:         usize,
     /// A repository licence, set as notice text.
-    pub legal:        bool,
-    /// The anchor of a removed title heading, carried by the chapter heading.
-    pub title_anchor: Option<String>,
+    pub legal:         bool,
+    /// The anchors of a removed title heading, carried by the chapter
+    /// heading.
+    // bounded: one heading of a capped fragment.
+    pub title_anchors: Vec<String>,
 }
 
 pub struct Entries {
@@ -163,7 +165,7 @@ impl Entries {
         let entry = Entry {
             depth,
             legal,
-            title_anchor: None,
+            title_anchors: Vec::new(),
             format: plan.source.text(&fragment, "format").await?,
             title: title(&plan.source, component).await?,
             fragment,

@@ -22,6 +22,7 @@ Begin with [Getting started](getting-started.md), then run one of these workflow
 | Adjust colours, logo, fonts and footer of the standard theme | [Customising the standard theme](standard-theme.md) |
 | Understand the Documentation, Code, Data and Repository tabs | [Chapters](chapters.md) |
 | Publish an OWL ontology or SKOS vocabulary previously documented with LODE | [Migrate from LODE](migrate-from-lode.md) |
+| Mark text, write formulas such as H<sub>2</sub>O, and show keys or emoji | [Markdown notations](markdown-notations.md) |
 | Import a MkDocs repository without Python | [Import MkDocs sites](mkdocs.md) |
 | Import an mdBook without running mdBook | [Import mdBook books](mdbook.md) |
 | Identify use cases, stories, personas, outcomes and data elements | [EKGIDs](ekgid.md) |

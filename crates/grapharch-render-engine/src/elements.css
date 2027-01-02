@@ -1,0 +1,12 @@
+
+/* The elements that Markdown may contain. */
+kbd{display:inline-block;padding:0 .35em;border:1px solid currentColor;border-radius:.25em;font:inherit;font-size:.85em;line-height:1.5}
+mark{padding:0 .15em;border-radius:.15em;background:#fff2a8;color:#1d1d1f}
+ins{text-decoration:underline;text-decoration-thickness:.08em}
+sub,sup{line-height:0}
+.ga-remark{font-style:italic;opacity:.8}
+.ga-definitions dt{font-weight:600}
+.ga-definitions dt p{margin:.8em 0 .2em}
+.ga-definitions dd{margin:0 0 .8em 1.5em}
+.ga-definitions dd>:first-child{margin-top:0}
+.ga-definitions dd>:last-child{margin-bottom:0}

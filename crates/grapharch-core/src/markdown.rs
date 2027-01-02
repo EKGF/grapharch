@@ -1,4 +1,5 @@
 //! Shared GitHub-flavoured Markdown parsing options for authored documentation.
+pub mod elements;
 pub mod heading_ids;
 
 use pulldown_cmark::{Event, Options, Tag, TagEnd};
@@ -13,9 +14,11 @@ pub fn options() -> Options {
 
 /// Normalize semantic HTML spellings accepted in Markdown without allowing raw
 /// markup through. Comments stay in source provenance but have no visible body.
+/// The [`elements`] that every output shows are inline HTML in the result, and
+/// all other markup is [`Event::Html`], which renderers leave out.
 pub fn semantic_events(events: Vec<Event<'_>>) -> Vec<Event<'_>> {
     // bounded: caller enforces its per-fragment Markdown budget.
-    events
+    elements::shown(events)
         .into_iter()
         .filter_map(|event| {
             match event {

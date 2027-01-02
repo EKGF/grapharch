@@ -61,6 +61,7 @@ GraphArch supports GitHub Flavoured Markdown alongside ordinary Markdown:
 | GitHub alerts | `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, and `[!CAUTION]` become labelled callouts. |
 | Fenced code | Language-labelled code receives static syntax highlighting where supported; code is never executed. |
 | Footnotes | References link to a closing footnote list; repeated references reuse the same note. |
+| Marks, keys, emoji, bare links, definition lists and more | Shown as described in [Markdown notations](../usage/markdown-notations.md). |
 
 Add `example` after a fence's language, as in `json example` above, to request a
 numbered example in specifications, companion websites, and PDFs. Keep a blank,

@@ -19,47 +19,50 @@ const BINDINGS: usize = 128;
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hints {
-    pub subject:          Option<String>,
+    pub subject:           Option<String>,
     /// What the home page states about the website, which a build reads
     /// before the page, with [`super::page_head::PageHead`].
     #[serde(default, rename = "site")]
-    _site:                serde::de::IgnoredAny,
-    pub hero:             Option<String>,
+    _site:                 serde::de::IgnoredAny,
+    pub hero:              Option<String>,
     /// The hero's background image, an absolute URL subject to the remote
     /// image allowlist.
-    pub hero_image:       Option<String>,
-    pub fragment:         Option<String>,
+    pub hero_image:        Option<String>,
+    pub fragment:          Option<String>,
     #[serde(default)]
-    pub fragments:        BTreeMap<String, String>,
+    pub fragments:         BTreeMap<String, String>,
     #[serde(default)]
-    pub showcase_gallery: bool,
+    pub showcase_gallery:  bool,
+    /// Which notations beyond CommonMark the page has, when it is not what
+    /// the project states.
+    pub markdown_notation: Option<crate::notation::MarkdownNotation>,
     /// The page frame, such as `marketing`: full width, without the
     /// generated sidebar, outline, breadcrumb, dates or adjacent pages.
-    pub frame:            Option<PageFrame>,
+    pub frame:             Option<PageFrame>,
     #[serde(default)]
-    panel_sections:       Vec<String>,
+    panel_sections:        Vec<String>,
     #[serde(default)]
-    feature_sections:     Vec<String>,
+    feature_sections:      Vec<String>,
     #[serde(default)]
-    resource_sections:    Vec<String>,
+    resource_sections:     Vec<String>,
     #[serde(default)]
-    timeline_sections:    Vec<String>,
+    timeline_sections:     Vec<String>,
     #[serde(default)]
-    callout_sections:     Vec<String>,
+    callout_sections:      Vec<String>,
     #[serde(default)]
-    term_sections:        Vec<String>,
+    term_sections:         Vec<String>,
     #[serde(default)]
-    testimonial_sections: Vec<String>,
+    testimonial_sections:  Vec<String>,
     #[serde(default)]
-    closing_sections:     Vec<String>,
+    closing_sections:      Vec<String>,
     #[serde(default)]
-    compact_sections:     Vec<String>,
+    compact_sections:      Vec<String>,
     #[serde(default)]
-    card_icons:           BTreeMap<String, CardIcon>,
+    card_icons:            BTreeMap<String, CardIcon>,
     #[serde(default)]
-    timeline_statuses:    BTreeMap<String, Marker>,
+    timeline_statuses:     BTreeMap<String, Marker>,
     #[serde(default)]
-    section_styles:       BTreeMap<String, SectionStyle>,
+    section_styles:        BTreeMap<String, SectionStyle>,
 }
 
 /// A page frame a page may select.

@@ -659,6 +659,11 @@ ga:HomeSourcePathShape a sh:NodeShape ;
     sh:name "Home source path shape"@en ; sh:targetSubjectsOf ga:homeSourcePath ;
     sh:property [ sh:path ga:homeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
 
+ga:MarkdownNotationShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:markdownNotation."@en ;
+    sh:name "Markdown notation shape"@en ; sh:targetSubjectsOf ga:markdownNotation ;
+    sh:property [ sh:path ga:markdownNotation ; sh:in ( "standard" "github" "all" ) ; sh:maxCount 1 ] .
+
 ga:PublishedSeparatelyShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:publishedSeparately."@en ;
     sh:name "Separately published folders shape"@en ; sh:targetSubjectsOf ga:publishedSeparately ;

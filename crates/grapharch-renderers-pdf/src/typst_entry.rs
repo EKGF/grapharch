@@ -181,8 +181,8 @@ pub async fn entry(
         file.write_all(b"\n#set heading(outlined: false, bookmarked: true)\n")
             .await?;
     }
-    // bounded: a title anchor and two fragment anchors.
-    let mut aliases = entry.title_anchor.iter().cloned().collect::<Vec<_>>();
+    // bounded: the anchors of a title and two fragment anchors.
+    let mut aliases = entry.title_anchors.clone();
     for field in ["nativeAnchor", "headingAnchor"] {
         if let Some(oxrdf::Term::Literal(alias)) =
             plan.source.optional(&entry.fragment, field).await?

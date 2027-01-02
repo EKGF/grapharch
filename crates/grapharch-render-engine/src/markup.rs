@@ -141,7 +141,6 @@ impl<'a> Markdown<'a> {
             !matches!(
                 event,
                 Event::Html(_) |
-                    Event::InlineHtml(_) |
                     Event::Start(Tag::HtmlBlock) |
                     Event::End(TagEnd::HtmlBlock)
             )

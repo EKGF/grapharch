@@ -9,7 +9,10 @@ pub const CALLOUTS_CSS: &str = include_str!("callouts.css");
 pub const DIAGRAMS_CSS: &str = include_str!("diagrams.css");
 
 /// Inline code styles of every HTML rendering.
-pub const INLINE_CODE_CSS: &str = include_str!("inline-code.css");
+pub const INLINE_CODE_CSS: &str = concat!(
+    include_str!("inline-code.css"),
+    include_str!("elements.css")
+);
 
 /// Provenance panel styles of every HTML rendering.
 pub const PROVENANCE_CSS: &str = include_str!("provenance.css");

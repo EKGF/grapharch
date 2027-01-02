@@ -25,6 +25,7 @@ use {
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::{
         MarkdownFile,
+        MarkdownNotation,
         PageIdentifiers,
         RepositoryInput,
     },
@@ -200,6 +201,7 @@ impl SitePages<'_> {
             )
             .await?;
         let home = Self::home(view, &project_id).await?;
+        let notation = MarkdownNotation::of(view, &project_id).await?;
         let discovered =
             discovery::discover(&content, view, &project_id, self.excluded())
                 .await?;
@@ -254,6 +256,7 @@ impl SitePages<'_> {
                 )?
                 .with_default_title()
                 .with_mdx_names(names.clone())
+                .with_notation(notation)
                 .with_identifiers(&identifiers, &relative)
                 .with_mkdocs_metadata(self.mkdocs_metadata)
                 .with_repository_input(

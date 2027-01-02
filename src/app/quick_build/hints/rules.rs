@@ -55,10 +55,11 @@ const OF_A_SPECIFICATION: [&str; 5] = [
 ];
 
 /// Statements that a renderer reads from the project.
-const OF_THE_PROJECT: [&str; 10] = [
+const OF_THE_PROJECT: [&str; 11] = [
     "abbreviationScheme",
     "collector",
     "listedRepository",
+    "markdownNotation",
     "omitOutput",
     "publishedSeparately",
     "repository",
@@ -134,7 +135,7 @@ const ADDITIVE: [&str; 25] = [
 /// the website or turn a part of it off. None makes a build contact an
 /// address, read outside its source, run a tool or write elsewhere, and a
 /// statement that is not in this list does not count there.
-const DESCRIBING: [&str; 56] = [
+const DESCRIBING: [&str; 57] = [
     "authoritativeFor",
     "brandLogo",
     "breadcrumbs",
@@ -161,6 +162,7 @@ const DESCRIBING: [&str; 56] = [
     "layout",
     "license",
     "linkedContentTabs",
+    "markdownNotation",
     "maxReferenceSubjects",
     "maxSourcePrefixes",
     "metadataRow",

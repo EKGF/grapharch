@@ -139,7 +139,7 @@ doc:sections ga:navigationEntry
     doc:usage-publish-self-hosting, doc:usage-publish-showcase-publishing, doc:usage-publish-quality-review,
     doc:usage-publish-provenance, doc:usage-site, doc:usage-site-site-overlays,
     doc:usage-site-standard-theme, doc:usage-site-chapters, doc:usage-site-theme-style-guide,
-    doc:usage-site-project-websites, doc:usage-site-content-groups, doc:usage-site-code-highlighting,
+    doc:usage-site-project-websites, doc:usage-site-content-groups, doc:usage-site-markdown-notations, doc:usage-site-code-highlighting,
     doc:usage-site-abbreviations, doc:usage-site-examples, doc:usage-spec,
     doc:usage-spec-specification-renderer, doc:usage-spec-publication-families, doc:usage-spec-ontology-families,
     doc:usage-spec-shacl-class-views, doc:usage-spec-migrate-from-lode, doc:usage-spec-reasoning,
@@ -182,12 +182,14 @@ doc:usage-site-project-websites a ga:NavigationEntry ; ga:parentEntry doc:usage-
     ga:order 5 ; ga:page <urn:grapharch:docs:usage:project-websites> .
 doc:usage-site-content-groups a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
     ga:order 6 ; ga:page <urn:grapharch:docs:topic:usage:content-groups> .
+doc:usage-site-markdown-notations a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 7 ; ga:page <urn:grapharch:docs:topic:usage:markdown-notations> .
 doc:usage-site-code-highlighting a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
-    ga:order 7 ; ga:page <urn:grapharch:docs:usage:code-highlighting> .
+    ga:order 8 ; ga:page <urn:grapharch:docs:usage:code-highlighting> .
 doc:usage-site-abbreviations a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
-    ga:order 8 ; ga:page <urn:grapharch:docs:topic:usage:abbreviations> .
+    ga:order 9 ; ga:page <urn:grapharch:docs:topic:usage:abbreviations> .
 doc:usage-site-examples a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
-    ga:order 9 ; ga:page <urn:grapharch:docs:topic:examples> .
+    ga:order 10 ; ga:page <urn:grapharch:docs:topic:examples> .
 
 doc:usage-spec a ga:NavigationEntry ; dct:title "Specifications and ontologies" ;
     ga:parentEntry doc:documentation-section ; ga:order 30 .
