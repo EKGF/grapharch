@@ -8,7 +8,6 @@
 //! each `ekg-package:includedPart`; what the Package Ontology has no term
 //! for, such as the files and the reason why a use case has no package, is
 //! stated with terms of GraphArch.
-mod ekgid;
 mod file;
 mod model;
 mod packaging;
@@ -21,7 +20,6 @@ mod terms;
 mod write;
 
 pub use {
-    ekgid::{Ekgid, NotAnEkgid},
     file::{FileRule, PackageFile},
     model::{MAX_PACKAGE_BYTES, Package},
     packaging::Packaging,

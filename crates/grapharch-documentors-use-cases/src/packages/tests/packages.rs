@@ -13,13 +13,15 @@ use {
         node,
     },
     crate::packages::{findings::Finding, plan::Plan},
-    grapharch_core::package::{
-        Ekgid,
-        FileRule,
-        MAX_PACKAGE_BYTES,
-        Package,
-        PackageRefusal,
-        Packaging,
+    grapharch_core::{
+        ekgid::Ekgid,
+        package::{
+            FileRule,
+            MAX_PACKAGE_BYTES,
+            Package,
+            PackageRefusal,
+            Packaging,
+        },
     },
 };
 

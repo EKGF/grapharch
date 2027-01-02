@@ -141,11 +141,11 @@ website:
 
 #### A package needs an EKGID
 
-A package is named by the EKGID of its use case: a `urn:uuid:` IRI of a UUID
-of version 7 in lower case. A use case with any other identifier has its page
-and no package, and is inside no package: the package of its parent leaves it
-and its files out. The same holds for an EKGID that several files define.
-Nothing more is reported here than the check of the identifiers reports.
+A package is named by the [EKGID](ekgid.md) of its use case. A use case whose
+identifier is no EKGID has its page and no package, and is inside no package:
+the package of its parent leaves it and its files out. The same holds for an
+EKGID that several files define. The build reports these as `ekgid-wrong` and
+`ekgid-duplicate`, and nothing more here.
 
 #### Which files a package holds
 

@@ -9,14 +9,8 @@ use {
     anyhow::{Result, ensure},
     grapharch_core::{
         dataset::Dataset,
-        package::{
-            Ekgid,
-            FileRule,
-            Package,
-            PackageRefusal,
-            Packages,
-            Packaging,
-        },
+        ekgid::Ekgid,
+        package::{FileRule, Package, PackageRefusal, Packages, Packaging},
         view::RevisionView,
     },
     oxrdf::NamedNode,

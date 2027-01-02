@@ -1,6 +1,9 @@
 use {
     super::*,
-    crate::original_file::{OriginalContent, Retained},
+    crate::{
+        ekgid::Ekgid,
+        original_file::{OriginalContent, Retained},
+    },
     oxrdf::NamedNode,
 };
 
@@ -28,42 +31,11 @@ fn kept(size: u64) -> Retained {
 }
 
 #[test]
-fn only_a_lower_case_uuid_urn_of_version_7_is_an_ekgid() {
+fn a_thing_with_an_ekgid_is_named_by_it() {
     let ekgid = Ekgid::try_new(LOAN_APPROVAL).unwrap();
-    assert_eq!(ekgid.as_str(), LOAN_APPROVAL);
     assert_eq!(ekgid.node(), node(LOAN_APPROVAL));
     assert_eq!(Ekgid::of(&node(LOAN_APPROVAL)), Some(ekgid));
-    for variant in ["8", "9", "a", "b"] {
-        let other =
-            format!("urn:uuid:01942b6e-7c1a-740d-{variant}508-b33bd0a9425b");
-        assert!(Ekgid::try_new(&other).is_ok(), "{other}");
-    }
-    for refused in [
-        // Versions 4 and 5.
-        "urn:uuid:0b0e6c1e-5d3a-4f6b-9c1d-2e7a8b9c0d1e",
-        "urn:uuid:2ed6657d-e927-568b-95e1-2665a8aea6a2",
-        // Capitals.
-        "urn:uuid:01942B6E-7C1A-740D-8508-B33BD0A9425B",
-        "URN:UUID:01942b6e-7c1a-740d-8508-b33bd0a9425b",
-        // A web address, and no URN of a UUID.
-        "https://ekgf.org/catalog/id/use-case/locations",
-        "urn:harbour:berths",
-        "01942b6e-7c1a-740d-8508-b33bd0a9425b",
-        // Not the form of a UUID.
-        "urn:uuid:01942b6e7c1a740d8508b33bd0a9425b",
-        "urn:uuid:01942b6e-7c1a-740d-8508-b33bd0a9425",
-        "urn:uuid:01942b6e-7c1a-740d-8508-b33bd0a9425g",
-        "urn:uuid:01942b6e-7c1a-740d-8508-b33bd0a9425b-0",
-        // Another variant.
-        "urn:uuid:01942b6e-7c1a-740d-c508-b33bd0a9425b",
-        "",
-    ] {
-        assert_eq!(
-            Ekgid::try_new(refused),
-            Err(NotAnEkgid),
-            "{refused}"
-        );
-    }
+    assert_eq!(Ekgid::of(&node("urn:harbour:berths")), None);
 }
 
 #[test]

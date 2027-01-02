@@ -1,5 +1,5 @@
 //! One part of a packaged use case, or of a part that is inside the package.
-use {super::ekgid::Ekgid, oxrdf::NamedNode};
+use {crate::ekgid::Ekgid, oxrdf::NamedNode};
 
 /// Where a part stands to a package.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

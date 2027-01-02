@@ -1,7 +1,7 @@
 //! The use cases of a repository, as far as their packaging needs them.
 use {
     super::stereotypes::Stereotypes,
-    grapharch_core::package::{Ekgid, Packaging},
+    grapharch_core::{ekgid::Ekgid, package::Packaging},
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},
 };

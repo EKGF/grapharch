@@ -1,11 +1,10 @@
 //! One package: a use case, its parts and its files.
 use {
     super::{
-        ekgid::Ekgid,
         file::PackageFile,
         part::{PackagePart, PartStanding},
     },
-    crate::dataset::identity,
+    crate::{dataset::identity, ekgid::Ekgid},
     oxrdf::NamedNode,
 };
 

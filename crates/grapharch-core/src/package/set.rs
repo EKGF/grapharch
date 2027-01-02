@@ -1,11 +1,7 @@
 //! The packages of one repository, and how each use case is packaged.
 use {
-    super::{
-        ekgid::Ekgid,
-        model::Package,
-        packaging::Packaging,
-        refusal::PackageRefusal,
-    },
+    super::{model::Package, packaging::Packaging, refusal::PackageRefusal},
+    crate::ekgid::Ekgid,
     oxrdf::NamedNode,
     std::collections::BTreeMap,
 };

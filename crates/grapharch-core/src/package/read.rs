@@ -1,7 +1,6 @@
 //! Reading what is in each package from a revision that states it.
 use {
     super::{
-        ekgid::Ekgid,
         file::{FileRule, PackageFile},
         model::Package,
         packaging::Packaging,
@@ -13,6 +12,7 @@ use {
     },
     crate::{
         dataset::{CONTROL, Dataset, Rows},
+        ekgid::Ekgid,
         namespace::{NAMESPACE, term},
         original_file::{OriginalFiles, Retained},
         view::RevisionView,
