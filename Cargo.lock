@@ -3051,7 +3051,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3131,7 +3131,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-class-diagram"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "futures",
@@ -3149,7 +3149,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collector-support"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3169,7 +3169,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-asset"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3186,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-data"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3215,7 +3215,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-diagram"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3233,7 +3233,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-git"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3259,7 +3259,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-image"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3277,7 +3277,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-markdown"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3304,7 +3304,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-owl"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3318,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-people"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3339,7 +3339,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-rdf"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3364,7 +3364,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-repository"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3400,7 +3400,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-use-cases"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3419,7 +3419,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-collectors-w3c"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3436,7 +3436,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-core"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3480,7 +3480,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentor-support"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3495,7 +3495,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-diagram"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3517,7 +3517,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-inventory"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3529,7 +3529,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-maturity"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3542,7 +3542,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-metadata"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3555,7 +3555,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-pages"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3575,7 +3575,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-things"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "grapharch-core",
@@ -3586,7 +3586,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-use-cases"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3603,7 +3603,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-vocabulary"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3622,7 +3622,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-known-vocabularies"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3639,7 +3639,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-planner"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3656,7 +3656,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-preview"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3676,7 +3676,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-rdf-io"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3703,7 +3703,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-render-engine"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3739,7 +3739,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-bookshelf"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3762,7 +3762,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-class-diagram"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "grapharch-class-diagram",
@@ -3776,7 +3776,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-html"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3787,7 +3787,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-ontology-formats"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3803,7 +3803,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-pdf"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3819,7 +3819,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-rdf"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3831,7 +3831,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-specification"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3849,7 +3849,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-renderers-website"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -3881,7 +3881,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-yaml"
-version = "0.3.100"
+version = "0.3.101"
 dependencies = [
  "indexmap",
  "serde",
