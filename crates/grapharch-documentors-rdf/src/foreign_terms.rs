@@ -14,7 +14,7 @@ const OWL: &str = "http://www.w3.org/2002/07/owl#";
 const UUID: &str = "urn:uuid:";
 
 /// The vocabularies the project's sources use and don't contain.
-pub(super) struct ForeignTerms {
+pub struct ForeignTerms {
     /// The namespaces of the known vocabularies among them.
     // bounded: the shipped registry.
     namespaces: Vec<String>,
@@ -26,10 +26,7 @@ pub(super) struct ForeignTerms {
 impl ForeignTerms {
     /// The vocabularies no source of `view` declares as an `owl:Ontology`:
     /// those of the registry, and those a source imports.
-    pub(super) async fn read(
-        dataset: &Dataset,
-        view: &RevisionView,
-    ) -> Result<Self> {
+    pub async fn read(dataset: &Dataset, view: &RevisionView) -> Result<Self> {
         let declared = Self::ontologies(
             dataset,
             &view.pattern(&format!("?ontology a <{OWL}Ontology>"), 0),
@@ -75,7 +72,7 @@ impl ForeignTerms {
     /// Whether the project's sources can't be expected to describe
     /// `subject`: a term of a vocabulary they only use, or a resource whose
     /// only name is a UUID.
-    pub(super) fn contains(&self, subject: &NamedNode) -> bool {
+    pub fn contains(&self, subject: &NamedNode) -> bool {
         let iri = subject.as_str();
         iri.get(..UUID.len())
             .is_some_and(|scheme| scheme.eq_ignore_ascii_case(UUID)) ||

@@ -29,6 +29,8 @@ use {
 ///   references;
 /// - the Thing suite documents each thing in the way in which the Vocabulary
 ///   suite documents a term;
+/// - the RDF suite documents the terms of a file with the Vocabulary suite, and
+///   its pages lead to those of the Thing suite;
 /// - the OWL Class Diagram Renderer Suite is a fragment renderer embedded in
 ///   every Markdown rendering: the render engine's Markdown pipeline and the
 ///   Website, PDF and Bookshelf suites resolve class-diagram blocks with it;
@@ -48,6 +50,14 @@ const SUITE_EDGES: &[(&str, &str)] = &[
     (
         "grapharch-collectors-markdown",
         "grapharch-collectors-image",
+    ),
+    (
+        "grapharch-documentors-rdf",
+        "grapharch-documentors-things",
+    ),
+    (
+        "grapharch-documentors-rdf",
+        "grapharch-documentors-vocabulary",
     ),
     (
         "grapharch-documentors-things",

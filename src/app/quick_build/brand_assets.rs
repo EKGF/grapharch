@@ -2,12 +2,9 @@
 //! the first collected image at a known path, unless an overlay declares its
 //! own or sets `ga:discoverBrandAssets false`.
 use {
-    super::{
-        discover::Inventory,
-        overlay::BrandDiscovery,
-        quads::{quad, title_quad},
-    },
+    super::{discover::Inventory, overlay::BrandDiscovery},
     grapharch_core::{dataset::identity, namespace::term},
+    grapharch_documentor_support::quads::{quad, title_quad},
     oxrdf::{Literal, NamedNode, Quad},
     std::path::Path,
 };

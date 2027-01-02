@@ -1,7 +1,6 @@
 //! The pages of the things that a website's RDF files describe: which files
 //! give them, and how many the website has room for.
 use {
-    super::rdf_sources::RdfSource,
     anyhow::Result,
     grapharch_core::{
         dataset::Dataset,
@@ -15,6 +14,7 @@ use {
         publication_capacity::PublicationCapacity,
         view::RevisionView,
     },
+    grapharch_documentors_rdf::RdfSource,
     grapharch_documentors_things::{Candidate, Sources, ThingPages},
     grapharch_documentors_use_cases::ClassesWithPages,
     oxrdf::{NamedNode, Term},

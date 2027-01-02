@@ -4,7 +4,7 @@
 
 /// A part above the terms of a file's page, in the order of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PageOpening {
+pub enum PageOpening {
     /// The file is a copy of an ontology that is published elsewhere.
     CopyNotice,
     /// The summary of the ontology the file declares, or else the
@@ -16,7 +16,7 @@ pub(super) enum PageOpening {
 
 impl PageOpening {
     /// The order of the first term, after every part above the terms.
-    pub(super) const TERMS: u32 = Self::OmittedSubjects.order() + 1;
+    pub const TERMS: u32 = Self::OmittedSubjects.order() + 1;
 
-    pub(super) const fn order(self) -> u32 { self as u32 }
+    pub const fn order(self) -> u32 { self as u32 }
 }

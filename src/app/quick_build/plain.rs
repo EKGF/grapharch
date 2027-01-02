@@ -20,6 +20,7 @@ use {
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::{
+        GeneratedMarkdownFiles,
         MarkdownFile,
         PageIdentifiers,
         RepositoryInput,
@@ -80,7 +81,7 @@ pub(super) async fn plain(
     extra: Vec<Arc<dyn Collector>>,
     repository: &Repository<'_>,
     hints: &SiteHints,
-    limits: super::reference_limits::ReferenceLimits,
+    limits: grapharch_documentors_rdf::ReferenceLimits,
     defined: DefinedSite<'_>,
 ) -> Result<(Dataset, ResolvedPlan)> {
     // The files of use cases are one dataset with pages of its own.
@@ -445,7 +446,7 @@ pub(super) async fn plain(
             target.as_str(),
         )
         .await?;
-        pages.limits.settle(&dataset, &writer, &project).await?;
+        pages.limits.settle(&dataset, &writer, &project, &GeneratedMarkdownFiles).await?;
         clock.lap("document");
         crate::app::website::place(
             &dataset,

@@ -4,7 +4,7 @@
 use {
     super::{
         page_measure::Measure,
-        rdf_page_parts::{Parts, TermList},
+        page_parts::{Parts, TermList},
     },
     grapharch_class_diagram::TextSize,
     grapharch_core::{
@@ -22,46 +22,46 @@ use {
 };
 
 /// Who writes the heading of the instances and the note.
-pub(super) const TOPICS: &str = "urn:grapharch:quick-rdf-instances";
+pub(crate) const TOPICS: &str = "urn:grapharch:quick-rdf-instances";
 /// The topic that heads the instances.
-pub(super) const INSTANCES: &str = "instances";
+pub(crate) const INSTANCES: &str = "instances";
 /// The topic that lists the terms of the pages beneath the file's page.
-pub(super) const TERMS: &str = "terms";
+pub(crate) const TERMS: &str = "terms";
 /// The topic that counts the subjects the page has no room for.
-pub(super) const OMITTED: &str = "omitted-subjects";
+pub(crate) const OMITTED: &str = "omitted-subjects";
 /// The language of the subjects' topics.
-pub(super) const LANGUAGE: &str = "en";
+pub(crate) const LANGUAGE: &str = "en";
 
 /// A generated topic: its key and its Markdown.
-pub(super) type Generated = (String, String);
+pub(crate) type Generated = (String, String);
 
 /// One subject a page shows.
 #[derive(Debug)]
-pub(super) struct ShownSubject {
-    pub(super) subject:  NamedNode,
+pub(crate) struct ShownSubject {
+    pub(crate) subject:  NamedNode,
     /// Its heading.
-    pub(super) label:    String,
+    pub(crate) label:    String,
     /// Its anchor, on its own page and in the list of the file's page.
-    pub(super) anchor:   String,
+    pub(crate) anchor:   String,
     /// The size of its topic.
-    pub(super) size:     TextSize,
-    pub(super) instance: bool,
+    pub(crate) size:     TextSize,
+    pub(crate) instance: bool,
 }
 
 /// Where the page of a file is, for the pages beneath it.
 #[derive(Clone, Debug)]
-pub(super) struct PageHome {
-    pub(super) page:    NamedNode,
-    pub(super) title:   String,
-    pub(super) route:   String,
-    pub(super) section: Option<Term>,
+pub struct PageHome {
+    pub page:    NamedNode,
+    pub title:   String,
+    pub route:   String,
+    pub section: Option<Term>,
 }
 
 /// The page of one RDF file.
 #[derive(Debug)]
-pub(super) struct RdfPage {
-    pub(super) file:    String,
-    pub(super) home:    PageHome,
+pub(crate) struct RdfPage {
+    pub(crate) file:    String,
+    pub(crate) home:    PageHome,
     /// The instances the file describes.
     instances:          usize,
     /// Those that have a page of their own.
@@ -69,27 +69,27 @@ pub(super) struct RdfPage {
     /// The list of them on the file's page, beneath the heading of the
     /// instances.
     // bounded: the parts of one list.
-    pub(super) things: Vec<Generated>,
+    pub(crate) things: Vec<Generated>,
     /// The size of `things`.
     things_size:        TextSize,
     // bounded: the entries of one website.
-    pub(super) shown:   Vec<ShownSubject>,
+    pub(crate) shown:   Vec<ShownSubject>,
     /// The pages beneath the file's page.
     parts:              Parts,
     /// The list of their terms, on the file's page.
-    pub(super) list:    Option<TermList>,
+    pub(crate) list:    Option<TermList>,
     /// The size of the instances in `shown`.
     instances_size:     TextSize,
     /// The size of the topics in `shown`.
     size:               TextSize,
     // bounded: the subjects of one RDF source.
-    pub(super) omitted: Vec<NamedNode>,
+    pub(crate) omitted: Vec<NamedNode>,
     /// The limit that decides how many subjects are shown.
     limit:              Option<SubjectLimit>,
 }
 
 impl RdfPage {
-    pub(super) fn new(file: String, home: PageHome, instances: usize) -> Self {
+    pub(crate) fn new(file: String, home: PageHome, instances: usize) -> Self {
         Self {
             file,
             home,
@@ -108,7 +108,7 @@ impl RdfPage {
     }
 
     /// List the instances that have a page of their own.
-    pub(super) fn with_things(mut self, list: Option<FileList>) -> Self {
+    pub(crate) fn with_things(mut self, list: Option<FileList>) -> Self {
         let Some(list) = list else {
             return self;
         };
@@ -131,7 +131,7 @@ impl RdfPage {
         self
     }
 
-    pub(super) fn show(&mut self, subject: ShownSubject) {
+    pub(crate) fn show(&mut self, subject: ShownSubject) {
         self.size += subject.size;
         if subject.instance {
             self.instances_size += subject.size;
@@ -142,7 +142,7 @@ impl RdfPage {
     /// Divide the subjects over the file's page, which also shows `other`,
     /// and pages beneath it when the terms do not fit. Returns the instances
     /// that no page has room for any more.
-    pub(super) fn arrange(
+    pub(crate) fn arrange(
         &mut self,
         other: Measure,
         linked: &HashSet<NamedNode>,
@@ -185,10 +185,10 @@ impl RdfPage {
     }
 
     /// The pages beneath the file's page.
-    pub(super) fn parts(&self) -> &Parts { &self.parts }
+    pub(crate) fn parts(&self) -> &Parts { &self.parts }
 
     /// Whether the page of the instances is full, whatever the next one.
-    pub(super) fn instances_full(&self) -> bool {
+    pub(crate) fn instances_full(&self) -> bool {
         self.shown
             .iter()
             .rev()
@@ -198,12 +198,12 @@ impl RdfPage {
     }
 
     /// Whether one page has room for `size` beside the other instances.
-    pub(super) fn has_instance_room(&self, size: TextSize) -> bool {
+    pub(crate) fn has_instance_room(&self, size: TextSize) -> bool {
         (self.instances_size + size).fits_page()
     }
 
     /// The page beneath the file's page with part `index`.
-    pub(super) fn part_page(&self, index: usize) -> NamedNode {
+    pub(crate) fn part_page(&self, index: usize) -> NamedNode {
         identity("quick-rdf-part", &[
             self.home.page.as_str(),
             &self.parts.folder(index),
@@ -222,7 +222,7 @@ impl RdfPage {
     }
 
     /// Leave out `subjects`, which follow those shown, because of `limit`.
-    pub(super) fn leave_out(
+    pub(crate) fn leave_out(
         &mut self,
         limit: SubjectLimit,
         subjects: impl Iterator<Item = NamedNode>,
@@ -232,7 +232,7 @@ impl RdfPage {
     }
 
     /// Leave out the last subject shown, and return it.
-    pub(super) fn leave_out_last(
+    pub(crate) fn leave_out_last(
         &mut self,
         limit: SubjectLimit,
     ) -> Option<NamedNode> {
@@ -249,7 +249,7 @@ impl RdfPage {
 
     /// The revision of what the pages show of the file at `snapshot`: pages
     /// that are written again, with less on them, have another one.
-    pub(super) fn revision(&self, snapshot: &NamedNode) -> NamedNode {
+    pub(crate) fn revision(&self, snapshot: &NamedNode) -> NamedNode {
         let note = self.note().unwrap_or_default();
         let list = self.list.as_ref().map_or("", |list| &list.text);
         let parts = format!("{:?}", self.parts);
@@ -264,11 +264,11 @@ impl RdfPage {
     }
 
     /// The subjects the file's pages show.
-    pub(super) fn subjects(&self) -> usize { self.shown.len() }
+    pub(crate) fn subjects(&self) -> usize { self.shown.len() }
 
     /// The size of the file's subjects, their list, their heading and the
     /// note, on all its pages.
-    pub(super) fn size(&self) -> TextSize {
+    pub(crate) fn size(&self) -> TextSize {
         [self.heading(), self.note()]
             .iter()
             .flatten()
@@ -279,7 +279,7 @@ impl RdfPage {
     }
 
     /// The fragments of the page's subjects, their heading and the note.
-    pub(super) fn entries(&self) -> usize {
+    pub(crate) fn entries(&self) -> usize {
         self.shown.len() +
             usize::from(self.heading().is_some()) +
             self.things.len() +
@@ -288,7 +288,7 @@ impl RdfPage {
     }
 
     /// The fragments of the page, those of its subjects and its own.
-    pub(super) fn fragments(
+    pub(crate) fn fragments(
         &self,
         project: &NamedNode,
     ) -> impl Iterator<Item = NamedNode> {
@@ -325,7 +325,7 @@ impl RdfPage {
 
     /// The heading of the instances in `shown`, unless the list of things on
     /// the same page has it.
-    pub(super) fn heading(&self) -> Option<String> {
+    pub(crate) fn heading(&self) -> Option<String> {
         // The instances follow the terms.
         if !self.shown.last().is_some_and(|shown| shown.instance) {
             return None;
@@ -338,7 +338,7 @@ impl RdfPage {
             .then(|| Self::instances_heading(self.instances - self.listed))
     }
 
-    pub(super) fn note(&self) -> Option<String> {
+    pub(crate) fn note(&self) -> Option<String> {
         let limit = self.limit?;
         let (count, are) = match self.omitted.len() {
             1 => ("1 subject".to_owned(), "is"),
@@ -363,7 +363,7 @@ impl RdfPage {
     }
 
     /// The quality issues of what the file's pages leave out.
-    pub(super) fn issues(&self) -> Vec<SiteIssue> {
+    pub(crate) fn issues(&self) -> Vec<SiteIssue> {
         let omitted = self.limit.map(|limit| {
             SiteIssue::OmittedSubjects {
                 file: self.file.clone(),

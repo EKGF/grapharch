@@ -12,13 +12,11 @@
 //! `MAX_DEFINERS` defining ontologies (the first are used) are quality
 //! issues.
 use {
-    super::{
-        ontology_home::{OntologyHome, WrittenPage, source_href},
-        rdf_sources::RdfSource,
-    },
+    super::ontology_home::{OntologyHome, WrittenPage, source_href},
     anyhow::Result,
     grapharch_core::{dataset::Dataset, site_issue::SiteIssue},
     grapharch_documentors_pages::file_homes::FileHomes,
+    grapharch_documentors_rdf::RdfSource,
     grapharch_known_vocabularies::Registry,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},

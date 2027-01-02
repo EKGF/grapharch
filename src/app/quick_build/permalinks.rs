@@ -11,7 +11,6 @@ use {
     super::{
         definitions::{OwnDefinitions, Statement},
         discover::Inventory,
-        rdf_sources::RdfSource,
     },
     anyhow::{Result, bail, ensure},
     grapharch_core::{
@@ -22,6 +21,7 @@ use {
         site_issue::SiteIssue,
         view::RevisionView,
     },
+    grapharch_documentors_rdf::RdfSource,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet, btree_map::Entry},
 };

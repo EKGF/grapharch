@@ -9,15 +9,16 @@
 //! is written.
 use {
     super::{
+        page::{RdfPage, ShownSubject},
+        page_fit::PageFit,
         page_measure::PageMeasures,
-        rdf_page::{RdfPage, ShownSubject},
-        rdf_page_fit::PageFit,
-        rdf_page_writer::PageWriter,
-        rdf_sources::RdfSource,
-        rdf_thing_texts::WrittenThings,
+        page_writer::PageWriter,
+        sources::RdfSource,
+        thing_texts::WrittenThings,
     },
     anyhow::Result,
     grapharch_core::{
+        GeneratedMarkdown,
         dataset::Dataset,
         limits::PAGE_SUBJECTS,
         publication_capacity::PublicationCapacity,
@@ -32,7 +33,7 @@ use {
 
 /// The RDF pages of one website and the room they share.
 #[derive(Default)]
-pub(crate) struct RdfPageLimits {
+pub struct RdfPageLimits {
     capacity: PublicationCapacity,
     /// The stored size of the subjects shown on all pages.
     bytes:    usize,
@@ -53,7 +54,7 @@ impl RdfPageLimits {
     /// subjects in page order: first those their pages can show, then others
     /// while the link index has room. A link to any other subject keeps its
     /// IRI.
-    pub(super) fn new<'a>(
+    pub fn new<'a>(
         capacity: PublicationCapacity,
         sources: impl Iterator<Item = &'a RdfSource> + Clone,
     ) -> Self {
@@ -84,10 +85,10 @@ impl RdfPageLimits {
     }
 
     /// The subjects links lead to.
-    pub(super) fn linked(&self) -> &Arc<HashSet<NamedNode>> { &self.linked }
+    pub fn linked(&self) -> &Arc<HashSet<NamedNode>> { &self.linked }
 
     /// The same limits, of pages that are written again.
-    pub(super) fn again(&self) -> Self {
+    pub fn again(&self) -> Self {
         Self {
             capacity: self.capacity,
             linked: self.linked.clone(),
@@ -97,13 +98,13 @@ impl RdfPageLimits {
     }
 
     /// Settle the texts about `things` as well.
-    pub(super) fn with_things(mut self, things: WrittenThings) -> Self {
+    pub fn with_things(mut self, things: WrittenThings) -> Self {
         self.things = (things.bytes() > 0).then_some(things);
         self
     }
 
     /// What the pages written so far leave for the rest of the website.
-    pub(super) fn left(&self) -> Room {
+    pub fn left(&self) -> Room {
         Room {
             bytes:   self.capacity.content_bytes.saturating_sub(self.bytes),
             entries: self.capacity.entries.saturating_sub(self.entries),
@@ -111,7 +112,7 @@ impl RdfPageLimits {
     }
 
     /// Show `subject` on `page`, or name the limit that has no room for it.
-    pub(super) fn admit(
+    pub(crate) fn admit(
         &mut self,
         page: &mut RdfPage,
         subject: ShownSubject,
@@ -133,7 +134,7 @@ impl RdfPageLimits {
 
     /// Whether there is no room for the next subject of `page`, whatever its
     /// size. Terms can have more pages; instances have one.
-    pub(super) fn exhausted(
+    pub(crate) fn exhausted(
         &self,
         page: &RdfPage,
         instance: bool,
@@ -148,17 +149,18 @@ impl RdfPageLimits {
     }
 
     /// Keep `page`, which is written.
-    pub(super) fn keep(&mut self, page: RdfPage) { self.pages.push(page); }
+    pub(crate) fn keep(&mut self, page: RdfPage) { self.pages.push(page); }
 
     /// Shorten the texts about things, and then leave out the last subjects
     /// of each page, and of the last pages, that have no room beside the rest
     /// of the website, and report what is left out. Everything the website
     /// shows must have been written.
-    pub(crate) async fn settle(
+    pub async fn settle(
         &mut self,
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
+        markdown: &dyn GeneratedMarkdown,
     ) -> Result<()> {
         if self.pages.is_empty() && self.things.is_none() {
             return Ok(());
@@ -180,7 +182,9 @@ impl RdfPageLimits {
                 .saturating_sub(self.capacity.content_bytes);
             if excess > 0 {
                 let before = things.bytes();
-                things.shorten(dataset, writer, project, excess).await?;
+                things
+                    .shorten(dataset, writer, project, markdown, excess)
+                    .await?;
                 measures.bytes -= before.saturating_sub(things.bytes());
             }
         }
@@ -244,7 +248,7 @@ mod tests {
             SiteIssue,
             SubjectLimit,
         },
-        crate::app::quick_build::{page_measure::Measure, rdf_page::PageHome},
+        crate::{page::PageHome, page_measure::Measure},
         grapharch_core::limits::PAGE_CONTENT_BYTES,
         std::collections::HashSet,
     };

@@ -14,13 +14,13 @@ use {
 };
 
 /// The overlay property that sets the bound.
-pub(super) const SETTING: &str = "maxReferenceSubjects";
+pub const SETTING: &str = "maxReferenceSubjects";
 /// The quality issue code of subjects beyond the bound.
-pub(super) const OMITTED: &str = "reference-subjects-omitted";
+pub const OMITTED: &str = "reference-subjects-omitted";
 
 /// How many named typed subjects the quick reference documents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum SubjectBound {
+pub enum SubjectBound {
     /// Every subject.
     #[default]
     Unbounded,
@@ -30,7 +30,7 @@ pub(crate) enum SubjectBound {
 
 impl SubjectBound {
     /// A bound of `value` subjects, which must be at least one.
-    pub(crate) fn try_new(value: u64) -> Result<Self> {
+    pub fn try_new(value: u64) -> Result<Self> {
         let value = usize::try_from(value)
             .ok()
             .and_then(NonZeroUsize::new)
@@ -44,7 +44,7 @@ impl SubjectBound {
     }
 
     /// The bound an overlay declares with `ga:maxReferenceSubjects`.
-    pub(super) async fn read(
+    pub async fn read(
         view: &RevisionView,
         overlay: &NamedNode,
     ) -> Result<Self> {
@@ -74,7 +74,7 @@ impl SubjectBound {
     }
 
     /// This bound, unless `explicit` (the command line) sets one.
-    pub(crate) fn overridden_by(self, explicit: Self) -> Self {
+    pub fn overridden_by(self, explicit: Self) -> Self {
         match explicit {
             Self::Unbounded => self,
             bound @ Self::AtMost(_) => bound,
@@ -82,7 +82,7 @@ impl SubjectBound {
     }
 
     /// Whether one more subject is documented after `documented` subjects.
-    pub(super) fn admits(self, documented: usize) -> bool {
+    pub fn admits(self, documented: usize) -> bool {
         match self {
             Self::Unbounded => true,
             Self::AtMost(bound) => documented < bound.get(),
@@ -91,7 +91,7 @@ impl SubjectBound {
 
     /// The quality issue for `omitted` subjects beyond the bound, about
     /// `reference`.
-    pub(super) fn omission(
+    pub fn omission(
         self,
         omitted: usize,
         reference: &NamedNode,

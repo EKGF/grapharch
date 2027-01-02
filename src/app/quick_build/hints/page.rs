@@ -1,6 +1,6 @@
 //! What the home page states about the website in its frontmatter.
 use {
-    super::{super::quads, files::HintPlace},
+    super::files::HintPlace,
     anyhow::Result,
     async_trait::async_trait,
     grapharch_collectors_markdown::{Exclusion, PageHead, SiteFrontmatter},
@@ -19,6 +19,7 @@ use {
         website_address::WebsiteAddress,
         writer::ContributionStream,
     },
+    grapharch_documentor_support::quads,
     oxrdf::{Literal, Quad},
     sha2::{Digest, Sha256},
     std::path::{Path, PathBuf},

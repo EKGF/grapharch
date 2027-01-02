@@ -3,9 +3,8 @@
 //! model it declares.
 use {
     super::{
-        discover::Inventory,
         foreign_terms::ForeignTerms,
-        rdf_models::ModelKind,
+        model_kind::ModelKind,
         subject_bound::SubjectBound,
     },
     anyhow::Result,
@@ -20,43 +19,50 @@ use {
     std::collections::{BTreeMap, BTreeSet, HashSet},
 };
 
-/// One collected RDF file.
-pub(super) struct RdfSource {
-    pub(super) file:      SourceFile,
-    pub(super) relative:  String,
-    pub(super) view:      RevisionView,
+/// A collected RDF file, whose page is to be written.
+pub struct CollectedFile {
+    pub file:     SourceFile,
+    /// The path that a publication gives the file, with `/`.
+    pub relative: String,
+}
+
+/// One collected RDF file, and what its page documents.
+pub struct RdfSource {
+    pub file:      SourceFile,
+    pub relative:  String,
+    pub view:      RevisionView,
     /// Classes, properties, concepts, shapes and other vocabulary terms
     /// first documented by this file.
-    pub(super) terms:     Vec<NamedNode>,
+    pub terms:     Vec<NamedNode>,
     /// Instances of other classes first documented by this file.
-    pub(super) instances: Vec<NamedNode>,
+    pub instances: Vec<NamedNode>,
     /// The subjects that the page leaves to another document, such as the
     /// ontology's specification.
-    pub(super) elsewhere: Vec<NamedNode>,
+    pub elsewhere: Vec<NamedNode>,
     /// Instances of other classes that another file documents first.
-    pub(super) repeated:  Vec<NamedNode>,
+    pub repeated:  Vec<NamedNode>,
     /// Files that already document this file's other subjects.
-    pub(super) aliases:   BTreeSet<String>,
-    pub(super) model:     Option<(ModelKind, Option<NamedNode>)>,
+    pub aliases:   BTreeSet<String>,
+    pub model:     Option<(ModelKind, Option<NamedNode>)>,
     /// Whether this file's page is the site's home page.
-    pub(super) home_page: bool,
+    pub home_page: bool,
 }
 
 /// The RDF files of a build, and how many subjects the subject bound left
 /// undocumented.
-pub(super) struct RdfSources {
-    pub(super) sources: Vec<RdfSource>,
-    pub(super) omitted: usize,
+pub struct RdfSources {
+    pub sources: Vec<RdfSource>,
+    pub omitted: usize,
 }
 
 impl RdfSource {
-    /// Every RDF file of the inventory, in path order; the first one with
+    /// Every one of `files`, in their order; the first one with
     /// subjects of its own is the home page when no other page is. Subjects
     /// beyond `bound` are counted, not documented.
-    pub(super) async fn read_all(
+    pub async fn read_all(
         dataset: &Dataset,
         project: &NamedNode,
-        inventory: &Inventory,
+        files: Vec<CollectedFile>,
         mut has_home: bool,
         bound: SubjectBound,
     ) -> Result<RdfSources> {
@@ -66,12 +72,7 @@ impl RdfSource {
         // index the pages link through. Bounded by the subject bound when
         // one is set; otherwise by the collected vocabulary's subjects.
         let mut documented: BTreeMap<NamedNode, String> = BTreeMap::new();
-        for path in inventory
-            .files
-            .iter()
-            .filter(|path| super::discover::rdf(path))
-        {
-            let relative = inventory.relative(path)?;
+        for CollectedFile { file, relative } in files {
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             let view = RevisionView::new(
@@ -84,7 +85,7 @@ impl RdfSource {
                     .await?,
             );
             let mut source = Self {
-                file: inventory.file(path),
+                file,
                 relative: relative.clone(),
                 view,
                 terms: Vec::new(),
@@ -162,7 +163,7 @@ impl RdfSource {
     }
 
     /// Leave every subject to another document.
-    pub(super) fn leave_all(&mut self) {
+    pub fn leave_all(&mut self) {
         self.elsewhere.append(&mut self.terms);
         self.elsewhere.append(&mut self.instances);
     }
@@ -171,7 +172,7 @@ impl RdfSource {
     /// ontology, and the classes and properties it defines. The page keeps
     /// the other subjects, except the terms of other vocabularies, which
     /// their own documents define.
-    pub(super) async fn leave_to_specification(
+    pub async fn leave_to_specification(
         &mut self,
         ontology: &NamedNode,
         foreign: &ForeignTerms,
@@ -192,38 +193,38 @@ impl RdfSource {
     }
 
     /// The subjects the file's page documents, in its order.
-    pub(super) fn documented(&self) -> impl Iterator<Item = &NamedNode> {
+    pub fn documented(&self) -> impl Iterator<Item = &NamedNode> {
         self.terms.iter().chain(&self.instances)
     }
 
     /// The instances the file describes, whichever file documents them.
-    pub(super) fn all_instances(&self) -> impl Iterator<Item = &NamedNode> {
+    pub fn all_instances(&self) -> impl Iterator<Item = &NamedNode> {
         self.instances.iter().chain(&self.repeated)
     }
 
     /// How many subjects of its own the file has, here or elsewhere.
-    pub(super) fn subject_count(&self) -> usize {
+    pub fn subject_count(&self) -> usize {
         self.terms.len() + self.instances.len() + self.elsewhere.len()
     }
 
     /// Whether the file has subjects of its own.
-    pub(super) fn has_subjects(&self) -> bool { self.subject_count() > 0 }
+    pub fn has_subjects(&self) -> bool { self.subject_count() > 0 }
 
     /// Whether the file has a page: subjects of its own, or a list of the
     /// files that document them.
-    pub(super) fn has_page(&self) -> bool {
+    pub fn has_page(&self) -> bool {
         self.has_subjects() || !self.aliases.is_empty()
     }
 
     /// The directory of the file, which its page's links start from.
-    pub(super) fn directory(&self) -> &str {
+    pub fn directory(&self) -> &str {
         self.relative
             .rsplit_once('/')
             .map_or("", |(directory, _)| directory)
     }
 
     /// The file's page.
-    pub(super) fn page(&self, project: &NamedNode) -> NamedNode {
+    pub fn page(&self, project: &NamedNode) -> NamedNode {
         if self.has_subjects() {
             identity("quick-rdf-page", &[
                 project.as_str(),

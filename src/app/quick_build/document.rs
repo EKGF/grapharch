@@ -1,8 +1,5 @@
 use {
-    super::{
-        discover::Inventory,
-        quads::{quad, title_quad},
-    },
+    super::discover::Inventory,
     crate::app::website::PageAddresses,
     anyhow::Result,
     grapharch_core::{
@@ -12,6 +9,7 @@ use {
         website_address::WebsiteAddress,
         writer::GraphWriter,
     },
+    grapharch_documentor_support::quads::{quad, title_quad},
     oxrdf::{Literal, NamedNode, Term},
 };
 

@@ -1,6 +1,6 @@
 //! Fits the pages of the RDF files in what the rest of the website leaves.
 use {
-    super::{page_measure::PageMeasures, rdf_page::RdfPage},
+    super::{page::RdfPage, page_measure::PageMeasures},
     grapharch_core::{
         publication_capacity::PublicationCapacity,
         subject_limit::SubjectLimit,
@@ -10,7 +10,7 @@ use {
 };
 
 /// What fitting the pages of one website changes.
-pub(super) struct PageFit {
+pub(crate) struct PageFit {
     /// The subjects that each page no longer shows.
     // bounded: one per page, with the page's subjects.
     removed: Vec<Vec<NamedNode>>,
@@ -20,7 +20,7 @@ pub(super) struct PageFit {
 
 impl PageFit {
     /// Divide the subjects of each page beside its other content.
-    pub(super) fn arrange(
+    pub(crate) fn arrange(
         pages: &mut [RdfPage],
         measures: &PageMeasures,
         linked: &HashSet<NamedNode>,
@@ -40,14 +40,14 @@ impl PageFit {
     }
 
     /// The Markdown of the whole website.
-    pub(super) fn bytes(pages: &[RdfPage], measures: &PageMeasures) -> usize {
+    pub(crate) fn bytes(pages: &[RdfPage], measures: &PageMeasures) -> usize {
         measures.bytes +
             pages.iter().map(|page| page.size().stored).sum::<usize>()
     }
 
     /// Leave out what has no room, and return the index of each changed page
     /// with the subjects it no longer shows.
-    pub(super) fn cut(
+    pub(crate) fn cut(
         self,
         pages: &mut [RdfPage],
         measures: &PageMeasures,

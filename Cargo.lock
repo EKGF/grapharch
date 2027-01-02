@@ -3086,6 +3086,7 @@ dependencies = [
  "grapharch-documentors-maturity",
  "grapharch-documentors-metadata",
  "grapharch-documentors-pages",
+ "grapharch-documentors-rdf",
  "grapharch-documentors-things",
  "grapharch-documentors-use-cases",
  "grapharch-documentors-vocabulary",
@@ -3570,6 +3571,26 @@ dependencies = [
  "percent-encoding",
  "serde",
  "sha2 0.11.3",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-documentors-rdf"
+version = "0.3.101"
+dependencies = [
+ "anyhow",
+ "grapharch-class-diagram",
+ "grapharch-collectors-markdown",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "grapharch-documentors-things",
+ "grapharch-documentors-vocabulary",
+ "grapharch-known-vocabularies",
+ "hex",
+ "oxrdf",
+ "sha2 0.11.3",
+ "tempfile",
  "tokio",
 ]
 

@@ -3,8 +3,8 @@
 use {
     super::foreign_terms::ForeignTerms,
     anyhow::Result,
-    grapharch_collectors_markdown::GeneratedMarkdownFiles,
     grapharch_core::{
+        GeneratedMarkdown,
         dataset::Dataset,
         thing_limit::ThingLimit,
         writer::GraphWriter,
@@ -18,32 +18,33 @@ use {
 };
 
 /// The things with pages, and what writes their texts again.
-pub(super) struct WrittenThings {
-    pub(super) pages:    ThingPages,
-    pub(super) texts:    ThingTexts,
+pub struct WrittenThings {
+    pub pages:    ThingPages,
+    pub texts:    ThingTexts,
     /// What the source files state.
-    pub(super) stated:   NamedNode,
+    pub stated:   NamedNode,
     // bounded: the prefixes of the source files.
-    pub(super) prefixes: Arc<BTreeMap<String, String>>,
+    pub prefixes: Arc<BTreeMap<String, String>>,
     // bounded: the link index.
-    pub(super) known:    Arc<HashSet<NamedNode>>,
-    pub(super) foreign:  ForeignTerms,
+    pub known:    Arc<HashSet<NamedNode>>,
+    pub foreign:  ForeignTerms,
 }
 
 impl WrittenThings {
     /// The Markdown of the texts.
-    pub(super) fn bytes(&self) -> usize { self.texts.bytes() }
+    pub fn bytes(&self) -> usize { self.texts.bytes() }
 
     /// The things whose pages show only a part of what is stated.
-    pub(super) fn limit(&self) -> Option<ThingLimit> { self.texts.limit() }
+    pub fn limit(&self) -> Option<ThingLimit> { self.texts.limit() }
 
     /// Shorten the longest texts until all together have `excess` bytes
     /// less.
-    pub(super) async fn shorten(
+    pub async fn shorten(
         &mut self,
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
+        markdown: &dyn GeneratedMarkdown,
         excess: usize,
     ) -> Result<()> {
         let all = self.bytes().saturating_sub(excess);
@@ -56,7 +57,7 @@ impl WrittenThings {
             prefixes: &self.prefixes,
             known: &self.known,
             foreign: &foreign,
-            markdown: &GeneratedMarkdownFiles,
+            markdown,
             room: Room { bytes: all, entries: 0 },
         }
         .shorten(&self.pages, &mut self.texts, all)

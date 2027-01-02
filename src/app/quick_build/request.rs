@@ -391,7 +391,7 @@ impl BuildRequest {
             .overridden_by(
                 self.options
                     .max_subjects
-                    .map(super::subject_bound::SubjectBound::try_new)
+                    .map(grapharch_documentors_rdf::SubjectBound::try_new)
                     .transpose()?
                     .unwrap_or_default(),
             );
@@ -406,7 +406,7 @@ impl BuildRequest {
             extra,
             &repository,
             hints,
-            super::reference_limits::ReferenceLimits {
+            grapharch_documentors_rdf::ReferenceLimits {
                 subjects,
                 prefixes,
                 capacity: self.options.capacity,

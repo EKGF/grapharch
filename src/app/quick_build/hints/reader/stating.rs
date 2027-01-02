@@ -2,7 +2,7 @@
 use {
     super::{
         super::{
-            super::{imported::ImportedHints, quads::title_quad},
+            super::imported::ImportedHints,
             files::HintFile,
             inspection::PROCESSOR,
             merge::Publication,
@@ -20,6 +20,7 @@ use {
         website_address::WebsiteAddress,
         writer::GraphWriter,
     },
+    grapharch_documentor_support::quads::title_quad,
     std::path::PathBuf,
 };
 

@@ -91,6 +91,7 @@ the kind, because themes recur across kinds:
 | Maturity Documentor Suite | `grapharch-documentors-maturity` | Maturity models and their overview |
 | Metadata Documentor Suite | `grapharch-documentors-metadata` | Native header metadata, scope inclusion of collector uses |
 | Publication Inventory Documentor Suite | `grapharch-documentors-inventory` | The publication inventory |
+| RDF Documentor Suite | `grapharch-documentors-rdf` | A page for each RDF file, with the terms and instances it contributes first, and the indexes of ontologies, shape sets and taxonomies |
 | Thing Documentor Suite | `grapharch-documentors-things` | A page for each thing the RDF files describe, and the lists of them by class |
 | Use Case Documentor Suite | `grapharch-documentors-use-cases` | Use cases |
 | Website Renderer Suite | `grapharch-renderers-website` | Multipage documentation websites: pages, navigation, search, themes, galleries, repository and project sites |

@@ -7,4 +7,5 @@ pub mod namespace_bindings;
 pub mod object_pages;
 mod prefix_declarations;
 pub mod prefix_limit;
+pub mod quads;
 pub mod source_prefixes;

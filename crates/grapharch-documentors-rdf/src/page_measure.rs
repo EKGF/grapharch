@@ -1,7 +1,7 @@
 //! How much of each page, and of the website, everything but the subjects of
 //! RDF files takes.
 use {
-    super::rdf_page::RdfPage,
+    super::page::RdfPage,
     anyhow::Result,
     grapharch_class_diagram::TextSize,
     grapharch_core::{
@@ -16,25 +16,25 @@ use {
 
 /// The size of one page's other content.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Measure {
-    pub(super) size:    TextSize,
+pub(crate) struct Measure {
+    pub(crate) size:    TextSize,
     /// Explicit anchors, of which a page may have as many as subjects.
-    pub(super) anchors: usize,
+    pub(crate) anchors: usize,
 }
 
 /// The size of the other content of the website and of each RDF page.
 #[derive(Debug, Default)]
-pub(super) struct PageMeasures {
+pub(crate) struct PageMeasures {
     // bounded: one per page with RDF subjects.
     pages:              HashMap<NamedNode, Measure>,
     /// The stored size of all of it.
-    pub(super) bytes:   usize,
-    pub(super) entries: usize,
+    pub(crate) bytes:   usize,
+    pub(crate) entries: usize,
 }
 
 impl PageMeasures {
     /// Measure what the website shows beside the subjects of `pages`.
-    pub(super) async fn read(
+    pub(crate) async fn read(
         dataset: &Dataset,
         project: &NamedNode,
         pages: &[RdfPage],
@@ -98,7 +98,7 @@ impl PageMeasures {
     }
 
     /// Count one fragment of `page`.
-    pub(super) fn add(&mut self, page: &NamedNode, fragment: Measure) {
+    pub(crate) fn add(&mut self, page: &NamedNode, fragment: Measure) {
         self.bytes += fragment.size.stored;
         self.entries += 1;
         let page = self.pages.entry(page.clone()).or_default();
@@ -107,7 +107,7 @@ impl PageMeasures {
     }
 
     /// The other content of `page`.
-    pub(super) fn page(&self, page: &NamedNode) -> Measure {
+    pub(crate) fn page(&self, page: &NamedNode) -> Measure {
         self.pages.get(page).copied().unwrap_or_default()
     }
 }
