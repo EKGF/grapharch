@@ -28,7 +28,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    # The build of a public repository of our organizations runs on our own build
+    # runners. Those accept only these events and no pull request of a fork.
+    runs-on: ${{ github.event.repository.visibility == 'public' && (github.repository_owner == 'legra-ai' || github.repository_owner == 'EKGF') && (contains(fromJSON('["push","workflow_dispatch","schedule","release","merge_group"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","public-build"]') || 'ubuntu-24.04' }}
     permissions:
       contents: read
       pages: read
