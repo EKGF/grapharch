@@ -5,7 +5,7 @@
 //! before the generated chapters. The README becomes the Documentation
 //! chapter's landing page.
 use {
-    super::{quads::quad, subproject::HomeClaims},
+    super::subproject::HomeClaims,
     anyhow::Result,
     grapharch_core::{
         chapter::ChapterIri,
@@ -17,6 +17,7 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
+    grapharch_documentor_support::quads::quad,
     oxrdf::{Literal, NamedNode, Term},
     std::{
         collections::BTreeSet,
@@ -196,7 +197,10 @@ impl ProjectHome {
                     "navigationRegion",
                     Literal::new_simple_literal("primary"),
                 ),
-                super::quads::title_quad(&navigation, "Project pages"),
+                grapharch_documentor_support::quads::title_quad(
+                    &navigation,
+                    "Project pages",
+                ),
             ]);
         }
         let mut index = 0;
@@ -217,7 +221,7 @@ impl ProjectHome {
             facts.extend([
                 quad(&navigation, "navigationEntry", entry.clone()),
                 quad(&entry, "type", term("NavigationEntry")),
-                super::quads::title_quad(&entry, title),
+                grapharch_documentor_support::quads::title_quad(&entry, title),
                 quad(&entry, "page", page.clone()),
                 quad(&entry, "order", Literal::from(index as u32)),
             ]);

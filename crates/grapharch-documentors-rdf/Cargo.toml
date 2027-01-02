@@ -1,0 +1,30 @@
+[package]
+name = "grapharch-documentors-rdf"
+description = "GraphArch RDF Documentor Suite: the pages of the RDF files of a website"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-class-diagram.workspace = true
+grapharch-core.workspace = true
+grapharch-documentor-support.workspace = true
+grapharch-documentors-things.workspace = true
+grapharch-documentors-vocabulary.workspace = true
+grapharch-known-vocabularies.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+grapharch-collectors-markdown.workspace = true
+grapharch-collectors-rdf.workspace = true
+tokio.workspace = true
+tempfile.workspace = true

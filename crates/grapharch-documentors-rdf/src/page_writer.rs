@@ -2,9 +2,7 @@
 //! beneath it.
 use {
     super::{
-        page_opening::PageOpening,
-        quads::{quad, title_quad},
-        rdf_page::{
+        page::{
             INSTANCES,
             LANGUAGE,
             OMITTED,
@@ -13,6 +11,7 @@ use {
             TERMS,
             TOPICS,
         },
+        page_opening::PageOpening,
     },
     anyhow::Result,
     grapharch_core::{
@@ -20,7 +19,10 @@ use {
         namespace::term,
         writer::{ContributionStream, GraphWriter},
     },
-    grapharch_documentor_support::generated_topic::GeneratedTopics,
+    grapharch_documentor_support::{
+        generated_topic::GeneratedTopics,
+        quads::{quad, title_quad},
+    },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::{Literal, NamedNode, Quad},
     std::collections::HashSet,
@@ -30,17 +32,17 @@ use {
 const PROCESSOR: &str = "urn:grapharch:quick-rdf-placements";
 
 /// Writes what the pages of one website show.
-pub(super) struct PageWriter<'a> {
-    pub(super) writer:   &'a GraphWriter,
-    pub(super) project:  &'a NamedNode,
-    pub(super) snapshot: &'a NamedNode,
+pub(crate) struct PageWriter<'a> {
+    pub(crate) writer:   &'a GraphWriter,
+    pub(crate) project:  &'a NamedNode,
+    pub(crate) snapshot: &'a NamedNode,
     /// The subjects links lead to.
-    pub(super) linked:   &'a HashSet<NamedNode>,
+    pub(crate) linked:   &'a HashSet<NamedNode>,
 }
 
 impl PageWriter<'_> {
     /// Write what `page` shows, in place of what it showed before.
-    pub(super) async fn write(&self, page: &RdfPage) -> Result<()> {
+    pub(crate) async fn write(&self, page: &RdfPage) -> Result<()> {
         let mut stream = self
             .writer
             .begin_stage(
@@ -233,7 +235,7 @@ impl PageWriter<'_> {
     }
 
     /// Remove the topic of `subject`, which no page shows any more.
-    pub(super) async fn remove(
+    pub(crate) async fn remove(
         &self,
         dataset: &Dataset,
         subject: &NamedNode,

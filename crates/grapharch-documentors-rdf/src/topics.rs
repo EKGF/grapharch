@@ -4,11 +4,11 @@
 use {
     super::{
         foreign_terms::ForeignTerms,
+        page::{LANGUAGE, PageHome, RdfPage, ShownSubject},
+        page_limits::RdfPageLimits,
         page_measure::Measure,
-        rdf_page::{LANGUAGE, PageHome, RdfPage, ShownSubject},
-        rdf_page_limits::RdfPageLimits,
-        rdf_page_writer::PageWriter,
-        rdf_sources::RdfSource,
+        page_writer::PageWriter,
+        sources::RdfSource,
     },
     anyhow::Result,
     grapharch_class_diagram::ClassDiagrams,
@@ -34,18 +34,18 @@ use {
 /// outline lists headings down to depth three only.
 const INSTANCE_DEPTH: u32 = 3;
 
-pub(super) struct Topics<'a> {
-    pub(super) dataset:        &'a Dataset,
-    pub(super) writer:         &'a GraphWriter,
-    pub(super) project:        &'a NamedNode,
-    pub(super) snapshot:       &'a NamedNode,
-    pub(super) known:          &'a Arc<HashSet<NamedNode>>,
-    pub(super) foreign:        &'a ForeignTerms,
-    pub(super) prefixes:       &'a Arc<BTreeMap<String, String>>,
-    pub(super) class_diagrams: &'a ClassDiagrams,
-    pub(super) home:           &'a PageHome,
+pub struct Topics<'a> {
+    pub dataset:        &'a Dataset,
+    pub writer:         &'a GraphWriter,
+    pub project:        &'a NamedNode,
+    pub snapshot:       &'a NamedNode,
+    pub known:          &'a Arc<HashSet<NamedNode>>,
+    pub foreign:        &'a ForeignTerms,
+    pub prefixes:       &'a Arc<BTreeMap<String, String>>,
+    pub class_diagrams: &'a ClassDiagrams,
+    pub home:           &'a PageHome,
     /// The instances with a page of their own.
-    pub(super) things:         &'a ThingPages,
+    pub things:         &'a ThingPages,
 }
 
 /// One subject and how its topic is arranged on the page.
@@ -57,7 +57,7 @@ struct Entry<'a> {
 impl Topics<'_> {
     /// Write the topics of `source` that its pages and the website have room
     /// for, in order, and the pages that show them and count the others.
-    pub(super) async fn write(
+    pub async fn write(
         &self,
         source: &RdfSource,
         limits: &mut RdfPageLimits,

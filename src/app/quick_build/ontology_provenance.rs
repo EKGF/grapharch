@@ -5,12 +5,7 @@
 //! the Data pages are written: a vendored ontology is listed apart and has
 //! no generated specification.
 use {
-    super::{
-        ontology_membership::OntologyMembership,
-        page_opening::PageOpening,
-        rdf_models::ModelKind,
-        rdf_sources::RdfSource,
-    },
+    super::ontology_membership::OntologyMembership,
     anyhow::{Result, bail},
     grapharch_core::{
         dataset::{Dataset, Stage, identity},
@@ -19,6 +14,7 @@ use {
         writer::GraphWriter,
     },
     grapharch_documentor_support::generated_topic::GeneratedTopics,
+    grapharch_documentors_rdf::{ModelKind, PageOpening, RdfSource},
     grapharch_known_vocabularies::{
         OntologyEvidence,
         Provenance,

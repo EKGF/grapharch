@@ -3,7 +3,7 @@
 //! file's page, which lists them all: the address of a term on the file's
 //! page stays the same when a new term moves others to another page.
 use {
-    super::{page_measure::Measure, rdf_page::ShownSubject},
+    super::{page::ShownSubject, page_measure::Measure},
     grapharch_class_diagram::TextSize,
     grapharch_core::{
         anchor,
@@ -20,28 +20,28 @@ const OWN_TEXT: usize = 1024;
 
 /// One page beneath the file's page, with the subjects it shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Part {
-    pub(super) subjects:  Range<usize>,
-    pub(super) instances: bool,
+pub(crate) struct Part {
+    pub(crate) subjects:  Range<usize>,
+    pub(crate) instances: bool,
 }
 
 /// The pages beneath a file's page, in order; none when the file's page
 /// shows every subject itself.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Parts(Vec<Part>); // bounded: one per page of subjects.
+pub(crate) struct Parts(Vec<Part>); // bounded: one per page of subjects.
 
 /// The list of a file's terms on the file's page.
 #[derive(Clone, Debug)]
-pub(super) struct TermList {
-    pub(super) text:     String,
-    pub(super) listed:   usize,
+pub(crate) struct TermList {
+    pub(crate) text:     String,
+    pub(crate) listed:   usize,
     /// The terms the list has no room for.
-    pub(super) unlisted: usize,
+    pub(crate) unlisted: usize,
 }
 
 impl Parts {
     /// Whether the terms among `shown` fit on one page beside `other`.
-    pub(super) fn terms_fit(shown: &[ShownSubject], other: Measure) -> bool {
+    pub(crate) fn terms_fit(shown: &[ShownSubject], other: Measure) -> bool {
         let terms = Self::terms(shown);
         terms + other.anchors <= PAGE_SUBJECTS &&
             Self::fits(&shown[..terms], other.size)
@@ -59,7 +59,7 @@ impl Parts {
 
     /// Divide `shown`. All instances share one page, so the last of them can
     /// have no room; the limit that refuses them comes with their number.
-    pub(super) fn divide(
+    pub(crate) fn divide(
         shown: &[ShownSubject],
     ) -> (Self, Option<(SubjectLimit, usize)>) {
         let terms = Self::terms(shown);
@@ -97,12 +97,12 @@ impl Parts {
         (subjects.len(), None)
     }
 
-    pub(super) fn is_divided(&self) -> bool { !self.0.is_empty() }
+    pub(crate) fn is_divided(&self) -> bool { !self.0.is_empty() }
 
-    pub(super) fn iter(&self) -> impl Iterator<Item = &Part> { self.0.iter() }
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Part> { self.0.iter() }
 
     /// The title of part `index` of a page called `title`.
-    pub(super) fn title(&self, index: usize, title: &str) -> String {
+    pub(crate) fn title(&self, index: usize, title: &str) -> String {
         if self.0[index].instances {
             return format!("{title}: instances");
         }
@@ -111,7 +111,7 @@ impl Parts {
     }
 
     /// The folder of part `index` beneath the file's page.
-    pub(super) fn folder(&self, index: usize) -> String {
+    pub(crate) fn folder(&self, index: usize) -> String {
         if self.0[index].instances {
             "instances/".to_owned()
         } else {
@@ -121,7 +121,7 @@ impl Parts {
 
     /// The list on the file's page. Each name has the anchor that its term
     /// has on its own page, and links to it there.
-    pub(super) fn list(
+    pub(crate) fn list(
         &self,
         file: &str,
         shown: &[ShownSubject],

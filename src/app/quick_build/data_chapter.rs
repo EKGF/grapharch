@@ -10,7 +10,6 @@ use {
         graph_source::GraphSource,
         ontology_home::OntologyHome,
         ontology_membership::PageNote,
-        rdf_page_limits::RdfPageLimits,
         unusable_resources::CollectedData,
         use_case_files::UseCaseFiles,
     },
@@ -36,6 +35,7 @@ use {
         writer::GraphWriter,
     },
     grapharch_documentor_support::prefix_limit::PrefixLimit,
+    grapharch_documentors_rdf::RdfPageLimits,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -244,7 +244,7 @@ impl DataSources {
             &self.inventory,
             ClassDiagrams::local(),
             &ConfiguredSpecifications::read(dataset, project).await?,
-            super::reference_limits::ReferenceLimits {
+            grapharch_documentors_rdf::ReferenceLimits {
                 prefixes: max_prefixes.or(declared).unwrap_or_default(),
                 ..Default::default()
             },

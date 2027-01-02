@@ -6,12 +6,7 @@
 //! section. When two files would share one route, or declare one slug,
 //! the later one is told apart and the collision is a quality issue.
 use {
-    super::{
-        generated_names::GeneratedNames,
-        permalinks::Permalinks,
-        rdf_models::ModelKind,
-        rdf_sources::RdfSource,
-    },
+    super::{generated_names::GeneratedNames, permalinks::Permalinks},
     anyhow::{Result, bail},
     grapharch_core::{
         pdf_name::Slug,
@@ -24,6 +19,7 @@ use {
             TAXONOMIES,
         },
     },
+    grapharch_documentors_rdf::{ModelKind, RdfSource},
     grapharch_known_vocabularies::Registry,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},

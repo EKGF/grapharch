@@ -41,6 +41,6 @@ impl UnbasedTheme {
 
     /// The statement that it refines `base`.
     pub(super) fn refining(self, base: NamedNode) -> oxrdf::Quad {
-        super::super::quads::quad(&self.0, "baseTheme", base)
+        grapharch_documentor_support::quads::quad(&self.0, "baseTheme", base)
     }
 }

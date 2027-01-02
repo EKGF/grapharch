@@ -3,7 +3,6 @@
 //! the folder is a real grouping of the sidebar. Pages that already name a
 //! parent keep it, and a repository-root page is never a parent.
 use {
-    super::quads::quad,
     anyhow::Result,
     grapharch_core::{
         AUTHORED_MAX_PAGES,
@@ -13,6 +12,7 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
+    grapharch_documentor_support::quads::quad,
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
 };

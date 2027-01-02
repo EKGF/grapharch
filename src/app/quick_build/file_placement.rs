@@ -1,10 +1,10 @@
 //! Decide the one home of every data, schema and RDF file of a
 //! zero-configuration build, before any of their pages is written.
 use {
-    super::rdf_sources::RdfSource,
     anyhow::{Result, bail},
     grapharch_core::{dataset::identity, namespace::term, view::RevisionView},
     grapharch_documentors_pages::file_homes::{FileHomes, Placement},
+    grapharch_documentors_rdf::RdfSource,
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
 };

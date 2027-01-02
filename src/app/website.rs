@@ -682,7 +682,14 @@ pub(crate) async fn collect_with_configuration(
         }
         document(&dataset, &writer, project, target).await?;
         if let Some(pages) = &mut rdf_pages {
-            pages.settle(&dataset, &writer, &project_id).await?;
+            pages
+                .settle(
+                    &dataset,
+                    &writer,
+                    &project_id,
+                    &grapharch_collectors_markdown::GeneratedMarkdownFiles,
+                )
+                .await?;
         }
         clock.lap("document");
         place(&dataset, &writer, project, target).await?;

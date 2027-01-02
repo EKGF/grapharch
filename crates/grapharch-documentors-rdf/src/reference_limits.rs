@@ -8,8 +8,8 @@ use {
 /// How many subjects the reference documents, how many distinct prefix
 /// bindings its source files may declare and what the website may hold.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct ReferenceLimits {
-    pub(super) subjects: SubjectBound,
-    pub(super) prefixes: PrefixLimit,
-    pub(super) capacity: PublicationCapacity,
+pub struct ReferenceLimits {
+    pub subjects: SubjectBound,
+    pub prefixes: PrefixLimit,
+    pub capacity: PublicationCapacity,
 }

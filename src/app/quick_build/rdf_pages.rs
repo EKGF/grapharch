@@ -5,21 +5,13 @@ use {
         data_chapter::ConfiguredSpecifications,
         discover::Inventory,
         document::label,
-        foreign_terms::ForeignTerms,
         generated_names::GeneratedNames,
         model_routes::{ModelRoutes, QualifiedSlug},
         ontology_home::{OntologyHome, Readiness, Republished, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
         ontology_provenance::ProvenanceDecisions,
         permalinks::Permalinks,
-        quads::{quad, title_quad},
-        rdf_models::{ModelIndexes, ModelKind},
-        rdf_page::PageHome,
-        rdf_page_limits::RdfPageLimits,
-        rdf_sources::{RdfSource, RdfSources},
-        rdf_thing_texts::WrittenThings,
         rdf_things::RdfThings,
-        reference_limits::ReferenceLimits,
     },
     crate::app::website::ComposedHome,
     anyhow::{Result, ensure},
@@ -36,12 +28,27 @@ use {
     },
     grapharch_documentor_support::{
         namespace_bindings::NamespaceBindings,
+        quads::{quad, title_quad},
         source_prefixes::SourcePrefixes,
     },
     grapharch_documentors_pages::{
         datasets::route,
         file_homes::{FileHomes, Placement},
         file_labels::FileLabels,
+    },
+    grapharch_documentors_rdf::{
+        AliasPage,
+        CollectedFile,
+        ForeignTerms,
+        ModelIndexes,
+        ModelKind,
+        PageHome,
+        RdfPageLimits,
+        RdfSource,
+        RdfSources,
+        ReferenceLimits,
+        Topics,
+        WrittenThings,
     },
     grapharch_documentors_things::{Output, Room, ThingPages, ThingTexts},
     oxrdf::{Literal, NamedNode},
@@ -119,7 +126,17 @@ pub(super) async fn rdf_pages(
     let RdfSources { mut sources, omitted } = RdfSource::read_all(
         dataset,
         project,
-        inventory,
+        inventory
+            .files
+            .iter()
+            .filter(|path| super::discover::rdf(path))
+            .map(|path| {
+                Ok(CollectedFile {
+                    file:     inventory.file(path),
+                    relative: inventory.relative(path)?,
+                })
+            })
+            .collect::<Result<_>>()?,
         ComposedHome::exists(&view).await?,
         limits.subjects,
     )
@@ -307,7 +324,9 @@ pub(super) async fn rdf_pages(
         written,
         limits: page_limits,
     } = files;
-    models.write(writer, project).await?;
+    models
+        .write(writer, project, &GeneratedMarkdownFiles)
+        .await?;
     let things = context.things(&texts, &stated, room).await?;
     // Each issue is reported against the page of the file it is about.
     let issues = context
@@ -721,14 +740,15 @@ impl Context<'_> {
             .await?;
         let result: Result<()> = async {
             if !source.has_subjects() {
-                super::aliases::produce(
-                    &mut stream,
-                    self.project,
-                    relative,
-                    (&title, &route),
-                    &source.aliases,
-                    repeated.as_ref(),
-                )
+                AliasPage {
+                    project: self.project,
+                    path:    relative,
+                    title:   &title,
+                    route:   &route,
+                    owners:  &source.aliases,
+                    things:  repeated.as_ref(),
+                }
+                .write(&mut stream, &GeneratedMarkdownFiles)
                 .await?;
             } else {
                 for q in [
@@ -763,7 +783,7 @@ impl Context<'_> {
             // The page carries the file, its metadata and the subjects that
             // no specification documents.
             if source.documented().next().is_some() {
-                super::rdf_topics::Topics {
+                Topics {
                     dataset:        self.dataset,
                     writer:         self.writer,
                     project:        self.project,

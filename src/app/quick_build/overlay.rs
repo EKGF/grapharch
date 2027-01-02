@@ -30,7 +30,7 @@ pub(super) struct SiteOverlay {
     disabled:       DisabledRenderers,
     pdf:            PdfPolicy,
     /// The `ga:maxReferenceSubjects` bound, when the overlay sets one.
-    subjects:       super::subject_bound::SubjectBound,
+    subjects:       grapharch_documentors_rdf::SubjectBound,
     /// The `ga:maxSourcePrefixes` limit, when the overlay sets one.
     prefixes:       Option<PrefixLimit>,
     /// The overlay's `ga:edition`, instead of the one that is found.
@@ -131,7 +131,7 @@ impl SiteOverlay {
             class_diagrams: ClassDiagrams::for_profile(view, node).await?,
             disabled: DisabledRenderers::read(view, node).await?,
             pdf: PdfPolicy::read(view, node).await?,
-            subjects: super::subject_bound::SubjectBound::read(view, node)
+            subjects: grapharch_documentors_rdf::SubjectBound::read(view, node)
                 .await?,
             prefixes: PrefixLimit::read(view, node).await?,
             notation: MarkdownNotation::of(view, node).await?,
@@ -164,7 +164,7 @@ impl SiteOverlay {
     /// How the site groups its ontology PDFs.
     pub(super) fn pdf(&self) -> PdfPolicy { self.pdf }
 
-    pub(super) fn subjects(&self) -> super::subject_bound::SubjectBound {
+    pub(super) fn subjects(&self) -> grapharch_documentors_rdf::SubjectBound {
         self.subjects
     }
 

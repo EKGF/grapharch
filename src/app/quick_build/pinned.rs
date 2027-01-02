@@ -97,7 +97,7 @@ pub(crate) async fn collect(
         extra,
         &repository,
         &super::hints::SiteHints::default(),
-        super::reference_limits::ReferenceLimits::default(),
+        grapharch_documentors_rdf::ReferenceLimits::default(),
         super::plain::DefinedSite::default(),
     )
     .await
