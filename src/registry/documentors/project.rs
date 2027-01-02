@@ -25,6 +25,7 @@ use {
     },
     grapharch_documentors_use_cases::{
         AuthoredUseCaseDocumentor,
+        PackagesDocumentor,
         UseCasePagesDocumentor,
     },
     oxrdf::NamedNode,
@@ -41,6 +42,7 @@ pub enum ProjectDocumentor {
     PublicationInventory,
     Mermaid,
     UseCasePages,
+    Packages,
     SchemaPages,
     DatasetPages,
     SpecificationList,
@@ -51,11 +53,14 @@ impl ProjectDocumentor {
     /// The documentors that write the generated pages of a website. Each may
     /// link to, or count, the pages of those before it: Datasets links the
     /// home of a schema file, and the landing pages count every section.
-    pub const WEBSITE_PAGES: [Self; 8] = [
+    /// Packages writes no page: it decides what is in each package of a use
+    /// case.
+    pub const WEBSITE_PAGES: [Self; 9] = [
         Self::CodePages,
         Self::PublicationInventory,
         Self::Mermaid,
         Self::UseCasePages,
+        Self::Packages,
         Self::SchemaPages,
         Self::DatasetPages,
         Self::SpecificationList,
@@ -177,6 +182,9 @@ impl<'a> ProjectDocumentors<'a> {
                     project,
                     omitted.shows(&ChapterIri::use_cases()),
                 ))
+            },
+            ProjectDocumentor::Packages => {
+                Box::new(PackagesDocumentor::new(dataset, project))
             },
             ProjectDocumentor::SchemaPages => {
                 Box::new(SchemaPagesDocumentor::new(

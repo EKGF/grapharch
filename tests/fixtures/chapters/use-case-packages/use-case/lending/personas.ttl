@@ -1,0 +1,6 @@
+@prefix persona: <https://ekgf.org/ontology/persona#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:uuid:01942b6e-7c1a-7c52-a7e1-00862ea764db> a persona:Persona ;
+  rdfs:label "Loan Officer"@en ;
+  rdfs:comment "Decides on loan applications."@en .

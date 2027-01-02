@@ -83,3 +83,134 @@ ga:ObjectPartPage a owl:Class ;
     skos:definition "A generated page of one part of a use case, story, outcome, persona or data element, such as the stories of an outcome."@en ;
     dct:description "A generated page of one part of a use case, story, outcome, persona or data element, such as the stories of an outcome."@en ;
     rdfs:subClassOf ga:Page .
+
+# What is in each package of a use case. A package is an ekg-package:Package
+# with its ekg-package:artifact and ekg-package:includedPart; these terms say
+# what the Package Ontology has no term for.
+
+ga:effectivePackaging a owl:ObjectProperty ;
+    rdfs:label "Effective packaging"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Says how a use case is packaged after the packaging rules are applied: its own use-case:packaging, the default of its stereotype, or alone when it is a root or its parent includes no parts."@en ;
+    dct:description "Says how a use case is packaged after the packaging rules are applied: its own use-case:packaging, the default of its stereotype, or alone when it is a root or its parent includes no parts."@en ;
+    skos:scopeNote "GraphArch states it of every use case it collects. The use case itself states use-case:packaging, which can be absent or contradict its place in the tree."@en ;
+    rdfs:domain <https://ekgf.org/ontology/use-case#UseCase> ;
+    rdfs:range <https://ekgf.org/ontology/use-case#Packaging> .
+
+ga:PackageRefusal a owl:Class ;
+    rdfs:label "Reason for no package"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A reason why a use case has no package that its packaging asks for, or is in no package although it is packaged with its parent."@en ;
+    dct:description "A reason why a use case has no package that its packaging asks for, or is in no package although it is packaged with its parent."@en .
+
+ga:packageRefusal a owl:ObjectProperty ;
+    rdfs:label "Reason for no package"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the reason why a use case has no package that its packaging asks for, or is in no package although it is packaged with its parent."@en ;
+    dct:description "Gives the reason why a use case has no package that its packaging asks for, or is in no package although it is packaged with its parent."@en ;
+    skos:scopeNote "The page of the use case is still built."@en ;
+    rdfs:domain <https://ekgf.org/ontology/use-case#UseCase> ;
+    rdfs:range ga:PackageRefusal .
+
+ga:PackageWithoutEkgid a owl:NamedIndividual , ga:PackageRefusal ;
+    rdfs:label "No EKGID"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The identifier of the use case is no EKGID, a UUID URN of version 7 in lower case, so no package can name it."@en ;
+    dct:description "The identifier of the use case is no EKGID, a UUID URN of version 7 in lower case, so no package can name it."@en .
+
+ga:PackageEkgidUsedTwice a owl:NamedIndividual , ga:PackageRefusal ;
+    rdfs:label "EKGID defined in several files"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Several files define a use case with this EKGID, so it does not identify one use case."@en ;
+    dct:description "Several files define a use case with this EKGID, so it does not identify one use case."@en .
+
+ga:PackageTooLarge a owl:NamedIndividual , ga:PackageRefusal ;
+    rdfs:label "Package too large"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The files of the use case and of its included parts have more bytes than one package may have."@en ;
+    dct:description "The files of the use case and of its included parts have more bytes than one package may have."@en .
+
+ga:PackageWithoutContainer a owl:NamedIndividual , ga:PackageRefusal ;
+    rdfs:label "No package to be in"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The use case is packaged with its parent only, and no package holds that parent."@en ;
+    dct:description "The use case is packaged with its parent only, and no package holds that parent."@en .
+
+ga:separatePart a owl:ObjectProperty ;
+    rdfs:label "Separate part"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a part of the packaged use case, or of one of its included parts, that is packaged alone: the package stops there, and the files of the part are not inside."@en ;
+    dct:description "Names a part of the packaged use case, or of one of its included parts, that is packaged alone: the package stops there, and the files of the part are not inside."@en ;
+    skos:scopeNote "Each becomes a dependency on a separate part when the part has a package of its own."@en ;
+    rdfs:domain <https://ekgf.org/ontology/package#Package> ;
+    rdfs:range <https://ekgf.org/ontology/use-case#UseCase> .
+
+ga:leftOutPart a owl:ObjectProperty ;
+    rdfs:label "Part that is left out"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a part of the packaged use case, or of one of its included parts, that is packaged with its parent but is not inside the package, because no package can name it. Its ga:packageRefusal says why."@en ;
+    dct:description "Names a part of the packaged use case, or of one of its included parts, that is packaged with its parent but is not inside the package, because no package can name it. Its ga:packageRefusal says why."@en ;
+    rdfs:domain <https://ekgf.org/ontology/package#Package> ;
+    rdfs:range <https://ekgf.org/ontology/use-case#UseCase> .
+
+ga:PackageFile a owl:Class ;
+    rdfs:label "Package file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The membership of one source file in one package: where the file is in the package, and the rule that puts it there."@en ;
+    dct:description "The membership of one source file in one package: where the file is in the package, and the rule that puts it there."@en .
+
+ga:packageFile a owl:ObjectProperty ;
+    rdfs:label "Package file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a package to the membership of one of its files."@en ;
+    dct:description "Links a package to the membership of one of its files."@en ;
+    rdfs:domain <https://ekgf.org/ontology/package#Package> ;
+    rdfs:range ga:PackageFile .
+
+ga:packagedFile a owl:ObjectProperty ;
+    rdfs:label "Packaged file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the source file of a membership in a package. Its original bytes are those of its ga:fileVersion; a file with a ga:omittedContentSize is named in the package without its bytes."@en ;
+    dct:description "Names the source file of a membership in a package. Its original bytes are those of its ga:fileVersion; a file with a ga:omittedContentSize is named in the package without its bytes."@en ;
+    rdfs:domain ga:PackageFile ;
+    rdfs:range ga:SourceFile .
+
+ga:pathInPackage a owl:DatatypeProperty ;
+    rdfs:label "Path in the package"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the path of a file from the top of its package: files/ and the path that the file has in its repository."@en ;
+    dct:description "Gives the path of a file from the top of its package: files/ and the path that the file has in its repository."@en ;
+    rdfs:domain ga:PackageFile ;
+    rdfs:range xsd:string .
+
+ga:FileRule a owl:Class ;
+    rdfs:label "File rule"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A rule that says to which use case a file belongs. What a file says decides first; where it stands decides only when it says nothing that is recognised."@en ;
+    dct:description "A rule that says to which use case a file belongs. What a file says decides first; where it stands decides only when it says nothing that is recognised."@en .
+
+ga:fileRule a owl:ObjectProperty ;
+    rdfs:label "File rule"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the rule that puts a file in a package. A file that several rules put there has the one that decides first."@en ;
+    dct:description "Names the rule that puts a file in a package. A file that several rules put there has the one that decides first."@en ;
+    rdfs:domain ga:PackageFile ;
+    rdfs:range ga:FileRule .
+
+ga:DefiningFileRule a owl:NamedIndividual , ga:FileRule ;
+    rdfs:label "Defining file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The file defines the use case, or a story, an implementation, a persona or a set of data elements that the use case owns."@en ;
+    dct:description "The file defines the use case, or a story, an implementation, a persona or a set of data elements that the use case owns."@en .
+
+ga:CompanionFileRule a owl:NamedIndividual , ga:FileRule ;
+    rdfs:label "Companion file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The file accompanies the use case or something it owns: the query of a story implementation, or the text beside a use case or story."@en ;
+    dct:description "The file accompanies the use case or something it owns: the query of a story implementation, or the text beside a use case or story."@en .
+
+ga:DirectoryFileRule a owl:NamedIndividual , ga:FileRule ;
+    rdfs:label "File in the directory"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The file says nothing that is recognised, and the use case is defined in the nearest directory at or above it."@en ;
+    dct:description "The file says nothing that is recognised, and the use case is defined in the nearest directory at or above it."@en .

@@ -7,6 +7,7 @@
 //! request. It never writes one to a source file, and a build never makes
 //! one: it would be another one in every build.
 use {
+    oxrdf::NamedNode,
     std::{fmt, str::FromStr},
     uuid::Uuid,
 };
@@ -61,6 +62,14 @@ impl Ekgid {
     /// A new EKGID: the time of now in milliseconds, then random bits of the
     /// operating system. One process makes them in ascending order.
     pub fn mint() -> Self { Self(format!("{PREFIX}{}", Uuid::now_v7())) }
+
+    /// The EKGID that `thing` has as its identifier, when it has one.
+    pub fn of(thing: &NamedNode) -> Option<Self> {
+        Self::try_new(thing.as_str()).ok()
+    }
+
+    /// The thing that the EKGID identifies.
+    pub fn node(&self) -> NamedNode { NamedNode::new_unchecked(&self.0) }
 
     /// The EKGID as it is written: `urn:uuid:` and the UUID in lower case.
     pub fn as_str(&self) -> &str { &self.0 }

@@ -980,6 +980,48 @@ ga:UseCasePageTooLong a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "use-case-page-too-long" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UseCasePackageTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Package too large"@en ;
+    rdfs:comment "The files of a use case and of its included parts have more bytes than one package may have, so its package is not built. Its page is still built."@en ;
+    skos:notation "use-case-package-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePackagesNotDecided a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Packages not decided"@en ;
+    rdfs:comment "The use cases of a repository state more than is read to decide their packages, so no package is decided. The pages are still built."@en ;
+    skos:notation "use-case-packages-not-decided" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePackagingContradiction a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Packaging contradicts the tree"@en ;
+    rdfs:comment "A use case says it is packaged with its parent, but it is a root, names several parents, or has a parent whose stereotype includes no parts. It is packaged alone."@en ;
+    skos:notation "use-case-packaging-contradiction" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePackagingInvalid a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Packaging that is not one of the three ways"@en ;
+    rdfs:comment "A use case states several values of use-case:packaging, or a value that is not one of the three ways of packaging. It is packaged alone."@en ;
+    skos:notation "use-case-packaging-invalid" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePackagingUndecided a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Packaging not stated"@en ;
+    rdfs:comment "A use case states no packaging and its stereotype has no default packaging, so the ontology does not say how it is packaged. It is packaged alone."@en ;
+    skos:notation "use-case-packaging-undecided" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePartParentElsewhere a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Included part without its parent"@en ;
+    rdfs:comment "A use case is packaged with its parent, but no collected file defines that parent. An included part must be in the repository of its parent, so it is packaged alone."@en ;
+    skos:notation "use-case-part-parent-elsewhere" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseStereotypeRulesDisagree a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Stereotype rules disagree"@en ;
+    rdfs:comment "The nearest values of use-case:canIncludeParts or use-case:defaultPackaging of the stereotypes of a use case differ, or one is no value of the rule. The parent then includes no parts, and the use case has no default packaging."@en ;
+    skos:notation "use-case-stereotype-rules-disagree" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UseCasePagesLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Use case pages left out"@en ;
     rdfs:comment "The website has no room for a page for every use case, story, outcome, persona and data element. The others are named, without a link."@en ;
@@ -1264,7 +1306,14 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:UseCaseWithoutDescription ,
         ga:UseCaseWithoutLabel ,
         ga:UseCaseWithoutPage ,
-        ga:UseCaseWithoutStereotype ;
+        ga:UseCaseWithoutStereotype ,
+        ga:UseCasePackageTooLarge ,
+        ga:UseCasePackagesNotDecided ,
+        ga:UseCasePackagingContradiction ,
+        ga:UseCasePackagingInvalid ,
+        ga:UseCasePackagingUndecided ,
+        ga:UseCasePartParentElsewhere ,
+        ga:UseCaseStereotypeRulesDisagree ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:ProjectConfiguration a owl:NamedIndividual , ekg-data-quality:IssueGroup ;

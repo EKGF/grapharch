@@ -271,6 +271,22 @@ impl RevisionView {
         Dataset::logical_pattern(&self.revision, pattern, index)
     }
 
+    /// Bind `?file{index}` to the file that the statement of the
+    /// [`Self::pattern`] with the same index was collected from. A statement
+    /// that was not read from a file has no match.
+    pub fn file_pattern(&self, index: u16) -> String {
+        format!(
+            "GRAPH <{CONTROL}> {{ {} ?_stated{index} {} ?_attempt{index} . \
+             ?_contribution{index} {} ?file{index} }} FILTER EXISTS {{ GRAPH \
+             {} {{ ?_contribution{index} {} ?_stated{index} }} }}",
+            Dataset::logical_attempt(index),
+            term("data"),
+            term("describesFile"),
+            self.revision,
+            term("head")
+        )
+    }
+
     /// Match `pattern` in a revision of only a few contributions, such as
     /// one source file; see [`Dataset::contribution_pattern`].
     pub fn contribution_pattern(&self, pattern: &str, index: u16) -> String {
