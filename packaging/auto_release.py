@@ -104,9 +104,9 @@ class MainChecks:
     LIMIT = 90 * 60
     INTERVAL = 60
 
-    def __init__(self, repository, head, sleep=time.sleep):
-        self.repository, self.head, self.sleep = repository, head, sleep
-        self.started = set()
+    def __init__(self, repository, head):
+        self.repository, self.head = repository, head
+        self.started, self.pending = set(), []
 
     def runs(self, workflow):
         # bounded: one page of the runs of one workflow for one commit.
@@ -131,49 +131,96 @@ class MainChecks:
         self.started.add(workflow)
         print(f'Started {workflow} for {self.head}: it had no run', flush=True)
 
-    def verified_run(self):
-        """The Rust CI run that verified the commit, once every check passed."""
-        waited = 0
-        while True:
-            states = {name: self.state(workflow) for name, workflow in self.WORKFLOWS.items()}
-            failed = {name: detail for name, (state, detail) in states.items() if state == 'failed'}
-            if failed:
-                raise ValueError(f'{self.head}, the newest commit of main, is not verified: ' + '; '.join(
-                    f'{name} concluded {detail}' for name, detail in sorted(failed.items())))
-            if all(state == 'verified' for state, _ in states.values()):
-                return states['Rust CI'][1]
-            for name, (state, _) in states.items():
-                workflow = self.WORKFLOWS[name]
-                # A started run takes a moment to be listed; it is not started twice.
-                if state == 'missing' and workflow not in self.started:
-                    self.start(workflow)
-            if waited >= self.LIMIT:
-                pending = sorted(name for name, (state, _) in states.items() if state != 'verified')
-                raise ValueError(f'the checks of {self.head} did not finish within {self.LIMIT // 60} minutes: '
-                                 + ', '.join(pending) + '; start this workflow again when they have')
-            self.sleep(self.INTERVAL)
-            waited += self.INTERVAL
+    def round(self):
+        """One look at the checks: the Rust CI run once every check passed, else
+        None. Missing checks are started. A failed check raises `Unverified`."""
+        states = {name: self.state(workflow) for name, workflow in self.WORKFLOWS.items()}
+        failed = {name: detail for name, (state, detail) in states.items() if state == 'failed'}
+        if failed:
+            raise Unverified(f'{self.head}, the newest commit of main, is not verified: ' + '; '.join(
+                f'{name} concluded {detail}' for name, detail in sorted(failed.items())))
+        if all(state == 'verified' for state, _ in states.values()):
+            return states['Rust CI'][1]
+        for name, (state, _) in states.items():
+            workflow = self.WORKFLOWS[name]
+            # A started run takes a moment to be listed; it is not started twice.
+            if state == 'missing' and workflow not in self.started:
+                self.start(workflow)
+        self.pending = sorted(name for name, (state, _) in states.items() if state != 'verified')
+        return None
+
+
+class Unverified(ValueError):
+    """A check of the newest commit of main failed."""
+
+
+def newest_of_main():
+    subprocess.run(['git', 'fetch', 'origin', 'main', '--tags'], check=True)
+    return git('rev-parse', 'origin/main')
 
 
 def newest_candidate(repository, sleep=time.sleep):
     """The Rust CI run to release without being told one: that of the newest
     commit of main, or the one that a reservation names which was not released
-    yet. None when the newest commit is a release that is out already."""
-    subprocess.run(['git', 'fetch', 'origin', 'main', '--tags'], check=True)
-    head = git('rev-parse', 'origin/main')
-    reserved = re.findall(r'^GraphArch-Release-Run: (\d+)$', git('show', '-s', '--format=%B', head), re.MULTILINE)
-    if reserved:
-        version = manifest_version(git('show', f'{head}:Cargo.toml'))
-        return None if f'v{version}' in released_tags(repository) else int(reserved[0])
-    return MainChecks(repository, head, sleep).verified_run()
+    yet. None when the newest commit is a release that is out already.
+
+    It waits for the checks of that commit. When main advances meanwhile, it
+    goes on with the new newest commit: the checks that it starts are those of
+    the newest commit, and a newer push cancels the waiting Rust CI run of an
+    older one, which is no failure. All of it within one limit.
+    """
+    waited, moves, checks = 0, 0, None
+    while True:
+        head = newest_of_main()
+        reserved = re.findall(r'^GraphArch-Release-Run: (\d+)$', git('show', '-s', '--format=%B', head), re.MULTILINE)
+        if reserved:
+            version = manifest_version(git('show', f'{head}:Cargo.toml'))
+            return None if f'v{version}' in released_tags(repository) else int(reserved[0])
+        if checks is None or checks.head != head:
+            if checks is not None:
+                moves += 1
+                print(f'main advanced from {checks.head} to {head}; going on with the newest commit', flush=True)
+            checks = MainChecks(repository, head)
+        try:
+            run = checks.round()
+        except Unverified:
+            # A check that a newer push cancelled did not fail.
+            if newest_of_main() != head:
+                continue
+            raise
+        if run is not None:
+            return run
+        if waited >= MainChecks.LIMIT:
+            moved = f'; main advanced meanwhile (moves: {moves})' if moves else ''
+            raise ValueError(f'the checks of {head} did not finish within {MainChecks.LIMIT // 60} minutes: '
+                             + ', '.join(checks.pending) + moved + '; start this workflow again when they have')
+        sleep(MainChecks.INTERVAL)
+        waited += MainChecks.INTERVAL
 
 
-def prepare(repository, run_id, output):
-    if run_id is None:
-        run_id = newest_candidate(repository)
+ATTEMPTS = 3
+
+
+def prepare(repository, run_id, output, sleep=time.sleep):
+    """Reserve the release of the given run, or of the newest commit of main."""
+    if run_id is not None:
+        if not reserve(repository, run_id, output):
+            print('Superseded candidate: main advanced; no release reserved')
+        return
+    for _ in range(ATTEMPTS):
+        run_id = newest_candidate(repository, sleep)
         if run_id is None:
             print('The newest commit of main is released already; nothing to release')
             return
+        if reserve(repository, run_id, output):
+            return
+        print('main advanced just before the reservation; taking its newest commit', flush=True)
+    raise ValueError(f'main advanced before each of {ATTEMPTS} reservations, so nothing is reserved; '
+                     'start this workflow again')
+
+
+def reserve(repository, run_id, output):
+    """Reserve the release of `run_id`. False when main advanced past its commit."""
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     source = run['head_sha']
     verify_proof(repository, run_id, source)
@@ -204,8 +251,7 @@ def prepare(repository, run_id, output):
             raise ValueError('release reservation tag differs from its commit')
         revision = main
     elif main != source:
-        print('Superseded candidate: main advanced; no release reserved')
-        return
+        return False
     else:
         subprocess.run(['git', 'checkout', '--detach', source], check=True)
         manifest = Path('Cargo.toml')
@@ -233,6 +279,7 @@ def prepare(repository, run_id, output):
                         f'refs/tags/v{version}'], check=True)
     with output.open('a', encoding='utf-8') as stream:
         stream.write(f'revision={revision}\nsource={source}\nrun={run_id}\nversion={version}\nready=true\n')
+    return True
 
 
 def verify_release(repository, run_id, revision, source):
