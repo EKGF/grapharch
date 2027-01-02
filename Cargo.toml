@@ -60,8 +60,8 @@ notify = "9.0.1"
 open = "5.4.5"
 tower = { version = "0.5.3", default-features = false, features = ["util"] }
 tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
-owl-uml-class-diagram = "0.0.15"
-owl-uml-class-diagram-svg = "0.0.15"
+owl-uml-class-diagram = "0.0.16"
+owl-uml-class-diagram-svg = "0.0.16"
 # The `engine` interface is experimental: any release can change it, and a new
 # version can change what is inferred. So this is one exact version.
 inference-engine = { version = "=0.1.132", default-features = false, features = ["engine"] }
@@ -73,18 +73,18 @@ oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
 iri-rfc3987 = "0.3.23"
 rdf-structural-model = "0.7.50"
 rdf-line-codec = "0.0.42"
-rdf-turtle-codec = "0.0.71"
-rdf-n3-codec = "0.0.23"
-rdf-xml-codec = "0.0.64"
+rdf-turtle-codec = "0.0.72"
+rdf-n3-codec = "0.0.24"
+rdf-xml-codec = "0.0.66"
 rdf-jsonld-codec = "0.0.66"
-rdf-rdfa-codec = "0.0.36"
+rdf-rdfa-codec = "0.0.38"
 owl-structural-model = "2.3.37"
 iri-namespace = "0.2.30"
-owl-functional-codec = "0.0.31"
-owl-json-codec = "0.0.20"
-owl-manchester-codec = "0.0.41"
-owl-xml-codec = "0.0.39"
-owl-rdf-mapping = "0.0.45"
+owl-functional-codec = "0.0.33"
+owl-json-codec = "0.0.22"
+owl-manchester-codec = "0.0.43"
+owl-xml-codec = "0.0.41"
+owl-rdf-mapping = "0.0.47"
 anyhow = "1.0.97"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
