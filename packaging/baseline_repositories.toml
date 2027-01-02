@@ -96,9 +96,9 @@ depth = 1
 name = "rust-rdftk-book"
 commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "book"]]
 [[repository.checkout]]
-url = "https://github.com/EKGF/rust-rdftk"
-revision = "d4c97f5caa59d66f6e523945ebf60aee9beb09bf"
-branch = "master"
+url = "https://github.com/johnstonskj/rust-rdftk"
+revision = "4411fd3c671a9426248c67d14ca94f18bd3c5c01"
+branch = "main"
 depth = 1
 
 # MkDocs, imported from its own configuration.
