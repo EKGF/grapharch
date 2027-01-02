@@ -195,7 +195,6 @@ fn render_content(
                 };
             },
             Event::Html(_) |
-            Event::InlineHtml(_) |
             Event::Start(Tag::HtmlBlock) |
             Event::End(TagEnd::HtmlBlock) => {
                 // Raw HTML is dropped; its Markdown content remains. The plan

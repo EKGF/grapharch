@@ -125,7 +125,7 @@ pub async fn write(
                 class_diagram::omit(&mut markdown.events);
             }
             if site.is_some() {
-                entry.title_anchor =
+                entry.title_anchors =
                     headings.apply(plan, &entry, &mut markdown).await?;
             }
             if entry.legal {

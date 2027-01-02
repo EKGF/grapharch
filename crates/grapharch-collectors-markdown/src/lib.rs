@@ -18,6 +18,7 @@ pub(crate) mod material_blocks;
 pub mod mdbook;
 mod mdx_issues;
 pub mod mkdocs;
+mod notation;
 mod page_head;
 mod page_identifiers;
 pub(crate) mod page_presentation;
@@ -34,6 +35,7 @@ pub use {
         SparqlFile,
     },
     import_refinement::ImportRefinement,
+    notation::MarkdownNotation,
     page_head::{Exclusion, PageHead, SiteFrontmatter},
     page_identifiers::PageIdentifiers,
 };

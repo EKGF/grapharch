@@ -98,16 +98,14 @@ name of the extension.
 
 | Extension | GraphArch behavior |
 | --- | --- |
-| `admonition`, `codehilite`, `fenced_code`, `footnotes`, `meta`, `tables`, `toc`, `pymdownx.details`, `pymdownx.highlight`, `pymdownx.snippets`, `pymdownx.superfences`, `pymdownx.tabbed`, `pymdownx.tasklist` | Shown |
+| `admonition`, `codehilite`, `def_list`, `fenced_code`, `footnotes`, `meta`, `tables`, `toc`, `pymdownx.caret`, `pymdownx.critic`, `pymdownx.details`, `pymdownx.highlight`, `pymdownx.keys`, `pymdownx.magiclink`, `pymdownx.mark`, `pymdownx.snippets`, `pymdownx.superfences`, `pymdownx.tabbed`, `pymdownx.tasklist`, `pymdownx.tilde` | Shown, with or without the extension; see [Markdown notations](markdown-notations.md) |
 | `pymdownx.smartsymbols`, `mdx_emdash`, `smarty` | Typographic symbols, see `ga:smartSymbols` above |
 | `md_in_html` | GraphArch's documented constructs, such as card grids |
 | `sane_lists`, `pymdownx.betterem` | Nothing to do: GraphArch reads lists and emphasis by the rules of CommonMark |
 | `abbr` | The dictionaries of `pymdownx.snippets.auto_append`; a definition in a page stays as written |
-| `attr_list` | Attributes of icons, figures and colour schemes; others stay as written |
-| `pymdownx.emoji` | Icons such as `:material-eye:`; an emoji such as `:smile:` stays as written |
-| `pymdownx.tilde` | `~~deleted~~`; `~subscript~` stays as written |
-| `def_list`, `pymdownx.caret`, `pymdownx.critic`, `pymdownx.magiclink`, `pymdownx.mark` | Not shown yet: the text stays as written |
-| Any other extension, such as `pymdownx.keys` or `pymdownx.arithmatex` | Not shown: the text stays as written |
+| `attr_list` | Names of headings, and attributes of icons, figures and colour schemes; others stay as written |
+| `pymdownx.emoji` | Icons such as `:material-eye:`; emoji such as `:smile:` |
+| Any other extension, such as `pymdownx.progressbar` or `pymdownx.arithmatex` | Not shown: the text stays as written |
 
 An option that GraphArch does not use, or whose value it cannot read, is an
 `mkdocs-option-not-used` warning; an extension that it does not show, or only

@@ -2156,6 +2156,15 @@ ga:homeSourcePath a owl:DatatypeProperty ;
     rdfs:domain ga:Project ;
     rdfs:range xsd:string .
 
+ga:markdownNotation a owl:DatatypeProperty ;
+    rdfs:label "Markdown notation"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States which notations beyond CommonMark the Markdown pages of a project have: \"standard\", the default, for those that ordinary text does not contain by accident, such as ==marked== and H~2~O; \"github\" for those of GitHub only; and \"all\" also for those that ordinary text can contain, such as ++added++."@en ;
+    dct:description "States which notations beyond CommonMark the Markdown pages of a project have: \"standard\", the default, for those that ordinary text does not contain by accident, such as ==marked== and H~2~O; \"github\" for those of GitHub only; and \"all\" also for those that ordinary text can contain, such as ++added++."@en ;
+    skos:scopeNote "The front matter of a page can state another value for that page, as grapharch: markdown_notation. Code, addresses and formulas are never changed."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
+    rdfs:range xsd:string .
+
 ga:excludeSourcePattern a owl:DatatypeProperty ;
     rdfs:label "Excluded source pattern"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

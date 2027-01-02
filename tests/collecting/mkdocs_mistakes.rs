@@ -62,7 +62,7 @@ markdown_extensions:
   - markdown.extensions.footnotes
   - pymdownx.betterem
   - pymdownx.inlinehilite
-  - pymdownx.keys
+  - pymdownx.progressbar
   - pymdownx.arithmatex:
       generic: true
   - pymdownx.highlight:
@@ -88,7 +88,7 @@ plugins:
     .await?;
     for named in [
         "pymdownx.inlinehilite",
-        "pymdownx.keys",
+        "pymdownx.progressbar",
         "pymdownx.arithmatex",
         "someone.elses_extension",
         "anchor_linenums, line_spans",
@@ -152,25 +152,26 @@ async fn an_extension_not_shown_yet_is_one_warning_for_the_project()
             "mkdocs.yml",
             "site_name: Orchard\nmarkdown_extensions: [abbr, attr_list, \
              def_list, pymdownx.caret, pymdownx.critic, pymdownx.emoji, \
-             pymdownx.magiclink, pymdownx.mark, pymdownx.tilde, tables, \
-             pymdownx.details]\n",
+             pymdownx.keys, pymdownx.magiclink, pymdownx.mark, \
+             pymdownx.tilde, tables, pymdownx.details]\n",
         ),
     ])
     .await?;
+    for name in ["abbr:", "attr_list:"] {
+        assert_eq!(built.reported(name), 1, "{name} {}", built.issues);
+    }
     for name in [
-        "abbr:",
-        "attr_list:",
         "def_list:",
         "pymdownx.caret:",
         "pymdownx.critic:",
+        "pymdownx.details:",
         "pymdownx.emoji:",
+        "pymdownx.keys:",
         "pymdownx.magiclink:",
         "pymdownx.mark:",
         "pymdownx.tilde:",
+        "tables:",
     ] {
-        assert_eq!(built.reported(name), 1, "{name} {}", built.issues);
-    }
-    for name in ["tables:", "pymdownx.details:"] {
         assert_eq!(built.reported(name), 0, "{name} {}", built.issues);
     }
     Ok(())

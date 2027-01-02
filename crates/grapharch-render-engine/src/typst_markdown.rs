@@ -4,6 +4,7 @@ use {
         typst_breaks::Breakable,
     },
     anyhow::{Result, bail},
+    grapharch_core::markdown::elements::{Element, ElementTag},
     pulldown_cmark::{Alignment, CodeBlockKind, Event, Tag, TagEnd},
 };
 
@@ -15,12 +16,16 @@ pub fn convert(markdown: &Markdown<'_>) -> Result<String> {
     let mut example = false;
     let mut heading = None;
     let mut in_heading = false;
+    // The names that an author gave a heading. They stand after it, because
+    // a table of contents repeats what is in it.
+    let mut names: Vec<&str> = Vec::new(); // bounded: one heading.
     let mut table_head = false;
     let mut table_subject = None;
     let mut in_table = false;
     let mut in_image = false;
     let mut inline_paragraph = false;
     let mut in_reference = false;
+    let mut in_emoji = false;
     let events = super::image_variants::print_events(&markdown.events)?;
     let (mut notes, events) = super::footnotes::Notes::read(&events)?;
     let mut events = markdown.conformance.coalesce(events, " ");
@@ -40,6 +45,15 @@ pub fn convert(markdown: &Markdown<'_>) -> Result<String> {
             if matches!(event, Event::End(TagEnd::Link)) {
                 in_reference = false;
             }
+            continue;
+        }
+        if in_emoji {
+            in_emoji = ElementTag::of(event).is_none();
+            continue;
+        }
+        if let Some(tag) = ElementTag::of(event) {
+            in_emoji = matches!(tag, ElementTag::Start(Element::Emoji(_)));
+            output.push_str(&super::typst_elements::markup(&tag));
             continue;
         }
         match event {
@@ -195,6 +209,11 @@ pub fn convert(markdown: &Markdown<'_>) -> Result<String> {
                         if let Some(label) =
                             grapharch_core::anchor::label(dest_url)
                         {
+                            if in_heading {
+                                names.push(label);
+                                output.push_str("#box[");
+                                continue;
+                            }
                             output.push_str(&format!(
                                 "#box(width: 0pt, height: 0pt)[] \
                                  <{label}>#box["
@@ -297,6 +316,12 @@ pub fn convert(markdown: &Markdown<'_>) -> Result<String> {
                         output.push(']');
                         if let Some(id) = heading.take() {
                             output.push_str(&format!("#label({})", quote(&id)));
+                        }
+                        for name in names.drain(..) {
+                            output.push_str(&format!(
+                                "#metadata({0})#label({0})",
+                                quote(name)
+                            ));
                         }
                         output.push('\n');
                     },

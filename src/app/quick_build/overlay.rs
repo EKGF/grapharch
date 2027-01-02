@@ -8,6 +8,7 @@ use {
     crate::app::quick_build::pdf_grouping::PdfPolicy,
     anyhow::{Result, ensure},
     grapharch_class_diagram::ClassDiagrams,
+    grapharch_collectors_markdown::MarkdownNotation,
     grapharch_core::{
         disabled_renderers::DisabledRenderers,
         publication_url::PublicationUrl,
@@ -39,6 +40,8 @@ pub(super) struct SiteOverlay {
     /// The address of the website the overlay states.
     address:        Option<PublicationUrl>,
     brand:          BrandDiscovery,
+    /// The notations of its Markdown pages.
+    notation:       MarkdownNotation,
     /// The publication definitions files the overlay selects
     /// (`ga:definitions`), relative to the source root.
     // bounded: the overlay's declared paths.
@@ -131,6 +134,7 @@ impl SiteOverlay {
             subjects: super::subject_bound::SubjectBound::read(view, node)
                 .await?,
             prefixes: PrefixLimit::read(view, node).await?,
+            notation: MarkdownNotation::of(view, node).await?,
             edition: super::edition::StatedEdition::read(view, node).await?,
         })
     }
@@ -149,6 +153,9 @@ impl SiteOverlay {
     pub(super) fn definitions(&self) -> &[String] { &self.definitions }
 
     pub(super) fn brand(&self) -> BrandDiscovery { self.brand }
+
+    /// The notations of the Markdown pages.
+    pub(super) fn notation(&self) -> MarkdownNotation { self.notation }
 
     /// The renderers the overlay turns off, for the generated website and
     /// every specification it generates.

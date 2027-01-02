@@ -42,6 +42,7 @@ mod left_out_pages;
 mod markdown_descriptions;
 mod markdown_image_collection;
 mod markdown_includes;
+mod markdown_notations;
 mod material_blocks;
 mod mdbook_import;
 mod mermaid_diagrams;

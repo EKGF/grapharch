@@ -21,34 +21,34 @@ pub struct CompanionHeadings {
 }
 
 impl CompanionHeadings {
-    /// Adjust one entry's Markdown before it is written; returns the anchor
+    /// Adjust one entry's Markdown before it is written; returns the anchors
     /// of a removed title heading, which the chapter heading then carries.
     pub async fn apply(
         &mut self,
         plan: &Plan,
         entry: &Entry,
         markdown: &mut Markdown<'_>,
-    ) -> Result<Option<String>> {
+    ) -> Result<Vec<String>> {
         if entry.first {
             self.retitled = None;
         }
         if let Some(depth) = topic_depth(plan, &entry.fragment).await? {
             markdown.set_heading_depth(depth);
         }
-        let mut anchor = None;
+        let mut anchors = Vec::new(); // bounded: one heading.
         if entry.first &&
-            let Some((id, end)) =
+            let Some((names, end)) =
                 title_heading(&markdown.events, &entry.title)
         {
             markdown.events.drain(..=end);
             self.retitled = Some(entry.placement.clone());
-            anchor = id;
+            anchors = names;
         }
         if self.retitled.as_ref() == Some(&entry.placement) {
             // The removed title occupied the chapter's own level.
             markdown.component_depth -= 1;
         }
-        Ok(anchor)
+        Ok(anchors)
     }
 }
 
@@ -81,12 +81,12 @@ async fn topic_depth(
     Ok(Some(depth))
 }
 
-/// A leading level-one heading whose text is the page title: its anchor and
-/// the index of its end event.
+/// A leading level-one heading whose text is the page title: its anchors,
+/// with the names that its author gave, and the index of its end event.
 fn title_heading(
     events: &[Event<'_>],
     title: &str,
-) -> Option<(Option<String>, usize)> {
+) -> Option<(Vec<String>, usize)> {
     let Some(Event::Start(Tag::Heading {
         level: HeadingLevel::H1, id, ..
     })) = events.first()
@@ -105,8 +105,19 @@ fn title_heading(
             }
         })
         .collect();
-    (text.trim() == title.trim())
-        .then(|| (id.as_ref().map(ToString::to_string), end))
+    if text.trim() != title.trim() {
+        return None;
+    }
+    let named = events[1..end].iter().filter_map(|event| {
+        match event {
+            Event::Start(Tag::Link { dest_url, .. }) => {
+                grapharch_core::anchor::label(dest_url)
+            },
+            _ => None,
+        }
+    });
+    let anchors = id.iter().map(AsRef::as_ref).chain(named);
+    Some((anchors.map(str::to_owned).collect(), end))
 }
 
 #[cfg(test)]
@@ -118,7 +129,14 @@ mod tests {
         let events = |source| Parser::new(source).collect::<Vec<_>>();
         assert_eq!(
             title_heading(&events("# Guide\n\nText.\n"), "Guide"),
-            Some((None, 2))
+            Some((Vec::new(), 2))
+        );
+        assert_eq!(
+            title_heading(
+                &events("# Guide[](urn:grapharch:anchor:top)\n"),
+                "Guide"
+            ),
+            Some((vec!["top".to_owned()], 4))
         );
         assert_eq!(
             title_heading(&events("# Other\n\nText.\n"), "Guide"),

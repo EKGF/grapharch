@@ -190,18 +190,26 @@ impl<'a> Extension<'a> {
         match self.name() {
             "admonition" |
             "codehilite" |
+            "def_list" |
             "fenced_code" |
             "footnotes" |
             "md_in_html" |
             "mdx_emdash" |
             "meta" |
+            "pymdownx.caret" |
+            "pymdownx.critic" |
             "pymdownx.details" |
+            "pymdownx.emoji" |
             "pymdownx.highlight" |
+            "pymdownx.keys" |
+            "pymdownx.magiclink" |
+            "pymdownx.mark" |
             "pymdownx.smartsymbols" |
             "pymdownx.snippets" |
             "pymdownx.superfences" |
             "pymdownx.tabbed" |
             "pymdownx.tasklist" |
+            "pymdownx.tilde" |
             "smarty" |
             "tables" |
             "toc" => Support::Shown,
@@ -214,34 +222,11 @@ impl<'a> Extension<'a> {
             "attr_list" => {
                 Support::Partly(
                     "an attribute list, such as { .button }, that is not \
-                     about an icon, a colour scheme or a figure",
+                     about a heading, an icon, a colour scheme or a figure",
                 )
             },
-            "def_list" => Support::Partly("a definition list"),
             "extra" | "pymdownx.extra" => {
-                Support::Partly(
-                    "a definition list, an abbreviation and most attribute \
-                     lists",
-                )
-            },
-            "pymdownx.caret" => {
-                Support::Partly("^^inserted^^ and ^superscript^ text")
-            },
-            "pymdownx.critic" => Support::Partly("CriticMarkup"),
-            "pymdownx.emoji" => {
-                Support::Partly(
-                    "an emoji such as :smile:; icons such as :material-eye: \
-                     do work",
-                )
-            },
-            "pymdownx.magiclink" => {
-                Support::Partly(
-                    "a web address without angle brackets, which is no link",
-                )
-            },
-            "pymdownx.mark" => Support::Partly("==marked== text"),
-            "pymdownx.tilde" => {
-                Support::Partly("~subscript~ text; ~~deleted~~ text does work")
+                Support::Partly("an abbreviation and most attribute lists")
             },
             "sane_lists" | "pymdownx.betterem" => {
                 Support::Native(

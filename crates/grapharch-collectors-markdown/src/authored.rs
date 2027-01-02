@@ -1,4 +1,5 @@
 use {
+    super::notation::MarkdownNotation,
     anyhow::{Context, Result, bail, ensure},
     async_trait::async_trait,
     grapharch_collector_support::source::FileInput,
@@ -49,6 +50,9 @@ pub struct MarkdownFile(
     /// The identifiers that the page states and another page has.
     // bounded: one page's frontmatter.
     BTreeSet<NamedNode>,
+    /// The notations beyond CommonMark that the page has. A page that
+    /// GraphArch writes itself has none.
+    Option<MarkdownNotation>,
 );
 
 /// The address that a build gives a page.
@@ -157,6 +161,7 @@ impl MarkdownFile {
             false,
             None,
             BTreeSet::new(),
+            None,
         )
     }
 
@@ -181,6 +186,7 @@ impl MarkdownFile {
             false,
             None,
             BTreeSet::new(),
+            Some(MarkdownNotation::default()),
         ))
     }
 
@@ -209,6 +215,7 @@ impl MarkdownFile {
             false,
             None,
             BTreeSet::new(),
+            Some(MarkdownNotation::default()),
         ))
     }
 
@@ -275,6 +282,13 @@ impl MarkdownFile {
         path: &str,
     ) -> Self {
         self.13 = identifiers.elsewhere(path);
+        self
+    }
+
+    /// Read the notations that `notation` names, unless the page states
+    /// another value.
+    pub fn with_notation(mut self, notation: MarkdownNotation) -> Self {
+        self.14 = Some(notation);
         self
     }
 
@@ -425,6 +439,25 @@ impl Collector for MarkdownFile {
             // A figure without its line now is that of an included file.
             &mut super::figures::FigureLines::default(),
         )?;
+        // The text of a license stays as it is.
+        let notation = self
+            .14
+            .filter(|_| {
+                !matches!(
+                    self.9,
+                    Some(RepositoryInput::Document(Document::License))
+                )
+            })
+            .map(|notation| {
+                frontmatter.grapharch.markdown_notation.unwrap_or(notation)
+            });
+        let containers = match notation {
+            Some(notation) => {
+                revision = format!("{}:{revision}", notation.revision());
+                notation.normalize(&containers)?
+            },
+            None => containers,
+        };
         let icons = super::inline_icons::normalize(&containers)?;
         let semantic_images =
             grapharch_collectors_image::semantic_images::normalize(

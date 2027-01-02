@@ -31,4 +31,5 @@ sha2.workspace = true
 hex.workspace = true
 regex.workspace = true
 scraper.workspace = true
+emojis.workspace = true
 pulldown-cmark.workspace = true

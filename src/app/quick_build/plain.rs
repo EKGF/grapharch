@@ -92,6 +92,9 @@ pub(super) async fn plain(
     );
     let (use_cases, ordinary) = UseCaseFiles::split(inventory, every).await?;
     let inventory = &ordinary;
+    let notation = settings
+        .map(overlay::SiteOverlay::notation)
+        .unwrap_or_default();
     let profile = identity("quick-profile", &[project.as_str()]);
     let claims = HomeClaims::read(&inventory.root, &inventory.files).await?;
     let home = super::project_home::ProjectHome::find(
@@ -163,6 +166,7 @@ pub(super) async fn plain(
                     )?
                     .with_default_title()
                     .with_mdx_names(names.clone())
+                    .with_notation(notation)
                     .with_identifiers(&identifiers, &relative)
                     .with_route_if(
                         home.is_some() &&

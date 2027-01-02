@@ -118,9 +118,7 @@ impl MarkdownFindings {
             .iter()
             .filter_map(|event| {
                 match event {
-                    Event::Html(html) | Event::InlineHtml(html) => {
-                        Some(html.trim().to_owned())
-                    },
+                    Event::Html(html) => Some(html.trim().to_owned()),
                     _ => None,
                 }
             })
