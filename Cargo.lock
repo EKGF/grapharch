@@ -3576,7 +3576,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch-documentors-rdf"
-version = "0.3.99"
+version = "0.3.101"
 dependencies = [
  "anyhow",
  "grapharch-class-diagram",
